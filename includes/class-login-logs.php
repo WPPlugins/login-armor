@@ -22,6 +22,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 class LoginLogs {
 
 	/**
+	 * Request-scoped flag raised by log_blocked(). Used to suppress the
+	 * subsequent log_failure() that WordPress fires right after a
+	 * WP_Error is returned from the `authenticate` filter, so one blocked
+	 * attempt produces exactly one row ('locked') instead of two
+	 * ('locked' + 'failed'). Fixed in 2.0.4 round 2 after beta feedback:
+	 * 5 real attempts were showing up as 10 events in the incident.
+	 *
+	 * @var bool
+	 */
+	private bool $blocked_this_request = false;
+
+	/**
 	 * Constructor. Registers logging hooks.
 	 */
 	public function __construct() {
@@ -50,11 +62,37 @@ class LoginLogs {
 	 * @param string $username The attempted username.
 	 */
 	public function log_failure( string $username ): void {
-		// Skip if this failure was already logged as a blocked attempt.
-		$ip = LoginArmor::get_client_ip();
-		if ( LimitLogin::is_ip_locked( $ip ) ) {
+		// When the `authenticate` filter has already short-circuited this
+		// request via `check_lockout()`/subnet block, `log_blocked()` has
+		// inserted a 'locked' row a few µs earlier — WordPress still fires
+		// `wp_login_failed` afterwards, but logging it again as 'failed'
+		// doubles every attempt past the lockout threshold and inflates
+		// incident events_count (bug observed by beta tester: 5 real
+		// attempts → 10 events reported). Skip in that exact case.
+		// On the attempt that flips the IP to locked, `check_lockout` did
+		// NOT fire `login_armor_ip_blocked` (the IP was still unlocked at
+		// that point), so $blocked_this_request stays false and the row is
+		// correctly recorded — preserving the v2.0.3 fix.
+		if ( $this->blocked_this_request ) {
 			return;
 		}
+
+		// v2.0.9 defensive classification (reported by beta tester 2026-04-19):
+		// if the IP is currently locked AND the lockout was NOT triggered
+		// by this very request, the correct classification is 'locked',
+		// not 'failed'. This catches any edge case where `check_lockout`
+		// ran but `login_armor_ip_blocked` was not fired (a custom auth
+		// plugin short-circuiting the filter chain, a reverse-proxy IP
+		// mismatch between the two points in the request, etc.). Without
+		// this guard, such attempts surface in the Events tab as
+		// "Mot de passe incorrect" right after a "Débit limité" row,
+		// which misleads admins during incident triage.
+		$ip = LoginArmor::get_client_ip();
+		if ( LimitLogin::is_ip_locked( $ip ) && ! LimitLogin::was_lockout_just_triggered() ) {
+			$this->insert_log( $username, 'locked', $ip );
+			return;
+		}
+
 		$this->insert_log( $username, 'failed' );
 	}
 
@@ -65,6 +103,7 @@ class LoginLogs {
 	 * @param string $username The attempted username.
 	 */
 	public function log_blocked( string $ip, string $username ): void {
+		$this->blocked_this_request = true;
 		$this->insert_log( $username, 'locked', $ip );
 	}
 

@@ -36,25 +36,27 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_unblock_ip', [ $this, 'ajax_unblock_ip' ] );
 		add_action( 'wp_ajax_login_armor_purge_logs', [ $this, 'ajax_purge_logs' ] );
 		add_action( 'wp_ajax_login_armor_overview_data', [ $this, 'ajax_overview_data' ] );
+		add_action( 'wp_ajax_login_armor_skip_advice', [ $this, 'ajax_skip_advice' ] );
 		add_action( 'wp_ajax_login_armor_incident_resolve', [ $this, 'ajax_incident_resolve' ] );
 		add_action( 'wp_ajax_login_armor_incident_ignore', [ $this, 'ajax_incident_ignore' ] );
 		add_action( 'wp_ajax_login_armor_subnet_block', [ $this, 'ajax_subnet_block' ] );
+		add_action( 'wp_ajax_login_armor_subnet_unblock', [ $this, 'ajax_subnet_unblock' ] );
 		add_action( 'wp_ajax_login_armor_ip_unblock_v2', [ $this, 'ajax_ip_unblock_v2' ] );
 		add_action( 'wp_ajax_login_armor_events_export', [ $this, 'ajax_events_export' ] );
+		add_action( 'wp_ajax_login_armor_activity_export', [ $this, 'ajax_activity_export' ] );
 
 		// Lot 5 — Hide Login AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_regenerate_slug', [ $this, 'ajax_regenerate_slug' ] );
 		add_action( 'wp_ajax_login_armor_save_hide_settings', [ $this, 'ajax_save_hide_settings' ] );
 		add_action( 'wp_ajax_login_armor_email_slug', [ $this, 'ajax_email_slug' ] );
-		add_action( 'wp_ajax_login_armor_ack_activation', [ $this, 'ajax_ack_activation' ] );
 		add_action( 'wp_ajax_login_armor_enable_hide', [ $this, 'ajax_enable_hide' ] );
 		add_action( 'wp_ajax_login_armor_disable_hide', [ $this, 'ajax_disable_hide' ] );
 
-		// Lot 5 — Activation modal injection.
-		add_action( 'admin_footer', [ $this, 'maybe_render_activation_modal' ] );
-
 		// Lot 5bis — Hardening AJAX endpoint.
 		add_action( 'wp_ajax_login_armor_save_hardening', [ $this, 'ajax_save_hardening' ] );
+
+		// Lot 14 — Username blacklist inline save.
+		add_action( 'wp_ajax_login_armor_save_username_blacklist', [ $this, 'ajax_save_username_blacklist' ] );
 
 		// Lot 6 — Limit Login AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_limit_settings', [ $this, 'ajax_save_limit_settings' ] );
@@ -74,15 +76,44 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_save_activity_settings', [ $this, 'ajax_save_activity_settings' ] );
 		add_action( 'wp_ajax_login_armor_purge_activity', [ $this, 'ajax_purge_activity' ] );
 
+		// Lot 10 — Two-Factor Authentication AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_enable_2fa', [ $this, 'ajax_enable_2fa' ] );
+		add_action( 'wp_ajax_login_armor_disable_2fa', [ $this, 'ajax_disable_2fa' ] );
+		add_action( 'wp_ajax_login_armor_save_2fa_settings', [ $this, 'ajax_save_2fa_settings' ] );
+		add_action( 'wp_ajax_login_armor_start_2fa_setup', [ $this, 'ajax_start_2fa_setup' ] );
+		add_action( 'wp_ajax_login_armor_verify_2fa_setup', [ $this, 'ajax_verify_2fa_setup' ] );
+		add_action( 'wp_ajax_login_armor_complete_2fa_setup', [ $this, 'ajax_complete_2fa_setup' ] );
+		add_action( 'wp_ajax_login_armor_disable_user_2fa', [ $this, 'ajax_disable_user_2fa' ] );
+		add_action( 'wp_ajax_login_armor_regenerate_backup_codes', [ $this, 'ajax_regenerate_backup_codes' ] );
+		add_action( 'wp_ajax_login_armor_2fa_revoke_trusted_device', [ $this, 'ajax_2fa_revoke_trusted_device' ] );
+		add_action( 'wp_ajax_login_armor_2fa_revoke_all_trusted_devices', [ $this, 'ajax_2fa_revoke_all_trusted_devices' ] );
+
+		// Lot 10 — Profile page hooks.
+		add_action( 'show_user_profile', [ $this, 'render_2fa_profile_section' ] );
+		add_action( 'edit_user_profile', [ $this, 'render_2fa_profile_section' ] );
+
 		// Lot 7 — Notifications AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_notifications', [ $this, 'ajax_save_notifications' ] );
 		add_action( 'wp_ajax_login_armor_test_notification', [ $this, 'ajax_test_notification' ] );
+		add_action( 'wp_ajax_login_armor_enable_notifications', [ $this, 'ajax_enable_notifications' ] );
+		add_action( 'wp_ajax_login_armor_disable_notifications', [ $this, 'ajax_disable_notifications' ] );
+
+		// Lot 13 — Login Page Security Headers AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_enable_login_headers', [ $this, 'ajax_enable_login_headers' ] );
+		add_action( 'wp_ajax_login_armor_disable_login_headers', [ $this, 'ajax_disable_login_headers' ] );
+		add_action( 'wp_ajax_login_armor_save_login_headers', [ $this, 'ajax_save_login_headers' ] );
+
+		// Lot 21 — Breach Check AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_enable_breach_check', [ $this, 'ajax_enable_breach_check' ] );
+		add_action( 'wp_ajax_login_armor_disable_breach_check', [ $this, 'ajax_disable_breach_check' ] );
+		add_action( 'wp_ajax_login_armor_save_breach_check', [ $this, 'ajax_save_breach_check' ] );
 
 		// Lot 8d — WP Dashboard widget.
 		add_action( 'wp_dashboard_setup', [ $this, 'register_dashboard_widget' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_widget_css' ] );
 
 		add_action( 'admin_notices', [ $this, 'conflict_notice' ] );
+		add_action( 'admin_notices', [ $this, 'htaccess_write_failed_notice' ] );
 
 		// LoginArmor admin page isolation.
 		add_action( 'in_admin_header', [ $this, 'maybe_suppress_admin_notices' ] );
@@ -130,17 +161,72 @@ class Admin {
 		$css_version = file_exists( $css_path ) ? substr( md5_file( $css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
 		$js_version  = file_exists( $js_path ) ? substr( md5_file( $js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
 
+		$confirm_css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/confirm-modal.css';
+		$confirm_js_path  = LOGIN_ARMOR_DIR . 'admin/assets/js/confirm-modal.js';
+		$confirm_css_ver  = file_exists( $confirm_css_path ) ? substr( md5_file( $confirm_css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+		$confirm_js_ver   = file_exists( $confirm_js_path ) ? substr( md5_file( $confirm_js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+
+		wp_enqueue_style(
+			'login-armor-confirm-modal',
+			LOGIN_ARMOR_URL . 'admin/assets/css/confirm-modal.css',
+			[],
+			$confirm_css_ver
+		);
+		wp_enqueue_script(
+			'login-armor-confirm-modal',
+			LOGIN_ARMOR_URL . 'admin/assets/js/confirm-modal.js',
+			[],
+			$confirm_js_ver,
+			true
+		);
+
+		$preact_css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/hide-login-preactivate.css';
+		$preact_js_path  = LOGIN_ARMOR_DIR . 'admin/assets/js/hide-login-preactivate.js';
+		$preact_css_ver  = file_exists( $preact_css_path ) ? substr( md5_file( $preact_css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+		$preact_js_ver   = file_exists( $preact_js_path ) ? substr( md5_file( $preact_js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+
+		wp_enqueue_style(
+			'login-armor-hl-preactivate',
+			LOGIN_ARMOR_URL . 'admin/assets/css/hide-login-preactivate.css',
+			[ 'login-armor-tokens' ],
+			$preact_css_ver
+		);
+		wp_enqueue_script(
+			'login-armor-hl-preactivate',
+			LOGIN_ARMOR_URL . 'admin/assets/js/hide-login-preactivate.js',
+			[],
+			$preact_js_ver,
+			true
+		);
+
+		wp_enqueue_style(
+			'login-armor-fonts',
+			LOGIN_ARMOR_URL . 'admin/assets/fonts/fonts.css',
+			[],
+			LOGIN_ARMOR_VERSION
+		);
+
+		$tokens_path    = LOGIN_ARMOR_DIR . 'admin/assets/css/tokens.css';
+		$tokens_version = file_exists( $tokens_path ) ? substr( md5_file( $tokens_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+
+		wp_enqueue_style(
+			'login-armor-tokens',
+			LOGIN_ARMOR_URL . 'admin/assets/css/tokens.css',
+			[ 'login-armor-fonts' ],
+			$tokens_version
+		);
+
 		wp_enqueue_style(
 			'login-armor-admin',
 			LOGIN_ARMOR_URL . 'admin/assets/css/admin.css',
-			[],
+			[ 'login-armor-fonts', 'login-armor-tokens' ],
 			$css_version
 		);
 
 		wp_enqueue_script(
 			'login-armor-admin',
 			LOGIN_ARMOR_URL . 'admin/assets/js/admin.js',
-			[],
+			[ 'login-armor-confirm-modal', 'login-armor-hl-preactivate' ],
 			$js_version,
 			true
 		);
@@ -155,8 +241,190 @@ class Admin {
 				'confirmPurge'   => __( 'Delete all logs older than the selected period? This cannot be undone.', 'login-armor' ),
 				'success'        => __( 'Done.', 'login-armor' ),
 				'error'          => __( 'An error occurred. Please try again.', 'login-armor' ),
+				'confirmI18n'    => [
+					'cancel'  => __( 'Cancel', 'login-armor' ),
+					'confirm' => __( 'Confirm', 'login-armor' ),
+					'ack'     => __( 'I understand', 'login-armor' ),
+				],
+				'hardeningDefaults' => [
+					'active' => __( '7 recommended defaults active.', 'login-armor' ),
+					'hint'   => __( 'Enables the 7 most common security toggles at once.', 'login-armor' ),
+					'allOn'  => __( 'All 7 recommended defaults are already active.', 'login-armor' ),
+				],
+				'liveEvents'     => [
+					'statusOk'        => __( 'OK', 'login-armor' ),
+					'statusFail'      => __( 'FAIL', 'login-armor' ),
+					'statusLock'      => __( 'BLOCKED', 'login-armor' ),
+					'actionSuccess'   => __( 'Successful sign-in', 'login-armor' ),
+					'actionLocked'    => __( 'Locked out', 'login-armor' ),
+					'actionDenied'    => __( 'Auth denied — wrong password', 'login-armor' ),
+					'empty'           => __( 'No events recorded yet.', 'login-armor' ),
+					'uaChromeMac'     => __( 'Chrome on macOS', 'login-armor' ),
+					'uaChromeWindows' => __( 'Chrome on Windows', 'login-armor' ),
+					'uaChromeLinux'   => __( 'Chrome on Linux', 'login-armor' ),
+					'uaSafariIOS'     => __( 'Safari on iOS', 'login-armor' ),
+					'uaSafariIPadOS'  => __( 'Safari on iPadOS', 'login-armor' ),
+					'uaSafariMac'     => __( 'Safari on macOS', 'login-armor' ),
+					'uaFirefox'       => __( 'Firefox', 'login-armor' ),
+					'uaEdge'          => __( 'Edge', 'login-armor' ),
+					'uaCurl'          => __( 'curl', 'login-armor' ),
+					'uaWget'          => __( 'wget', 'login-armor' ),
+					'uaPython'        => __( 'python-requests', 'login-armor' ),
+					'uaGo'            => __( 'Go http-client', 'login-armor' ),
+					'uaBot'           => __( 'Bot / crawler', 'login-armor' ),
+				],
+				'limitSummary'   => [
+					/* translators: 1: retries allowed, 2: lockout minutes, 3: max lockouts in window, 4: window hours, 5: extended ban hours, 6: reset window hours. <strong> tags must be preserved around numbers. */
+					'template' => __( 'After <strong>%1$d</strong> failed attempts, the IP is locked for <strong>%2$d minutes</strong>. After <strong>%3$d</strong> lockouts within <strong>%4$d hours</strong>, the ban extends to <strong>%5$d hours</strong>. Failed attempts reset after <strong>%6$d hours</strong> of inactivity.', 'login-armor' ),
+				],
+				'hideLoginCurrentSlug' => (string) get_option( \LoginArmor\HideLogin::OPTION_SLUG, '' ),
+				'hideLoginPreActivate' => [
+					'title'            => __( 'Enable Hide Login', 'login-armor' ),
+					'lede'             => __( 'Pick the secret URL for your login page. Visitors will not be able to discover it.', 'login-armor' ),
+					'slugLabel'        => __( 'Your login slug', 'login-armor' ),
+					'slugHint'         => __( 'Lowercase letters, digits, and hyphens. 3 to 64 characters.', 'login-armor' ),
+					'regenerate'       => __( 'Regenerate', 'login-armor' ),
+					'emailLabel'       => __( 'Email me this URL (recommended — you will need it to log in).', 'login-armor' ),
+					'cancel'           => __( 'Cancel', 'login-armor' ),
+					'activate'         => __( 'Activate Hide Login', 'login-armor' ),
+					'invalidSlug'      => __( 'This slug cannot be used. Try another or click Regenerate.', 'login-armor' ),
+					'genericError'     => __( 'Something went wrong. Try again.', 'login-armor' ),
+				],
+				'strings'        => self::get_admin_js_strings(),
 			]
 		);
+	}
+
+	/**
+	 * Translatable strings surfaced by admin.js confirmation dialogs and
+	 * inline feedback. Kept in PHP so that WP's POT tooling picks them up
+	 * without scanning JS sources.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	private static function get_admin_js_strings(): array {
+		return [
+			'subnetBlock'       => [
+				'title'        => __( 'Block subnet?', 'login-armor' ),
+				/* translators: %s: IP address contained in the /24 subnet. */
+				'body'         => __( 'Block the /24 subnet containing %s. All IPs in that range will be denied immediately.', 'login-armor' ),
+				'confirmLabel' => __( 'Block subnet', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'subnetUnblock'     => [
+				'title'        => __( 'Remove from blocklist?', 'login-armor' ),
+				/* translators: %s: IP address used to identify the /24 subnet being removed from the blocklist. */
+				'body'         => __( 'The /24 subnet containing %s will be removed from the manual blocklist. Previously blocked IPs in that range can attempt logins again.', 'login-armor' ),
+				'confirmLabel' => __( 'Remove from blocklist', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'ipUnblock'         => [
+				'title'        => __( 'Unblock IP?', 'login-armor' ),
+				/* translators: %s: IP address being removed from the blocklist. */
+				'body'         => __( 'IP %s will be removed from the blocklist and can attempt logins again immediately.', 'login-armor' ),
+				'confirmLabel' => __( 'Unblock', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'hideRegenerate'    => [
+				'title'        => __( 'Generate a new Hide Login URL?', 'login-armor' ),
+				'body'         => __( 'Your current URL will stop working immediately. Bookmark the new one before closing this tab.', 'login-armor' ),
+				'confirmLabel' => __( 'Generate new URL', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'hideReset'         => [
+				'title'        => __( 'Reset Hide Login to defaults?', 'login-armor' ),
+				'body'         => __( 'This generates a new random URL and switches the redirect to 404.', 'login-armor' ),
+				'confirmLabel' => __( 'Reset', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			// Note: v2.0.4 replaced the LA.confirm-based hide-enable flow with
+			// LA.hideLoginPreActivate (new modal with slug input + email opt-in);
+			// the hideEnable strings were removed here because nothing reads
+			// them any more. Their translations would otherwise be dead weight
+			// in the fr_FR.po file. See admin.js hide-enable branch.
+			'hideDisable'       => [
+				'title'        => __( 'Disable Hide Login?', 'login-armor' ),
+				'body'         => __( '/wp-login.php will become reachable again at its default location. Your slug is kept so you can re-enable later with one click.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'limitEnable'       => [
+				'title'        => __( 'Enable brute force protection?', 'login-armor' ),
+				'body'         => __( 'IPs with too many failed logins will be temporarily locked out.', 'login-armor' ),
+				'confirmLabel' => __( 'Enable', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'limitDisable'      => [
+				'title'        => __( 'Disable brute force protection?', 'login-armor' ),
+				'body'         => __( 'Your site will no longer rate-limit login attempts.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'limitReset'        => [
+				'title'        => __( 'Reset brute force settings?', 'login-armor' ),
+				'body'         => __( 'All brute force thresholds will return to their default values.', 'login-armor' ),
+				'confirmLabel' => __( 'Reset', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'detectionDisable'  => [
+				'title'        => __( 'Disable detection & logging?', 'login-armor' ),
+				'body'         => __( 'Login attempts will no longer be recorded.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'detectionPurge'    => [
+				'title'        => __( 'Delete old logs?', 'login-armor' ),
+				/* translators: %s: retention threshold in days. */
+				'body'         => __( 'Delete all logs and incidents older than %s days? This cannot be undone.', 'login-armor' ),
+				'confirmLabel' => __( 'Delete', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'activityDisable'   => [
+				'title'        => __( 'Disable activity logging?', 'login-armor' ),
+				'body'         => __( 'Existing logs will be preserved.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'activityPurge'     => [
+				'title'        => __( 'Delete old admin activity logs?', 'login-armor' ),
+				/* translators: %s: retention threshold in days. */
+				'body'         => __( 'Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone.', 'login-armor' ),
+				'confirmLabel' => __( 'Delete', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'notificationsOff'  => [
+				'title'        => __( 'Disable notifications?', 'login-armor' ),
+				'body'         => __( 'Incidents will no longer trigger alerts. Your channel settings (webhook URL, severity, rate limit) are preserved and restored when you re-enable.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'loginHeadersOff'   => [
+				'title'        => __( 'Disable login page security headers?', 'login-armor' ),
+				'body'         => __( 'The login form will no longer be protected against clickjacking and credential theft via injected scripts.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'breachCheckOff'    => [
+				'title'        => __( 'Disable Breach Check?', 'login-armor' ),
+				'body'         => __( 'New logins and profile updates will no longer be checked against public breach corpora. Existing flags on user accounts are kept — they clear automatically when the user changes their password.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'breachCheck'       => [
+				'enabled'       => __( 'Breach Check enabled.', 'login-armor' ),
+				'disabled'      => __( 'Breach Check disabled.', 'login-armor' ),
+				'saved'         => __( 'Settings saved.', 'login-armor' ),
+				'enableFailed'  => __( 'Could not enable Breach Check.', 'login-armor' ),
+				'disableFailed' => __( 'Could not disable Breach Check.', 'login-armor' ),
+				'saveFailed'    => __( 'Save failed.', 'login-armor' ),
+				/* translators: 1: number of admin accounts scanned, 2: number of them flagged. */
+				'scanDone'      => __( 'Scanned %1$d administrator emails, %2$d flagged.', 'login-armor' ),
+			],
+			'toasts'            => [
+				'saveFailed'     => __( 'Save failed.', 'login-armor' ),
+				'networkError'   => __( 'Network error.', 'login-armor' ),
+			],
+		];
 	}
 
 	/**
@@ -280,6 +548,33 @@ class Admin {
 	}
 
 	/**
+	 * Show a notice when a recent .htaccess write failed.
+	 *
+	 * Failed writes are recorded in a 5-minute transient by the hardening
+	 * module (Block PHP in uploads / Disable directory listing toggles).
+	 * Without this notice the toggle would appear saved while the on-disk
+	 * rule was actually never written.
+	 */
+	public function htaccess_write_failed_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$path = get_transient( 'login_armor_htaccess_write_failed' );
+		if ( false === $path || '' === $path ) {
+			return;
+		}
+		delete_transient( 'login_armor_htaccess_write_failed' );
+		printf(
+			'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+			sprintf(
+				/* translators: %s: full path of the .htaccess file we tried to write. */
+				esc_html__( 'Login Armor could not write to %s. Verify the file permissions, then re-toggle the affected hardening rule.', 'login-armor' ),
+				'<code>' . esc_html( (string) $path ) . '</code>'
+			)
+		);
+	}
+
+	/**
 	 * AJAX: return the Overview dashboard payload as JSON.
 	 *
 	 * Polled every 10 seconds by the Overview tab JS module to refresh
@@ -293,6 +588,32 @@ class Admin {
 			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
 		}
 		wp_send_json_success( \LoginArmor\Overview::get_dashboard_data() );
+	}
+
+	/**
+	 * AJAX: persist a skipped advice key in user meta.
+	 *
+	 * Used by the Overview « all-quiet » CTA so that dismissed proactive
+	 * suggestions don't surface again for the same user.
+	 */
+	public function ajax_skip_advice(): void {
+		$this->guard_admin_action();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$key     = isset( $_POST['key'] ) ? sanitize_key( wp_unslash( $_POST['key'] ) ) : '';
+		$allowed = array( '2fa', 'hide-login', 'breach-check', 'notifications' );
+		if ( ! in_array( $key, $allowed, true ) ) {
+			wp_send_json_error( array( 'message' => 'invalid key' ), 400 );
+		}
+
+		$user_id = get_current_user_id();
+		$skipped = (array) get_user_meta( $user_id, 'login_armor_skipped_advice', true );
+		if ( ! in_array( $key, $skipped, true ) ) {
+			$skipped[] = $key;
+			update_user_meta( $user_id, 'login_armor_skipped_advice', $skipped );
+		}
+
+		wp_send_json_success( array( 'skipped' => $skipped ) );
 	}
 
 	/**
@@ -359,6 +680,39 @@ class Admin {
 	}
 
 	/**
+	 * AJAX: remove a manually-blocked /24 subnet derived from an IP.
+	 *
+	 * The UI passes the IP; the server resolves it to the /24 subnet the
+	 * IP belongs to, then calls LimitLogin::remove_blocked_subnet. This
+	 * mirrors the convention of ajax_subnet_block (which also takes an
+	 * IP and derives the /24 server-side).
+	 */
+	public function ajax_subnet_unblock(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$ip = isset( $_POST['ip'] )
+			? sanitize_text_field( wp_unslash( (string) $_POST['ip'] ) )
+			: '';
+		// phpcs:enable
+
+		if ( '' === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid IP.', 'login-armor' ) ), 400 );
+		}
+
+		$subnet  = LimitLogin::subnet_of( $ip );
+		$removed = LimitLogin::remove_blocked_subnet( $subnet );
+
+		wp_send_json_success(
+			array(
+				'ip'      => $ip,
+				'subnet'  => $subnet,
+				'removed' => (bool) $removed,
+			)
+		);
+	}
+
+	/**
 	 * AJAX: unblock an IP (remove lockout rows and any subnet containing it).
 	 * v2 version — kept separate from the v1 `ajax_unblock_ip` to avoid mixing
 	 * nonce schemes during the v1→v2 migration.
@@ -412,6 +766,35 @@ class Admin {
 	}
 
 	/**
+	 * AJAX: stream the filtered activity log as a CSV download.
+	 *
+	 * Mirrors ajax_events_export() but for the Activity Log table. Filters
+	 * are read from POST: object_type, user_id, period.
+	 */
+	public function ajax_activity_export(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$filters = [
+			'object_type' => isset( $_POST['object_type'] ) ? sanitize_key( wp_unslash( $_POST['object_type'] ) ) : '',
+			'user_id'     => isset( $_POST['user_id'] ) ? (int) $_POST['user_id'] : 0,
+			'period'      => isset( $_POST['period'] ) ? sanitize_key( wp_unslash( $_POST['period'] ) ) : '',
+		];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="login-armor-activity-' . gmdate( 'Ymd-His' ) . '.csv"' );
+
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+
+		\LoginArmor\ActivityLog\ActivityLog::export_csv_stream( $filters );
+		exit;
+	}
+
+	/**
 	 * AJAX: regenerate the Hide Login slug.
 	 *
 	 * Nonce and capability are verified by guard_admin_action(). The new slug
@@ -437,7 +820,12 @@ class Admin {
 		}
 
 		update_option( HideLogin::OPTION_SLUG, $new_slug );
-		HideLogin::send_recovery_email( 'regenerated' );
+		// NOTE: Email delivery is intentionally NOT triggered here. Users
+		// may regenerate the slug several times (e.g. in the pre-activation
+		// modal) before settling on one — auto-emailing every attempt would
+		// spam the admin inbox. Email is now sent only when the user
+		// explicitly opts in via the Settings page "Email me this URL"
+		// button or via the pre-activation modal's opt-in checkbox.
 
 		wp_send_json_success(
 			array(
@@ -512,42 +900,63 @@ class Admin {
 	}
 
 	/**
-	 * AJAX: mark the activation modal as acknowledged.
-	 *
-	 * Persisted as option (not transient) so the acknowledgement survives
-	 * cache purges and cron resets.
-	 */
-	public function ajax_ack_activation(): void {
-		$this->guard_admin_action();
-		update_option( HideLogin::OPTION_ACK, 1 );
-		wp_send_json_success( array( 'acknowledged' => 1 ) );
-	}
-
-	/**
 	 * AJAX: turn Hide Login on.
 	 *
-	 * Ensures a slug is present (self-heal), clears any stale acknowledgement
-	 * flag so the activation modal re-appears on the next page load, and
-	 * flips the enabled flag. The caller is expected to reload the page so
-	 * the HideLogin hooks get wired by the next request.
+	 * Accepts optional POST params `slug` (user-chosen login slug, validated
+	 * via HideLogin::validate_slug) and `send_email` (truthy → fire the
+	 * recovery email with the final slug). When `slug` is omitted, falls
+	 * back to the stored option or a fresh generate_slug() call. The caller
+	 * is expected to reload the page so the HideLogin hooks get wired by
+	 * the next request.
+	 *
+	 * Called by admin.js → LA.hideLoginPreActivate flow.
 	 */
 	public function ajax_enable_hide(): void {
 		$this->guard_admin_action();
 
-		$slug = trim( (string) get_option( HideLogin::OPTION_SLUG, '' ) );
-		if ( '' === $slug ) {
-			$slug = 'loginarmor';
-			update_option( HideLogin::OPTION_SLUG, $slug );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$requested_slug = isset( $_POST['slug'] )
+			? sanitize_text_field( wp_unslash( (string) $_POST['slug'] ) )
+			: '';
+		$send_email     = ! empty( $_POST['send_email'] );
+		// phpcs:enable
+
+		if ( '' !== $requested_slug ) {
+			$validation = HideLogin::validate_slug( $requested_slug );
+			if ( true !== $validation ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'invalid_slug',
+						'message' => is_wp_error( $validation )
+							? $validation->get_error_message()
+							: __( 'This slug cannot be used.', 'login-armor' ),
+					),
+					400
+				);
+			}
+			$slug = $requested_slug;
+		} else {
+			// No slug posted — fall back to the stored one, or generate a
+			// fresh random one on very first activation (legacy callers).
+			$slug = trim( (string) get_option( HideLogin::OPTION_SLUG, '' ) );
+			if ( '' === $slug ) {
+				$slug = HideLogin::generate_slug();
+			}
 		}
 
-		update_option( HideLogin::OPTION_ACK, 0 );
+		update_option( HideLogin::OPTION_SLUG, $slug );
 		update_option( HideLogin::OPTION_ENABLED, 1 );
+
+		if ( $send_email ) {
+			HideLogin::send_recovery_email( 'activation' );
+		}
 
 		wp_send_json_success(
 			array(
-				'enabled' => 1,
-				'slug'    => $slug,
-				'url'     => home_url( '/' . $slug ),
+				'enabled'     => 1,
+				'slug'        => $slug,
+				'url'         => home_url( '/' . $slug ),
+				'email_sent'  => $send_email,
 			)
 		);
 	}
@@ -593,6 +1002,29 @@ class Admin {
 	}
 
 	/**
+	 * AJAX: persist the reserved-usernames blacklist (Lot 14).
+	 *
+	 * Normalizes the textarea content, stores the resulting array, and
+	 * returns the new count + any existing user_logins that match the list.
+	 */
+	public function ajax_save_username_blacklist(): void {
+		$this->guard_admin_action();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$raw = isset( $_POST['blacklist'] ) ? sanitize_textarea_field( wp_unslash( $_POST['blacklist'] ) ) : '';
+
+		$list = \LoginArmor\Hardening\UsernameBlacklist::normalize( $raw );
+		update_option( \LoginArmor\Hardening\UsernameBlacklist::OPTION_KEY, $list, false );
+
+		wp_send_json_success(
+			array(
+				'count'            => count( $list ),
+				'existing_matches' => \LoginArmor\Hardening\UsernameBlacklist::existing_matching_users(),
+			)
+		);
+	}
+
+	/**
 	 * AJAX: save Limit Login settings.
 	 */
 	public function ajax_save_limit_settings(): void {
@@ -607,8 +1039,9 @@ class Admin {
 		$notify_threshold = isset( $_POST['notify_threshold'] ) ? absint( wp_unslash( $_POST['notify_threshold'] ) ) : 5;
 		$notify_email     = isset( $_POST['notify_email'] ) ? sanitize_email( wp_unslash( $_POST['notify_email'] ) ) : '';
 		$whitelist_ips    = isset( $_POST['whitelist_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['whitelist_ips'] ) ) : '';
+		// sanitize_key() would lowercase the value and break the allowlist match below — compare uppercased raw input against the allowlist instead.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
-		$ip_method        = isset( $_POST['ip_method'] ) ? sanitize_key( wp_unslash( $_POST['ip_method'] ) ) : 'REMOTE_ADDR';
+		$ip_method        = isset( $_POST['ip_method'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ip_method'] ) ) ) : 'REMOTE_ADDR';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		$allowed_methods = [ 'REMOTE_ADDR', 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ];
@@ -673,10 +1106,7 @@ class Admin {
 		$auto_purge     = isset( $_POST['auto_purge'] ) && sanitize_text_field( wp_unslash( $_POST['auto_purge'] ) ) === '1';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		$allowed = array( 30, 60, 90, 180, 365 );
-		if ( ! in_array( $retention_days, $allowed, true ) ) {
-			$retention_days = 90;
-		}
+		$retention_days = max( 1, min( 3650, $retention_days ) );
 
 		update_option( 'login_armor_log_retention_days', $retention_days );
 		update_option( 'login_armor_auto_purge', $auto_purge );
@@ -757,10 +1187,7 @@ class Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$retention = isset( $_POST['activity_retention'] ) ? absint( wp_unslash( $_POST['activity_retention'] ) ) : 90;
 
-		$allowed = [ 30, 60, 90, 180, 365 ];
-		if ( ! in_array( $retention, $allowed, true ) ) {
-			$retention = 90;
-		}
+		$retention = max( 1, min( 3650, $retention ) );
 
 		update_option( 'login_armor_activity_retention', $retention );
 
@@ -777,6 +1204,359 @@ class Admin {
 		$deleted = \LoginArmor\ActivityLog\ActivityLog::purge();
 
 		wp_send_json_success( [ 'deleted' => $deleted ] );
+	}
+
+	// ── Lot 10 — Two-Factor Authentication AJAX handlers ────────
+
+	/**
+	 * AJAX: Enable 2FA module globally.
+	 */
+	public function ajax_enable_2fa(): void {
+		$this->guard_admin_action();
+		update_option( 'login_armor_2fa_enabled', true );
+		wp_send_json_success();
+	}
+
+	/**
+	 * AJAX: Disable 2FA module globally (preserves user data).
+	 */
+	public function ajax_disable_2fa(): void {
+		$this->guard_admin_action();
+		update_option( 'login_armor_2fa_enabled', false );
+		wp_send_json_success();
+	}
+
+	/**
+	 * AJAX: Save 2FA settings (methods, enforcement, grace period).
+	 */
+	public function ajax_save_2fa_settings(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in guard_admin_action() above.
+		$methods = [];
+		if ( ! empty( $_POST['method_totp'] ) ) {
+			$methods[] = 'totp';
+		}
+		if ( ! empty( $_POST['method_email'] ) ) {
+			$methods[] = 'email';
+		}
+		if ( ! empty( $_POST['method_backup'] ) ) {
+			$methods[] = 'backup';
+		}
+		if ( empty( $methods ) ) {
+			$methods = [ 'totp', 'email', 'backup' ];
+		}
+
+		$enforce_roles = [];
+		if ( isset( $_POST['enforce_roles'] ) && is_array( $_POST['enforce_roles'] ) ) {
+			$enforce_roles = array_map( 'sanitize_text_field', wp_unslash( $_POST['enforce_roles'] ) );
+			// Validate against existing roles.
+			$valid_roles   = array_keys( wp_roles()->role_names );
+			$enforce_roles = array_intersect( $enforce_roles, $valid_roles );
+		}
+
+		$grace_days = isset( $_POST['grace_days'] ) ? absint( $_POST['grace_days'] ) : 3;
+		if ( ! in_array( $grace_days, [ 1, 3, 7, 14 ], true ) ) {
+			$grace_days = 3;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		update_option( 'login_armor_2fa_methods', $methods );
+		update_option( 'login_armor_2fa_enforce_roles', $enforce_roles );
+		update_option( 'login_armor_2fa_grace_days', $grace_days );
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified in guard_admin_action() above.
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+		$td_enabled = ! empty( $_POST['allow_trusted_devices'] );
+		update_option( \LoginArmor\TwoFactor\TrustedDevices::OPTION_ENABLED, $td_enabled, false );
+
+		$td_duration_raw = isset( $_POST['trusted_devices_duration_days'] ) ? (int) $_POST['trusted_devices_duration_days'] : \LoginArmor\TwoFactor\TrustedDevices::DEFAULT_DURATION_DAYS;
+		if ( in_array( $td_duration_raw, \LoginArmor\TwoFactor\TrustedDevices::ALLOWED_DURATIONS, true ) ) {
+			update_option( \LoginArmor\TwoFactor\TrustedDevices::OPTION_DURATION_DAYS, $td_duration_raw, false );
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/Recovery.php';
+		$recov_enabled = ! empty( $_POST['allow_2fa_recovery'] );
+		update_option( \LoginArmor\TwoFactor\Recovery::OPTION_ENABLED, $recov_enabled, false );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		wp_send_json_success();
+	}
+
+	/**
+	 * AJAX: Start 2FA setup for the current user.
+	 */
+	public function ajax_start_2fa_setup(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$method  = isset( $_POST['method'] ) ? sanitize_text_field( wp_unslash( $_POST['method'] ) ) : 'totp';
+
+		if ( 'totp' === $method ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
+
+			$secret    = TwoFactor\TOTP::generate_secret();
+			$encrypted = TwoFactor\TOTP::encrypt_secret( $secret );
+
+			if ( '' === $encrypted ) {
+				wp_send_json_error( [ 'message' => __( 'Unable to encrypt the TOTP secret. Contact the site administrator.', 'login-armor' ) ], 500 );
+			}
+
+			// Store encrypted secret temporarily (not confirmed yet).
+			update_user_meta( $user_id, 'login_armor_2fa_secret', $encrypted );
+			update_user_meta( $user_id, 'login_armor_2fa_method', 'totp' );
+
+			$uri = TwoFactor\TOTP::build_uri( $secret, wp_get_current_user()->user_login );
+
+			wp_send_json_success( [
+				'secret'       => $secret,
+				'otpauth_uri'  => $uri,
+			] );
+		} elseif ( 'email' === $method ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
+
+			update_user_meta( $user_id, 'login_armor_2fa_method', 'email' );
+			$sent = TwoFactor\EmailOTP::send_code( $user_id );
+
+			if ( ! $sent ) {
+				wp_send_json_error(
+					[ 'message' => __( 'Unable to send the verification code email. Check your site email configuration, then try again.', 'login-armor' ) ],
+					500
+				);
+			}
+
+			wp_send_json_success();
+		} else {
+			wp_send_json_error( [ 'message' => 'invalid_method' ], 400 );
+		}
+	}
+
+	/**
+	 * AJAX: Verify the setup code and generate backup codes.
+	 */
+	public function ajax_verify_2fa_setup(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$code   = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$method = isset( $_POST['method'] ) ? sanitize_text_field( wp_unslash( $_POST['method'] ) ) : 'totp';
+
+		$valid = false;
+
+		if ( 'totp' === $method ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
+			$encrypted_secret = (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
+			$secret           = TwoFactor\TOTP::decrypt_secret( $encrypted_secret );
+			if ( false !== $secret ) {
+				$valid = TwoFactor\TOTP::validate( $code, $secret );
+			}
+		} elseif ( 'email' === $method ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
+			$valid = TwoFactor\EmailOTP::validate( $user_id, $code );
+		}
+
+		if ( ! $valid ) {
+			wp_send_json_error( [ 'message' => __( 'Invalid code. Please try again.', 'login-armor' ) ] );
+		}
+
+		// Generate backup codes.
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+		$backup_codes = TwoFactor\BackupCodes::generate( $user_id );
+
+		// Not yet fully confirmed (awaiting "I saved my codes"): ensure the
+		// flag does not exist instead of writing a falsy value. update_user_meta
+		// with `false` stores an empty string, which creates an ambiguous ghost
+		// row and is redundant with the absence of the meta. ajax_complete_2fa_setup
+		// writes the flag to `true` when the user confirms.
+		delete_user_meta( $user_id, 'login_armor_2fa_confirmed' );
+
+		wp_send_json_success( [ 'backup_codes' => $backup_codes ] );
+	}
+
+	/**
+	 * AJAX: Complete the 2FA setup (after user confirms saving backup codes).
+	 */
+	public function ajax_complete_2fa_setup(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+
+		update_user_meta( $user_id, 'login_armor_2fa_enabled', true );
+		update_user_meta( $user_id, 'login_armor_2fa_confirmed', true );
+
+		// Clear grace period if set.
+		delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
+
+		/**
+		 * Fires when a user enables 2FA.
+		 *
+		 * @param int    $user_id WordPress user ID.
+		 * @param string $method  The configured method.
+		 */
+		do_action( 'login_armor_2fa_user_enabled', $user_id, get_user_meta( $user_id, 'login_armor_2fa_method', true ) );
+
+		wp_send_json_success();
+	}
+
+	/**
+	 * AJAX: Disable 2FA for the current user.
+	 */
+	public function ajax_disable_user_2fa(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		// Keep the current session alive (user is mid-action), but invalidate every other session.
+		TwoFactor\TwoFactor::reset_user( $user_id, false );
+		wp_destroy_other_sessions();
+
+		/**
+		 * Fires when a user disables 2FA.
+		 *
+		 * @param int $user_id WordPress user ID.
+		 */
+		do_action( 'login_armor_2fa_user_disabled', $user_id );
+
+		wp_send_json_success();
+	}
+
+	/**
+	 * AJAX: revoke a single trusted device for the current user.
+	 */
+	public function ajax_2fa_revoke_trusted_device(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$device_id = isset( $_POST['device_id'] ) ? (string) sanitize_text_field( wp_unslash( $_POST['device_id'] ) ) : '';
+		if ( ! preg_match( '/^[a-f0-9]{32}$/', $device_id ) ) {
+			wp_send_json_error( [ 'message' => 'invalid device id' ], 400 );
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+		$ok = \LoginArmor\TwoFactor\TrustedDevices::revoke_device( $user_id, $device_id );
+
+		if ( ! $ok ) {
+			wp_send_json_error( [ 'message' => 'not found' ], 404 );
+		}
+		wp_send_json_success();
+	}
+
+	/**
+	 * AJAX: revoke every trusted device for the current user.
+	 */
+	public function ajax_2fa_revoke_all_trusted_devices(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+		$count = \LoginArmor\TwoFactor\TrustedDevices::revoke_all( $user_id, 'user' );
+
+		wp_send_json_success( [ 'revoked' => $count ] );
+	}
+
+	/**
+	 * AJAX: Regenerate backup codes for the current user.
+	 */
+	public function ajax_regenerate_backup_codes(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user_id = get_current_user_id();
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+		$codes = TwoFactor\BackupCodes::generate( $user_id );
+
+		wp_send_json_success( [ 'backup_codes' => $codes ] );
+	}
+
+	/**
+	 * Render the 2FA section on the user Profile page.
+	 *
+	 * @param \WP_User $user The user being viewed/edited.
+	 */
+	public function render_2fa_profile_section( \WP_User $user ): void {
+		// TwoFactor class is only loaded when the module is enabled (see
+		// class-login-armor.php::load_modules). Guard both the class
+		// existence AND the enabled flag so viewing /wp-admin/profile.php
+		// with 2FA off doesn't throw a fatal.
+		if ( ! class_exists( '\\LoginArmor\\TwoFactor\\TwoFactor' ) ) {
+			return;
+		}
+		if ( ! \LoginArmor\TwoFactor\TwoFactor::is_enabled() ) {
+			return;
+		}
+
+		// Enqueue 2FA assets for profile page.
+		wp_enqueue_style(
+			'login-armor-2fa',
+			plugins_url( 'admin/assets/css/two-factor.css', LOGIN_ARMOR_FILE ),
+			[],
+			LOGIN_ARMOR_VERSION
+		);
+		wp_enqueue_style(
+			'login-armor-confirm-modal',
+			plugins_url( 'admin/assets/css/confirm-modal.css', LOGIN_ARMOR_FILE ),
+			[],
+			LOGIN_ARMOR_VERSION
+		);
+		wp_enqueue_script(
+			'login-armor-confirm-modal',
+			plugins_url( 'admin/assets/js/confirm-modal.js', LOGIN_ARMOR_FILE ),
+			[],
+			LOGIN_ARMOR_VERSION,
+			true
+		);
+		wp_enqueue_script(
+			'login-armor-qr',
+			plugins_url( 'admin/assets/js/qr.js', LOGIN_ARMOR_FILE ),
+			[],
+			LOGIN_ARMOR_VERSION,
+			true
+		);
+		wp_enqueue_script(
+			'login-armor-2fa',
+			plugins_url( 'admin/assets/js/two-factor.js', LOGIN_ARMOR_FILE ),
+			[ 'login-armor-qr', 'login-armor-confirm-modal' ],
+			LOGIN_ARMOR_VERSION,
+			true
+		);
+		wp_localize_script( 'login-armor-confirm-modal', 'loginArmor', [
+			'confirmI18n' => [
+				'cancel'  => __( 'Cancel', 'login-armor' ),
+				'confirm' => __( 'Confirm', 'login-armor' ),
+				'ack'     => __( 'I understand', 'login-armor' ),
+			],
+		] );
+		wp_localize_script( 'login-armor-2fa', 'la2faData', [
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'nonce'   => wp_create_nonce( 'login_armor_2fa_profile' ),
+			'method'  => '',
+		] );
+		wp_localize_script( 'login-armor-2fa', 'la2faStrings', [
+			'useOther'          => __( 'Use a different method', 'login-armor' ),
+			'hideOther'         => __( 'Hide other methods', 'login-armor' ),
+			'resend'            => __( 'Resend code', 'login-armor' ),
+			/* translators: %d: number of seconds remaining before the resend button unlocks */
+			'resendIn'          => __( 'Resend in %ds', 'login-armor' ),
+			'copied'            => __( 'Copied!', 'login-armor' ),
+			'copy'              => __( 'Copy', 'login-armor' ),
+			'codeRequired'      => __( 'Please enter a 6-digit code.', 'login-armor' ),
+			'verifyFailed'      => __( 'Invalid code. Please try again.', 'login-armor' ),
+			'networkError'      => __( 'Network error. Please try again.', 'login-armor' ),
+			'completeFailed'    => __( 'Setup completion failed. Please reload the page and try again.', 'login-armor' ),
+			'confirmDisable'    => __( 'Are you sure you want to disable two-factor authentication?', 'login-armor' ),
+			'confirmRegenerate' => __( 'This will invalidate your current backup codes. Continue?', 'login-armor' ),
+		] );
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+
+		$la_2fa_profile_user = $user;
+		include LOGIN_ARMOR_DIR . 'admin/views/profile/two-factor.php';
 	}
 
 	/**
@@ -834,6 +1614,30 @@ class Admin {
 	}
 
 	/**
+	 * AJAX: enable notifications by flipping the channel to 'email'.
+	 *
+	 * Preserves existing webhook_url / severity / rate_limit so admins can
+	 * re-enable and fine-tune without losing their previous configuration.
+	 */
+	public function ajax_enable_notifications(): void {
+		$this->guard_admin_action();
+		update_option( 'login_armor_notif_channel', 'email' );
+		wp_send_json_success( [ 'channel' => 'email' ] );
+	}
+
+	/**
+	 * AJAX: disable notifications by flipping the channel to 'disabled'.
+	 *
+	 * Preserves webhook_url / severity / rate_limit so re-enabling later
+	 * restores the previous configuration exactly.
+	 */
+	public function ajax_disable_notifications(): void {
+		$this->guard_admin_action();
+		update_option( 'login_armor_notif_channel', 'disabled' );
+		wp_send_json_success( [ 'channel' => 'disabled' ] );
+	}
+
+	/**
 	 * AJAX: send a test notification.
 	 */
 	public function ajax_test_notification(): void {
@@ -851,56 +1655,140 @@ class Admin {
 		}
 	}
 
+	// ── Lot 13 — Login Page Security Headers AJAX handlers ────────
+
 	/**
-	 * Render the activation modal on wp-admin pages until the user acknowledges.
-	 *
-	 * The modal is injected into `admin_footer` so it lives on every admin
-	 * page, not just LoginArmor's own. Rendered only for users with
-	 * `manage_options` and only while the ack option is absent or falsy.
+	 * AJAX: enable the login-page security headers module.
 	 */
-	public function maybe_render_activation_modal(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
-		}
-		if ( ! HideLogin::is_enabled() ) {
-			return;
-		}
-		if ( (int) get_option( HideLogin::OPTION_ACK, 0 ) === 1 ) {
-			return;
-		}
-
-		$la_login_url = HideLogin::get_login_url();
-		$la_admin_url = admin_url( 'admin-ajax.php' );
-		$la_nonce     = wp_create_nonce( 'login_armor_admin_action' );
-
-		$this->enqueue_activation_modal_assets();
-
-		include LOGIN_ARMOR_DIR . 'admin/views/partials/activation-modal.php';
+	public function ajax_enable_login_headers(): void {
+		$this->guard_admin_action();
+		update_option( LoginHeaders::OPTION_ENABLED, true );
+		wp_send_json_success( [ 'enabled' => true ] );
 	}
 
 	/**
-	 * Enqueue the activation modal CSS and JS assets.
-	 *
-	 * Separate from the main admin.css/js because the modal can appear
-	 * on any wp-admin page, not just the LoginArmor settings page.
+	 * AJAX: disable the login-page security headers module.
 	 */
-	private function enqueue_activation_modal_assets(): void {
-		$css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/activation-modal.css';
-		$js_path  = LOGIN_ARMOR_DIR . 'admin/assets/js/activation-modal.js';
+	public function ajax_disable_login_headers(): void {
+		$this->guard_admin_action();
+		update_option( LoginHeaders::OPTION_ENABLED, false );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
 
-		wp_enqueue_style(
-			'login-armor-activation-modal',
-			LOGIN_ARMOR_URL . 'admin/assets/css/activation-modal.css',
-			[],
-			file_exists( $css_path ) ? substr( md5_file( $css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION
+	/**
+	 * AJAX: save the login-headers profile and optional report URI.
+	 *
+	 * The report URI is rejected unless it starts with https:// — a plain
+	 * http:// endpoint would leak its contents over the wire, defeating the
+	 * purpose of CSP reporting.
+	 */
+	public function ajax_save_login_headers(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$mode       = isset( $_POST['login_headers_mode'] ) ? sanitize_key( wp_unslash( $_POST['login_headers_mode'] ) ) : 'standard';
+		$report_uri = isset( $_POST['login_headers_report_uri'] ) ? esc_url_raw( wp_unslash( $_POST['login_headers_report_uri'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( ! in_array( $mode, LoginHeaders::ALLOWED_MODES, true ) ) {
+			$mode = 'standard';
+		}
+
+		if ( '' !== $report_uri && ! str_starts_with( $report_uri, 'https://' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Report URI must start with https://.', 'login-armor' ) ], 400 );
+		}
+
+		update_option( LoginHeaders::OPTION_MODE, $mode );
+		update_option( LoginHeaders::OPTION_REPORT_URI, $report_uri );
+
+		// Recompute the preview so the UI can update without a reload.
+		$preview = LoginHeaders::build_headers();
+
+		wp_send_json_success(
+			[
+				'saved'   => true,
+				'mode'    => $mode,
+				'preview' => $preview,
+			]
 		);
+	}
 
-		wp_enqueue_script(
-			'login-armor-activation-modal',
-			LOGIN_ARMOR_URL . 'admin/assets/js/activation-modal.js',
-			[],
-			file_exists( $js_path ) ? substr( md5_file( $js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION,
-			true
+	// ── Lot 21 — Breach Check AJAX handlers ────────
+
+	/**
+	 * AJAX: enable the Breach Check module.
+	 *
+	 * If the email sub-toggle was already on (admin is re-enabling the
+	 * module after a previous disable), immediately scan administrator
+	 * email addresses so the flagged count reflects reality without
+	 * waiting for a full cycle of user logins. Password scan is
+	 * technically impossible (WP stores bcrypt/phpass hashes, not
+	 * plaintext) so we defer those to each user's next login — the
+	 * admin-side copy makes that clear.
+	 */
+	public function ajax_enable_breach_check(): void {
+		$this->guard_admin_action();
+		update_option( BreachCheck::OPTION_ENABLED, true );
+		// Password check (k-anonymity, no PII transmitted) is enabled by
+		// default. Email check sends real email addresses to XposedOrNot
+		// and must be explicitly opted-in by the admin via the settings
+		// form, per the readme.txt External Services section. Force reset
+		// also stays off because it nags real users.
+		update_option( BreachCheck::OPTION_CHECK_PASSWORDS, true );
+		update_option( BreachCheck::OPTION_CHECK_EMAILS, false );
+
+		wp_send_json_success(
+			array(
+				'enabled' => true,
+				'scan'    => array( 'scanned' => 0, 'flagged' => 0 ),
+			)
+		);
+	}
+
+	/**
+	 * AJAX: disable the Breach Check module.
+	 */
+	public function ajax_disable_breach_check(): void {
+		$this->guard_admin_action();
+		update_option( BreachCheck::OPTION_ENABLED, false );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * AJAX: save the three Breach Check sub-options (password check,
+	 * email check, force reset).
+	 */
+	public function ajax_save_breach_check(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$check_passwords = ! empty( $_POST['breach_check_passwords'] );
+		$check_emails    = ! empty( $_POST['breach_check_emails'] );
+		$force_reset     = ! empty( $_POST['breach_check_force_reset'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		// Detect the off→on transition on email check so we can trigger
+		// an initial admin-email scan. We don't run it on every save —
+		// that would hammer the API — only on the transition.
+		$was_checking_emails = (bool) get_option( BreachCheck::OPTION_CHECK_EMAILS, false );
+
+		update_option( BreachCheck::OPTION_CHECK_PASSWORDS, $check_passwords );
+		update_option( BreachCheck::OPTION_CHECK_EMAILS, $check_emails );
+		update_option( BreachCheck::OPTION_FORCE_RESET, $force_reset );
+
+		$scan = array( 'scanned' => 0, 'flagged' => 0 );
+		if ( $check_emails && ! $was_checking_emails && BreachCheck::is_enabled() ) {
+			$scan = BreachCheck::scan_admin_emails();
+		}
+
+		wp_send_json_success(
+			array(
+				'saved'           => true,
+				'check_passwords' => $check_passwords,
+				'check_emails'    => $check_emails,
+				'force_reset'     => $force_reset,
+				'scan'            => $scan,
+			)
 		);
 	}
 

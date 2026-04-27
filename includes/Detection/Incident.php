@@ -20,11 +20,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Incident {
 
-	public const PATTERN_BRUTE_FORCE         = 'brute_force';
-	public const PATTERN_CREDENTIAL_STUFFING = 'credential_stuffing';
-	public const PATTERN_ENUMERATION         = 'enumeration';
-	public const PATTERN_DISTRIBUTED         = 'distributed';
-	public const PATTERN_POST_COMPROMISE     = 'post_compromise';
+	public const PATTERN_BRUTE_FORCE               = 'brute_force';
+	public const PATTERN_CREDENTIAL_STUFFING       = 'credential_stuffing';
+	public const PATTERN_ENUMERATION               = 'enumeration';
+	public const PATTERN_DISTRIBUTED               = 'distributed';
+	public const PATTERN_POST_COMPROMISE           = 'post_compromise';
+	public const PATTERN_RESERVED_USERNAME_PROBE   = 'reserved_username_probe';
+	public const PATTERN_BOT_HONEYPOT_CAUGHT       = 'bot_honeypot_caught';
+	public const PATTERN_2FA_RECOVERY_REQUESTED    = '2fa_recovery_requested';
 
 	public const SEVERITY_LOW      = 1;
 	public const SEVERITY_MEDIUM   = 2;
@@ -290,6 +293,9 @@ class Incident {
 			self::PATTERN_ENUMERATION,
 			self::PATTERN_DISTRIBUTED,
 			self::PATTERN_POST_COMPROMISE,
+			self::PATTERN_RESERVED_USERNAME_PROBE,
+			self::PATTERN_BOT_HONEYPOT_CAUGHT,
+			self::PATTERN_2FA_RECOVERY_REQUESTED,
 		);
 
 		if ( ! empty( $filters['status'] ) && in_array( $filters['status'], $allowed_status, true ) ) {
@@ -336,13 +342,30 @@ class Incident {
 		}
 		$limit = max( 1, min( 2000, $limit ) );
 
+		/*
+		 * Lookback window: the Classifier computes `events_count` /
+		 * `unique_usernames` from all failures within WINDOW_MINUTES_SHORT
+		 * at the moment of the pattern trigger — which can include events
+		 * BEFORE `started_at` (e.g. fabrice attempts at 10:18:25 feeding
+		 * metrics that push adminer at 10:18:40 past the threshold).
+		 * Previously the timeline query started exactly at `started_at`,
+		 * so those precursor events were invisible and the stats header
+		 * appeared to "lie" (5 attempts / 2 usernames stored but only 3 /
+		 * 1 visible). Mirror the Classifier's window so stats and timeline
+		 * live in the same universe — Lot 18 V10.14.
+		 */
+		$lookback = class_exists( '\LoginArmor\Detection\Classifier' )
+			? (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_SHORT
+			: 10;
+
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, drill-down timeline.
 		if ( '' !== $inc->ip ) {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND log_time BETWEEN %s AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
+					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND log_time BETWEEN DATE_SUB(%s, INTERVAL %d MINUTE) AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
 					$inc->ip,
 					$inc->started_at,
+					$lookback,
 					$inc->last_seen_at,
 					$limit
 				)
@@ -350,9 +373,10 @@ class Incident {
 		} elseif ( '' !== $inc->target_username ) {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND log_time BETWEEN %s AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
+					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND log_time BETWEEN DATE_SUB(%s, INTERVAL %d MINUTE) AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
 					$inc->target_username,
 					$inc->started_at,
+					$lookback,
 					$inc->last_seen_at,
 					$limit
 				)

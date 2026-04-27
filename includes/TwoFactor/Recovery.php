@@ -1,0 +1,366 @@
+<?php
+/**
+ * Two-Factor account recovery.
+ *
+ * When a user has lost access to every 2FA method, they can click
+ * « Request 2FA reset » on the verify screen. The request is rate-limited
+ * (1 per user per 24h, silent second request to prevent enumeration) and
+ * emails a single-use HMAC-signed token to the first site admin. If the admin
+ * clicks the link, TwoFactor::reset_user() is called server-side — the user
+ * is back to pre-2FA state and must reconfigure from scratch.
+ *
+ * @package LoginArmor\TwoFactor
+ * @since   2.0.0
+ */
+
+namespace LoginArmor\TwoFactor;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Recovery {
+
+	/** @var string Option key: global toggle. */
+	public const OPTION_ENABLED = 'login_armor_2fa_recovery_enabled';
+
+	/** @var string user_meta key: last-request timestamp for 1/24h rate-limit. */
+	public const META_SENT_AT = 'login_armor_2fa_recovery_sent_at';
+
+	/** @var string Transient prefix for pending tokens. */
+	public const TOKEN_PREFIX = 'login_armor_2fa_recov_';
+
+	/** @var int Token TTL — 1 hour. */
+	public const TOKEN_TTL = HOUR_IN_SECONDS;
+
+	/** @var string URL verb on wp-login.php / Hide Login slug for the request form. */
+	public const PARAM_REQUEST = 'recovery';
+
+	/** @var string URL verb for the admin confirmation step. */
+	public const PARAM_CONFIRM = 'recovery-confirm';
+
+	/** @var int Rate-limit window in seconds. */
+	private const RATE_WINDOW = DAY_IN_SECONDS;
+
+	public static function is_feature_enabled(): bool {
+		return (bool) get_option( self::OPTION_ENABLED, true );
+	}
+
+	/**
+	 * True when the user has requested a recovery in the last RATE_WINDOW.
+	 */
+	public static function is_rate_limited( int $user_id ): bool {
+		$last = (int) get_user_meta( $user_id, self::META_SENT_AT, true );
+		return ( time() - $last ) < self::RATE_WINDOW;
+	}
+
+	/**
+	 * Return the site admin who receives recovery emails.
+	 * First admin by ID ASC; falls back to the first super-admin on multisite.
+	 */
+	public static function get_recipient_admin(): ?\WP_User {
+		$admins = get_users( [
+			'role'    => 'administrator',
+			'orderby' => 'ID',
+			'order'   => 'ASC',
+			'number'  => 1,
+		] );
+		if ( ! empty( $admins ) ) {
+			return $admins[0];
+		}
+		if ( is_multisite() ) {
+			$supers = get_super_admins();
+			if ( ! empty( $supers ) ) {
+				$user = get_user_by( 'login', $supers[0] );
+				return $user instanceof \WP_User ? $user : null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Mint an HMAC-signed recovery token, store it in a transient, return the URL.
+	 *
+	 * Token format: <user_id>.<nonce>.<expires_at>.<signature> — nonce is 16 bytes
+	 * hex, signature is hash_hmac('sha256', user_id|nonce|expires_at, wp_salt('auth')).
+	 * The transient is keyed on the nonce only (user_id is surfaced in the token)
+	 * so a stolen transient key cannot be used without the HMAC. Use-once via
+	 * delete_transient on consume.
+	 */
+	public static function mint_token( int $user_id ): array {
+		$nonce      = bin2hex( random_bytes( 16 ) );
+		$expires_at = time() + self::TOKEN_TTL;
+		$signature  = hash_hmac(
+			'sha256',
+			$user_id . '|' . $nonce . '|' . $expires_at,
+			wp_salt( 'auth' )
+		);
+		set_transient(
+			self::TOKEN_PREFIX . $nonce,
+			[
+				'user_id'    => $user_id,
+				'expires_at' => $expires_at,
+				'ip'         => \LoginArmor\LoginArmor::get_client_ip(),
+				'ua'         => isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_USER_AGENT'] ) ), 0, 255 ) : '',
+			],
+			self::TOKEN_TTL
+		);
+		$value = $user_id . '.' . $nonce . '.' . $expires_at . '.' . $signature;
+		$url   = add_query_arg(
+			[
+				self::PARAM_CONFIRM => 'go',
+				'token'             => rawurlencode( $value ),
+			],
+			\LoginArmor\HideLogin::get_login_url()
+		);
+		return [ 'nonce' => $nonce, 'value' => $value, 'url' => $url ];
+	}
+
+	/**
+	 * Verify a token returned via URL and return the user_id + transient payload
+	 * on success. Returns null on any failure (expired, bad signature, missing
+	 * transient, wrong format). Does NOT consume the token — the caller does.
+	 *
+	 * @return array{user_id:int,ip:string,ua:string,nonce:string}|null
+	 */
+	public static function verify_token( string $raw ): ?array {
+		$parts = explode( '.', $raw );
+		if ( 4 !== count( $parts ) ) { return null; }
+		[ $user_id_raw, $nonce, $expires_raw, $signature ] = $parts;
+		if (
+			! ctype_digit( $user_id_raw )
+			|| ! preg_match( '/^[a-f0-9]{32}$/', $nonce )
+			|| ! ctype_digit( $expires_raw )
+			|| ! preg_match( '/^[a-f0-9]{64}$/', $signature )
+		) {
+			return null;
+		}
+		$user_id    = (int) $user_id_raw;
+		$expires_at = (int) $expires_raw;
+		if ( $expires_at <= time() ) { return null; }
+
+		$expected = hash_hmac(
+			'sha256',
+			$user_id . '|' . $nonce . '|' . $expires_at,
+			wp_salt( 'auth' )
+		);
+		if ( ! hash_equals( $expected, $signature ) ) { return null; }
+
+		$payload = get_transient( self::TOKEN_PREFIX . $nonce );
+		if ( ! is_array( $payload ) || empty( $payload['user_id'] ) ) { return null; }
+		if ( ! hash_equals( (string) $user_id, (string) $payload['user_id'] ) ) { return null; }
+
+		return [
+			'user_id' => $user_id,
+			'ip'      => (string) ( $payload['ip'] ?? '' ),
+			'ua'      => (string) ( $payload['ua'] ?? '' ),
+			'nonce'   => $nonce,
+		];
+	}
+
+	/**
+	 * Consume the token. Returns true only if the transient existed and this call
+	 * removed it (atomic across concurrent clicks).
+	 */
+	public static function consume_token( string $nonce ): bool {
+		return (bool) delete_transient( self::TOKEN_PREFIX . $nonce );
+	}
+
+	/**
+	 * Handle the user submitting the « Request 2FA reset » form.
+	 *
+	 * ALWAYS returns to the « sent » generic screen — we never expose whether the
+	 * user exists, whether 2FA was on, or whether a rate-limit was hit. Silent
+	 * second-request behavior per the spec.
+	 *
+	 * @param string $login User-submitted login (or email).
+	 * @param string $email User-submitted email.
+	 */
+	public static function handle_request( string $login, string $email ): void {
+		if ( ! self::is_feature_enabled() ) {
+			self::render_sent_screen();
+			return;
+		}
+
+		$user = is_email( $login ) ? get_user_by( 'email', $login ) : get_user_by( 'login', $login );
+		// Secondary match on email — either field must hit, AND email must match the user's address.
+		if ( $user instanceof \WP_User && '' !== $email && strtolower( $user->user_email ) !== strtolower( $email ) ) {
+			$user = null;
+		}
+
+		if ( ! $user instanceof \WP_User ) {
+			self::render_sent_screen();
+			return;
+		}
+		if ( ! TwoFactor::is_user_enabled( $user->ID ) ) {
+			self::render_sent_screen();
+			return;
+		}
+		if ( self::is_rate_limited( $user->ID ) ) {
+			self::render_sent_screen();
+			return;
+		}
+
+		$admin = self::get_recipient_admin();
+		if ( ! $admin instanceof \WP_User ) {
+			self::render_sent_screen();
+			return;
+		}
+
+		update_user_meta( $user->ID, self::META_SENT_AT, time() );
+
+		$token = self::mint_token( $user->ID );
+
+		$subject = sprintf(
+			/* translators: %s: site name */
+			__( '[%s] 2FA reset request', 'login-armor' ),
+			wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
+		);
+		$body = sprintf(
+			/* translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5: confirmation URL */
+			__( "A two-factor reset was requested for user %1\$s (%2\$s).\n\nIP: %3\$s\nUser-Agent: %4\$s\n\nIf you authorize this reset, click the link below. It expires in 1 hour and can only be used once.\n\n%5\$s\n\nIf you did not expect this request, ignore this email - no action will be taken.", 'login-armor' ),
+			$user->user_login,
+			$user->user_email,
+			\LoginArmor\LoginArmor::get_client_ip(),
+			isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_USER_AGENT'] ) ), 0, 255 ) : '',
+			$token['url']
+		);
+		wp_mail( $admin->user_email, $subject, $body );
+
+		/**
+		 * Fires after a 2FA recovery request has been emailed to the admin.
+		 *
+		 * @param int      $user_id Requested user.
+		 * @param \WP_User $admin   Recipient admin.
+		 */
+		do_action( 'login_armor_2fa_recovery_requested', $user->ID, $admin );
+
+		$ip = \LoginArmor\LoginArmor::get_client_ip();
+		if ( '' !== $ip ) {
+			$existing = \LoginArmor\Detection\Incident::find_active( \LoginArmor\Detection\Incident::PATTERN_2FA_RECOVERY_REQUESTED, $ip, 'ip', 60 );
+			$now = current_time( 'mysql', true );
+			if ( $existing instanceof \LoginArmor\Detection\Incident ) {
+				$existing->last_seen_at = $now;
+				$existing->events_count = $existing->events_count + 1;
+				$existing->update();
+				do_action( 'login_armor_incident_created', $existing, false );
+			} else {
+				$incident                   = new \LoginArmor\Detection\Incident();
+				$incident->pattern          = \LoginArmor\Detection\Incident::PATTERN_2FA_RECOVERY_REQUESTED;
+				$incident->severity         = \LoginArmor\Detection\Incident::SEVERITY_LOW;
+				$incident->started_at       = $now;
+				$incident->last_seen_at     = $now;
+				$incident->ip               = $ip;
+				$incident->subnet           = '';
+				$incident->target_username  = substr( $user->user_login, 0, 60 );
+				$incident->events_count     = 1;
+				$incident->unique_ips       = 1;
+				$incident->unique_usernames = 1;
+				$incident->status           = \LoginArmor\Detection\Incident::STATUS_ACTIVE;
+				$incident->insert();
+				do_action( 'login_armor_incident_created', $incident, true );
+			}
+		}
+
+		self::render_sent_screen();
+	}
+
+	/**
+	 * Render the generic « request received » screen. Always the same message —
+	 * no hint about account existence.
+	 */
+	public static function render_sent_screen(): void {
+		require LOGIN_ARMOR_DIR . 'admin/views/two-factor-recovery-sent.php';
+		exit;
+	}
+
+	/**
+	 * Handle the admin clicking the email confirmation link.
+	 *
+	 * On GET: render the confirmation view (asks the admin to explicitly click
+	 *         an « Authorize reset » button — CSRF-protected by the nonce on POST).
+	 * On POST: verify token + nonce, reset the user, revoke devices, log.
+	 */
+	public static function handle_confirm( string $raw_token ): void {
+		if ( ! self::is_feature_enabled() ) {
+			wp_die( esc_html__( '2FA recovery is disabled on this site.', 'login-armor' ), 403 );
+		}
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You must be logged in as an administrator to authorize a 2FA reset.', 'login-armor' ), 403 );
+		}
+
+		$payload = self::verify_token( $raw_token );
+		if ( null === $payload ) {
+			wp_die( esc_html__( 'This 2FA reset link is invalid or has expired.', 'login-armor' ), 403 );
+		}
+		$target = get_userdata( $payload['user_id'] );
+		if ( ! $target instanceof \WP_User ) {
+			wp_die( esc_html__( 'Target user no longer exists.', 'login-armor' ), 404 );
+		}
+
+		// POST: perform the reset. GET: render the confirmation view.
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+			if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_recovery_confirm' ) ) {
+				wp_die( esc_html__( 'Security check failed.', 'login-armor' ), 403 );
+			}
+			if ( ! self::consume_token( $payload['nonce'] ) ) {
+				wp_die( esc_html__( 'This reset link has already been used.', 'login-armor' ), 403 );
+			}
+
+			TwoFactor::reset_user( $payload['user_id'] );
+			TrustedDevices::revoke_all( $payload['user_id'], 'auto' );
+
+			/**
+			 * Fires after a 2FA recovery has been completed (user is back to pre-2FA state).
+			 *
+			 * @param int $user_id Target user id.
+			 * @param int $admin_id Admin who authorized the reset.
+			 */
+			do_action( 'login_armor_2fa_recovery_completed', $payload['user_id'], get_current_user_id() );
+
+			require LOGIN_ARMOR_DIR . 'admin/views/two-factor-recovery-confirm.php';
+			exit;
+		}
+
+		// GET: show the confirmation form.
+		$la_recov_target = $target;
+		$la_recov_ip     = (string) $payload['ip'];
+		$la_recov_ua     = (string) $payload['ua'];
+		$la_recov_token  = $raw_token;
+		require LOGIN_ARMOR_DIR . 'admin/views/two-factor-recovery-confirm.php';
+		exit;
+	}
+
+	/**
+	 * Entry-point registered from TwoFactor::register_hooks() — routes based on
+	 * URL verb (recovery request form, sent screen, confirmation page).
+	 */
+	public static function maybe_render(): void {
+		if ( ! isset( $_GET[ TwoFactor::VERIFY_PARAM ] ) ) { return; } // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Dispatch guard; POST-handling branches verify nonces individually before any state change.
+		$verb = sanitize_key( wp_unslash( (string) $_GET[ TwoFactor::VERIFY_PARAM ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Same as above; nonces are checked before side effects.
+
+		if ( self::PARAM_REQUEST === $verb ) {
+			if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+				if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_recovery_request' ) ) {
+					wp_die( esc_html__( 'Security check failed.', 'login-armor' ), 403 );
+				}
+				$login = isset( $_POST['user_login'] ) ? sanitize_user( wp_unslash( $_POST['user_login'] ), true ) : '';
+				$email = isset( $_POST['user_email'] ) ? sanitize_email( wp_unslash( $_POST['user_email'] ) ) : '';
+				self::handle_request( $login, $email );
+				return;
+			}
+			require LOGIN_ARMOR_DIR . 'admin/views/two-factor-recovery-request.php';
+			exit;
+		}
+
+		if ( self::PARAM_CONFIRM === $verb ) {
+			$token = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
+			self::handle_confirm( $token );
+			return;
+		}
+	}
+
+	public static function register(): void {
+		add_action( 'login_init', [ self::class, 'maybe_render' ] );
+	}
+}

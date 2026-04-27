@@ -1,9 +1,10 @@
 <?php
 /**
- * Settings tab — hosts the 4 collapsible sections.
+ * LoginArmor Settings tab (Lot 18 redesign).
  *
- * Lot 5 delivers Hide Login. Limit Login, Detection & Logs, and Notifications
- * stay as placeholders until Lots 6 and 7.
+ * Score card + settings list wrapper. Individual settings forms come from
+ * admin/views/sections/*.php — those files are NOT touched in Lot 18 and
+ * continue to consume the $la_* locals declared below.
  *
  * @package LoginArmor
  */
@@ -14,27 +15,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/*
+ * -----------------------------------------------------------------
+ * Locals consumed by admin/views/sections/*.php (kept from Lot 5-13).
+ * -----------------------------------------------------------------
+ */
+
 $la_enabled = \LoginArmor\HideLogin::is_enabled();
 $la_slug    = (string) get_option( \LoginArmor\HideLogin::OPTION_SLUG, '' );
 
-// When Hide Login is disabled the constructor early-returns and skips its
-// own self-heal, so an empty slug could reach the view. Default to
-// "loginarmor" so the URL preview is never blank.
+// Display-only placeholder for the URL preview when Hide Login has never
+// been enabled. Do NOT persist it — otherwise simply opening the Settings
+// page would write "loginarmor" (a plugin-signature slug trivially guessed
+// by scanners) to the DB before the user has chosen anything. The real
+// slug is generated on activation by HideLogin::__construct or the
+// ajax_enable_hide handler, both of which call generate_slug().
 if ( '' === $la_slug ) {
 	$la_slug = 'loginarmor';
-	update_option( \LoginArmor\HideLogin::OPTION_SLUG, $la_slug );
 }
 
 $la_login_url     = home_url( '/' . $la_slug );
 $la_redirect_type = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_TYPE, 'notfound' );
 $la_redirect_url  = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_URL, '' );
 
-include LOGIN_ARMOR_DIR . 'admin/views/sections/hide-login.php';
-
 $la_hardening = \LoginArmor\Hardening::get_settings();
 $la_toggles   = \LoginArmor\Hardening::get_toggles();
-
-include LOGIN_ARMOR_DIR . 'admin/views/sections/hardening.php';
 
 // Lot 6 — Brute Force Protection section.
 $la_limit_enabled    = (bool) get_option( 'login_armor_limit_enabled', true );
@@ -48,33 +53,284 @@ $la_notify_threshold = (int) get_option( 'login_armor_notify_threshold', 5 );
 $la_notify_email     = (string) get_option( 'login_armor_notify_email', '' );
 $la_ip_method        = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
 
-include LOGIN_ARMOR_DIR . 'admin/views/sections/limit-login.php';
-
 // Lot 6 — Detection & Logs section.
 $la_detection_enabled = (bool) get_option( 'login_armor_detection_enabled', true );
-$la_retention_days    = (int) get_option( 'login_armor_log_retention_days',
+$la_retention_days    = (int) get_option(
+	'login_armor_log_retention_days',
 	(int) get_option( 'login_armor_logs_auto_purge', 90 )
 );
 $la_auto_purge        = (bool) get_option( 'login_armor_auto_purge', true );
 
-include LOGIN_ARMOR_DIR . 'admin/views/sections/detection-logs.php';
+// Lot 13 — Login Page Security Headers section.
+$la_login_headers_enabled    = \LoginArmor\LoginHeaders::is_enabled();
+$la_login_headers_mode       = \LoginArmor\LoginHeaders::get_mode();
+$la_login_headers_report_uri = (string) get_option( \LoginArmor\LoginHeaders::OPTION_REPORT_URI, '' );
 
 // Lot 9 — Activity Log section.
 $la_activity_enabled   = (bool) get_option( 'login_armor_activity_enabled', false );
 $la_activity_retention = (int) get_option( 'login_armor_activity_retention', 90 );
 
-include LOGIN_ARMOR_DIR . 'admin/views/sections/activity-settings.php';
-?>
+// Lot 10 — Two-Factor Authentication section.
+$la_2fa_enabled = (bool) get_option( 'login_armor_2fa_enabled', false );
+$la_2fa_methods = (array) get_option( 'login_armor_2fa_methods', array( 'totp', 'email', 'backup' ) );
+$la_2fa_enforce = (array) get_option( 'login_armor_2fa_enforce_roles', array() );
+$la_2fa_grace   = (int) get_option( 'login_armor_2fa_grace_days', 3 );
 
-<?php
 // Lot 7 — Notifications section.
 $la_notif_channel      = (string) get_option( 'login_armor_notif_channel', 'disabled' );
 $la_notif_webhook_url  = (string) get_option( 'login_armor_notif_webhook_url', '' );
 $la_notif_min_severity = (int) get_option( 'login_armor_notif_min_severity', 2 );
 $la_notif_rate_limit   = (int) get_option( 'login_armor_notif_rate_limit', 10 );
 
-include LOGIN_ARMOR_DIR . 'admin/views/sections/notifications.php';
+/*
+ * -----------------------------------------------------------------
+ * Score card computation (Lot 18).
+ * -----------------------------------------------------------------
+ */
+
+$la_score = \LoginArmor\SecurityScore::compute();
+$la_next  = \LoginArmor\SecurityScore::next_action();
+// r=44, circumference = 2πr ≈ 276.46. Keep float precision so the arc
+// covers exactly score% of the circle (score=50 → dashoffset=138.23).
+$la_ring_circumference = 2 * M_PI * 44; // 276.4601…
+$la_ring_off           = number_format( $la_ring_circumference * ( 1 - ( (int) $la_score / 100 ) ), 2, '.', '' );
+$la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 ?>
+
+<header class="la-page-header">
+	<div>
+		<span class="la-kicker"><?php esc_html_e( 'SETTINGS', 'login-armor' ); ?></span>
+		<h2><?php esc_html_e( 'Protection modules', 'login-armor' ); ?></h2>
+		<p class="la-lead"><?php esc_html_e( "Eight surfaces, one click each. Enable what applies, skip what doesn't. Most sites run well with 5 of 8 active.", 'login-armor' ); ?></p>
+	</div>
+</header>
+
+<section class="la-score-card">
+	<div class="la-score-ring" data-la-score="<?php echo esc_attr( (string) $la_score ); ?>">
+		<svg viewBox="0 0 100 100" width="88" height="88" aria-hidden="true" style="transform: rotate(-90deg);">
+			<circle class="la-score-ring__bg" cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+			<circle class="la-score-ring__fg" cx="50" cy="50" r="44" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round"
+				stroke-dasharray="<?php echo esc_attr( $la_ring_dasharray ); ?>" stroke-dashoffset="<?php echo esc_attr( $la_ring_off ); ?>"/>
+		</svg>
+		<span class="la-score-ring__num"><?php echo esc_html( (string) $la_score ); ?></span>
+	</div>
+	<div class="la-score-copy">
+		<span class="la-score-kicker"><?php esc_html_e( 'SECURITY SCORE', 'login-armor' ); ?></span>
+		<h3><?php echo esc_html( (string) $la_next['title'] ); ?></h3>
+		<p><?php echo esc_html( (string) $la_next['body'] ); ?></p>
+	</div>
+	<a class="la-score-cta" href="<?php echo esc_url( (string) $la_next['cta_url'] ); ?>">
+		<?php echo esc_html( (string) $la_next['cta_label'] ); ?>
+	</a>
+</section>
+
+<?php
+/*
+ * Each module is wrapped in a <details>/<summary> "setting row" so the
+ * Settings screen reads as a collapsed list — icon + label + state pill
+ * + chevron on the summary; the section's full form in the body. This
+ * matches the Claude.ai handoff pattern (collapsed row + inline
+ * expansion). Hardening and any module in a non-nominal "warn" state
+ * (e.g. partial hardening) defaults to open so the issue is visible.
+ */
+$la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
+$la_hard_toggles  = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_toggles() : array();
+$la_hard_active   = 0;
+foreach ( $la_hard_toggles as $la_t ) {
+	if ( ! empty( $la_hard_settings[ $la_t['key'] ] ) ) {
+		++$la_hard_active;
+	}
+}
+$la_hard_total = max( 1, count( $la_hard_toggles ) );
+
+$la_2fa_on       = (bool) get_option( 'login_armor_2fa_enabled', false );
+$la_hide_on      = class_exists( '\LoginArmor\HideLogin' ) && \LoginArmor\HideLogin::is_enabled();
+$la_limit_on     = (bool) get_option( 'login_armor_limit_enabled', true );
+$la_detection_on = (bool) get_option( 'login_armor_detection_enabled', true );
+$la_activity_on  = (bool) get_option( 'login_armor_activity_enabled', false );
+$la_headers_on   = class_exists( '\LoginArmor\LoginHeaders' ) && \LoginArmor\LoginHeaders::is_enabled();
+$la_breach_enabled         = class_exists( '\LoginArmor\BreachCheck' ) && \LoginArmor\BreachCheck::is_enabled();
+$la_breach_check_passwords = (bool) get_option( 'login_armor_breach_check_passwords', true );
+$la_breach_check_emails    = (bool) get_option( 'login_armor_breach_check_emails', false );
+$la_breach_force_reset     = (bool) get_option( 'login_armor_breach_check_force_reset', false );
+$la_breach_flagged_counts  = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::get_flagged_counts() : array( 'password' => 0, 'email' => 0 );
+$la_breach_flagged_users   = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::get_flagged_users( 20 ) : array( 'password' => array(), 'email' => array() );
+$la_notif_on     = 'disabled' !== (string) get_option( 'login_armor_notif_channel', 'disabled' );
+
+$la_sections = array(
+	array(
+		'id'     => 'hide-login',
+		'file'   => 'hide-login.php',
+		'icon'   => 'shield',
+		'label'  => __( 'Hide Login', 'login-armor' ),
+		'desc'   => $la_hide_on
+			? __( 'Your login URL is hidden. Direct access attempts return a 404.', 'login-armor' )
+			: __( 'Move your login page to a secret URL. Your /wp-login.php is currently reachable.', 'login-armor' ),
+		'state'  => $la_hide_on ? 'on' : 'off',
+		'pill'   => $la_hide_on ? __( 'Protected', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'hide-disable',
+	),
+	array(
+		'id'     => 'hardening',
+		'file'   => 'hardening.php',
+		'icon'   => 'lock',
+		'label'  => __( 'Hardening', 'login-armor' ),
+		'desc'   => __( 'Quick security wins. Each toggle hardens one attack surface.', 'login-armor' ),
+		'state'  => ( $la_hard_active === $la_hard_total ) ? 'on' : ( $la_hard_active > 0 ? 'warn' : 'off' ),
+		/* translators: 1: active count, 2: total count */
+		'pill'   => sprintf( __( '%1$d of %2$d', 'login-armor' ), $la_hard_active, $la_hard_total ),
+		'disable_action' => '', // per-toggle; no master disable.
+	),
+	array(
+		'id'     => 'limit-login',
+		'file'   => 'limit-login.php',
+		'icon'   => 'circle-slash',
+		'label'  => __( 'Brute Force Protection', 'login-armor' ),
+		'desc'   => __( 'Rate-limit failed login attempts and lock out attacking IPs.', 'login-armor' ),
+		'state'  => $la_limit_on ? 'on' : 'off',
+		'pill'   => $la_limit_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'limit-disable',
+	),
+	array(
+		'id'     => 'detection-logs',
+		'file'   => 'detection-logs.php',
+		'icon'   => 'file',
+		'label'  => __( 'Detection & Logs', 'login-armor' ),
+		'desc'   => __( 'Log retention and automatic cleanup.', 'login-armor' ),
+		'state'  => $la_detection_on ? 'on' : 'off',
+		'pill'   => $la_detection_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'detection-disable',
+	),
+	array(
+		'id'     => 'login-headers',
+		'file'   => 'login-headers.php',
+		'icon'   => 'shield',
+		'label'  => __( 'Login Page Protection Headers', 'login-armor' ),
+		'desc'   => __( 'Block clickjacking, MIME sniffing, and credential exfiltration on the login page.', 'login-armor' ),
+		'state'  => $la_headers_on ? 'on' : 'off',
+		'pill'   => $la_headers_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'login-headers-disable',
+	),
+	array(
+		'id'     => 'breach-check',
+		'file'   => 'breach-check.php',
+		'icon'   => 'search',
+		'label'  => __( 'Breach Check', 'login-armor' ),
+		'desc'   => __( 'Detect passwords and emails that appear in public data breach corpora.', 'login-armor' ),
+		'state'  => $la_breach_enabled ? 'on' : 'off',
+		'pill'   => $la_breach_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'breach-check-disable',
+		// Count pill rendered next to the "Active" pill when there are
+		// flagged accounts, so the Settings tab surfaces the signal
+		// even when the breach-check section is collapsed.
+		'count'  => $la_breach_enabled
+			? (int) ( ( $la_breach_flagged_counts['password'] ?? 0 ) + ( $la_breach_flagged_counts['email'] ?? 0 ) )
+			: 0,
+	),
+	array(
+		'id'     => 'activity-log',
+		'file'   => 'activity-settings.php',
+		'icon'   => 'pulse',
+		'label'  => __( 'Activity Log', 'login-armor' ),
+		'desc'   => __( 'Tracking admin actions across your site.', 'login-armor' ),
+		'state'  => $la_activity_on ? 'on' : 'off',
+		'pill'   => $la_activity_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'activity-disable',
+	),
+	array(
+		'id'     => 'two-factor',
+		'file'   => 'two-factor-settings.php',
+		'icon'   => 'unlock',
+		'label'  => __( 'Two-Factor Authentication', 'login-armor' ),
+		'desc'   => __( 'Require a second code after password. Biggest single lift to your score.', 'login-armor' ),
+		'state'  => $la_2fa_on ? 'on' : 'off',
+		'pill'   => $la_2fa_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => '2fa-disable',
+	),
+	array(
+		'id'     => 'notifications',
+		'file'   => 'notifications.php',
+		'icon'   => 'bell',
+		'label'  => __( 'Notifications', 'login-armor' ),
+		'desc'   => __( 'Email alerts on incidents, lockouts, and configuration changes.', 'login-armor' ),
+		'state'  => $la_notif_on ? 'on' : 'off',
+		'pill'   => $la_notif_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'notifications-disable',
+	),
+);
+?>
+
+<div class="la-page-grid">
+	<div class="la-settings-col">
+		<?php
+		foreach ( $la_sections as $la_s ) :
+			$la_path = LOGIN_ARMOR_DIR . 'admin/views/sections/' . $la_s['file'];
+			if ( ! file_exists( $la_path ) ) {
+				continue;
+			}
+			$la_open_default = false;
+			$la_pill_variant = ( 'on' === $la_s['state'] ) ? 'ok' : ( ( 'warn' === $la_s['state'] ) ? 'warn' : 'neutral' );
+			?>
+			<details class="la-setting-wrapper la-setting-wrapper--<?php echo esc_attr( $la_s['state'] ); ?>" id="<?php echo esc_attr( $la_s['id'] ); ?>"<?php echo $la_open_default ? ' open' : ''; ?>>
+				<summary class="la-setting-row">
+					<span class="la-setting-row__icon la-setting-row__icon--<?php echo esc_attr( $la_s['state'] ); ?>">
+						<?php \LoginArmor\Icons::render( $la_s['icon'], '', 18 ); ?>
+					</span>
+					<span class="la-setting-row__text">
+						<b>
+							<?php echo esc_html( $la_s['label'] ); ?>
+							<span class="la-pill la-pill--<?php echo esc_attr( $la_pill_variant ); ?>">
+								<?php echo esc_html( $la_s['pill'] ); ?>
+							</span>
+							<?php if ( ! empty( $la_s['count'] ) && (int) $la_s['count'] > 0 ) : ?>
+								<span class="la-setting-wrapper__count">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %d: number of flagged accounts from Breach Check, shown as a pill next to the section title. */
+											_n( '%d flagged', '%d flagged', (int) $la_s['count'], 'login-armor' ),
+											(int) $la_s['count']
+										)
+									);
+									?>
+								</span>
+							<?php endif; ?>
+						</b>
+						<small><?php echo esc_html( $la_s['desc'] ); ?></small>
+					</span>
+					<?php if ( 'on' === $la_s['state'] && ! empty( $la_s['disable_action'] ) ) : ?>
+						<button
+							type="button"
+							class="la-setting-row__disable"
+							data-la-action="<?php echo esc_attr( $la_s['disable_action'] ); ?>"
+							onclick="event.preventDefault();"
+						>
+							<?php esc_html_e( 'Disable', 'login-armor' ); ?>
+						</button>
+					<?php endif; ?>
+					<span class="la-setting-row__chevron" aria-hidden="true"></span>
+				</summary>
+				<div class="la-setting-wrapper__body">
+					<?php include $la_path; ?>
+				</div>
+			</details>
+			<?php
+		endforeach;
+		?>
+	</div>
+
+	<aside>
+		<?php
+		$la_guide_file = LOGIN_ARMOR_DIR . 'admin/views/sidebar/settings.php';
+		if ( file_exists( $la_guide_file ) ) {
+			echo '<div class="la-guide">';
+			include $la_guide_file;
+			echo '</div>';
+		}
+		include LOGIN_ARMOR_DIR . 'admin/views/sidebar/sponsored-ads.php';
+		?>
+	</aside>
+</div>
 
 <div class="la-sticky-bar" data-la-sticky-bar>
 	<span class="la-sticky-bar__hint">

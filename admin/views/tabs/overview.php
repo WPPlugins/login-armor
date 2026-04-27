@@ -1,8 +1,17 @@
 <?php
 /**
- * LoginArmor Overview tab — premium monitoring dashboard.
+ * LoginArmor Overview tab (Lot 18 redesign — pixel-perfect Claude.ai design).
  *
- * 4 blocks: Health Bento, Security Pulse, Actions Required (conditional), Live Events.
+ * Sections:
+ *   1. Hero (navy gradient, 104px count-up, 3 metrics)       — Task 5
+ *   2. Modules grid (8 protection modules)                   — Task 6
+ *   3. Activity chart (24h SVG area, animated line draw)     — Task 7
+ *   4. Live events table + streaming + action banner         — Task 8
+ *
+ * Preserves admin.js poll contract via data-la-* attributes + class names:
+ *   #la-root, [data-la-live-events], [data-la-live-pause], [data-la-advice],
+ *   [data-la-advice-key], [data-la-advice-skip], [data-la-allquiet],
+ *   [data-la-last-check], .la-live-events__row (+ its children).
  *
  * @package LoginArmor
  *
@@ -16,277 +25,503 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$la_data    = \LoginArmor\Overview::get_dashboard_data();
-$la_threat  = $la_data['threat'];
-$la_stats   = $la_data['stats'];
-$la_spark   = $la_data['sparkline'];
-$la_inc     = $la_data['active_incidents'];
-$la_events  = $la_data['recent_events'];
-$la_summary = $la_data['summary_text'];
-$la_blocked = $la_data['total_blocked'];
+$la_data     = \LoginArmor\Overview::get_dashboard_data();
+$la_stats    = (array) ( $la_data['stats'] ?? array() );
+$la_events24 = (int) ( $la_stats['events_24h'] ?? 0 );
+$la_delta    = \LoginArmor\Overview::get_events_delta_24h();
+$la_uniq_ips = \LoginArmor\Overview::get_unique_ips_24h();
+$la_locks    = (int) ( $la_stats['active_lockouts'] ?? 0 );
+$la_quiet    = ! empty( $la_data['all_quiet'] );
+$la_threat   = (string) ( $la_data['threat']['level'] ?? 'normal' );
+$la_last_ago = (string) ( $la_data['last_event_ago'] ?? __( 'just now', 'login-armor' ) );
 
-$la_spark_max   = max( $la_spark );
-$la_spark_empty = ( 0 === $la_spark_max );
-if ( $la_spark_empty ) {
-	$la_spark_max = 1;
-}
+// Breach Check state (hoisted above hero so the top alert banner + 4th hero metric can read it).
+$la_breach_on       = class_exists( '\LoginArmor\BreachCheck' ) && \LoginArmor\BreachCheck::is_enabled();
+$la_breach_counts   = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::get_flagged_counts() : array( 'password' => 0, 'email' => 0 );
+$la_breach_flagged  = (int) ( $la_breach_counts['password'] ?? 0 ) + (int) ( $la_breach_counts['email'] ?? 0 );
 
-// Health status.
-$la_hide_on    = \LoginArmor\HideLogin::is_enabled();
-$la_limit_on   = (bool) get_option( 'login_armor_limit_enabled', true );
-$la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
-$la_hard_toggles  = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_toggles() : array();
-$la_hard_count    = 0;
-foreach ( $la_hard_toggles as $la_t ) {
-	if ( ! empty( $la_hard_settings[ $la_t['key'] ] ) ) {
-		++$la_hard_count;
-	}
-}
-$la_hard_total = count( $la_hard_toggles );
 $la_settings_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'settings' ), admin_url( 'admin.php' ) );
 
-// SVG area chart points from sparkline data.
-$la_svg_w      = 400;
-$la_svg_h      = 80;
-$la_svg_points = array();
-$la_svg_last_y = $la_svg_h;
-$la_step       = $la_svg_w / 23;
-foreach ( $la_spark as $la_i => $la_count ) {
-	$la_x = round( $la_i * $la_step, 1 );
-	$la_y = round( $la_svg_h - ( ( (int) $la_count / $la_spark_max ) * ( $la_svg_h - 4 ) ), 1 );
-	$la_svg_points[] = $la_x . ',' . $la_y;
-	if ( 23 === $la_i ) {
-		$la_svg_last_y = $la_y;
-	}
+$la_status_pill_map = array(
+	'normal'   => __( 'All core defenses operational', 'login-armor' ),
+	'elevated' => __( 'Elevated threat — review incidents', 'login-armor' ),
+	'attack'   => __( 'Active attack in progress', 'login-armor' ),
+);
+$la_status_pill_text = $la_status_pill_map[ $la_threat ] ?? $la_status_pill_map['normal'];
+
+if ( 'attack' === $la_threat ) {
+	$la_hero_title = __( 'Active attack in progress.', 'login-armor' );
+} elseif ( 'elevated' === $la_threat ) {
+	$la_hero_title = __( 'Elevated threat — review incidents.', 'login-armor' );
+} else {
+	$la_hero_title = __( 'Your site is fully defended.', 'login-armor' );
 }
-$la_svg_line = implode( ' ', $la_svg_points );
-$la_svg_area = '0,' . $la_svg_h . ' ' . $la_svg_line . ' ' . $la_svg_w . ',' . $la_svg_h;
 ?>
 
-<!-- Block 1 : Health Bento -->
-<div class="la-bento-health">
-	<a class="la-bento-card <?php echo $la_hide_on ? 'la-bento-card--on' : 'la-bento-card--off'; ?>" href="<?php echo esc_url( $la_settings_url . '#hide-login' ); ?>">
-		<div class="la-bento-card__indicator">
-			<span class="la-bento-card__dot <?php echo $la_hide_on ? 'la-bento-card__dot--on' : 'la-bento-card__dot--off'; ?>"></span>
-		</div>
-		<svg class="la-bento-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 5.5v5c0 5.25 3.4 10.2 8 11.5 4.6-1.3 8-6.25 8-11.5v-5L12 2z"/></svg>
-		<span class="la-bento-card__name"><?php esc_html_e( 'Hide Login', 'login-armor' ); ?></span>
-		<?php if ( $la_hide_on ) : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--on"><?php esc_html_e( 'Active', 'login-armor' ); ?></span>
-		<?php else : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--off"><?php esc_html_e( 'Off', 'login-armor' ); ?></span>
+
+<section class="la-hero la-hero--<?php echo esc_attr( $la_threat ); ?>" data-la-allquiet="<?php echo $la_quiet ? '1' : '0'; ?>">
+	<div class="la-hero__num" data-la-target="<?php echo esc_attr( (string) $la_events24 ); ?>">
+		<span class="la-hero__num-value"><?php echo esc_html( (string) $la_events24 ); ?></span>
+		<?php if ( 0 !== $la_delta ) : ?>
+			<?php
+			$la_trend_label = $la_delta > 0
+				/* translators: %d: number of additional login attempts vs previous 24 hours. */
+				? sprintf( __( '%d more than the previous 24 hours', 'login-armor' ), abs( $la_delta ) )
+				/* translators: %d: number of fewer login attempts vs previous 24 hours. */
+				: sprintf( __( '%d fewer than the previous 24 hours', 'login-armor' ), abs( $la_delta ) );
+			?>
+			<span
+				class="la-hero__trend la-hero__trend--<?php echo $la_delta > 0 ? 'up' : 'down'; ?>"
+				title="<?php echo esc_attr( $la_trend_label ); ?>"
+				aria-label="<?php echo esc_attr( $la_trend_label ); ?>"
+			>
+				<?php echo $la_delta > 0 ? '↑' : '↓'; ?> <?php echo esc_html( (string) abs( $la_delta ) ); ?>
+				<small class="la-hero__trend-note"><?php esc_html_e( 'vs prev 24h', 'login-armor' ); ?></small>
+			</span>
 		<?php endif; ?>
-	</a>
-
-	<a class="la-bento-card <?php echo $la_limit_on ? 'la-bento-card--on' : 'la-bento-card--off'; ?>" href="<?php echo esc_url( $la_settings_url . '#limit-login' ); ?>">
-		<div class="la-bento-card__indicator">
-			<span class="la-bento-card__dot <?php echo $la_limit_on ? 'la-bento-card__dot--on' : 'la-bento-card__dot--off'; ?>"></span>
-		</div>
-		<svg class="la-bento-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-		<span class="la-bento-card__name"><?php esc_html_e( 'Brute Force', 'login-armor' ); ?></span>
-		<?php if ( $la_limit_on ) : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--on"><?php esc_html_e( 'Active', 'login-armor' ); ?></span>
-		<?php else : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--off"><?php esc_html_e( 'Off', 'login-armor' ); ?></span>
-		<?php endif; ?>
-	</a>
-
-	<a class="la-bento-card <?php echo $la_hard_count > 0 ? 'la-bento-card--on' : 'la-bento-card--off'; ?>" href="<?php echo esc_url( $la_settings_url . '#hardening' ); ?>">
-		<div class="la-bento-card__indicator">
-			<span class="la-bento-card__dot <?php echo $la_hard_count > 0 ? 'la-bento-card__dot--on' : 'la-bento-card__dot--off'; ?>"></span>
-		</div>
-		<svg class="la-bento-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
-		<span class="la-bento-card__name"><?php esc_html_e( 'Hardening', 'login-armor' ); ?></span>
-		<span class="la-bento-card__badge <?php echo $la_hard_count > 0 ? 'la-bento-card__badge--on' : 'la-bento-card__badge--off'; ?>"><?php echo esc_html( $la_hard_count . '/' . $la_hard_total ); ?></span>
-	</a>
-
-	<?php $la_detection_on = (bool) get_option( 'login_armor_detection_enabled', true ); ?>
-	<a class="la-bento-card <?php echo $la_detection_on ? 'la-bento-card--on' : 'la-bento-card--off'; ?>" href="<?php echo esc_url( $la_settings_url . '#detection-logs' ); ?>">
-		<div class="la-bento-card__indicator">
-			<span class="la-bento-card__dot <?php echo $la_detection_on ? 'la-bento-card__dot--on' : 'la-bento-card__dot--off'; ?>"></span>
-		</div>
-		<svg class="la-bento-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-		<span class="la-bento-card__name"><?php esc_html_e( 'Detection', 'login-armor' ); ?></span>
-		<?php if ( $la_detection_on ) : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--on"><?php esc_html_e( 'Active', 'login-armor' ); ?></span>
-		<?php else : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--off"><?php esc_html_e( 'Off', 'login-armor' ); ?></span>
-		<?php endif; ?>
-	</a>
-
-	<?php $la_activity_on = (bool) get_option( 'login_armor_activity_enabled', false ); ?>
-	<a class="la-bento-card <?php echo $la_activity_on ? 'la-bento-card--on' : 'la-bento-card--off'; ?>" href="<?php echo esc_url( $la_settings_url . '#activity-log' ); ?>">
-		<div class="la-bento-card__indicator">
-			<span class="la-bento-card__dot <?php echo $la_activity_on ? 'la-bento-card__dot--on' : 'la-bento-card__dot--off'; ?>"></span>
-		</div>
-		<svg class="la-bento-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-		<span class="la-bento-card__name"><?php esc_html_e( 'Activity', 'login-armor' ); ?></span>
-		<?php if ( $la_activity_on ) : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--on"><?php esc_html_e( 'Active', 'login-armor' ); ?></span>
-		<?php else : ?>
-			<span class="la-bento-card__badge la-bento-card__badge--off"><?php esc_html_e( 'Off', 'login-armor' ); ?></span>
-		<?php endif; ?>
-	</a>
-</div>
-
-<!-- Block 2 : Security Pulse -->
-<section class="la-card la-pulse-card">
-	<div class="la-pulse-card__grid">
-		<div class="la-pulse-card__hero">
-			<div class="la-pulse-card__hero-top">
-				<div class="la-pulse-card__hero-number"><?php echo esc_html( number_format_i18n( $la_blocked ) ); ?></div>
-				<span class="la-pulse-card__hero-dot"></span>
-			</div>
-			<div class="la-pulse-card__hero-label"><?php esc_html_e( 'attacks neutralized', 'login-armor' ); ?></div>
-			<div class="la-pulse-card__hero-sub">
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
-				<?php
-				echo empty( $la_inc )
-					? esc_html__( 'Your site is secure', 'login-armor' )
-					: esc_html(
-						sprintf(
-							/* translators: %d: number of active threats. */
-						_n( '%d active threat', '%d active threats', count( $la_inc ), 'login-armor' ),
-							count( $la_inc )
-						)
-					);
-				?>
-			</div>
-			<div class="la-pulse-card__hero-checked">
-				<?php esc_html_e( 'System checked:', 'login-armor' ); ?>
-				<span data-la-last-check><?php echo esc_html( $la_data['last_event_ago'] ); ?></span>
-			</div>
-		</div>
-		<div class="la-pulse-card__chart">
-			<div class="la-pulse-card__chart-header">
-				<span class="la-pulse-card__chart-title"><?php esc_html_e( 'Last 24 hours', 'login-armor' ); ?></span>
-				<div class="la-pulse-card__counters">
-					<span><strong><?php echo esc_html( number_format_i18n( (int) $la_stats['events_24h'] ) ); ?></strong> <?php esc_html_e( 'events', 'login-armor' ); ?></span>
-					<span><strong><?php echo esc_html( number_format_i18n( (int) $la_stats['blocked_ips'] ) ); ?></strong> <?php esc_html_e( 'IPs', 'login-armor' ); ?></span>
-					<span><strong><?php echo esc_html( number_format_i18n( (int) $la_stats['active_lockouts'] ) ); ?></strong> <?php esc_html_e( 'lockouts', 'login-armor' ); ?></span>
-				</div>
-			</div>
-			<?php if ( $la_spark_empty ) : ?>
-				<div class="la-sparkline-empty"><?php esc_html_e( 'No activity in the last 24 hours', 'login-armor' ); ?></div>
-			<?php else : ?>
-				<svg class="la-area-chart" viewBox="0 0 <?php echo esc_attr( (string) $la_svg_w ); ?> <?php echo esc_attr( (string) $la_svg_h ); ?>" preserveAspectRatio="none">
-					<defs>
-						<linearGradient id="la-chart-grad" x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0%" stop-color="#10B981" stop-opacity="0.12"/>
-							<stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
-						</linearGradient>
-					</defs>
-					<!-- Grid lines -->
-					<line x1="0" y1="20" x2="<?php echo esc_attr( (string) $la_svg_w ); ?>" y2="20" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4" opacity="0.5"/>
-					<line x1="0" y1="40" x2="<?php echo esc_attr( (string) $la_svg_w ); ?>" y2="40" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4" opacity="0.5"/>
-					<line x1="0" y1="60" x2="<?php echo esc_attr( (string) $la_svg_w ); ?>" y2="60" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="4" opacity="0.5"/>
-					<!-- Data -->
-					<polygon points="<?php echo esc_attr( $la_svg_area ); ?>" fill="url(#la-chart-grad)"/>
-					<polyline points="<?php echo esc_attr( $la_svg_line ); ?>" fill="none" stroke="#10B981" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-					<circle cx="<?php echo esc_attr( (string) $la_svg_w ); ?>" cy="<?php echo esc_attr( (string) $la_svg_last_y ); ?>" r="4" fill="#FFFFFF" stroke="#10B981" stroke-width="2" class="la-area-chart__pulse"/>
-				</svg>
-				<div class="la-sparkline-axis">
-					<span><?php esc_html_e( '24h ago', 'login-armor' ); ?></span>
-					<span><?php esc_html_e( 'now', 'login-armor' ); ?></span>
-				</div>
-			<?php endif; ?>
-		</div>
 	</div>
-	<p class="la-summary-text"><?php echo esc_html( $la_summary ); ?></p>
+
+	<div class="la-hero__mid">
+		<div class="la-hero__kicker">
+			<?php esc_html_e( 'Login attempts · last 24 h', 'login-armor' ); ?>
+			<span class="la-hero__live" aria-label="<?php esc_attr_e( 'Live', 'login-armor' ); ?>"><?php esc_html_e( 'live', 'login-armor' ); ?></span>
+		</div>
+		<h2 class="la-hero__title"><?php echo esc_html( $la_hero_title ); ?></h2>
+		<p class="la-hero__sub">
+			<?php
+			// Defense-in-depth: treat an em dash or any variant of "dash only"
+			// as "no data" so legacy cached bytecode never leaks "System last checked —.".
+			$la_last_ago_normalised = trim( $la_last_ago, "-—\xE2\x80\x94 \t\r\n" );
+			if ( '' === $la_last_ago_normalised ) {
+				if ( 'normal' === $la_threat ) {
+					esc_html_e( 'No login events recorded yet. All core defenses are operational.', 'login-armor' );
+				} else {
+					esc_html_e( 'No login events recorded yet. Review active incidents below.', 'login-armor' );
+				}
+			} elseif ( 'normal' === $la_threat ) {
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s: relative time string like "4 minutes ago". */
+						esc_html__( 'System last checked %s. All core defenses are operational and no active incidents require attention.', 'login-armor' ),
+						'<span data-la-last-check>' . esc_html( $la_last_ago ) . '</span>'
+					)
+				);
+			} else {
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s: relative time string like "4 minutes ago". */
+						esc_html__( 'System last checked %s. Review active incidents below.', 'login-armor' ),
+						'<span data-la-last-check>' . esc_html( $la_last_ago ) . '</span>'
+					)
+				);
+			}
+			?>
+		</p>
+		<span class="la-hero__status"><?php echo esc_html( $la_status_pill_text ); ?></span>
+	</div>
+
+	<div class="la-hero__metrics">
+		<div class="la-hero__m">
+			<b><?php echo esc_html( (string) $la_events24 ); ?></b>
+			<span><?php esc_html_e( 'Login attempts', 'login-armor' ); ?></span>
+		</div>
+		<div class="la-hero__m">
+			<b><?php echo esc_html( (string) $la_uniq_ips ); ?></b>
+			<span><?php echo esc_html( _n( 'Unique IP', 'Unique IPs', $la_uniq_ips, 'login-armor' ) ); ?></span>
+		</div>
+		<div class="la-hero__m">
+			<b><?php echo esc_html( (string) $la_locks ); ?></b>
+			<span><?php echo esc_html( _n( 'Lockout', 'Lockouts', $la_locks, 'login-armor' ) ); ?></span>
+		</div>
+		<?php if ( $la_breach_on ) : ?>
+			<div class="la-hero__m<?php echo $la_breach_flagged > 0 ? ' la-hero__m--alert' : ''; ?>">
+				<b><?php echo esc_html( (string) $la_breach_flagged ); ?></b>
+				<span><?php echo esc_html( _n( 'Data breach', 'Data breaches', max( 1, $la_breach_flagged ), 'login-armor' ) ); ?></span>
+			</div>
+		<?php endif; ?>
+	</div>
 </section>
 
-<?php if ( ! empty( $la_inc ) ) : ?>
-<!-- Block 3 : Actions Required -->
-<section class="la-card">
-	<div class="la-card-header">
-		<h2><?php esc_html_e( 'Actions required', 'login-armor' ); ?></h2>
-		<div class="la-card-header__right">
-			<a class="la-card-header__link" href="<?php echo esc_url( add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incidents' ), admin_url( 'admin.php' ) ) ); ?>">
-				<?php esc_html_e( 'view all →', 'login-armor' ); ?>
+<?php
+$la_spark  = array_values( (array) ( $la_data['sparkline'] ?? array() ) );
+while ( count( $la_spark ) < 24 ) { $la_spark[] = 0; }
+$la_spark = array_slice( $la_spark, -24 );
+
+// Module definitions.
+$la_2fa_on          = (bool) get_option( 'login_armor_2fa_enabled', false );
+$la_hide_on         = class_exists( '\LoginArmor\HideLogin' ) && \LoginArmor\HideLogin::is_enabled();
+$la_limit_on        = (bool) get_option( 'login_armor_limit_enabled', true );
+$la_detection_on    = (bool) get_option( 'login_armor_detection_enabled', true );
+$la_activity_on     = (bool) get_option( 'login_armor_activity_enabled', false );
+$la_headers_on      = class_exists( '\LoginArmor\LoginHeaders' ) && \LoginArmor\LoginHeaders::is_enabled();
+
+$la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
+$la_hard_toggles  = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_toggles() : array();
+$la_hard_active   = 0;
+foreach ( $la_hard_toggles as $la_t ) {
+	if ( ! empty( $la_hard_settings[ $la_t['key'] ] ) ) { ++$la_hard_active; }
+}
+$la_hard_total = max( 1, count( $la_hard_toggles ) );
+
+$la_modules = array(
+	array(
+		'slug'  => 'hide-login',
+		'icon'  => 'shield',
+		'label' => __( 'Hide Login', 'login-armor' ),
+		'desc'  => __( 'URL camouflaged', 'login-armor' ),
+		'state' => $la_hide_on ? 'on' : 'off',
+		'pill'  => $la_hide_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'limit-login',
+		'icon'  => 'lock',
+		'label' => __( 'Brute Force', 'login-armor' ),
+		'desc'  => __( 'Rate-limited', 'login-armor' ),
+		'state' => $la_limit_on ? 'on' : 'off',
+		'pill'  => $la_limit_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'hardening',
+		'icon'  => 'check',
+		'label' => __( 'Hardening', 'login-armor' ),
+		'desc'  => sprintf( /* translators: 1: active toggles, 2: total toggles */ __( '%1$d of %2$d toggles', 'login-armor' ), $la_hard_active, $la_hard_total ),
+		'state' => $la_hard_active > 0 ? 'on' : 'off',
+		'pill'  => $la_hard_active . '/' . $la_hard_total,
+	),
+	array(
+		'slug'  => 'detection-logs',
+		'icon'  => 'eye',
+		'label' => __( 'Detection', 'login-armor' ),
+		'desc'  => __( '30-day retention', 'login-armor' ),
+		'state' => $la_detection_on ? 'on' : 'off',
+		'pill'  => $la_detection_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'activity-log',
+		'icon'  => 'pulse',
+		'label' => __( 'Activity Log', 'login-armor' ),
+		'desc'  => __( 'Admin actions', 'login-armor' ),
+		'state' => $la_activity_on ? 'on' : 'off',
+		'pill'  => $la_activity_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'two-factor',
+		'icon'  => 'unlock',
+		'label' => __( '2FA', 'login-armor' ),
+		'desc'  => $la_2fa_on ? __( 'Enabled', 'login-armor' ) : __( 'Not configured', 'login-armor' ),
+		'state' => $la_2fa_on ? 'on' : 'off',
+		'pill'  => $la_2fa_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'login-headers',
+		'icon'  => 'shield',
+		'label' => __( 'Login Headers', 'login-armor' ),
+		'desc'  => __( 'HTTP protection', 'login-armor' ),
+		'state' => $la_headers_on ? 'on' : 'off',
+		'pill'  => $la_headers_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'breach-check',
+		'icon'  => 'search',
+		'label' => __( 'Breach Check', 'login-armor' ),
+		'desc'  => $la_breach_on
+			? ( $la_breach_flagged > 0
+				? sprintf(
+					/* translators: %d: number of users with a flagged password or email. */
+					_n( '%d account flagged', '%d accounts flagged', $la_breach_flagged, 'login-armor' ),
+					$la_breach_flagged
+				)
+				: __( 'No flagged accounts', 'login-armor' )
+			)
+			: __( 'Password and email leaks', 'login-armor' ),
+		// Visual state: amber warning when the module is on AND there
+		// is at least one flagged account. This promotes the card from
+		// neutral "Active" to attention-grabbing "Needs review" so the
+		// admin sees the problem on the Overview without having to open
+		// the Settings section.
+		'state' => $la_breach_on
+			? ( $la_breach_flagged > 0 ? 'warn' : 'on' )
+			: 'off',
+		'pill'  => $la_breach_on
+			? ( $la_breach_flagged > 0
+				? sprintf(
+					/* translators: %d: number of flagged accounts, shown as a pill on the Overview Breach Check card. */
+					_n( '%d flagged', '%d flagged', $la_breach_flagged, 'login-armor' ),
+					$la_breach_flagged
+				)
+				: __( 'Active', 'login-armor' )
+			)
+			: __( 'Off', 'login-armor' ),
+	),
+);
+
+$la_active_mod_count = 0;
+foreach ( $la_modules as $la_m ) {
+	if ( 'on' === $la_m['state'] ) { ++$la_active_mod_count; }
+}
+
+// Build SVG chart data now (used at the right of the row).
+$la_max_y = max( 1, (int) max( $la_spark ) );
+$la_pts   = array();
+foreach ( $la_spark as $la_i => $la_v ) {
+	$la_x = (int) round( ( $la_i / 23 ) * 300 );
+	$la_y = (int) round( 180 - ( ( (int) $la_v / $la_max_y ) * 160 ) );
+	$la_pts[] = $la_x . ',' . $la_y;
+}
+$la_line_path = 'M' . implode( ' L', $la_pts );
+$la_area_path = $la_line_path . ' L300,200 L0,200 Z';
+$la_peak_i    = (int) array_search( max( $la_spark ), $la_spark, true );
+$la_peak_x    = (int) round( ( $la_peak_i / 23 ) * 300 );
+$la_peak_y    = (int) round( 180 - ( ( (int) $la_spark[ $la_peak_i ] / $la_max_y ) * 160 ) );
+$la_peak_val  = (int) $la_spark[ $la_peak_i ];
+$la_total_h   = (int) array_sum( $la_spark );
+?>
+
+<div class="la-row la-row--modules-chart">
+	<section class="la-card la-modules">
+		<div class="la-card__head">
+			<h3 class="la-card__title">
+				<?php esc_html_e( 'Protection modules', 'login-armor' ); ?>
+				<span class="la-card__title-tiny">
+					<?php
+					printf(
+						/* translators: 1: active module count, 2: total module count. */
+						esc_html__( '%1$d of %2$d active', 'login-armor' ),
+						(int) $la_active_mod_count,
+						(int) count( $la_modules )
+					);
+					?>
+				</span>
+			</h3>
+			<a href="<?php echo esc_url( $la_settings_url ); ?>" class="la-linkbtn"><?php esc_html_e( 'Manage all →', 'login-armor' ); ?></a>
+		</div>
+
+		<div class="la-modgrid">
+			<?php foreach ( $la_modules as $la_m ) : ?>
+				<a class="la-mod la-mod--<?php echo esc_attr( $la_m['state'] ); ?>"
+					href="<?php echo esc_url( $la_settings_url . '#' . $la_m['slug'] ); ?>">
+					<div class="la-mod__i"><?php \LoginArmor\Icons::render( $la_m['icon'], '', 16 ); ?></div>
+					<div class="la-mod__text">
+						<b><?php echo esc_html( $la_m['label'] ); ?></b>
+						<small><?php echo esc_html( $la_m['desc'] ); ?></small>
+					</div>
+					<span class="la-mod__state"><?php echo esc_html( $la_m['pill'] ); ?></span>
+				</a>
+			<?php endforeach; ?>
+		</div>
+	</section>
+
+	<section class="la-card la-chart-card">
+		<div class="la-card__head">
+			<h3 class="la-card__title">
+				<?php esc_html_e( 'Activity', 'login-armor' ); ?>
+				<span class="la-card__title-tiny"><?php esc_html_e( '24 H', 'login-armor' ); ?></span>
+			</h3>
+			<span class="la-meta">
+				<b><?php echo esc_html( (string) $la_total_h ); ?></b>
+				<?php echo esc_html( _n( 'event', 'events', $la_total_h, 'login-armor' ) ); ?>
+				· <b><?php echo esc_html( (string) $la_uniq_ips ); ?></b>
+				<?php echo esc_html( _n( 'IP', 'IPs', $la_uniq_ips, 'login-armor' ) ); ?>
+			</span>
+		</div>
+		<div class="la-chart">
+			<svg viewBox="0 0 308 200" preserveAspectRatio="none" role="img" aria-label="<?php esc_attr_e( '24-hour activity chart', 'login-armor' ); ?>">
+				<defs>
+					<linearGradient id="la-chart-gradient" x1="0" x2="0" y1="0" y2="1">
+						<stop offset="0" stop-color="#10b981" stop-opacity="0.3"/>
+						<stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+					</linearGradient>
+				</defs>
+				<g stroke="#f1f5f9" stroke-width="1">
+					<line x1="0" y1="50" x2="300" y2="50"/>
+					<line x1="0" y1="100" x2="300" y2="100"/>
+					<line x1="0" y1="150" x2="300" y2="150"/>
+				</g>
+				<path d="<?php echo esc_attr( $la_area_path ); ?>" fill="url(#la-chart-gradient)"/>
+				<path class="la-chart__line" d="<?php echo esc_attr( $la_line_path ); ?>" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+				<?php if ( $la_peak_val > 0 ) : ?>
+					<circle class="la-chart__marker" cx="<?php echo esc_attr( (string) $la_peak_x ); ?>" cy="<?php echo esc_attr( (string) $la_peak_y ); ?>" r="4" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+				<?php endif; ?>
+			</svg>
+		</div>
+		<div class="la-chart__foot">
+			<span><?php esc_html_e( '24h ago', 'login-armor' ); ?></span>
+			<?php
+			$la_failed_24h = \LoginArmor\Overview::get_failed_attempts_24h();
+			if ( $la_failed_24h > 0 ) : ?>
+				<span class="la-chart__highlight la-chart__highlight--fail">
+					<?php
+					printf(
+						/* translators: %d: number of blocked failed attempts */
+						esc_html( _n( '%d fail blocked', '%d fails blocked', $la_failed_24h, 'login-armor' ) ),
+						(int) $la_failed_24h
+					);
+					?>
+				</span>
+			<?php elseif ( $la_total_h > 0 ) : ?>
+				<span class="la-chart__highlight la-chart__highlight--ok">
+					<?php esc_html_e( 'all clean', 'login-armor' ); ?>
+				</span>
+			<?php else : ?>
+				<span class="la-chart__highlight la-chart__highlight--muted">
+					<?php esc_html_e( 'no activity', 'login-armor' ); ?>
+				</span>
+			<?php endif; ?>
+			<span><?php esc_html_e( 'now', 'login-armor' ); ?></span>
+		</div>
+	</section>
+</div>
+
+<?php
+$la_events   = (array) ( $la_data['recent_events'] ?? array() );
+$la_advice   = $la_data['next_advice'] ?? null;
+
+if ( ! function_exists( 'login_armor_event_status_meta' ) ) {
+	/**
+	 * Map a log event status to its badge class + label.
+	 *
+	 * @param string $status Raw status from the logs table.
+	 * @return array{cls:string, txt:string}
+	 */
+	function login_armor_event_status_meta( string $status ): array {
+		if ( 'success' === $status ) { return array( 'cls' => 'ok',   'txt' => __( 'OK', 'login-armor' ) ); }
+		if ( 'locked'  === $status ) { return array( 'cls' => 'lock', 'txt' => __( 'BLOCKED', 'login-armor' ) ); }
+		return array( 'cls' => 'fail', 'txt' => __( 'FAIL', 'login-armor' ) );
+	}
+}
+
+/**
+ * Shorten a user-agent string to a readable platform tag.
+ * Duplicated from events.php so overview can render without requiring events.php.
+ */
+if ( ! function_exists( 'login_armor_short_ua' ) ) {
+	function login_armor_short_ua( string $ua ): string {
+		if ( '' === $ua ) { return ''; }
+		if ( preg_match( '#Chrome/[\d.]+#', $ua ) && false !== strpos( $ua, 'Mac OS' ) )  { return __( 'Chrome on macOS', 'login-armor' ); }
+		if ( preg_match( '#Chrome/[\d.]+#', $ua ) && false !== strpos( $ua, 'Windows' ) ) { return __( 'Chrome on Windows', 'login-armor' ); }
+		if ( preg_match( '#Chrome/[\d.]+#', $ua ) && false !== strpos( $ua, 'Linux' ) )   { return __( 'Chrome on Linux', 'login-armor' ); }
+		if ( preg_match( '#Safari/[\d.]+#', $ua ) && false !== strpos( $ua, 'iPhone' ) )  { return __( 'Safari on iOS', 'login-armor' ); }
+		if ( preg_match( '#Safari/[\d.]+#', $ua ) && false !== strpos( $ua, 'iPad' ) )    { return __( 'Safari on iPadOS', 'login-armor' ); }
+		if ( preg_match( '#Safari/[\d.]+#', $ua ) && false !== strpos( $ua, 'Mac OS' ) )  { return __( 'Safari on macOS', 'login-armor' ); }
+		if ( preg_match( '#Firefox/[\d.]+#', $ua ) )                                       { return __( 'Firefox', 'login-armor' ); }
+		if ( preg_match( '#Edg/[\d.]+#', $ua ) )                                           { return __( 'Edge', 'login-armor' ); }
+		if ( preg_match( '#curl/[\d.]+#', $ua ) )                                          { return __( 'curl', 'login-armor' ); }
+		if ( preg_match( '#wget/[\d.]+#', $ua ) )                                          { return __( 'wget', 'login-armor' ); }
+		if ( preg_match( '#python-requests/[\d.]+#', $ua ) )                               { return __( 'python-requests', 'login-armor' ); }
+		if ( preg_match( '#Go-http-client/[\d.]+#', $ua ) )                                { return __( 'Go http-client', 'login-armor' ); }
+		if ( preg_match( '#bot|spider|crawler#i', $ua ) )                                  { return __( 'Bot / crawler', 'login-armor' ); }
+		return mb_substr( $ua, 0, 30 );
+	}
+}
+?>
+
+<section class="la-card la-events-card">
+	<div class="la-card__head">
+		<h3 class="la-card__title">
+			<?php esc_html_e( 'Live events', 'login-armor' ); ?>
+			<span class="la-streaming"><?php esc_html_e( 'streaming', 'login-armor' ); ?></span>
+		</h3>
+		<div class="la-card__actions">
+			<button type="button" class="la-ghost-btn" data-la-live-pause aria-pressed="false">
+				<?php \LoginArmor\Icons::render( 'pause', '', 10 ); ?>
+				<span class="la-pause-label"><?php esc_html_e( 'Pause', 'login-armor' ); ?></span>
+			</button>
+			<a class="la-ghost-btn" href="<?php echo esc_url( add_query_arg( array( 'page' => 'login-armor', 'tab' => 'events' ), admin_url( 'admin.php' ) ) ); ?>">
+				<?php \LoginArmor\Icons::render( 'filter', '', 11 ); ?>
+				<?php esc_html_e( 'Filter', 'login-armor' ); ?>
 			</a>
 		</div>
 	</div>
-	<?php foreach ( $la_inc as $la_row ) : ?>
-		<div class="la-alert la-alert--<?php echo esc_attr( $la_row['severity_class'] ); ?>">
-			<div class="la-alert__header">
-				<span class="la-alert__sev"><?php echo esc_html( $la_row['severity_label'] ); ?></span>
-				<span class="la-alert__pattern"><?php echo esc_html( $la_row['pattern_label'] ); ?></span>
-				<span class="la-alert__time"><?php echo esc_html( (string) $la_row['started_ago'] ); ?></span>
-			</div>
-			<div class="la-alert__metrics">
-				<span><strong><?php echo esc_html( number_format_i18n( (int) $la_row['events_count'] ) ); ?></strong> <?php esc_html_e( 'attempts', 'login-armor' ); ?></span>
-				<?php if ( (int) $la_row['unique_ips'] > 0 ) : ?>
-					<span><strong><?php echo esc_html( number_format_i18n( (int) $la_row['unique_ips'] ) ); ?></strong> <?php esc_html_e( 'IPs', 'login-armor' ); ?></span>
-				<?php endif; ?>
-			</div>
-			<div class="la-alert__footer">
-				<a class="la-btn" href="<?php echo esc_url( add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incidents', 'incident' => (int) $la_row['id'] ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Investigate →', 'login-armor' ); ?></a>
-				<button type="button" class="la-btn la-btn--secondary" data-la-action="resolve" data-la-id="<?php echo esc_attr( (string) (int) $la_row['id'] ); ?>"><?php esc_html_e( 'Resolve', 'login-armor' ); ?></button>
-			</div>
-		</div>
-	<?php endforeach; ?>
-</section>
-<?php endif; ?>
 
-<!-- Block 4 : Live Events Stream -->
-<section class="la-card la-card--flush">
-	<div class="la-card-header">
-		<h2>
-			<?php esc_html_e( 'Live events', 'login-armor' ); ?>
-			<span class="la-muted">·
-				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: %d: number of latest events. */
-						_n( '%d latest', '%d latest', count( $la_events ), 'login-armor' ),
-						count( $la_events )
-					)
-				);
-				?>
-			</span>
-		</h2>
-		<div class="la-card-header__right">
-			<button type="button" class="la-btn la-btn--xs" data-la-live-pause aria-pressed="false">
-				<?php esc_html_e( 'pause', 'login-armor' ); ?>
-			</button>
-		</div>
-	</div>
-	<div class="la-live-events__header">
+	<div class="la-evt-head">
 		<span><?php esc_html_e( 'Time', 'login-armor' ); ?></span>
 		<span><?php esc_html_e( 'Status', 'login-armor' ); ?></span>
-		<span><?php esc_html_e( 'Source', 'login-armor' ); ?></span>
-		<span><?php esc_html_e( 'User', 'login-armor' ); ?></span>
+		<span><?php esc_html_e( 'Source IP', 'login-armor' ); ?></span>
+		<span><?php esc_html_e( 'User · action', 'login-armor' ); ?></span>
 		<span><?php esc_html_e( 'When', 'login-armor' ); ?></span>
 	</div>
+
 	<div class="la-live-events" data-la-live-events>
 		<?php if ( empty( $la_events ) ) : ?>
 			<div class="la-live-events__empty">
-				<?php esc_html_e( 'No events recorded yet.', 'login-armor' ); ?>
+				<?php esc_html_e( 'No events recorded yet — your site is quiet.', 'login-armor' ); ?>
 			</div>
-		<?php else : ?>
-			<?php foreach ( $la_events as $la_ev ) : ?>
-				<?php
-				$la_badge_class = 'la-badge--fail';
-				$la_status_txt  = 'FAIL';
-				if ( 'success' === $la_ev['status'] ) {
-					$la_badge_class = 'la-badge--ok';
-					$la_status_txt  = 'OK';
-				} elseif ( 'locked' === $la_ev['status'] ) {
-					$la_badge_class = 'la-badge--lock';
-					$la_status_txt  = 'LOCK';
+		<?php else :
+			foreach ( $la_events as $la_ev ) :
+				$la_status = (string) ( $la_ev['status'] ?? '' );
+				$la_meta   = login_armor_event_status_meta( $la_status );
+				$la_user   = (string) ( $la_ev['username'] ?? '' );
+				$la_letter = '' !== $la_user ? strtoupper( mb_substr( $la_user, 0, 1 ) ) : '—';
+				if ( 'success' === $la_status ) {
+					$la_action_label = __( 'Successful sign-in', 'login-armor' );
+				} elseif ( 'locked' === $la_status ) {
+					$la_action_label = __( 'Locked out', 'login-armor' );
+				} else {
+					$la_action_label = __( 'Wrong password', 'login-armor' );
 				}
+				$la_ua_short = login_armor_short_ua( (string) ( $la_ev['user_agent'] ?? '' ) );
 				?>
 				<div class="la-live-events__row" data-la-event-id="<?php echo esc_attr( (string) (int) $la_ev['id'] ); ?>">
-					<span class="la-live-events__time"><?php echo esc_html( $la_ev['time_short'] ); ?></span>
-					<span class="la-badge <?php echo esc_attr( $la_badge_class ); ?>"><?php echo esc_html( $la_status_txt ); ?></span>
+					<span class="la-live-events__time"><?php echo esc_html( (string) $la_ev['time_short'] ); ?></span>
+					<span class="la-badge la-badge--<?php echo esc_attr( $la_meta['cls'] ); ?>"><?php echo esc_html( $la_meta['txt'] ); ?></span>
 					<span class="la-live-events__ip">
-						<svg class="la-live-events__globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
-						<?php echo esc_html( $la_ev['ip'] ); ?>
+						<?php \LoginArmor\Icons::render( 'globe', 'la-live-events__globe', 12 ); ?>
+						<?php echo esc_html( (string) ( $la_ev['ip'] ?? '' ) ); ?>
 					</span>
-					<span class="la-live-events__user"><?php echo esc_html( '' === $la_ev['username'] ? '—' : $la_ev['username'] ); ?></span>
-					<span class="la-live-events__ago"><?php echo esc_html( (string) $la_ev['ago'] ); ?></span>
+					<span class="la-live-events__user<?php echo 'fail' === $la_meta['cls'] ? ' is-fail' : ''; ?>">
+						<span class="la-live-events__avatar la-live-events__avatar--<?php echo esc_attr( $la_meta['cls'] ); ?>"><?php echo esc_html( $la_letter ); ?></span>
+						<span class="la-live-events__detail">
+							<b><?php echo esc_html( '' === $la_user ? '—' : $la_user ); ?></b>
+							<small<?php echo 'fail' === $la_meta['cls'] ? ' class="is-bad"' : ''; ?>>
+								<?php echo esc_html( $la_action_label ); ?>
+								<?php if ( '' !== $la_ua_short ) : ?>
+									<span class="la-live-events__sep">·</span><?php echo esc_html( $la_ua_short ); ?>
+								<?php endif; ?>
+							</small>
+						</span>
+					</span>
+					<span class="la-live-events__ago"><?php echo esc_html( (string) ( $la_ev['ago'] ?? '' ) ); ?></span>
 				</div>
-			<?php endforeach; ?>
-		<?php endif; ?>
+			<?php endforeach; endif; ?>
 	</div>
+
+	<?php
+	// Always surface the 2FA CTA when 2FA is off, overriding get_next_advice() skip state.
+	$la_2fa_on_ob = (bool) get_option( 'login_armor_2fa_enabled', false );
+	$la_banner    = null;
+	if ( ! $la_2fa_on_ob ) {
+		$la_banner = array(
+			'icon'      => 'lock',
+			'title'     => __( 'One quick win: enable Two-Factor Auth.', 'login-armor' ),
+			'body'      => __( 'Biggest single lift to your security score. Takes about 2 minutes per user.', 'login-armor' ),
+			'cta_url'   => add_query_arg( array( 'page' => 'login-armor', 'tab' => 'settings' ), admin_url( 'admin.php' ) ) . '#two-factor',
+			'cta_label' => __( 'Set up 2FA →', 'login-armor' ),
+			'key'       => '2fa_cta',
+			'skippable' => false,
+		);
+	} elseif ( $la_advice ) {
+		$la_banner = array_merge( (array) $la_advice, array( 'skippable' => true ) );
+	}
+	if ( $la_banner ) :
+	?>
+		<div class="la-action-banner"<?php echo ! empty( $la_banner['skippable'] ) ? ' data-la-advice data-la-advice-key="' . esc_attr( (string) $la_banner['key'] ) . '"' : ''; ?>>
+			<div class="la-action-banner__icon">
+				<?php \LoginArmor\Icons::render( (string) ( $la_banner['icon'] ?? 'alert-triangle' ), '', 18, 2.5 ); ?>
+			</div>
+			<div class="la-action-banner__txt">
+				<b><?php echo esc_html( (string) $la_banner['title'] ); ?></b>
+				<p><?php echo esc_html( (string) $la_banner['body'] ); ?></p>
+			</div>
+			<div class="la-action-banner__actions">
+				<a class="la-action-banner__cta" href="<?php echo esc_url( (string) $la_banner['cta_url'] ); ?>">
+					<?php echo esc_html( (string) $la_banner['cta_label'] ); ?>
+				</a>
+				<?php if ( ! empty( $la_banner['skippable'] ) ) : ?>
+					<button type="button" class="la-action-banner__skip" data-la-advice-skip aria-label="<?php esc_attr_e( 'Skip this advice', 'login-armor' ); ?>">
+						<?php \LoginArmor\Icons::render( 'x', '', 12 ); ?>
+					</button>
+				<?php endif; ?>
+			</div>
+		</div>
+	<?php endif; ?>
 </section>

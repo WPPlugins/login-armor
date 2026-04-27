@@ -1,17 +1,13 @@
 <?php
 /**
- * LoginArmor v2 admin page shell.
+ * LoginArmor v2 admin page shell (Lot 18 redesign).
  *
- * This file is always included from Admin::render_page(). All variables below
- * are local to that function's scope, not globals — PHPCS can't detect the
- * inclusion context, so we suppress the non-prefix rule for this file only.
+ * @var string $active_tab       One of: overview, incidents, events, activity, settings
+ * @var string $overview_nonce   Overview AJAX refresh nonce
+ * @var string $admin_nonce      Admin-action AJAX nonce
+ * @var string $ajax_url         admin-ajax.php URL
  *
  * @package LoginArmor
- *
- * @var string $active_tab       One of: overview, incidents, events, settings
- * @var string $overview_nonce   Overview AJAX refresh nonce
- * @var string $admin_nonce      Admin-action AJAX nonce (resolve/ignore/block/unblock/export)
- * @var string $ajax_url         admin-ajax.php URL
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
@@ -20,81 +16,85 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+$la_open_incidents = count( \LoginArmor\Overview::get_active_incidents( 99 ) );
+
 $la_tabs = array(
-	'overview'  => __( 'Overview', 'login-armor' ),
-	'incidents' => __( 'Incidents', 'login-armor' ),
-	'events'    => __( 'Events', 'login-armor' ),
-	'activity'  => __( 'Activity', 'login-armor' ),
-	'settings'  => __( 'Settings', 'login-armor' ),
+	'overview'  => array( 'label' => __( 'Overview', 'login-armor' ) ),
+	'incidents' => array( 'label' => __( 'Incidents', 'login-armor' ), 'badge' => $la_open_incidents ),
+	'events'    => array( 'label' => __( 'Events', 'login-armor' ) ),
+	'activity'  => array( 'label' => __( 'Activity', 'login-armor' ) ),
+	'settings'  => array( 'label' => __( 'Settings', 'login-armor' ) ),
 );
 ?>
 <div
 	id="la-root"
+	class="la-root"
 	data-la-overview-nonce="<?php echo esc_attr( $overview_nonce ); ?>"
 	data-la-admin-nonce="<?php echo esc_attr( $admin_nonce ); ?>"
 	data-la-ajax="<?php echo esc_url( $ajax_url ); ?>"
 	data-la-active-tab="<?php echo esc_attr( $active_tab ); ?>"
 >
 	<header class="la-topbar">
-		<div class="la-topbar__brand">
-			<img
-				class="la-topbar__logo-img"
-				src="<?php echo esc_url( LOGIN_ARMOR_URL . 'admin/assets/img/icon-128x128.png' ); ?>"
-				alt="Login Armor"
-				width="32"
-				height="32"
-			/>
-			<div class="la-topbar__brand-text">
-				<div class="la-topbar__brand-name">Login Armor</div>
-				<div class="la-topbar__brand-tagline">Hide. Block. Watch.</div>
-			</div>
-		</div>
-		<div class="la-topbar__meta">
-			<span>last event: &mdash;</span>
-		</div>
+		<?php
+		$la_overview_url = add_query_arg(
+			array( 'page' => 'login-armor', 'tab' => 'overview' ),
+			admin_url( 'admin.php' )
+		);
+		$la_brand_is_home = ( 'overview' === $active_tab );
+		?>
+		<a
+			class="la-brand"
+			href="<?php echo esc_url( $la_overview_url ); ?>"
+			<?php echo $la_brand_is_home ? 'aria-current="page"' : ''; ?>
+			aria-label="<?php esc_attr_e( 'Login Armor — go to Overview', 'login-armor' ); ?>"
+		>
+			<span class="la-brand__logo-wrap">
+				<img
+					class="la-brand__logo"
+					src="<?php echo esc_url( LOGIN_ARMOR_URL . 'admin/assets/img/icon-128x128.png' ); ?>"
+					alt=""
+					width="40"
+					height="40"
+				/>
+			</span>
+			<span class="la-brand__text">
+				<span class="la-brand__name">Login Armor</span>
+				<span class="la-brand__tag"><?php esc_html_e( 'Hide · Block · Watch', 'login-armor' ); ?></span>
+			</span>
+		</a>
+
+		<nav class="la-topnav" aria-label="<?php esc_attr_e( 'Login Armor sections', 'login-armor' ); ?>">
+			<?php foreach ( $la_tabs as $la_slug => $la_tab ) :
+				$la_is_active = ( $la_slug === $active_tab );
+				$la_url       = add_query_arg(
+					array(
+						'page' => 'login-armor',
+						'tab'  => $la_slug,
+					),
+					admin_url( 'admin.php' )
+				);
+				?>
+				<a
+					class="la-topnav__item<?php echo $la_is_active ? ' is-active' : ''; ?>"
+					href="<?php echo esc_url( $la_url ); ?>"
+					<?php echo $la_is_active ? 'aria-current="page"' : ''; ?>
+				>
+					<?php echo esc_html( $la_tab['label'] ); ?>
+					<?php if ( ! empty( $la_tab['badge'] ) ) : ?>
+						<span class="la-topnav__badge"><?php echo esc_html( (string) (int) $la_tab['badge'] ); ?></span>
+					<?php endif; ?>
+				</a>
+			<?php endforeach; ?>
+		</nav>
+
 	</header>
 
-	<nav class="la-tabs">
-		<?php foreach ( $la_tabs as $la_slug => $la_label ) : ?>
-			<?php
-			$la_url = add_query_arg(
-				array(
-					'page' => 'login-armor',
-					'tab'  => $la_slug,
-				),
-				admin_url( 'admin.php' )
-			);
-			?>
-			<a
-				class="la-tabs__link"
-				href="<?php echo esc_url( $la_url ); ?>"
-				<?php echo $la_slug === $active_tab ? 'aria-current="page"' : ''; ?>
-			>
-				<?php echo esc_html( $la_label ); ?>
-			</a>
-		<?php endforeach; ?>
-	</nav>
-
-	<div class="la-layout">
-		<main class="la-main">
-			<?php
-			$la_tab_file = LOGIN_ARMOR_DIR . 'admin/views/tabs/' . $active_tab . '.php';
-			if ( file_exists( $la_tab_file ) ) {
-				include $la_tab_file;
-			}
-			?>
-		</main>
-
-		<aside class="la-sidebar">
-			<div class="la-sidebar__inner">
-				<?php
-				$la_sidebar_file = LOGIN_ARMOR_DIR . 'admin/views/sidebar/' . $active_tab . '.php';
-				if ( file_exists( $la_sidebar_file ) ) {
-					include $la_sidebar_file;
-				}
-				?>
-			</div>
-			<div class="la-sidebar__cta"></div>
-		</aside>
-	</div>
+	<main class="la-content">
+		<?php
+		$la_tab_file = LOGIN_ARMOR_DIR . 'admin/views/tabs/' . $active_tab . '.php';
+		if ( file_exists( $la_tab_file ) ) {
+			include $la_tab_file;
+		}
+		?>
+	</main>
 </div>

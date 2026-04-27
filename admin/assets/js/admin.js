@@ -1,5 +1,5 @@
 /*!
- * LoginArmor v2.0.0 admin JS
+ * Login Armor v2.0.0 admin JS
  * Vanilla, no dependency.
  */
 (function () {
@@ -11,6 +11,20 @@
 	}
 
 	const ajaxUrl = root.getAttribute('data-la-ajax') || '';
+
+	// All user-facing dialog strings are localized PHP-side via wp_localize_script
+	// and exposed as window.loginArmor.strings. s(key) returns a {title, body, …}
+	// bundle and fmt(tmpl, a, b, …) substitutes %s placeholders in order.
+	const LS = (window.loginArmor && window.loginArmor.strings) || {};
+	function s(key) { return LS[key] || {}; }
+	// sprintf-lite: supports %s, %d, and positional %1$s / %2$s / %1$d.
+	function fmt(tmpl, ...args) {
+		var i = 0;
+		return String(tmpl || '').replace(/%(?:(\d+)\$)?([sd])/g, function (_, pos) {
+			var v = pos ? args[parseInt(pos, 10) - 1] : args[i++];
+			return v !== undefined ? String(v) : '';
+		});
+	}
 
 	/* ---------- Overview tab live refresh ---------- */
 	const activeTab     = root.getAttribute('data-la-active-tab') || '';
@@ -25,7 +39,8 @@
 
 		const pauseBtn = document.querySelector('[data-la-live-pause]');
 		const liveBox  = document.querySelector('[data-la-live-events]');
-		const lastMeta = document.querySelector('.la-topbar__meta > span');
+		// Lot 18: hero sub holds the "last checked" span; old topbar selector is dead.
+		const lastMeta = document.querySelector('[data-la-last-check]');
 
 		function escapeHtml(str) {
 			return String(str)
@@ -36,26 +51,70 @@
 				.replace(/'/g, '&#039;');
 		}
 
+		var LIVE_L10N = (window.loginArmor && window.loginArmor.liveEvents) || {};
+
 		function statusInfo(status) {
-			if (status === 'success') { return { cls: 'ok',   txt: 'OK'   }; }
-			if (status === 'locked')  { return { cls: 'lock', txt: 'LOCK' }; }
-			return { cls: 'fail', txt: 'FAIL' };
+			if (status === 'success') { return { cls: 'ok',   txt: LIVE_L10N.statusOk   || 'OK'   }; }
+			if (status === 'locked')  { return { cls: 'lock', txt: LIVE_L10N.statusLock || 'LOCK' }; }
+			return { cls: 'fail', txt: LIVE_L10N.statusFail || 'FAIL' };
+		}
+
+		function actionLabel(status) {
+			if (status === 'success') { return LIVE_L10N.actionSuccess || 'Successful sign-in'; }
+			if (status === 'locked')  { return LIVE_L10N.actionLocked  || 'Locked out'; }
+			return LIVE_L10N.actionDenied || 'Auth denied — wrong password';
+		}
+
+		function shortUa(ua) {
+			if (!ua) { return ''; }
+			var hasChrome  = /Chrome\/[\d.]+/.test(ua);
+			var hasSafari  = /Safari\/[\d.]+/.test(ua);
+			if (hasChrome && ua.indexOf('Mac OS') !== -1)  { return LIVE_L10N.uaChromeMac     || 'Chrome on macOS'; }
+			if (hasChrome && ua.indexOf('Windows') !== -1) { return LIVE_L10N.uaChromeWindows || 'Chrome on Windows'; }
+			if (hasChrome && ua.indexOf('Linux') !== -1)   { return LIVE_L10N.uaChromeLinux   || 'Chrome on Linux'; }
+			if (hasSafari && ua.indexOf('iPhone') !== -1)  { return LIVE_L10N.uaSafariIOS     || 'Safari on iOS'; }
+			if (hasSafari && ua.indexOf('iPad') !== -1)    { return LIVE_L10N.uaSafariIPadOS  || 'Safari on iPadOS'; }
+			if (hasSafari && ua.indexOf('Mac OS') !== -1)  { return LIVE_L10N.uaSafariMac     || 'Safari on macOS'; }
+			if (/Firefox\/[\d.]+/.test(ua))                 { return LIVE_L10N.uaFirefox       || 'Firefox'; }
+			if (/Edg\/[\d.]+/.test(ua))                     { return LIVE_L10N.uaEdge          || 'Edge'; }
+			if (/curl\/[\d.]+/.test(ua))                    { return LIVE_L10N.uaCurl          || 'curl'; }
+			if (/wget\/[\d.]+/.test(ua))                    { return LIVE_L10N.uaWget          || 'wget'; }
+			if (/python-requests\/[\d.]+/.test(ua))         { return LIVE_L10N.uaPython        || 'python-requests'; }
+			if (/Go-http-client\/[\d.]+/.test(ua))          { return LIVE_L10N.uaGo            || 'Go http-client'; }
+			if (/bot|spider|crawler/i.test(ua))             { return LIVE_L10N.uaBot           || 'Bot / crawler'; }
+			return ua.substring(0, 30);
 		}
 
 		function renderEvents(events) {
 			if (!liveBox) { return; }
 			if (!events || events.length === 0) {
-				liveBox.innerHTML = '<div class="la-live-events__empty">No events recorded yet.</div>';
+				liveBox.innerHTML = '<div class="la-live-events__empty">' + escapeHtml(LIVE_L10N.empty || 'No events recorded yet.') + '</div>';
 				return;
 			}
 			var globeSvg = '<svg class="la-live-events__globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>';
 			const parts = events.map(function (ev) {
-				const info = statusInfo(ev.status);
+				const info      = statusInfo(ev.status);
+				const user      = (ev.username === '' || ev.username == null) ? '—' : ev.username;
+				const letter    = (user === '—') ? '—' : user.charAt(0).toUpperCase();
+				const action    = actionLabel(ev.status);
+				const uaShort   = shortUa(ev.user_agent || '');
+				const isFail    = info.cls === 'fail';
+				const smallCls  = isFail ? ' class="is-bad"' : '';
+				const userCls   = 'la-live-events__user' + (isFail ? ' is-fail' : '');
+				const uaBlock   = uaShort
+					? '<span class="la-live-events__sep">·</span>' + escapeHtml(uaShort)
+					: '';
 				return '<div class="la-live-events__row" data-la-event-id="' + (parseInt(ev.id, 10) || 0) + '">' +
 					'<span class="la-live-events__time">' + escapeHtml(ev.time_short) + '</span>' +
 					'<span class="la-badge la-badge--' + info.cls + '">' + info.txt + '</span>' +
 					'<span class="la-live-events__ip">' + globeSvg + escapeHtml(ev.ip) + '</span>' +
-					'<span class="la-live-events__user">' + escapeHtml(ev.username === '' ? '—' : ev.username) + '</span>' +
+					'<span class="' + userCls + '">' +
+						'<span class="la-live-events__avatar la-live-events__avatar--' + info.cls + '">' + escapeHtml(letter) + '</span>' +
+						'<span class="la-live-events__detail">' +
+							'<b>' + escapeHtml(user) + '</b>' +
+							'<small' + smallCls + '>' + escapeHtml(action) + uaBlock + '</small>' +
+						'</span>' +
+					'</span>' +
 					'<span class="la-live-events__ago">' + escapeHtml(ev.ago || '') + '</span>' +
 				'</div>';
 			});
@@ -63,8 +122,10 @@
 		}
 
 		function updateLastEvent(text) {
+			// Lot 18: hero sub has its own template ("System last checked X..."),
+			// just swap the span's inner text.
 			if (lastMeta) {
-				lastMeta.textContent = 'last event: ' + text;
+				lastMeta.textContent = text;
 			}
 		}
 
@@ -90,6 +151,18 @@
 					if (json.data.last_event_ago) {
 						updateLastEvent(json.data.last_event_ago);
 					}
+					if (json.data.all_quiet !== undefined) {
+						// Lot 18 redesign: the hero carries data-la-allquiet="1|0"
+						// (the old .la-allquiet card was removed). Read the actual
+						// rendered state from the attribute so we only reload when
+						// the quiet state has really flipped.
+						var heroEl       = document.querySelector('[data-la-allquiet]');
+						var wantAllQuiet = !!json.data.all_quiet;
+						var haveAllQuiet = heroEl ? heroEl.getAttribute('data-la-allquiet') === '1' : false;
+						if (heroEl && wantAllQuiet !== haveAllQuiet) {
+							window.location.reload();
+						}
+					}
 				})
 				.catch(function () {
 					failureCount += 1;
@@ -100,12 +173,55 @@
 		}
 
 		if (pauseBtn) {
+			// Lot 18: new markup is <svg>…</svg><span class="la-pause-label">Pause</span>.
+			// Swap both the icon path and the label; dim the streaming pill.
+			const pauseLabel = pauseBtn.querySelector('.la-pause-label');
+			const pauseIcon  = pauseBtn.querySelector('svg');
+			const streaming  = document.querySelector('.la-streaming');
+
+			function updatePauseVisual() {
+				if (pauseLabel) {
+					pauseLabel.textContent = paused ? 'Resume' : 'Pause';
+				}
+				if (pauseIcon) {
+					pauseIcon.innerHTML = paused
+						? '<path d="M5 3l14 9-14 9V3z"/>'
+						: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+				}
+				pauseBtn.classList.toggle('is-active', paused);
+				pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+				if (streaming) { streaming.style.opacity = paused ? '0.4' : '1'; }
+			}
+
 			pauseBtn.addEventListener('click', function () {
 				paused = !paused;
-				pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
-				pauseBtn.textContent = paused ? 'resume' : 'pause';
+				updatePauseVisual();
 			});
 		}
+
+		document.addEventListener('click', function (ev) {
+			var btn = ev.target.closest('[data-la-advice-skip]');
+			if (!btn) { return; }
+			var wrap = btn.closest('[data-la-advice]');
+			var key  = wrap && wrap.getAttribute('data-la-advice-key');
+			if (!key) { return; }
+			btn.disabled = true;
+			postAction('login_armor_skip_advice', { key: key }).then(function (res) {
+				if (res && res.success) {
+					window.location.reload();
+				} else {
+					btn.disabled = false;
+					if (window.LA && window.LA.toast) {
+						window.LA.toast('Could not skip advice.', 'error');
+					}
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				if (window.LA && window.LA.toast) {
+					window.LA.toast('Network error.', 'error');
+				}
+			});
+		});
 
 		// Kick off: first fetch immediately so the "last event" counter updates on load,
 		// then schedule the polling loop.
@@ -139,6 +255,9 @@
 		}, 3000);
 	}
 
+	window.LA = window.LA || {};
+	window.LA.toast = toast;
+
 	function postAction(actionName, payload) {
 		if (!adminNonce) {
 			toast('Missing nonce, reload the page.', 'error');
@@ -159,6 +278,34 @@
 	}
 
 	var updateHardeningScoreGlobal = null;
+
+	function doSubnetOrUnblock(act, ip, btn) {
+		btn.disabled = true;
+		var endpoint;
+		var successToast;
+		if (act === 'subnet-block') {
+			endpoint = 'login_armor_subnet_block';
+			successToast = 'Subnet blocked.';
+		} else if (act === 'subnet-unblock') {
+			endpoint = 'login_armor_subnet_unblock';
+			successToast = 'Subnet removed from blocklist.';
+		} else {
+			endpoint = 'login_armor_ip_unblock_v2';
+			successToast = 'IP unblocked.';
+		}
+		postAction(endpoint, { ip: ip }).then(function (json) {
+			if (json && json.success) {
+				toast(successToast, 'success');
+				setTimeout(function () { window.location.reload(); }, 600);
+			} else {
+				btn.disabled = false;
+				toast('Action failed.', 'error');
+			}
+		}).catch(function () {
+			btn.disabled = false;
+			toast('Network error.', 'error');
+		});
+	}
 
 	document.addEventListener('click', function (e) {
 		const btn = e.target.closest('[data-la-action]');
@@ -185,25 +332,42 @@
 			return;
 		}
 
-		if (action === 'subnet-block' || action === 'ip-unblock') {
+		if (action === 'subnet-block' || action === 'ip-unblock' || action === 'subnet-unblock') {
 			const ip = btn.getAttribute('data-la-ip') || '';
 			if (!ip) { return; }
-			if (action === 'subnet-block' && !window.confirm('Block the /24 subnet containing ' + ip + '?')) { return; }
-			if (action === 'ip-unblock'   && !window.confirm('Unblock IP ' + ip + '?')) { return; }
-			btn.disabled = true;
-			const endpoint = action === 'subnet-block' ? 'login_armor_subnet_block' : 'login_armor_ip_unblock_v2';
-			postAction(endpoint, { ip: ip }).then(function (json) {
-				if (json && json.success) {
-					toast(action === 'subnet-block' ? 'Subnet blocked.' : 'IP unblocked.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
-					btn.disabled = false;
-					toast('Action failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
-			});
+			if (action === 'subnet-block') {
+				var sb = s('subnetBlock');
+				LA.confirm({
+					title: sb.title,
+					body: fmt(sb.body, ip),
+					variant: 'danger',
+					confirmLabel: sb.confirmLabel,
+					cancelLabel: sb.cancelLabel
+				}).then(function (ok) { if (ok) { doSubnetOrUnblock('subnet-block', ip, btn); } });
+				return;
+			}
+			if (action === 'subnet-unblock') {
+				var su = s('subnetUnblock');
+				LA.confirm({
+					title: su.title,
+					body: fmt(su.body, ip),
+					variant: 'danger',
+					confirmLabel: su.confirmLabel,
+					cancelLabel: su.cancelLabel
+				}).then(function (ok) { if (ok) { doSubnetOrUnblock('subnet-unblock', ip, btn); } });
+				return;
+			}
+			if (action === 'ip-unblock') {
+				var iu = s('ipUnblock');
+				LA.confirm({
+					title: iu.title,
+					body: fmt(iu.body, ip),
+					variant: 'primary',
+					confirmLabel: iu.confirmLabel,
+					cancelLabel: iu.cancelLabel
+				}).then(function (ok) { if (ok) { doSubnetOrUnblock('ip-unblock', ip, btn); } });
+				return;
+			}
 			return;
 		}
 
@@ -226,6 +390,30 @@
 			addField('ip',       btn.getAttribute('data-la-ip') || '');
 			addField('username', btn.getAttribute('data-la-username') || '');
 			addField('period',   btn.getAttribute('data-la-period') || '');
+			document.body.appendChild(form);
+			form.submit();
+			document.body.removeChild(form);
+			return;
+		}
+
+		if (action === 'activity-export') {
+			// CSV export for the Activity Log tab — same form-POST pattern as events-export.
+			const form = document.createElement('form');
+			form.method = 'POST';
+			form.action = ajaxUrl;
+			form.style.display = 'none';
+			function addActField(name, value) {
+				const i = document.createElement('input');
+				i.type = 'hidden';
+				i.name = name;
+				i.value = value;
+				form.appendChild(i);
+			}
+			addActField('action', 'login_armor_activity_export');
+			addActField('nonce', adminNonce);
+			addActField('object_type', btn.getAttribute('data-la-object-type') || '');
+			addActField('user_id',     btn.getAttribute('data-la-user-id') || '');
+			addActField('period',      btn.getAttribute('data-la-period') || '');
 			document.body.appendChild(form);
 			form.submit();
 			document.body.removeChild(form);
@@ -256,24 +444,31 @@
 		}
 
 		if (action === 'hide-regenerate') {
-			if (!window.confirm('Generate a new URL? Your current URL will stop working immediately. Make sure to bookmark the new one before closing this tab.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_regenerate_slug', {}).then(function (json) {
-				btn.disabled = false;
-				if (json && json.success) {
-					const slugInput = document.getElementById('la-hide-slug');
-					if (slugInput) { slugInput.value = json.data.slug; }
-					const urlEl = document.querySelector('[data-la-hide-url]');
-					if (urlEl) { urlEl.textContent = json.data.url; }
-					toast('Regenerated. New URL emailed to admin.', 'success');
-				} else {
-					toast('Regenerate failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+			var hr = s('hideRegenerate');
+			LA.confirm({
+				title: hr.title,
+				body: hr.body,
+				variant: 'danger',
+				confirmLabel: hr.confirmLabel,
+				cancelLabel: hr.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_regenerate_slug', {}).then(function (json) {
+					btn.disabled = false;
+					if (json && json.success) {
+						const slugInput = document.getElementById('la-hide-slug');
+						if (slugInput) { slugInput.value = json.data.slug; }
+						const urlEl = document.querySelector('[data-la-hide-url]');
+						if (urlEl) { urlEl.textContent = json.data.url; }
+						toast('Regenerated. New URL emailed to admin.', 'success');
+					} else {
+						toast('Regenerate failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -309,82 +504,103 @@
 		}
 
 		if (action === 'hide-reset') {
-			if (!window.confirm('Reset Hide Login to defaults? This generates a new random URL and switches the redirect to 404.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_regenerate_slug', {}).then(function (regen) {
-				if (!regen || !regen.success) {
-					btn.disabled = false;
-					toast('Reset failed.', 'error');
-					return;
-				}
-				postAction('login_armor_save_hide_settings', {
-					slug: regen.data.slug,
-					redirect_type: 'notfound',
-					redirect_url: ''
-				}).then(function (save) {
-					btn.disabled = false;
-					if (save && save.success) {
-						const slugInput = document.getElementById('la-hide-slug');
-						if (slugInput) { slugInput.value = regen.data.slug; }
-						const urlEl = document.querySelector('[data-la-hide-url]');
-						if (urlEl) { urlEl.textContent = regen.data.url; }
-						const radio = document.querySelector('[name="redirect_type"][value="notfound"]');
-						if (radio) { radio.checked = true; }
-						const urlInput = document.querySelector('[name="redirect_url"]');
-						if (urlInput) { urlInput.value = ''; }
-						toast('Reset to defaults. New URL emailed to admin.', 'success');
-					} else {
+			var hrs = s('hideReset');
+			LA.confirm({
+				title: hrs.title,
+				body: hrs.body,
+				variant: 'danger',
+				confirmLabel: hrs.confirmLabel,
+				cancelLabel: hrs.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_regenerate_slug', {}).then(function (regen) {
+					if (!regen || !regen.success) {
+						btn.disabled = false;
 						toast('Reset failed.', 'error');
+						return;
 					}
+					postAction('login_armor_save_hide_settings', {
+						slug: regen.data.slug,
+						redirect_type: 'notfound',
+						redirect_url: ''
+					}).then(function (save) {
+						btn.disabled = false;
+						if (save && save.success) {
+							const slugInput = document.getElementById('la-hide-slug');
+							if (slugInput) { slugInput.value = regen.data.slug; }
+							const urlEl = document.querySelector('[data-la-hide-url]');
+							if (urlEl) { urlEl.textContent = regen.data.url; }
+							const radio = document.querySelector('[name="redirect_type"][value="notfound"]');
+							if (radio) { radio.checked = true; }
+							const urlInput = document.querySelector('[name="redirect_url"]');
+							if (urlInput) { urlInput.value = ''; }
+							toast('Reset to defaults. New URL emailed to admin.', 'success');
+						} else {
+							toast('Reset failed.', 'error');
+						}
+					}).catch(function () {
+						btn.disabled = false;
+						toast('Network error.', 'error');
+					});
 				}).catch(function () {
 					btn.disabled = false;
 					toast('Network error.', 'error');
 				});
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
 			});
 			return;
 		}
 
 		if (action === 'hide-enable') {
-			if (!window.confirm('Enable Hide Login? Your /wp-login.php will return a 404 and /wp-admin will redirect anonymous visitors. Make sure you bookmark the new URL on the next screen.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_enable_hide', {}).then(function (json) {
-				if (json && json.success) {
-					toast('Hide Login enabled. Bookmark your new URL on the next screen.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
+			var initialSlug = (window.loginArmor && window.loginArmor.hideLoginCurrentSlug) || '';
+			window.LA.hideLoginPreActivate({ initialSlug: initialSlug }).then(function (choice) {
+				if (!choice) { return; } // user cancelled
+				btn.disabled = true;
+				postAction('login_armor_enable_hide', {
+					slug: choice.slug,
+					send_email: choice.send_email ? '1' : '0'
+				}).then(function (json) {
+					if (json && json.success) {
+						toast('Hide Login enabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						var msg = (json && json.data && json.data.message)
+							? json.data.message
+							: 'Enable failed.';
+						toast(msg, 'error');
+					}
+				}).catch(function () {
 					btn.disabled = false;
-					toast('Enable failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
 
 		if (action === 'hide-disable') {
-			if (!window.confirm('Disable Hide Login? /wp-login.php will become reachable again at its default location. Your slug is kept so you can re-enable later with one click.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_disable_hide', {}).then(function (json) {
-				if (json && json.success) {
-					toast('Hide Login disabled.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
+			var hd = s('hideDisable');
+			LA.confirm({
+				title: hd.title,
+				body: hd.body,
+				variant: 'danger',
+				confirmLabel: hd.confirmLabel,
+				cancelLabel: hd.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_hide', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Hide Login disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
 					btn.disabled = false;
-					toast('Disable failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -455,41 +671,55 @@
 		/* ---------- Lot 6 — Limit Login actions ---------- */
 
 		if (action === 'limit-enable') {
-			if (!window.confirm('Enable brute force protection? IPs with too many failed logins will be temporarily locked out.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_enable_limit', {}).then(function (json) {
-				if (json && json.success) {
-					toast('Brute force protection enabled.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
+			var le = s('limitEnable');
+			LA.confirm({
+				title: le.title,
+				body: le.body,
+				variant: 'primary',
+				confirmLabel: le.confirmLabel,
+				cancelLabel: le.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_enable_limit', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Brute force protection enabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Enable failed.', 'error');
+					}
+				}).catch(function () {
 					btn.disabled = false;
-					toast('Enable failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
 
 		if (action === 'limit-disable') {
-			if (!window.confirm('Disable brute force protection? Your site will no longer rate-limit login attempts.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_disable_limit', {}).then(function (json) {
-				if (json && json.success) {
-					toast('Brute force protection disabled.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
+			var ld = s('limitDisable');
+			LA.confirm({
+				title: ld.title,
+				body: ld.body,
+				variant: 'danger',
+				confirmLabel: ld.confirmLabel,
+				cancelLabel: ld.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_limit', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Brute force protection disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
 					btn.disabled = false;
-					toast('Disable failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -521,22 +751,33 @@
 		}
 
 		if (action === 'limit-recommend' || action === 'limit-reset') {
-			if (action === 'limit-reset' && !window.confirm('Reset all brute force settings to defaults?')) {
-				return;
+			var applyLimitDefaults = function () {
+				var defaults = { allowed_retries: 4, lockout_duration: 20, max_lockouts: 4, long_duration: 24, valid_duration: 24 };
+				var limitFormAction = document.querySelector('[data-la-limit-form]');
+				if (limitFormAction) {
+					Object.keys(defaults).forEach(function (key) {
+						var input = limitFormAction.querySelector('[name="' + key + '"]');
+						if (input) { input.value = defaults[key]; }
+					});
+					var thresholdInput = limitFormAction.querySelector('[name="notify_threshold"]');
+					if (thresholdInput) { thresholdInput.value = 5; }
+					if (typeof window._laUpdateLimitSummary === 'function') { window._laUpdateLimitSummary(); }
+					if (typeof window._laStickyShow === 'function') { window._laStickyShow(); }
+				}
+				toast(action === 'limit-recommend' ? 'Recommended values applied.' : 'Defaults restored.', 'success');
+			};
+			if (action === 'limit-reset') {
+				var lr = s('limitReset');
+				LA.confirm({
+					title: lr.title,
+					body: lr.body,
+					variant: 'danger',
+					confirmLabel: lr.confirmLabel,
+					cancelLabel: lr.cancelLabel
+				}).then(function (ok) { if (ok) { applyLimitDefaults(); } });
+			} else {
+				applyLimitDefaults();
 			}
-			var defaults = { allowed_retries: 4, lockout_duration: 20, max_lockouts: 4, long_duration: 24, valid_duration: 24 };
-			var limitFormAction = document.querySelector('[data-la-limit-form]');
-			if (limitFormAction) {
-				Object.keys(defaults).forEach(function (key) {
-					var input = limitFormAction.querySelector('[name="' + key + '"]');
-					if (input) { input.value = defaults[key]; }
-				});
-				var thresholdInput = limitFormAction.querySelector('[name="notify_threshold"]');
-				if (thresholdInput) { thresholdInput.value = 5; }
-				if (typeof window._laUpdateLimitSummary === 'function') { window._laUpdateLimitSummary(); }
-				if (typeof window._laStickyShow === 'function') { window._laStickyShow(); }
-			}
-			toast(action === 'limit-recommend' ? 'Recommended values applied.' : 'Defaults restored.', 'success');
 			return;
 		}
 
@@ -560,21 +801,28 @@
 		}
 
 		if (action === 'detection-disable') {
-			if (!window.confirm('Disable detection & logging? Login attempts will no longer be recorded.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_disable_detection', {}).then(function (json) {
-				if (json && json.success) {
-					toast('Detection & logs disabled.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
+			var dd = s('detectionDisable');
+			LA.confirm({
+				title: dd.title,
+				body: dd.body,
+				variant: 'danger',
+				confirmLabel: dd.confirmLabel,
+				cancelLabel: dd.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_detection', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Detection & logs disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
 					btn.disabled = false;
-					toast('Disable failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -582,20 +830,28 @@
 		if (action === 'detection-purge') {
 			var retentionSelect = document.querySelector('[data-la-detection-form] select[name="retention_days"]');
 			var days = retentionSelect ? retentionSelect.value : '90';
-			if (!window.confirm('Delete all logs and incidents older than ' + days + ' days? This cannot be undone.')) {
-				return;
-			}
-			btn.disabled = true;
-			postAction('login_armor_purge_logs_manual', {}).then(function (json) {
-				btn.disabled = false;
-				if (json && json.success) {
-					toast('Purged ' + (json.data.deleted || 0) + ' old records.', 'success');
-				} else {
-					toast('Purge failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+			var dp = s('detectionPurge');
+			LA.confirm({
+				title: dp.title,
+				body: fmt(dp.body, days),
+				variant: 'danger',
+				confirmLabel: dp.confirmLabel,
+				cancelLabel: dp.cancelLabel,
+				requireCheckbox: true
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_purge_logs_manual', {}).then(function (json) {
+					btn.disabled = false;
+					if (json && json.success) {
+						toast('Purged ' + (json.data.deleted || 0) + ' old records.', 'success');
+					} else {
+						toast('Purge failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -620,17 +876,74 @@
 		}
 
 		if (action === 'activity-disable') {
-			if (!window.confirm('Disable activity logging? Existing logs will be preserved.')) {
-				return;
-			}
+			var ad = s('activityDisable');
+			LA.confirm({
+				title: ad.title,
+				body: ad.body,
+				variant: 'danger',
+				confirmLabel: ad.confirmLabel,
+				cancelLabel: ad.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_activity', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Activity logging disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		if (action === 'activity-purge') {
+			// V10.18 — accept either <input> or <select> for retention and
+			// fall back to the stored option value rather than hardcoding 90.
+			var actRetEl = document.querySelector('[data-la-activity-form] [name="activity_retention"]');
+			var actDays = actRetEl ? (actRetEl.value || '90') : '90';
+			var ap = s('activityPurge');
+			LA.confirm({
+				title: ap.title,
+				body: fmt(ap.body, actDays),
+				variant: 'danger',
+				confirmLabel: ap.confirmLabel,
+				cancelLabel: ap.cancelLabel,
+				requireCheckbox: true
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_purge_activity', {}).then(function (json) {
+					btn.disabled = false;
+					if (json && json.success) {
+						toast('Purged ' + (json.data.deleted || 0) + ' old activity records.', 'success');
+					} else {
+						toast('Purge failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		/* ---------- Lot 10 — Two-Factor Authentication actions ---------- */
+
+		if (action === '2fa-enable') {
 			btn.disabled = true;
-			postAction('login_armor_disable_activity', {}).then(function (json) {
+			postAction('login_armor_enable_2fa', {}).then(function (json) {
 				if (json && json.success) {
-					toast('Activity logging disabled.', 'success');
+					toast('Two-factor authentication enabled.', 'success');
 					setTimeout(function () { window.location.reload(); }, 600);
 				} else {
 					btn.disabled = false;
-					toast('Disable failed.', 'error');
+					toast('Enable failed.', 'error');
 				}
 			}).catch(function () {
 				btn.disabled = false;
@@ -639,19 +952,15 @@
 			return;
 		}
 
-		if (action === 'activity-purge') {
-			var actRetSelect = document.querySelector('[data-la-activity-form] select[name="activity_retention"]');
-			var actDays = actRetSelect ? actRetSelect.value : '90';
-			if (!window.confirm('Delete all activity logs older than ' + actDays + ' days? This cannot be undone.')) {
-				return;
-			}
+		if (action === '2fa-disable') {
 			btn.disabled = true;
-			postAction('login_armor_purge_activity', {}).then(function (json) {
-				btn.disabled = false;
+			postAction('login_armor_disable_2fa', {}).then(function (json) {
 				if (json && json.success) {
-					toast('Purged ' + (json.data.deleted || 0) + ' old activity records.', 'success');
+					toast('Two-factor authentication disabled.', 'success');
+					setTimeout(function () { window.location.reload(); }, 600);
 				} else {
-					toast('Purge failed.', 'error');
+					btn.disabled = false;
+					toast('Disable failed.', 'error');
 				}
 			}).catch(function () {
 				btn.disabled = false;
@@ -677,6 +986,188 @@
 			}).catch(function () {
 				btn.disabled = false;
 				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'notifications-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_notifications', {}).then(function (json) {
+				if (json && json.success) {
+					toast('Notifications enabled — defaulting to Email. Configure channel below.', 'success');
+					setTimeout(function () { window.location.reload(); }, 600);
+				} else {
+					btn.disabled = false;
+					toast('Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'notifications-disable') {
+			var no = s('notificationsOff');
+			LA.confirm({
+				title: no.title,
+				body: no.body,
+				variant: 'danger',
+				confirmLabel: no.confirmLabel,
+				cancelLabel: no.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_notifications', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Notifications disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		/* ---------- Lot 13 — Login Page Security Headers actions ---------- */
+
+		if (action === 'login-headers-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_login_headers', {}).then(function (json) {
+				if (json && json.success) {
+					toast('Login headers enabled.', 'success');
+					setTimeout(function () { window.location.reload(); }, 600);
+				} else {
+					btn.disabled = false;
+					toast('Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'login-headers-disable') {
+			var lh = s('loginHeadersOff');
+			LA.confirm({
+				title: lh.title,
+				body: lh.body,
+				variant: 'danger',
+				confirmLabel: lh.confirmLabel,
+				cancelLabel: lh.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_login_headers', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Login headers disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		if (action === 'login-headers-save') {
+			var lhForm = document.querySelector('[data-la-login-headers-form]');
+			if (!lhForm) { return; }
+			var modeEl = lhForm.querySelector('[name="login_headers_mode"]:checked');
+			var reportEl = lhForm.querySelector('[name="login_headers_report_uri"]');
+			btn.disabled = true;
+			var hint = lhForm.querySelector('[data-la-save-hint]');
+			if (hint) { hint.textContent = ''; }
+			postAction('login_armor_save_login_headers', {
+				login_headers_mode: modeEl ? modeEl.value : 'standard',
+				login_headers_report_uri: reportEl ? reportEl.value : ''
+			}).then(function (json) {
+				btn.disabled = false;
+				if (json && json.success) {
+					toast('Login headers saved.', 'success');
+					if (hint) { hint.textContent = 'Saved.'; hint.className = 'la-save-hint la-save-hint--ok'; }
+					// Refresh the preview block with the new computed headers.
+					var previewEl = document.querySelector('[data-la-headers-preview]');
+					if (previewEl && json.data && json.data.preview) {
+						var html = '';
+						Object.keys(json.data.preview).forEach(function (name) {
+							html += '<span class="la-code-preview__header">' + name + ':</span> ' +
+							        '<span class="la-code-preview__value">' + String(json.data.preview[name])
+							          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+							        '</span>\n';
+						});
+						previewEl.innerHTML = html;
+					}
+				} else {
+					var msg = (json && json.data && json.data.message) ? json.data.message : 'Save failed.';
+					if (hint) { hint.textContent = msg; hint.className = 'la-save-hint la-save-hint--err'; }
+					toast(msg, 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		/* ---------- Lot 21 — Breach Check actions ---------- */
+
+		if (action === 'breach-check-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_breach_check', {}).then(function (json) {
+				if (json && json.success) {
+					var msg = s('breachCheck').enabled || 'Breach Check enabled.';
+					var scan = json.data && json.data.scan;
+					if (scan && scan.scanned > 0) {
+						msg = (s('breachCheck').scanDone || 'Breach Check enabled. Scanned %1$d admin emails, %2$d flagged.')
+							.replace('%1$d', scan.scanned).replace('%2$d', scan.flagged);
+					}
+					toast(msg, scan && scan.flagged > 0 ? 'warning' : 'success');
+					setTimeout(function () { window.location.reload(); }, 900);
+				} else {
+					btn.disabled = false;
+					toast(s('breachCheck').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'breach-check-disable') {
+			var bcOff = s('breachCheckOff');
+			LA.confirm({
+				title: bcOff.title,
+				body: bcOff.body,
+				variant: 'danger',
+				confirmLabel: bcOff.confirmLabel,
+				cancelLabel: bcOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_breach_check', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('breachCheck').disabled || 'Breach Check disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast(s('breachCheck').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -762,6 +1253,68 @@
 				}));
 			}
 
+			// Save Two-Factor Authentication settings if the form exists.
+			// The PHP handler treats unsent checkboxes as unchecked, so every
+			// checkbox in this form must be forwarded as "1" or "0" explicitly —
+			// otherwise ticking "Allow trusted devices" or "Allow recovery" and
+			// saving silently resets them to false.
+			var twoFactorForm = document.querySelector('[data-la-2fa-settings-form]');
+			if (twoFactorForm) {
+				var tfBody = new URLSearchParams();
+				tfBody.append('action', 'login_armor_save_2fa_settings');
+				tfBody.append('nonce', adminNonce);
+				twoFactorForm.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+					if (cb.name.startsWith('method_') && cb.checked) {
+						tfBody.append(cb.name, cb.value);
+					}
+					if (cb.name === 'enforce_roles[]' && cb.checked) {
+						tfBody.append('enforce_roles[]', cb.value);
+					}
+				});
+				var graceSelect = twoFactorForm.querySelector('[name="grace_days"]');
+				if (graceSelect) { tfBody.append('grace_days', graceSelect.value); }
+
+				var tdToggle   = twoFactorForm.querySelector('[name="allow_trusted_devices"]');
+				var tdDuration = twoFactorForm.querySelector('[name="trusted_devices_duration_days"]');
+				var recovToggle = twoFactorForm.querySelector('[name="allow_2fa_recovery"]');
+				tfBody.append('allow_trusted_devices', tdToggle && tdToggle.checked ? '1' : '0');
+				if (tdDuration) { tfBody.append('trusted_devices_duration_days', tdDuration.value); }
+				tfBody.append('allow_2fa_recovery', recovToggle && recovToggle.checked ? '1' : '0');
+
+				promises.push(
+					fetch(ajaxUrl, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+						body: tfBody.toString()
+					}).then(function (r) { return r.json(); })
+				);
+			}
+
+			// Save Login Headers settings if the form exists.
+			var lhFormSaveAll = document.querySelector('[data-la-login-headers-form]');
+			if (lhFormSaveAll) {
+				var lhModeEl   = lhFormSaveAll.querySelector('[name="login_headers_mode"]:checked');
+				var lhReportEl = lhFormSaveAll.querySelector('[name="login_headers_report_uri"]');
+				promises.push(postAction('login_armor_save_login_headers', {
+					login_headers_mode: lhModeEl ? lhModeEl.value : 'standard',
+					login_headers_report_uri: lhReportEl ? lhReportEl.value : ''
+				}));
+			}
+
+			// Save Breach Check sub-toggles if the form exists (v2.0.5)
+			var breachForm = document.querySelector('[data-la-breach-check-form]');
+			if (breachForm) {
+				var bcPwd   = breachForm.querySelector('[name="breach_check_passwords"]');
+				var bcEmail = breachForm.querySelector('[name="breach_check_emails"]');
+				var bcForce = breachForm.querySelector('[name="breach_check_force_reset"]');
+				promises.push(postAction('login_armor_save_breach_check', {
+					breach_check_passwords:   (bcPwd   && bcPwd.checked)   ? '1' : '',
+					breach_check_emails:      (bcEmail && bcEmail.checked) ? '1' : '',
+					breach_check_force_reset: (bcForce && bcForce.checked) ? '1' : ''
+				}));
+			}
+
 			// Save Notifications settings if the form exists
 			var notifForm = document.querySelector('[data-la-notifications-form]');
 			if (notifForm) {
@@ -787,6 +1340,19 @@
 				btn.disabled = false;
 				var allOk = results.every(function (r) { return r && r.success; });
 				if (allOk) {
+					// If the save-all response includes a freshly-performed
+					// admin-email scan (email check sub-toggle was just flipped
+					// on), surface the result as a toast so the admin knows it
+					// ran and what it found.
+					for (var si = 0; si < results.length; si++) {
+						var bcScan = results[si] && results[si].data && results[si].data.scan;
+						if (bcScan && bcScan.scanned > 0) {
+							var bcMsg = (s('breachCheck').scanDone || 'Scanned %1$d admin emails, %2$d flagged.')
+								.replace('%1$d', bcScan.scanned).replace('%2$d', bcScan.flagged);
+							toast(bcMsg, bcScan.flagged > 0 ? 'warning' : 'success');
+							break;
+						}
+					}
 					toast('All changes saved.', 'success');
 					if (updateHardeningScoreGlobal) { updateHardeningScoreGlobal(); }
 					if (window._laStickyHide) { window._laStickyHide(); }
@@ -819,56 +1385,70 @@
 			return;
 		}
 	});
-	/* ---------- Score ring (Hardening section) ---------- */
-	(function initScoreRing() {
-		var scoreCircle = document.getElementById('la-score-circle');
-		var scoreValue = document.getElementById('la-score-value');
-		if (!scoreCircle || !scoreValue) { return; }
+	/* ---------- Hardening per-group counters + toggle state (Lot 18 V10.2) ---------- */
+	(function initHardeningGroups() {
+		var form = document.querySelector('[data-la-hardening-form]');
+		if (!form) { return; }
 
 		function updateHardeningScore() {
-			var toggles = document.querySelectorAll('[data-la-toggle]');
-			var checked = document.querySelectorAll('[data-la-toggle] input[type="checkbox"]:checked');
-			var total = toggles.length;
-			var on = checked.length;
-			if (total === 0) { return; }
+			// Per-group "N / M" pills (sub-sections inside the Hardening form).
+			document.querySelectorAll('[data-la-harden-group]').forEach(function (grp) {
+				var rows = grp.querySelectorAll('[data-la-toggle]');
+				var rowsOn = grp.querySelectorAll('[data-la-toggle] input[type="checkbox"]:checked');
+				var countEl = grp.querySelector('[data-la-harden-group-count]');
+				if (countEl) { countEl.textContent = rowsOn.length + ' / ' + rows.length; }
+			});
 
-			var pct = Math.round((on / total) * 100);
-			var circumference = 283;
-			var offset = circumference - (circumference * pct / 100);
-			scoreCircle.style.strokeDashoffset = offset;
+			// Outer "X of Y" pill on the <details id="hardening"> summary.
+			// Server-rendered once via PHP; needs live refresh so the user sees
+			// the new count without a full page reload after toggling / saving.
+			var wrapper = document.getElementById('hardening');
+			if (!wrapper) { return; }
+			var allBoxes    = form.querySelectorAll('input[type="checkbox"]');
+			var activeBoxes = form.querySelectorAll('input[type="checkbox"]:checked');
+			var total       = allBoxes.length;
+			var active      = activeBoxes.length;
 
-			// Animate the number
-			var current = parseInt(scoreValue.textContent, 10) || 0;
-			var range = pct - current;
-			var startTime = performance.now();
-			var duration = 500;
-
-			function step(now) {
-				var elapsed = now - startTime;
-				var progress = Math.min(elapsed / duration, 1);
-				var eased = 1 - Math.pow(1 - progress, 3);
-				scoreValue.textContent = Math.round(current + range * eased) + '%';
-				if (progress < 1) { requestAnimationFrame(step); }
+			var pill = wrapper.querySelector('summary .la-pill');
+			if (pill) {
+				// Replace the first digit run so the localized separator
+				// (" of " / " SUR " / …) stays intact.
+				pill.textContent = pill.textContent.replace(/^\s*\d+/, String(active));
 			}
-			requestAnimationFrame(step);
+
+			var newState = (active === total) ? 'on' : (active > 0 ? 'warn' : 'off');
+			wrapper.classList.remove('la-setting-wrapper--on', 'la-setting-wrapper--warn', 'la-setting-wrapper--off');
+			wrapper.classList.add('la-setting-wrapper--' + newState);
+
+			var iconEl = wrapper.querySelector('summary .la-setting-row__icon');
+			if (iconEl) {
+				iconEl.classList.remove('la-setting-row__icon--on', 'la-setting-row__icon--warn', 'la-setting-row__icon--off');
+				iconEl.classList.add('la-setting-row__icon--' + newState);
+			}
+
+			if (pill) {
+				var pillVariant = (newState === 'on') ? 'ok' : ((newState === 'warn') ? 'warn' : 'neutral');
+				pill.classList.remove('la-pill--ok', 'la-pill--warn', 'la-pill--neutral');
+				pill.classList.add('la-pill--' + pillVariant);
+			}
 		}
 
-		// Expose for use from the hardening-save handler
+		// Expose for the hardening-save handler (save-all / apply-recommended).
 		updateHardeningScoreGlobal = updateHardeningScore;
 
-		// Listen for toggle changes
+		// React to every toggle change: flip row state classes + refresh counts.
 		document.querySelectorAll('[data-la-toggle] input[type="checkbox"]').forEach(function(cb) {
 			cb.addEventListener('change', function() {
-				var card = this.closest('[data-la-toggle]');
-				if (card) {
-					card.classList.toggle('la-harden-card--on', this.checked);
-					card.classList.toggle('la-harden-card--off', !this.checked);
+				var row = this.closest('[data-la-toggle]');
+				if (row) {
+					row.classList.toggle('la-harden-row--on', this.checked);
+					row.classList.toggle('la-harden-row--off', !this.checked);
 				}
 				updateHardeningScore();
 			});
 		});
 
-		// Initial render
+		// Initial render.
 		updateHardeningScore();
 
 		// "Apply recommended defaults" button — sets EXACTLY the 7 recommended toggles.
@@ -894,10 +1474,11 @@
 
 			function updateDefaultsHint() {
 				if (!defaultsHint) { return; }
+				var l10n = (window.loginArmor && window.loginArmor.hardeningDefaults) || {};
 				if (isRecommendedState()) {
-					defaultsHint.textContent = '7 recommended defaults active.';
+					defaultsHint.textContent = l10n.active || '7 recommended defaults active.';
 				} else {
-					defaultsHint.textContent = 'Enables the 7 most common security toggles at once.';
+					defaultsHint.textContent = l10n.hint || 'Enables the 7 most common security toggles at once.';
 				}
 			}
 
@@ -909,7 +1490,8 @@
 
 			defaultsBtn.addEventListener('click', function() {
 				if (isRecommendedState()) {
-					toast('All 7 recommended defaults are already active.', 'success');
+					var l10nAll = (window.loginArmor && window.loginArmor.hardeningDefaults) || {};
+					toast(l10nAll.allOn || 'All 7 recommended defaults are already active.', 'success');
 					return;
 				}
 
@@ -937,6 +1519,72 @@
 				updateDefaultsHint();
 			});
 		}
+	})();
+
+	/* ---------- Lot 14 — Username blacklist inline save + reveal ---------- */
+	(function initUsernameBlacklist() {
+		var panel = document.querySelector('[data-la-blacklist-panel]');
+		if (!panel) { return; }
+
+		var toggle  = document.querySelector('[data-la-hardening-form] input[name="block_reserved_usernames"]');
+		var input   = panel.querySelector('[data-la-blacklist-input]');
+		var count   = panel.querySelector('[data-la-blacklist-count]');
+		var warn    = panel.querySelector('[data-la-blacklist-warning]');
+		var warnCnt = panel.querySelector('[data-la-blacklist-warning-count]');
+		var warnLst = panel.querySelector('[data-la-blacklist-warning-list]');
+
+		function reveal(on) {
+			if (on) {
+				panel.removeAttribute('hidden');
+			} else {
+				panel.setAttribute('hidden', '');
+			}
+		}
+
+		if (toggle) {
+			reveal(toggle.checked);
+			toggle.addEventListener('change', function () { reveal(toggle.checked); });
+		}
+
+		if (!input) { return; }
+
+		var timer = null;
+		input.addEventListener('input', function () {
+			if (timer) { clearTimeout(timer); }
+			timer = setTimeout(function () {
+				if (!adminNonce) { return; }
+				var body = new URLSearchParams();
+				body.append('action', 'login_armor_save_username_blacklist');
+				body.append('nonce', adminNonce);
+				body.append('blacklist', input.value);
+				fetch(ajaxUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: body.toString()
+				}).then(function (r) { return r.json(); }).then(function (json) {
+					if (!json || !json.success || !json.data) { return; }
+					if (count) { count.textContent = String(json.data.count || 0); }
+					var matches = Array.isArray(json.data.existing_matches) ? json.data.existing_matches : [];
+					if (warn) {
+						if (matches.length === 0) {
+							warn.setAttribute('hidden', '');
+						} else {
+							warn.removeAttribute('hidden');
+						}
+					}
+					if (warnCnt) { warnCnt.textContent = String(matches.length); }
+					if (warnLst) { warnLst.textContent = matches.join(', '); }
+					if (window.LA && window.LA.toast) {
+						window.LA.toast('Saved', 'success');
+					}
+				}).catch(function () {
+					if (window.LA && window.LA.toast) {
+						window.LA.toast('Network error.', 'error');
+					}
+				});
+			}, 500);
+		});
 	})();
 
 	/* ---------- Slug input: real-time normalization ---------- */
@@ -1010,14 +1658,21 @@
 			stickyBar.classList.remove('la-sticky-bar--visible');
 		}
 
-		// Track changes on all Settings tab inputs
+		// Track changes on all Settings tab inputs. Every form must list BOTH
+		// `input` and `select` (plus `textarea` where used) — V10.18 bug: the
+		// activity-retention field is an <input type="number"> and was
+		// missed when the tracker only covered <select>, so edits never
+		// triggered the sticky bar and were never saved.
 		var settingsInputs = document.querySelectorAll(
 			'[data-la-hide-form] input, [data-la-hide-form] select, ' +
 			'[data-la-hardening-form] input, ' +
-			'[data-la-limit-form] input, [data-la-limit-form] textarea, ' +
-			'[data-la-detection-form] select, [data-la-detection-form] input, ' +
-			'[data-la-activity-form] select, ' +
-			'[data-la-notifications-form] select, [data-la-notifications-form] input'
+			'[data-la-limit-form] input, [data-la-limit-form] select, [data-la-limit-form] textarea, ' +
+			'[data-la-detection-form] input, [data-la-detection-form] select, ' +
+			'[data-la-activity-form] input, [data-la-activity-form] select, ' +
+			'[data-la-2fa-settings-form] input, [data-la-2fa-settings-form] select, ' +
+			'[data-la-login-headers-form] input, ' +
+			'[data-la-breach-check-form] input, ' +
+			'[data-la-notifications-form] input, [data-la-notifications-form] select'
 		);
 		settingsInputs.forEach(function(input) {
 			input.addEventListener('change', showBar);
@@ -1049,13 +1704,21 @@
 			var validDur = form.querySelector('[name="valid_duration"]');
 			if (!retries || !lockout || !maxLock || !longDur || !validDur) { return; }
 
-			summaryEl.innerHTML =
-				'After <strong>' + (parseInt(retries.value, 10) || 4) + '</strong> failed attempts, the IP is locked for <strong>' +
-				(parseInt(lockout.value, 10) || 20) + ' minutes</strong>. After <strong>' +
-				(parseInt(maxLock.value, 10) || 4) + '</strong> lockouts within <strong>' +
-				(parseInt(validDur.value, 10) || 24) + ' hours</strong>, the ban extends to <strong>' +
-				(parseInt(longDur.value, 10) || 24) + ' hours</strong>. Failed attempts reset after <strong>' +
-				(parseInt(validDur.value, 10) || 24) + ' hours</strong> of inactivity.';
+			var retriesN  = parseInt(retries.value, 10)  || 4;
+			var lockoutN  = parseInt(lockout.value, 10)  || 20;
+			var maxLockN  = parseInt(maxLock.value, 10)  || 4;
+			var validDurN = parseInt(validDur.value, 10) || 24;
+			var longDurN  = parseInt(longDur.value, 10)  || 24;
+
+			// Grab the localized template (with <strong>%Nd</strong> placeholders).
+			var tpl = (window.loginArmor && window.loginArmor.limitSummary && window.loginArmor.limitSummary.template)
+				|| 'After <strong>%1$d</strong> failed attempts, the IP is locked for <strong>%2$d minutes</strong>. After <strong>%3$d</strong> lockouts within <strong>%4$d hours</strong>, the ban extends to <strong>%5$d hours</strong>. Failed attempts reset after <strong>%6$d hours</strong> of inactivity.';
+
+			// Resolve %1$d … %6$d with the current numeric values.
+			var args = [retriesN, lockoutN, maxLockN, validDurN, longDurN, validDurN];
+			summaryEl.innerHTML = tpl.replace(/%(\d+)\$d/g, function (_, n) {
+				return String(args[parseInt(n, 10) - 1]);
+			});
 		}
 
 		// Expose globally for the recommend/reset handlers
@@ -1070,62 +1733,6 @@
 		updateLimitSummary();
 	})();
 
-	/* ---------- Collapsible settings sections ---------- */
-	(function initCollapsibleSections() {
-		if (activeTab !== 'settings') { return; }
-
-		var sections = document.querySelectorAll('.la-card--section[data-la-section]');
-		if (!sections.length) { return; }
-
-		var STORAGE_KEY = 'la_collapsed_sections';
-
-		function getSavedState() {
-			try {
-				var raw = sessionStorage.getItem(STORAGE_KEY);
-				return raw ? JSON.parse(raw) : null;
-			} catch (e) { return null; }
-		}
-
-		function saveState() {
-			var state = {};
-			sections.forEach(function (s) {
-				var name = s.getAttribute('data-la-section');
-				if (name) { state[name] = s.classList.contains('la-collapsed'); }
-			});
-			try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* noop */ }
-		}
-
-		// Inject chevron into each card header
-		var chevronSvg = '<svg class="la-card-header__chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
-
-		var saved = getSavedState();
-
-		sections.forEach(function (section) {
-			var header = section.querySelector('.la-card-header');
-			if (!header) { return; }
-
-			// Chevron always last in the header (after Disable button if present)
-			header.insertAdjacentHTML('beforeend', chevronSvg);
-
-			var sectionName = section.getAttribute('data-la-section');
-
-			// Restore saved state, or default: hide-login open, others collapsed
-			if (saved && saved.hasOwnProperty(sectionName)) {
-				if (saved[sectionName]) { section.classList.add('la-collapsed'); }
-			} else if (sectionName !== 'hide-login') {
-				section.classList.add('la-collapsed');
-			}
-
-			// Toggle on header click — persist state
-			header.addEventListener('click', function (e) {
-				// Don't toggle if clicking a button inside the header (disable/enable)
-				if (e.target.closest('button')) { return; }
-				section.classList.toggle('la-collapsed');
-				saveState();
-			});
-		});
-	})();
-
 	/* ---------- Scroll to section from URL hash or ?section= param ---------- */
 	(function initScrollToSection() {
 		var hash = window.location.hash.replace('#', '');
@@ -1134,14 +1741,13 @@
 			hash = params.get('section') || '';
 		}
 		if (!hash) { return; }
-		var section = document.querySelector('[data-la-section="' + hash + '"]');
-		if (section) {
-			// Expand the target section if collapsed
-			section.classList.remove('la-collapsed');
+		var wrapper = document.querySelector('.la-setting-wrapper#' + hash);
+		if (wrapper) {
+			wrapper.open = true;
 			setTimeout(function () {
-				section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-				section.classList.add('la-highlight');
-			}, 300);
+				wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				wrapper.classList.add('la-highlight');
+			}, 100);
 		}
 	})();
 
@@ -1172,4 +1778,34 @@
 		channelSelect.addEventListener('change', toggleNotifFields);
 		toggleNotifFields(); // Initial state.
 	})();
+
+	/* ---------- Lot 18 hero count-up ---------- */
+	(function () {
+		const numEl = document.querySelector('.la-hero__num');
+		if (!numEl) { return; }
+		const valEl = numEl.querySelector('.la-hero__num-value');
+		const target = parseInt(numEl.getAttribute('data-la-target') || '0', 10);
+		if (!valEl || target <= 0) { return; }
+		const dur = 900;
+		const start = performance.now();
+		function step(t) {
+			const k = Math.min(1, (t - start) / dur);
+			const ease = 1 - Math.pow(1 - k, 3);
+			valEl.textContent = String(Math.round(target * ease));
+			if (k < 1) { requestAnimationFrame(step); }
+		}
+		requestAnimationFrame(step);
+	})();
+
+	/* ---------- Lot 18 chart draw ---------- */
+	(function () {
+		const line = document.querySelector('.la-chart__line');
+		if (!line) { return; }
+		if (typeof line.animate !== 'function') { return; }
+		line.animate(
+			[{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+			{ duration: 1400, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
+		);
+	})();
+
 })();

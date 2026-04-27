@@ -22,6 +22,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 class LimitLogin {
 
 	/**
+	 * Request-scoped flag raised by trigger_lockout(). Consumed by
+	 * LoginLogs::log_failure() to distinguish the triggering attempt
+	 * (which must be logged as 'failed' — the password was actually
+	 * tested and wrong) from a post-lockout attempt (which must be
+	 * logged as 'locked'). Fixed in 2.0.9 after beta tester Sébastien
+	 * Pierrepack reported seeing 'Mot de passe incorrect' events after
+	 * the first 'Débit limité' event for the same IP, when only 'locked'
+	 * events were expected.
+	 *
+	 * @var bool
+	 */
+	private static bool $lockout_just_triggered = false;
+
+	/**
+	 * Whether trigger_lockout() has run in the current request.
+	 *
+	 * @return bool
+	 */
+	public static function was_lockout_just_triggered(): bool {
+		return self::$lockout_just_triggered;
+	}
+
+	/**
 	 * Constructor. Registers authentication hooks.
 	 */
 	public function __construct() {
@@ -33,6 +56,15 @@ class LimitLogin {
 		add_action( 'wp_login_failed', [ $this, 'record_failed_attempt' ] );
 		add_action( 'wp_login', [ $this, 'reset_on_success' ], 10, 2 );
 		add_filter( 'login_errors', [ $this, 'filter_login_errors' ] );
+
+		// v2.0.9: gate password-recovery surfaces for locked IPs.
+		add_action( 'lostpassword_post', [ $this, 'gate_lostpassword_post' ], 5, 1 );
+		add_filter( 'allow_password_reset', [ $this, 'gate_allow_password_reset' ], 10, 2 );
+		add_filter( 'retrieve_password_message', [ $this, 'gate_retrieve_password_message' ], 5, 4 );
+		add_filter( 'retrieve_password_notification_email', [ $this, 'gate_retrieve_password_email' ], 5, 4 );
+		add_filter( 'registration_errors', [ $this, 'gate_registration_errors' ], 5, 3 );
+		add_filter( 'xmlrpc_enabled', [ $this, 'gate_xmlrpc_enabled' ], 5 );
+		add_filter( 'rest_authentication_errors', [ $this, 'gate_rest_authentication' ], 5 );
 	}
 
 	/**
@@ -189,6 +221,12 @@ class LimitLogin {
 	private function trigger_lockout( string $ip ): void {
 		global $wpdb;
 
+		// Raise the request-scoped flag so LoginLogs::log_failure()
+		// knows the lockout was triggered in *this* request (the
+		// triggering attempt must still be logged as 'failed', not
+		// 'locked' — the password was actually checked and wrong).
+		self::$lockout_just_triggered = true;
+
 		/**
 		 * Fires just before an IP is locked out.
 		 *
@@ -222,7 +260,8 @@ class LimitLogin {
 			return;
 		}
 
-		$lockout_count = self::count_lockouts( $ip, 48 * HOUR_IN_SECONDS );
+		$window_hours  = (int) get_option( 'login_armor_lockout_window', 24 );
+		$lockout_count = self::count_lockouts( $ip, $window_hours * HOUR_IN_SECONDS );
 
 		// Only notify exactly at the threshold to avoid spamming.
 		if ( $lockout_count !== $threshold ) {
@@ -311,21 +350,63 @@ class LimitLogin {
 	/**
 	 * Get the effective lockout duration for an IP (short or long ban).
 	 *
+	 * Niveau 1 = short lockout (default 20 min).
+	 * Niveau 2 = long ban (default 24 h), triggered when the IP has been
+	 * locked at least $max_lockouts times within the last $window_hours.
+	 *
 	 * @param string $ip IP address.
 	 * @return int Duration in seconds.
 	 */
 	private static function get_effective_lockout_duration( string $ip ): int {
 		$lockout_duration = (int) get_option( 'login_armor_lockout_duration', 20 );
-		$max_lockouts     = (int) get_option( 'login_armor_max_lockouts', 4 );
+		$max_lockouts     = (int) get_option( 'login_armor_max_lockouts', 2 );
 		$long_duration    = (int) get_option( 'login_armor_long_duration', 24 );
+		$window_hours     = (int) get_option( 'login_armor_lockout_window', 24 );
 
-		$lockout_count = self::count_lockouts( $ip, 48 * HOUR_IN_SECONDS );
+		$lockout_count = self::count_lockouts( $ip, $window_hours * HOUR_IN_SECONDS );
 
 		if ( $lockout_count >= $max_lockouts ) {
 			return $long_duration * HOUR_IN_SECONDS;
 		}
 
 		return $lockout_duration * MINUTE_IN_SECONDS;
+	}
+
+	/**
+	 * Return the current lockout level for an IP.
+	 *
+	 * @param string $ip IP address.
+	 * @return int 0 = no active lockout row (subnet-blocklist state NOT considered here;
+	 *                call is_locked_or_blacklisted() for the combined check)
+	 *             1 = Niveau 1 (short lockout, countdown shown)
+	 *             2 = Niveau 2 (long ban 24 h, admin contact message)
+	 */
+	public static function get_lockout_level( string $ip ): int {
+		if ( ! self::is_ip_locked( $ip ) ) {
+			return 0;
+		}
+
+		$max_lockouts  = (int) get_option( 'login_armor_max_lockouts', 2 );
+		$window_hours  = (int) get_option( 'login_armor_lockout_window', 24 );
+		$lockout_count = self::count_lockouts( $ip, $window_hours * HOUR_IN_SECONDS );
+
+		return ( $lockout_count >= $max_lockouts ) ? 2 : 1;
+	}
+
+	/**
+	 * Convenience: is this IP either locked or in subnet blocklist?
+	 *
+	 * Used by the extended gates (lostpassword, register, XML-RPC, REST)
+	 * and by the branded landing page interceptor.
+	 *
+	 * @param string $ip IP address.
+	 * @return bool
+	 */
+	public static function is_locked_or_blacklisted( string $ip ): bool {
+		if ( self::is_whitelisted( $ip ) ) {
+			return false;
+		}
+		return self::is_ip_locked( $ip ) || self::is_ip_in_blocked_subnet( $ip );
 	}
 
 	/**
@@ -511,6 +592,42 @@ class LimitLogin {
 	}
 
 	/**
+	 * Return the aggregate block state of an IP for UI rendering.
+	 *
+	 * Combines three existing checks (lockout, subnet blacklist, lockout
+	 * expiry) into one call so that per-row rendering loops in the
+	 * incidents UI don't hit the lockout table three times.
+	 *
+	 * @param string $ip IP address.
+	 * @return array{locked:bool, lockout_expires_sec:int, blocked_subnet:?string}
+	 *         - locked: true if a lockout row is active right now.
+	 *         - lockout_expires_sec: seconds until the lockout ends (0 if not locked).
+	 *         - blocked_subnet: the /24 CIDR string (e.g. "205.147.17.0/24") if
+	 *           the IP falls inside a manually-blocked subnet, else null.
+	 */
+	public static function get_block_status( string $ip ): array {
+		$locked         = self::is_ip_locked( $ip );
+		$expires_sec    = $locked ? self::get_remaining_lockout_seconds( $ip ) : 0;
+		$blocked_subnet = null;
+
+		if ( self::is_ip_in_blocked_subnet( $ip ) ) {
+			// is_ip_in_blocked_subnet matches via subnet_of(); derive the
+			// canonical /24 CIDR string here so the UI can display it.
+			// subnet_of() is O(1) and free of DB calls.
+			$candidate = self::subnet_of( $ip );
+			if ( '' !== $candidate ) {
+				$blocked_subnet = $candidate;
+			}
+		}
+
+		return array(
+			'locked'              => $locked,
+			'lockout_expires_sec' => (int) $expires_sec,
+			'blocked_subnet'      => $blocked_subnet,
+		);
+	}
+
+	/**
 	 * Get a list of currently locked-out IP addresses.
 	 *
 	 * @return array<object{ip: string, last_lockout: string, lockout_count: int}>
@@ -519,8 +636,9 @@ class LimitLogin {
 		global $wpdb;
 
 		$lockout_duration = (int) get_option( 'login_armor_lockout_duration', 20 );
-		$max_lockouts     = (int) get_option( 'login_armor_max_lockouts', 4 );
+		$max_lockouts     = (int) get_option( 'login_armor_max_lockouts', 2 );
 		$long_duration    = (int) get_option( 'login_armor_long_duration', 24 );
+		$window_hours     = (int) get_option( 'login_armor_lockout_window', 24 );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, admin UI real-time read.
 		$results = $wpdb->get_results(
@@ -531,7 +649,7 @@ class LimitLogin {
 				 AND attempt_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d HOUR)
 				 GROUP BY ip",
 				'lockout',
-				48
+				$window_hours
 			)
 		);
 
@@ -555,5 +673,165 @@ class LimitLogin {
 	 */
 	public static function get_locked_ips_count(): int {
 		return count( self::get_locked_ips() );
+	}
+
+	/**
+	 * Block the lostpassword form submission from a locked IP.
+	 *
+	 * @param \WP_Error $errors Running error bag passed by WP.
+	 */
+	public function gate_lostpassword_post( \WP_Error $errors ): void {
+		$ip = LoginArmor::get_client_ip();
+		if ( ! self::is_locked_or_blacklisted( $ip ) ) {
+			return;
+		}
+
+		do_action( 'login_armor_ip_blocked', $ip, '' );
+
+		$errors->add(
+			'login_armor_locked_out',
+			__( '<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled.', 'login-armor' )
+		);
+	}
+
+	/**
+	 * Prevent the actual reset of a user's password if the current request
+	 * originates from a locked IP. Catches the case where the lostpassword
+	 * form was submitted from a free IP but the reset link is being clicked
+	 * from a now-locked one.
+	 *
+	 * @param bool $allow  Whether reset is allowed (WP default true).
+	 * @param int  $user_id User ID about to reset.
+	 * @return bool
+	 */
+	public function gate_allow_password_reset( bool $allow, int $user_id ): bool {
+		$ip = LoginArmor::get_client_ip();
+		if ( self::is_locked_or_blacklisted( $ip ) ) {
+			do_action( 'login_armor_ip_blocked', $ip, '' );
+			return false;
+		}
+		return $allow;
+	}
+
+	/**
+	 * Empty the reset-password email body when origin IP is locked.
+	 *
+	 * NOTE: returning an empty message does not cancel wp_mail(). The real
+	 * cancellation happens via retrieve_password_notification_email below.
+	 *
+	 * @param string   $message Email body.
+	 * @param string   $key     Activation key.
+	 * @param string   $user_login User login.
+	 * @param \WP_User $user_data  User object.
+	 * @return string
+	 */
+	public function gate_retrieve_password_message( string $message, string $key, string $user_login, \WP_User $user_data ): string {
+		$ip = LoginArmor::get_client_ip();
+		if ( self::is_locked_or_blacklisted( $ip ) ) {
+			do_action( 'login_armor_ip_blocked', $ip, '' );
+			return '';
+		}
+		return $message;
+	}
+
+	/**
+	 * Block new user registration from a locked IP.
+	 *
+	 * @param \WP_Error $errors Running error bag.
+	 * @param string    $sanitized_user_login Sanitized candidate login.
+	 * @param string    $user_email Candidate email.
+	 * @return \WP_Error
+	 */
+	public function gate_registration_errors( \WP_Error $errors, string $sanitized_user_login, string $user_email ): \WP_Error {
+		$ip = LoginArmor::get_client_ip();
+		if ( self::is_locked_or_blacklisted( $ip ) ) {
+			do_action( 'login_armor_ip_blocked', $ip, '' );
+			$errors->add(
+				'login_armor_locked_out',
+				__( '<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity.', 'login-armor' )
+			);
+		}
+		return $errors;
+	}
+
+	/**
+	 * Short-circuit wp_mail for password-reset email from locked IPs by
+	 * zeroing the recipient list.
+	 *
+	 * NOTE: intentionally does NOT fire login_armor_ip_blocked —
+	 * gate_retrieve_password_message already logged the event. Firing
+	 * again here would double-count in the Incidents UI. This method is
+	 * belt-and-suspenders only: it catches the case where a custom mailer
+	 * plugin bypasses the `retrieve_password_message` filter.
+	 *
+	 * @param array    $email      [to, subject, message, headers].
+	 * @param string   $key        Activation key (unused).
+	 * @param string   $user_login User login (unused).
+	 * @param \WP_User $user_data  User (unused).
+	 * @return array
+	 */
+	public function gate_retrieve_password_email( array $email, string $key, string $user_login, \WP_User $user_data ): array {
+		$ip = LoginArmor::get_client_ip();
+		if ( self::is_locked_or_blacklisted( $ip ) ) {
+			$email['to'] = '';
+		}
+		return $email;
+	}
+
+	/**
+	 * Disable XML-RPC for locked IPs.
+	 *
+	 * Returning false here causes WP to emit an IXR fault (405) before parsing
+	 * the request body, which prevents system.multicall from being used as a
+	 * credential-stuffing amplifier. All XML-RPC methods are blocked for this IP.
+	 * Legitimate Jetpack / app traffic from non-locked IPs is unaffected.
+	 *
+	 * @param bool $enabled Whether XML-RPC is enabled (WP default true).
+	 * @return bool
+	 */
+	public function gate_xmlrpc_enabled( bool $enabled ): bool {
+		$ip = LoginArmor::get_client_ip();
+		if ( self::is_locked_or_blacklisted( $ip ) ) {
+			do_action( 'login_armor_ip_blocked', $ip, '' );
+			return false;
+		}
+		return $enabled;
+	}
+
+	/**
+	 * Short-circuit REST requests from locked IPs on the users route.
+	 *
+	 * We scope to the users endpoint only so the rest of the REST API
+	 * (gutenberg, block-editor, webhooks-inbound from plugins) keeps
+	 * working for the public. Goal is specifically to deny enumeration.
+	 *
+	 * @param \WP_Error|null|true $result Result so far (null = pass).
+	 * @return \WP_Error|null|true
+	 */
+	public function gate_rest_authentication( $result ) {
+		if ( ! empty( $result ) && ! is_bool( $result ) ) {
+			// Another handler already rejected; don't override.
+			return $result;
+		}
+
+		$ip = LoginArmor::get_client_ip();
+		if ( ! self::is_locked_or_blacklisted( $ip ) ) {
+			return $result;
+		}
+
+		$route = isset( $_SERVER['REQUEST_URI'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
+			: '';
+		if ( strpos( $route, '/wp-json/wp/v2/users' ) === false ) {
+			return $result;
+		}
+
+		do_action( 'login_armor_ip_blocked', $ip, '' );
+
+		return new \WP_Error(
+			'login_armor_rest_blocked',
+			__( 'Access to this endpoint is temporarily restricted due to suspicious activity from your IP.', 'login-armor' ),
+			[ 'status' => 403 ]
+		);
 	}
 }

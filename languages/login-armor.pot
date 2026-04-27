@@ -2,43 +2,3942 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: LoginArmor 1.0.0\n"
+"Project-Id-Version: Login Armor 2.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-04-11T00:00:00+00:00\n"
+"POT-Creation-Date: 2026-04-18T21:00:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: LoginArmor build\n"
+"X-Generator: Login Armor build-pot.py\n"
 "X-Domain: login-armor\n"
 
-#: includes/class-hide-login.php:321
+#: admin/class-admin.php:135
+#: admin/class-admin.php:136
+#: admin/views/two-factor-verify.php:70
+msgid "Login Armor"
+msgstr ""
+
+#: admin/class-admin.php:238
+msgid "Unblock this IP address?"
+msgstr ""
+
+#: admin/class-admin.php:239
+msgid "Delete all logs older than the selected period? This cannot be undone."
+msgstr ""
+
+#: admin/class-admin.php:240
+msgid "Done."
+msgstr ""
+
+#: admin/class-admin.php:241
+msgid "An error occurred. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:243
+#: admin/class-admin.php:286
+#: admin/class-admin.php:310
+#: admin/class-admin.php:317
+#: admin/class-admin.php:324
+#: admin/class-admin.php:330
+#: admin/class-admin.php:336
+#: admin/class-admin.php:353
+#: admin/class-admin.php:359
+#: admin/class-admin.php:365
+#: admin/class-admin.php:371
+#: admin/class-admin.php:378
+#: admin/class-admin.php:384
+#: admin/class-admin.php:391
+#: admin/class-admin.php:403
+#: admin/class-admin.php:1460
+msgid "Cancel"
+msgstr ""
+
+#: admin/class-admin.php:244
+#: admin/class-admin.php:1461
+msgid "Confirm"
+msgstr ""
+
+#: admin/class-admin.php:245
+#: admin/class-admin.php:1462
+msgid "I understand"
+msgstr ""
+
+#: admin/class-admin.php:248
+msgid "7 recommended defaults active."
+msgstr ""
+
+#: admin/class-admin.php:249
+#: admin/views/sections/hardening.php:119
+msgid "Enables the 7 most common security toggles at once."
+msgstr ""
+
+#: admin/class-admin.php:250
+msgid "All 7 recommended defaults are already active."
+msgstr ""
+
+#: admin/class-admin.php:253
+#: admin/views/sidebar/events.php:24
+#: admin/views/tabs/events.php:244
+#: admin/views/tabs/incidents.php:550
+#: admin/views/tabs/overview.php:383
+msgid "OK"
+msgstr ""
+
+#: admin/class-admin.php:254
+#: admin/views/sidebar/events.php:25
+#: admin/views/tabs/events.php:239
+#: admin/views/tabs/incidents.php:560
+#: admin/views/tabs/overview.php:385
+msgid "FAIL"
+msgstr ""
+
+#: admin/class-admin.php:255
+#: admin/views/sidebar/events.php:26
+#: admin/views/tabs/events.php:249
+#: admin/views/tabs/incidents.php:555
+#: admin/views/tabs/overview.php:384
+msgid "BLOCKED"
+msgstr ""
+
+#: admin/class-admin.php:256
+#: admin/views/tabs/events.php:246
+#: admin/views/tabs/incidents.php:547
+#: admin/views/tabs/overview.php:452
+msgid "Successful sign-in"
+msgstr ""
+
+#: admin/class-admin.php:257
+#: admin/views/tabs/overview.php:454
+msgid "Locked out"
+msgstr ""
+
+#: admin/class-admin.php:258
+msgid "Auth denied — wrong password"
+msgstr ""
+
+#: admin/class-admin.php:259
+msgid "No events recorded yet."
+msgstr ""
+
+#: admin/class-admin.php:260
+#: admin/views/tabs/events.php:110
+#: admin/views/tabs/overview.php:396
+msgid "Chrome on macOS"
+msgstr ""
+
+#: admin/class-admin.php:261
+#: admin/views/tabs/events.php:111
+#: admin/views/tabs/overview.php:397
+msgid "Chrome on Windows"
+msgstr ""
+
+#: admin/class-admin.php:262
+#: admin/views/tabs/events.php:112
+#: admin/views/tabs/overview.php:398
+msgid "Chrome on Linux"
+msgstr ""
+
+#: admin/class-admin.php:263
+#: admin/views/tabs/events.php:113
+#: admin/views/tabs/overview.php:399
+msgid "Safari on iOS"
+msgstr ""
+
+#: admin/class-admin.php:264
+#: admin/views/tabs/events.php:114
+#: admin/views/tabs/overview.php:400
+msgid "Safari on iPadOS"
+msgstr ""
+
+#: admin/class-admin.php:265
+#: admin/views/tabs/events.php:115
+#: admin/views/tabs/overview.php:401
+msgid "Safari on macOS"
+msgstr ""
+
+#: admin/class-admin.php:266
+#: admin/views/tabs/events.php:116
+#: admin/views/tabs/overview.php:402
+msgid "Firefox"
+msgstr ""
+
+#: admin/class-admin.php:267
+#: admin/views/tabs/events.php:117
+#: admin/views/tabs/overview.php:403
+msgid "Edge"
+msgstr ""
+
+#: admin/class-admin.php:268
+#: admin/views/tabs/events.php:118
+#: admin/views/tabs/overview.php:404
+msgid "curl"
+msgstr ""
+
+#: admin/class-admin.php:269
+#: admin/views/tabs/events.php:119
+#: admin/views/tabs/overview.php:405
+msgid "wget"
+msgstr ""
+
+#: admin/class-admin.php:270
+#: admin/views/tabs/events.php:120
+#: admin/views/tabs/overview.php:406
+msgid "python-requests"
+msgstr ""
+
+#: admin/class-admin.php:271
+#: admin/views/tabs/events.php:121
+#: admin/views/tabs/overview.php:407
+msgid "Go http-client"
+msgstr ""
+
+#: admin/class-admin.php:272
+#: admin/views/tabs/events.php:122
+#: admin/views/tabs/overview.php:408
+msgid "Bot / crawler"
+msgstr ""
+
+#: admin/class-admin.php:276
+msgid "After <strong>%1$d</strong> failed attempts, the IP is locked for <strong>%2$d minutes</strong>. After <strong>%3$d</strong> lockouts within <strong>%4$d hours</strong>, the ban extends to <strong>%5$d hours</strong>. Failed attempts reset after <strong>%6$d hours</strong> of inactivity."
+msgstr ""
+
+#: admin/class-admin.php:280
+#: admin/views/sections/hide-login.php:95
+msgid "Enable Hide Login"
+msgstr ""
+
+#: admin/class-admin.php:281
+msgid "Pick the secret URL for your login page. Visitors will not be able to discover it."
+msgstr ""
+
+#: admin/class-admin.php:282
+msgid "Your login slug"
+msgstr ""
+
+#: admin/class-admin.php:283
+msgid "Lowercase letters, digits, and hyphens. 3 to 64 characters."
+msgstr ""
+
+#: admin/class-admin.php:284
+#: admin/views/sections/hide-login.php:137
+msgid "Regenerate"
+msgstr ""
+
+#: admin/class-admin.php:285
+msgid "Email me this URL (recommended — you will need it to log in)."
+msgstr ""
+
+#: admin/class-admin.php:287
+msgid "Activate Hide Login"
+msgstr ""
+
+#: admin/class-admin.php:288
+msgid "This slug cannot be used. Try another or click Regenerate."
+msgstr ""
+
+#: admin/class-admin.php:289
+msgid "Something went wrong. Try again."
+msgstr ""
+
+#: admin/class-admin.php:306
+msgid "Block subnet?"
+msgstr ""
+
+#: admin/class-admin.php:308
+msgid "Block the /24 subnet containing %s. All IPs in that range will be denied immediately."
+msgstr ""
+
+#: admin/class-admin.php:309
+#: admin/views/tabs/incidents.php:323
+#: admin/views/tabs/incidents.php:431
+#: admin/views/tabs/incidents.php:964
+msgid "Block subnet"
+msgstr ""
+
+#: admin/class-admin.php:313
+msgid "Remove from blocklist?"
+msgstr ""
+
+#: admin/class-admin.php:315
+msgid "The /24 subnet containing %s will be removed from the manual blocklist. Previously blocked IPs in that range can attempt logins again."
+msgstr ""
+
+#: admin/class-admin.php:316
+#: admin/views/tabs/incidents.php:437
+#: admin/views/tabs/incidents.php:970
+msgid "Remove from blocklist"
+msgstr ""
+
+#: admin/class-admin.php:320
+msgid "Unblock IP?"
+msgstr ""
+
+#: admin/class-admin.php:322
+msgid "IP %s will be removed from the blocklist and can attempt logins again immediately."
+msgstr ""
+
+#: admin/class-admin.php:323
+msgid "Unblock"
+msgstr ""
+
+#: admin/class-admin.php:327
+msgid "Generate a new Hide Login URL?"
+msgstr ""
+
+#: admin/class-admin.php:328
+msgid "Your current URL will stop working immediately. Bookmark the new one before closing this tab."
+msgstr ""
+
+#: admin/class-admin.php:329
+msgid "Generate new URL"
+msgstr ""
+
+#: admin/class-admin.php:333
+msgid "Reset Hide Login to defaults?"
+msgstr ""
+
+#: admin/class-admin.php:334
+msgid "This generates a new random URL and switches the redirect to 404."
+msgstr ""
+
+#: admin/class-admin.php:335
+#: admin/class-admin.php:364
+#: admin/views/tabs/activity.php:315
+#: admin/views/tabs/events.php:220
+#: admin/views/tabs/incidents.php:823
+msgid "Reset"
+msgstr ""
+
+#: admin/class-admin.php:344
+msgid "Disable Hide Login?"
+msgstr ""
+
+#: admin/class-admin.php:345
+msgid "/wp-login.php will become reachable again at its default location. Your slug is kept so you can re-enable later with one click."
+msgstr ""
+
+#: admin/class-admin.php:346
+#: admin/class-admin.php:358
+#: admin/class-admin.php:370
+#: admin/class-admin.php:383
+#: admin/class-admin.php:396
+#: admin/class-admin.php:402
+#: admin/class-admin.php:408
+#: admin/views/sections/activity-settings.php:48
+#: admin/views/sections/breach-check.php:55
+#: admin/views/sections/detection-logs.php:52
+#: admin/views/sections/hide-login.php:54
+#: admin/views/sections/limit-login.php:57
+#: admin/views/sections/login-headers.php:54
+#: admin/views/sections/notifications.php:60
+#: admin/views/sections/two-factor-settings.php:54
+#: admin/views/tabs/settings.php:308
+msgid "Disable"
+msgstr ""
+
+#: admin/class-admin.php:347
+#: admin/class-admin.php:397
+#: admin/class-admin.php:409
+msgid "Keep enabled"
+msgstr ""
+
+#: admin/class-admin.php:350
+msgid "Enable brute force protection?"
+msgstr ""
+
+#: admin/class-admin.php:351
+msgid "IPs with too many failed logins will be temporarily locked out."
+msgstr ""
+
+#: admin/class-admin.php:352
+msgid "Enable"
+msgstr ""
+
+#: admin/class-admin.php:356
+msgid "Disable brute force protection?"
+msgstr ""
+
+#: admin/class-admin.php:357
+msgid "Your site will no longer rate-limit login attempts."
+msgstr ""
+
+#: admin/class-admin.php:362
+msgid "Reset brute force settings?"
+msgstr ""
+
+#: admin/class-admin.php:363
+msgid "All brute force thresholds will return to their default values."
+msgstr ""
+
+#: admin/class-admin.php:368
+msgid "Disable detection & logging?"
+msgstr ""
+
+#: admin/class-admin.php:369
+msgid "Login attempts will no longer be recorded."
+msgstr ""
+
+#: admin/class-admin.php:374
+msgid "Delete old logs?"
+msgstr ""
+
+#: admin/class-admin.php:376
+msgid "Delete all logs and incidents older than %s days? This cannot be undone."
+msgstr ""
+
+#: admin/class-admin.php:377
+#: admin/class-admin.php:390
+msgid "Delete"
+msgstr ""
+
+#: admin/class-admin.php:381
+msgid "Disable activity logging?"
+msgstr ""
+
+#: admin/class-admin.php:382
+msgid "Existing logs will be preserved."
+msgstr ""
+
+#: admin/class-admin.php:387
+msgid "Delete old admin activity logs?"
+msgstr ""
+
+#: admin/class-admin.php:389
+msgid "Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone."
+msgstr ""
+
+#: admin/class-admin.php:394
+msgid "Disable notifications?"
+msgstr ""
+
+#: admin/class-admin.php:395
+msgid "Incidents will no longer trigger alerts. Your channel settings (webhook URL, severity, rate limit) are preserved and restored when you re-enable."
+msgstr ""
+
+#: admin/class-admin.php:400
+msgid "Disable login page security headers?"
+msgstr ""
+
+#: admin/class-admin.php:401
+msgid "The login form will no longer be protected against clickjacking and credential theft via injected scripts."
+msgstr ""
+
+#: admin/class-admin.php:406
+msgid "Disable Breach Check?"
+msgstr ""
+
+#: admin/class-admin.php:407
+msgid "New logins and profile updates will no longer be checked against public breach corpora. Existing flags on user accounts are kept — they clear automatically when the user changes their password."
+msgstr ""
+
+#: admin/class-admin.php:412
+msgid "Breach Check enabled."
+msgstr ""
+
+#: admin/class-admin.php:413
+msgid "Breach Check disabled."
+msgstr ""
+
+#: admin/class-admin.php:414
+msgid "Settings saved."
+msgstr ""
+
+#: admin/class-admin.php:415
+msgid "Could not enable Breach Check."
+msgstr ""
+
+#: admin/class-admin.php:416
+msgid "Could not disable Breach Check."
+msgstr ""
+
+#: admin/class-admin.php:417
+#: admin/class-admin.php:422
+msgid "Save failed."
+msgstr ""
+
+#: admin/class-admin.php:419
+msgid "Scanned %1$d administrator emails, %2$d flagged."
+msgstr ""
+
+#: admin/class-admin.php:423
+msgid "Network error."
+msgstr ""
+
+#: admin/class-admin.php:433
+msgid "You do not have permission to access this page."
+msgstr ""
+
+#. translators: %s: conflicting plugin name
+#: admin/class-admin.php:542
+msgid "Login Armor Hide Login may conflict with %s. Please deactivate one of them to avoid unexpected behavior."
+msgstr ""
+
+#: admin/class-admin.php:671
+msgid "Invalid IP."
+msgstr ""
+
+#: admin/class-admin.php:874
+msgid "This slug cannot be used."
+msgstr ""
+
+#: admin/class-admin.php:1245
+msgid "Unable to encrypt the TOTP secret. Contact the site administrator."
+msgstr ""
+
+#: admin/class-admin.php:1297
+#: admin/class-admin.php:1479
+msgid "Invalid code. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:1471
+#: admin/views/two-factor-verify.php:159
+msgid "Use a different method"
+msgstr ""
+
+#: admin/class-admin.php:1472
+msgid "Hide other methods"
+msgstr ""
+
+#: admin/class-admin.php:1473
+#: admin/views/two-factor-verify.php:151
+msgid "Resend code"
+msgstr ""
+
+#: admin/class-admin.php:1475
+msgid "Resend in %ds"
+msgstr ""
+
+#: admin/class-admin.php:1476
+msgid "Copied!"
+msgstr ""
+
+#: admin/class-admin.php:1477
+#: admin/views/profile/two-factor.php:174
+#: admin/views/sections/hide-login.php:130
+msgid "Copy"
+msgstr ""
+
+#: admin/class-admin.php:1478
+msgid "Please enter a 6-digit code."
+msgstr ""
+
+#: admin/class-admin.php:1480
+msgid "Network error. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:1481
+msgid "Are you sure you want to disable two-factor authentication?"
+msgstr ""
+
+#: admin/class-admin.php:1482
+msgid "This will invalidate your current backup codes. Continue?"
+msgstr ""
+
+#: admin/class-admin.php:1520
+msgid "Webhook URL must start with https://."
+msgstr ""
+
+#: admin/class-admin.php:1527
+msgid "Webhook URL must not point to a private or reserved IP address."
+msgstr ""
+
+#: admin/class-admin.php:1628
+msgid "Report URI must start with https://."
+msgstr ""
+
+#: admin/class-admin.php:1734
+#: includes/TwoFactor/Recovery.php:304
+#: includes/TwoFactor/Recovery.php:345
+msgid "Security check failed."
+msgstr ""
+
+#: admin/class-admin.php:1738
+msgid "Unauthorized access."
+msgstr ""
+
+#: admin/class-admin.php:1834
+#: admin/class-admin.php:1864
+msgid "Unauthorized."
+msgstr ""
+
+#: admin/class-admin.php:1842
+msgid "Invalid IP address."
+msgstr ""
+
+#. translators: %s: IP address that was unblocked.
+#: admin/class-admin.php:1850
+msgid "IP %s has been unblocked."
+msgstr ""
+
+#. translators: %d: Number of log entries deleted.
+#: admin/class-admin.php:1878
+msgid "%d log entries deleted."
+msgstr ""
+
+#: admin/views/page.php:22
+msgid "Overview"
+msgstr ""
+
+#: admin/views/page.php:23
+#: admin/views/tabs/incidents.php:724
+msgid "Incidents"
+msgstr ""
+
+#: admin/views/page.php:24
+#: admin/views/tabs/events.php:132
+msgid "Events"
+msgstr ""
+
+#: admin/views/page.php:25
+#: admin/views/widget-dashboard.php:185
+#: admin/views/sidebar/overview.php:29
+#: admin/views/tabs/activity.php:32
+#: admin/views/tabs/activity.php:33
+#: admin/views/tabs/activity.php:230
+#: admin/views/tabs/activity.php:232
+#: admin/views/tabs/overview.php:313
+msgid "Activity"
+msgstr ""
+
+#: admin/views/page.php:49
+msgid "Login Armor — go to Overview"
+msgstr ""
+
+#: admin/views/page.php:62
+msgid "Hide · Block · Watch"
+msgstr ""
+
+#: admin/views/page.php:66
+msgid "Login Armor sections"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:37
+msgid "Login Armor — Two-Factor Authentication"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:41
+#: admin/views/tabs/overview.php:207
+msgid "Not configured"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:51
+msgid "Method"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:55
+#: admin/views/sidebar/settings.php:55
+msgid "Authenticator App"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:56
+#: admin/views/sections/notifications.php:111
+msgid "Email"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:57
+msgid "Unknown"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:64
+#: admin/views/sections/two-factor-settings.php:114
+#: admin/views/sidebar/settings.php:57
+msgid "Backup codes"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:66
+msgid "%d remaining"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:77
+msgid "Trusted devices"
+msgstr ""
+
+#. translators: %d: number of active trusted devices
+#: admin/views/profile/two-factor.php:83
+msgid "%d active"
+msgid_plural "%d active"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: granted date, 2: expires date
+#: admin/views/profile/two-factor.php:104
+msgid "granted %1$s · expires %2$s"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:113
+msgid "Revoke"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:120
+msgid "Revoke all devices"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:132
+msgid "Disable 2FA"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:135
+msgid "Regenerate backup codes"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:141
+msgid "Reset 2FA for this user"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:149
+msgid "Protect your account with a second factor. Choose your preferred method:"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:155
+msgid "Set up Authenticator App"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:160
+msgid "Set up Email"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:170
+msgid "Open your authenticator app, tap +, and scan this QR code:"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:176
+msgid "Or enter this key manually in your app."
+msgstr ""
+
+#: admin/views/profile/two-factor.php:178
+msgid "Enter the 6-digit code from your app to verify:"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:182
+#: admin/views/profile/two-factor.php:192
+msgid "Verify and continue"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:188
+msgid "A verification code has been sent to your email. Enter it below:"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:198
+msgid "Save these backup codes in a safe place. Each can only be used once."
+msgstr ""
+
+#: admin/views/profile/two-factor.php:201
+msgid "Download codes"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:205
+msgid "I've saved my backup codes"
+msgstr ""
+
+#: admin/views/profile/two-factor.php:208
+msgid "Complete setup"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:32
+#: admin/views/sections/breach-check.php:39
+#: admin/views/sections/detection-logs.php:36
+#: admin/views/sections/limit-login.php:41
+#: admin/views/sections/login-headers.php:38
+#: admin/views/sections/two-factor-settings.php:38
+msgid "ACTIVE"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:34
+#: admin/views/sections/breach-check.php:41
+#: admin/views/sections/detection-logs.php:38
+#: admin/views/sections/hide-login.php:40
+#: admin/views/sections/limit-login.php:43
+#: admin/views/sections/login-headers.php:40
+#: admin/views/sections/notifications.php:46
+#: admin/views/sections/two-factor-settings.php:40
+#: admin/views/tabs/activity.php:185
+msgid "DISABLED"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:39
+#: admin/views/tabs/settings.php:235
+msgid "Tracking admin actions across your site."
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:41
+msgid "Admin action logging is currently disabled."
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:68
+msgid "Activity logging is disabled"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:69
+msgid "Admin actions are not being recorded. You will have no audit trail of site changes."
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:74
+msgid "When enabled, key admin actions (user creation, plugin activation, settings changes, etc.) are recorded with the author, timestamp, and context."
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:82
+msgid "Enable Activity Log"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:95
+#: admin/views/sections/detection-logs.php:100
+msgid "Log Retention"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:96
+msgid "How long to keep activity log records before automatic cleanup."
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:99
+#: admin/views/sections/detection-logs.php:104
+msgid "Keep logs for"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:108
+#: admin/views/sections/detection-logs.php:113
+msgid "days"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:116
+#: admin/views/sections/detection-logs.php:136
+msgid "Manual Purge"
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:117
+msgid "Immediately delete all activity logs older than the retention period."
+msgstr ""
+
+#: admin/views/sections/activity-settings.php:120
+msgid "Purge old activity logs now"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:46
+msgid "Passwords and email addresses are checked against public data breach corpora on login and profile update."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:48
+msgid "Detect if your users are logging in with a password or email that appears in public data leaks."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:75
+msgid "Breach Check is disabled"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:76
+msgid "The first cause of account takeover today is credential reuse — users logging in with a password that already leaked somewhere else. This module detects that condition passively, without blocking anyone."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:81
+msgid "When a user logs in, Login Armor checks the password against the public Have I Been Pwned corpus using a privacy-preserving range lookup — only the first 5 characters of a one-way hash ever leave your server. If a match is found, the user gets a friendly warning on their profile page inviting them to change their password. Admins see the count of flagged users on the overview."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:84
+msgid "Zero dependencies, zero keys, zero data leakage."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:85
+msgid "The API is free and keyless. Your users' passwords and emails never leave the server in readable form."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:94
+msgid "Enable Breach Check"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:115
+msgid "What gets checked, and when"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:117
+msgid "Email addresses:"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:118
+msgid "every administrator account is tested against the public breach list the moment you enable the email check. The counters below update straight away."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:121
+msgid "Passwords:"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:122
+msgid "existing passwords cannot be tested in bulk. WordPress only keeps a one-way fingerprint of each password, which by design cannot be reversed into the original text. Each password is therefore tested the next time its user logs in, while WordPress briefly handles the plaintext to authenticate them. No login is ever blocked. A flagged user just sees a friendly heads-up on their profile page, inviting them to change the password."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:131
+msgid "Password check"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:133
+msgid "On each successful login, check the password against the Have I Been Pwned corpus via its k-anonymity range API. Only the first 5 characters of a SHA-1 hash of the password leave your server — the password itself is never transmitted, not even in hashed form."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:145
+msgid "Check passwords on login and profile update"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:153
+msgid "Email check"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:155
+msgid "When a new user is created or an email is changed, check the address against the XposedOrNot public breach list. The API returns the names of the breaches that contain the address, so users can know which passwords they may have reused."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:167
+msgid "Check email addresses on user creation and email change"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:175
+msgid "Force password reset for flagged users"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:177
+msgid "When on, a user whose password has been flagged as breached is automatically redirected to their profile page on every admin screen until they change the password. The user is not locked out — they can still access their account, they are just nagged until the issue is resolved. Off by default; turn on if you want zero-tolerance enforcement."
+msgstr ""
+
+#: admin/views/sections/breach-check.php:189
+msgid "Redirect flagged users to their profile until they change their password"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:197
+msgid "Current status"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:201
+msgid "users with a flagged password"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:205
+msgid "users with a flagged email"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:215
+msgid "Accounts with a password flagged as breached"
+msgstr ""
+
+#. translators: %s: localized date when the account was flagged.
+#: admin/views/sections/breach-check.php:229
+msgid "Flagged %s"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:244
+msgid "Accounts with an email address in a public data breach"
+msgstr ""
+
+#: admin/views/sections/breach-check.php:267
+msgid "An account stays flagged until its owner changes the password or email. The counters update as users log in or update their profile. No background scan runs on your site."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:34
+#: admin/views/sidebar/settings.php:40
+#: admin/views/tabs/protection.php:133
+#: admin/views/tabs/settings.php:198
+msgid "Detection & Logs"
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:43
+#: admin/views/tabs/settings.php:199
+msgid "Log retention and automatic cleanup."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:45
+msgid "Login attempt logging is currently disabled."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:72
+msgid "Detection & logging is disabled"
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:73
+msgid "Login attempts are not being recorded. You will have no audit trail."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:78
+msgid "When enabled, all login attempts are recorded and analyzed by the incident detection engine. This powers the Overview dashboard, Events tab, and Incidents tab."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:87
+msgid "Enable Detection & Logs"
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:101
+msgid "How long to keep login attempt logs and incident records."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:121
+msgid "Auto-Purge"
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:122
+msgid "Automatically delete old logs via WP-Cron. Runs daily."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:129
+msgid "Logs older than the retention period will be automatically deleted every night at 3:00 AM (server time)."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:137
+msgid "Immediately delete all logs older than the retention period."
+msgstr ""
+
+#: admin/views/sections/detection-logs.php:140
+msgid "Purge old logs now"
+msgstr ""
+
+#: admin/views/sections/hardening.php:28
+msgid "Surface reduction"
+msgstr ""
+
+#: admin/views/sections/hardening.php:29
+msgid "Remove entry points attackers probe first."
+msgstr ""
+
+#: admin/views/sections/hardening.php:33
+msgid "Credential hardening"
+msgstr ""
+
+#: admin/views/sections/hardening.php:34
+msgid "Stop username enumeration."
+msgstr ""
+
+#: admin/views/sections/hardening.php:38
+msgid "Request filtering"
+msgstr ""
+
+#: admin/views/sections/hardening.php:39
+msgid "Block malformed, malicious, or automated requests."
+msgstr ""
+
+#: admin/views/sections/hardening.php:99
+msgid "RECOMMENDED"
+msgstr ""
+
+#: admin/views/sections/hardening.php:117
+#: admin/views/sections/limit-login.php:211
+msgid "Apply recommended defaults"
+msgstr ""
+
+#: admin/views/sections/hardening.php:130
+msgid "Reserved usernames"
+msgstr ""
+
+#: admin/views/sections/hardening.php:131
+msgid "One username per line. Case-insensitive. Changes auto-save."
+msgstr ""
+
+#: admin/views/sections/hardening.php:144
+msgid "usernames blocked"
+msgstr ""
+
+#: admin/views/sections/hardening.php:156
+msgid "existing user(s) match this blacklist:"
+msgstr ""
+
+#: admin/views/sections/hardening.php:159
+msgid "These users will continue to log in normally — the blacklist applies only to new login attempts and registrations."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:45
+#: admin/views/tabs/settings.php:167
+msgid "Your login URL is hidden. Direct access attempts return a 404."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:47
+#: admin/views/tabs/settings.php:168
+msgid "Move your login page to a secret URL. Your /wp-login.php is currently reachable."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:74
+msgid "Your login page is publicly accessible"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:75
+msgid "Bots and attackers can find /wp-login.php. Enabling Hide Login is strongly recommended."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:80
+msgid "When you enable Hide Login, your login page will move to a secret URL. Direct access to /wp-login.php and /wp-admin will return a 404."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:83
+msgid "Your new login URL will be:"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:87
+msgid "Bookmark this URL the moment you enable the feature. You can change the slug anytime from the settings."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:106
+msgid "Secret Login URL"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:107
+msgid "Edit the slug below to choose your own, or use Regenerate for a random one. Allowed: a-z, 0-9, hyphens."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:142
+msgid "Your login is at:"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:145
+#: admin/views/sections/hide-login.php:150
+msgid "All other paths — /wp-login.php, /wp-admin — return a 404 to scanners and bots."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:146
+#: admin/views/sections/hide-login.php:149
+msgid "All other paths — /wp-login.php, /wp-admin — redirect to your custom URL."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:155
+#: admin/views/sections/hide-login.php:156
+msgid "Blocked Access Redirect"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:157
+msgid "What happens when someone tries to access /wp-login.php or /wp-admin directly."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:162
+msgid "404 Page"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:163
+#: admin/views/sections/login-headers.php:111
+msgid "Recommended"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:166
+msgid "Login page appears to not exist"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:172
+msgid "Custom URL"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:175
+msgid "Redirect to any page"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:190
+msgid "Forgot your login URL?"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:195
+msgid "If you're locked out, use one of these methods:"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:212
+msgid "Heads up:"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:212
+msgid "This disables Login Armor entirely. Use only if methods 1 & 2 fail."
+msgstr ""
+
+#: admin/views/sections/hide-login.php:221
+msgid "Email me this URL"
+msgstr ""
+
+#: admin/views/sections/hide-login.php:224
+msgid "Sent to admin email."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:39
+#: admin/views/tabs/protection.php:68
+#: admin/views/tabs/settings.php:188
+msgid "Brute Force Protection"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:48
+#: admin/views/tabs/settings.php:189
+msgid "Rate-limit failed login attempts and lock out attacking IPs."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:50
+msgid "Brute force protection is currently disabled. Enable it to rate-limit login attempts."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:77
+msgid "Brute force protection is disabled"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:78
+msgid "Attackers can try unlimited passwords without being locked out."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:83
+msgid "When enabled, IPs that fail to log in too many times are temporarily locked out. This is your primary defense against password guessing attacks."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:92
+msgid "Enable Brute Force Protection"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:105
+msgid "IP Detection Method"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:106
+msgid "How to detect the visitor IP address. Choose based on your server setup."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:111
+msgid "Direct connection (default)"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:112
+msgid "Behind Cloudflare"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:113
+msgid "Behind a reverse proxy"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:114
+msgid "Behind Nginx proxy"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:118
+msgid "Wrong setting? Brute force protection may be bypassed. If unsure, keep \"Direct connection\"."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:125
+msgid "Lockout Rules"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:126
+msgid "How failed login attempts trigger temporary IP bans."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:132
+msgid "Allowed retries"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:133
+msgid "before lockout"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:140
+msgid "Minutes lockout"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:141
+msgid "first lockout duration"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:148
+#: admin/views/sidebar/settings.php:33
+msgid "Max lockouts"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:149
+msgid "before long ban"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:156
+msgid "Hours long ban"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:157
+msgid "extended lockout"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:164
+msgid "Hours reset period"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:165
+msgid "failed attempts cleared after this inactivity window"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:177
+msgid "IP Safelist"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:178
+msgid "These IPs will never be locked out. One per line. Localhost (127.0.0.1, ::1) is always safe."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:184
+msgid "Add my current IP"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:192
+msgid "Email Notifications"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:193
+msgid "Get notified when an IP triggers repeated lockouts. Set to 0 to disable."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:197
+msgid "After"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:199
+msgid "lockouts"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:202
+msgid "Send to"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:203
+msgid "default"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:214
+msgid "Reset defaults"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:36
+#: admin/views/tabs/settings.php:208
+msgid "Login Page Protection Headers"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:45
+msgid "Security headers scoped to the login request — nothing else on the site is affected."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:47
+msgid "Send HTTP headers that block clickjacking, MIME sniffing, and credential exfiltration on the login page."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:74
+msgid "Login headers are disabled"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:75
+msgid "Your login page can be framed, its referrer leaks, and MIME sniffing is permitted. Enable for a single-click hardening of the most targeted page."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:80
+msgid "When enabled, LoginArmor adds a curated set of security headers only on wp-login.php and your Hide Login slug. Nothing is applied to front-end pages or the WP admin — so the risk of breaking your theme or admin scripts is zero."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:88
+msgid "Enable Login Page Protection Headers"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:101
+msgid "Profile"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:103
+msgid "Standard keeps WordPress core login scripts working. Strict tightens the CSP for hardened deployments — may break login themes that inject third-party assets."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:110
+#: admin/views/sidebar/settings.php:67
+msgid "Standard"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:114
+msgid "frame-ancestors none + form-action self + MIME + Referrer + Permissions-Policy. Safe for 99% of sites."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:120
+#: admin/views/sidebar/settings.php:68
+msgid "Strict"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:123
+msgid "Standard + default-src self, full CSP lockdown. Test before enabling on sites with custom login themes."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:133
+msgid "CSP Report Endpoint (optional)"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:135
+msgid "HTTPS endpoint to receive CSP violation reports. Useful for monitoring attempted injections. Leave blank to skip."
+msgstr ""
+
+#: admin/views/sections/login-headers.php:151
+msgid "Headers Sent on Login"
+msgstr ""
+
+#: admin/views/sections/login-headers.php:153
+msgid "Live preview of what LoginArmor will emit. Update settings to see the output change."
+msgstr ""
+
+#: admin/views/sections/notifications.php:42
+#: admin/views/sidebar/settings.php:84
+#: admin/views/tabs/settings.php:254
+msgid "Notifications"
+msgstr ""
+
+#: admin/views/sections/notifications.php:51
+msgid "Receive alerts when security incidents are detected."
+msgstr ""
+
+#: admin/views/sections/notifications.php:53
+msgid "Security alerts are silent. Critical incidents will not reach you."
+msgstr ""
+
+#: admin/views/sections/notifications.php:80
+msgid "Notifications are disabled"
+msgstr ""
+
+#: admin/views/sections/notifications.php:81
+msgid "Brute force attacks, lockouts, and detected incidents trigger no alert. You only find out when you open the dashboard."
+msgstr ""
+
+#: admin/views/sections/notifications.php:86
+msgid "When enabled, LoginArmor sends an alert to the channel of your choice — email, Slack, Discord, or a generic JSON webhook — as soon as an incident crosses your severity threshold."
+msgstr ""
+
+#: admin/views/sections/notifications.php:95
+msgid "Enable Notifications"
+msgstr ""
+
+#: admin/views/sections/notifications.php:108
+msgid "Notification Channel"
+msgstr ""
+
+#: admin/views/sections/notifications.php:109
+msgid "Where incident alerts should be delivered."
+msgstr ""
+
+#: admin/views/sections/notifications.php:114
+msgid "Generic JSON"
+msgstr ""
+
+#: admin/views/sections/notifications.php:122
+msgid "Recipient Email"
+msgstr ""
+
+#. translators: %s: admin email address
+#: admin/views/sections/notifications.php:127
+msgid "Leave empty to use the site admin email (%s)."
+msgstr ""
+
+#: admin/views/sections/notifications.php:139
+msgid "Webhook URL"
+msgstr ""
+
+#: admin/views/sections/notifications.php:140
+msgid "Paste your Slack, Discord, or custom webhook URL."
+msgstr ""
+
+#: admin/views/sections/notifications.php:150
+msgid "Minimum Severity"
+msgstr ""
+
+#: admin/views/sections/notifications.php:151
+msgid "Only incidents at this severity or higher will trigger a notification."
+msgstr ""
+
+#: admin/views/sections/notifications.php:153
+#: admin/views/sidebar/incidents.php:27
+#: admin/views/tabs/incidents.php:55
+#: admin/views/tabs/incidents.php:807
+msgid "Low"
+msgstr ""
+
+#: admin/views/sections/notifications.php:154
+#: admin/views/sidebar/incidents.php:26
+#: admin/views/tabs/incidents.php:53
+#: admin/views/tabs/incidents.php:806
+msgid "Medium"
+msgstr ""
+
+#: admin/views/sections/notifications.php:155
+#: admin/views/sidebar/incidents.php:25
+#: admin/views/tabs/incidents.php:50
+#: admin/views/tabs/incidents.php:805
+msgid "High"
+msgstr ""
+
+#: admin/views/sections/notifications.php:156
+#: admin/views/sidebar/incidents.php:24
+#: admin/views/tabs/incidents.php:47
+#: admin/views/tabs/incidents.php:804
+msgid "Critical"
+msgstr ""
+
+#: admin/views/sections/notifications.php:164
+msgid "Rate Limit"
+msgstr ""
+
+#: admin/views/sections/notifications.php:165
+msgid "Maximum notifications per hour. Set to 0 for unlimited."
+msgstr ""
+
+#: admin/views/sections/notifications.php:171
+msgid "per hour"
+msgstr ""
+
+#: admin/views/sections/notifications.php:181
+msgid "Send test notification"
+msgstr ""
+
+#. translators: 1: Error message, 2: Human-readable time diff.
+#: admin/views/sections/notifications.php:195
+msgid "Last error: %1$s (%2$s ago)"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:36
+#: admin/views/sidebar/settings.php:53
+#: admin/views/tabs/incidents.php:301
+#: admin/views/tabs/settings.php:244
+msgid "Two-Factor Authentication"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:45
+msgid "Require a second factor for admin logins."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:47
+msgid "Add authenticator app or email verification to logins."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:73
+msgid "Two-factor authentication is disabled"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:74
+msgid "Accounts are protected by passwords only. Compromised credentials allow immediate access."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:79
+msgid "When enabled, users can set up an authenticator app (TOTP), email verification codes, or backup codes as a second factor. You can enforce 2FA for specific roles."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:87
+#: admin/views/tabs/incidents.php:292
+msgid "Enable Two-Factor Authentication"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:100
+msgid "Allowed Methods"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:101
+msgid "Choose which authentication methods users can use."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:106
+msgid "Authenticator App (TOTP)"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:123
+#: admin/views/sidebar/settings.php:58
+msgid "Enforcement"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:124
+msgid "Select roles that must use 2FA. Leave empty for voluntary-only."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:140
+msgid "Grace Period"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:141
+msgid "How long users in enforced roles have to set up 2FA after it becomes required."
+msgstr ""
+
+#. translators: %d: number of days
+#: admin/views/sections/two-factor-settings.php:151
+#: admin/views/sections/two-factor-settings.php:189
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/sections/two-factor-settings.php:171
+msgid "Trusted Devices"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:172
+msgid "Let users trust their browser for N days after a successful 2FA verification. Disable for strict compliance (every login requires a second factor)."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:177
+msgid "Allow trusted devices"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:183
+msgid "Duration"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:207
+msgid "2FA Recovery"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:208
+msgid "Allow users who have lost every 2FA method to request a reset. The request is emailed to the first site administrator, who must authorize it. Disable for strict compliance."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:213
+msgid "Allow account recovery when 2FA is lost"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:223
+msgid "Enrollment Status"
+msgstr ""
+
+#. translators: 1: enrolled count, 2: total count, 3: role name
+#: admin/views/sections/two-factor-settings.php:229
+msgid "%1$d of %2$d %3$s users have 2FA active"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:247
+msgid "Your Account"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:249
+msgid "Two-factor authentication is active on your account."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:251
+msgid "Manage your 2FA"
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:254
+msgid "You have not set up two-factor authentication yet."
+msgstr ""
+
+#: admin/views/sections/two-factor-settings.php:256
+msgid "Set up your 2FA"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:14
+msgid "Activity Log Guide"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:17
+#: admin/views/sidebar/events.php:17
+msgid "What gets logged"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:19
+#: admin/views/tabs/activity.php:260
+#: admin/views/tabs/activity.php:284
+msgid "Users"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:19
+msgid "creation, deletion, role and email changes, password resets."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:20
+msgid "Posts & Pages"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:20
+msgid "created, edited, trashed, restored, permanently deleted."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:21
+#: admin/views/tabs/activity.php:283
+msgid "Media"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:21
+msgid "uploads, edits, deletions."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:22
+msgid "Plugins & Themes"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:22
+msgid "installed, activated, deactivated, updated, deleted."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:23
+msgid "Critical Options"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:23
+msgid "site URL, admin email, registration, roles, permalink changes."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:28
+msgid "Reading the log"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:30
+msgid "new content or resource."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:31
+msgid "content or settings modified."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:32
+msgid "plugin/theme activated or restored."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:33
+msgid "permanently removed."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:38
+msgid "When to worry"
+msgstr ""
+
+#: admin/views/sidebar/activity.php:40
+msgid "Mass deletions in a short timeframe."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:41
+msgid "Role escalations (subscriber to admin)."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:42
+msgid "Plugin installs or theme changes at unusual hours."
+msgstr ""
+
+#: admin/views/sidebar/activity.php:43
+msgid "Changes to site URL, admin email, or registration settings."
+msgstr ""
+
+#: admin/views/sidebar/events.php:14
+msgid "Event Log Guide"
+msgstr ""
+
+#: admin/views/sidebar/events.php:18
+msgid "Every login attempt is recorded with its outcome, IP address, and timestamp."
+msgstr ""
+
+#: admin/views/sidebar/events.php:22
+msgid "Status Codes"
+msgstr ""
+
+#: admin/views/sidebar/events.php:24
+msgid "successful login."
+msgstr ""
+
+#: admin/views/sidebar/events.php:25
+msgid "wrong username or password."
+msgstr ""
+
+#: admin/views/sidebar/events.php:26
+msgid "Auth blocked after too many failures."
+msgstr ""
+
+#: admin/views/sidebar/events.php:31
+msgid "Filtering & Export"
+msgstr ""
+
+#: admin/views/sidebar/events.php:32
+msgid "Use the filters to narrow results by status, IP, or username. The export button downloads matching events as CSV."
+msgstr ""
+
+#: admin/views/sidebar/events.php:36
+msgid "Retention"
+msgstr ""
+
+#: admin/views/sidebar/events.php:37
+msgid "Log retention and auto-purge settings can be configured in Settings > Detection & Logs."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:14
+msgid "Understanding Incidents"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:17
+msgid "How it works"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:18
+msgid "Login Armor automatically groups suspicious login attempts into incidents using pattern detection."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:22
+msgid "Severity Levels"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:24
+msgid "active attack, immediate attention."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:25
+msgid "significant threat, review recommended."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:26
+msgid "moderate activity worth monitoring."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:27
+msgid "minor or isolated event."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:32
+#: admin/views/tabs/activity.php:256
+msgid "Actions"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:34
+msgid "Resolve"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:34
+msgid "mark as handled."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:35
+#: admin/views/tabs/incidents.php:986
+msgid "Ignore"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:35
+msgid "dismiss as false positive."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:36
+msgid "Block Subnet"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:36
+msgid "block the entire /24 subnet."
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:41
+msgid "Tip"
+msgstr ""
+
+#: admin/views/sidebar/incidents.php:42
+msgid "Click any incident row to see the full timeline, correlated events, and user agents involved."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:14
+msgid "About this view"
+msgstr ""
+
+#: admin/views/sidebar/overview.php:17
+msgid "Attacks Neutralized"
+msgstr ""
+
+#: admin/views/sidebar/overview.php:18
+msgid "Total number of login attempts blocked by brute force protection or IP lockouts."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:22
+msgid "Health Cards"
+msgstr ""
+
+#: admin/views/sidebar/overview.php:23
+msgid "Each card represents a security module. Click any card to jump to its settings."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:25
+msgid "conceals wp-login.php behind a secret URL."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:26
+msgid "locks out IPs after repeated failures."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:27
+msgid "one-click security toggles."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:28
+msgid "identifies attack patterns automatically."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:29
+msgid "tracks admin actions across users, posts, plugins, and options."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:30
+msgid "adds a second factor (TOTP, email, backup codes) to the login flow."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:31
+msgid "HTTP security headers scoped to the login page (CSP, X-Frame-Options)."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:32
+msgid "detects user passwords and emails that appear in public data leaks, using privacy-preserving lookups (k-anonymity)."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:37
+msgid "Activity Chart"
+msgstr ""
+
+#: admin/views/sidebar/overview.php:38
+msgid "Login activity over the past 7 days. Spikes may indicate ongoing attacks."
+msgstr ""
+
+#: admin/views/sidebar/overview.php:42
+msgid "Live Events"
+msgstr ""
+
+#: admin/views/sidebar/overview.php:43
+msgid "Most recent login attempts in real time. Red entries are failed or locked-out attempts."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:16
+msgid "Settings Guide"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:20
+msgid "Replaces wp-login.php with a custom secret URL. Anyone visiting the old URL gets a 404."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:25
+msgid "One-click security toggles. Each toggle hardens a specific attack surface. Per-category counts show how many toggles are enabled in each group."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:31
+msgid "Lockout duration"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:31
+msgid "how long an IP is locked. Default: 20 min."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:32
+msgid "Reset period"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:32
+msgid "failures forgotten after this time. Default: 24h."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:33
+msgid "triggers a long ban. Default: 4."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:34
+msgid "Long ban"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:34
+msgid "extended ban for repeat offenders. Default: 24h."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:35
+msgid "IP safelist"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:35
+msgid "IPs never locked out. Add yours."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:42
+msgid "Log retention"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:42
+msgid "how long logs are kept."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:43
+msgid "Auto-purge"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:43
+msgid "auto-deletes old logs daily."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:49
+msgid "Tracks admin actions (post edits, plugin changes, user modifications) to detect compromised accounts. Opt-in — zero overhead when disabled."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:55
+msgid "works with Google Authenticator, Authy, 1Password, Bitwarden. Most secure option."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:56
+msgid "6-digit code sent to user email. Good fallback but depends on email delivery."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:57
+msgid "single-use recovery codes. Always enabled alongside the primary method."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:58
+msgid "require 2FA for specific roles. Users get a grace period to set up."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:59
+msgid "Setup"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:59
+msgid "each user sets up 2FA in their Profile page."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:60
+msgid "Recovery"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:60
+msgid "use a backup code, or ask an admin to reset your 2FA via WP-CLI."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:65
+msgid "Login Page Headers"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:67
+msgid "safe defaults. Blocks clickjacking and credential exfiltration without breaking WP login."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:68
+msgid "full CSP lockdown. Test if you use custom login themes or third-party login plugins."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:69
+msgid "Scope"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:69
+msgid "headers are applied only on the login page, never on the front-end or WP admin."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:76
+msgid "What"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:76
+msgid "detects if a user password or email address appears in publicly disclosed data breaches."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:77
+msgid "Privacy"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:77
+msgid "the password itself never leaves your server. Only the first 5 characters of a SHA-1 hash are sent to the public Have I Been Pwned API (k-anonymity lookup); your server compares the rest locally."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:78
+msgid "Effect"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:78
+msgid "flagged users get a friendly notice on their profile page. No one is locked out unless you turn on \"force password reset\"."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:79
+msgid "Cost"
+msgstr ""
+
+#: admin/views/sidebar/settings.php:79
+msgid "free. No API key, no account. Cached 24 h per password prefix so the API is not hit on every login."
+msgstr ""
+
+#: admin/views/sidebar/settings.php:85
+msgid "Get alerted via Slack, Discord, or a custom webhook when attacks reach a threshold. Use the Test button to verify your URL."
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:18
+msgid "Sponsored: WPFormation"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:20
+msgid "Sponsored"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:21
+msgid "Ad"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:28
+msgid "OGEEAT — Generative Engine Optimization"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:35
+msgid "Free plugin"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:36
+msgid "Get cited by ChatGPT, Perplexity &amp; Gemini"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:37
+msgid "OGEEAT adds E-E-A-T schemas, GEO scoring and an llms.txt generator so AI engines actually understand your site."
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:43
+msgid "<b>%s modules</b> · WordPress.org"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:48
+msgid "Install"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:79
+msgid "Zero complacency"
+msgstr ""
+
+#. translators: <em> highlights the offer — keep the <em> tag.
+#: admin/views/sidebar/sponsored-ads.php:84
+msgid "Get a <em>deep-dive review</em> on WPFormation"
+msgstr ""
+
+#. translators: <b> is the target audience — keep the <b> tag.
+#: admin/views/sidebar/sponsored-ads.php:93
+msgid "<b>For plugin, theme &amp; SaaS editors.</b> Real-world test, published article, social blast, trust badge."
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:99
+msgid "Submit"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:102
+msgid "Service for editors"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:103
+msgid "Crash-Test — A published review worth citing"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:104
+msgid "2,000–3,000-word deep dive, dedicated test site, video option. SEO-optimized to rank for years. Delivered in 5–10 business days."
+msgstr ""
+
+#. translators: <b> highlights the format — keep the <b> tag.
+#: admin/views/sidebar/sponsored-ads.php:110
+msgid "<b>Deep-dive</b> · By Fabrice Ducarme"
+msgstr ""
+
+#: admin/views/sidebar/sponsored-ads.php:115
+msgid "Apply"
+msgstr ""
+
+#: admin/views/tabs/activity.php:34
+msgid "Admin actions across your site — plugin installs, user edits, option changes."
+msgstr ""
+
+#: admin/views/tabs/activity.php:38
+msgid "Activity logging is disabled. Enable it in Settings to start tracking admin actions."
+msgstr ""
+
+#: admin/views/tabs/activity.php:40
+msgid "Go to Settings"
+msgstr ""
+
+#: admin/views/tabs/activity.php:158
+#: admin/views/tabs/events.php:94
+#: admin/views/tabs/incidents.php:128
+msgid "%dw ago"
+msgstr ""
+
+#: admin/views/tabs/activity.php:162
+#: admin/views/tabs/events.php:98
+#: admin/views/tabs/incidents.php:132
+msgid "%dmo ago"
+msgstr ""
+
+#: admin/views/tabs/activity.php:165
+#: admin/views/tabs/events.php:101
+#: admin/views/tabs/incidents.php:135
+msgid "%dy ago"
+msgstr ""
+
+#: admin/views/tabs/activity.php:179
+msgid "CREATED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:180
+msgid "UPDATED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:181
+msgid "DELETED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:182
+msgid "CHANGED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:183
+msgid "ROTATED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:184
+msgid "ENABLED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:186
+msgid "UPLOADED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:187
+msgid "INSTALLED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:188
+msgid "ACTIVATED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:189
+msgid "DEACTIVATED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:190
+msgid "TRASHED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:191
+msgid "RESTORED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:192
+msgid "ENFORCED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:193
+msgid "VERIFIED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:194
+msgid "FAILED"
+msgstr ""
+
+#: admin/views/tabs/activity.php:209
+msgid "USER"
+msgstr ""
+
+#: admin/views/tabs/activity.php:210
+msgid "POST"
+msgstr ""
+
+#: admin/views/tabs/activity.php:211
+msgid "PAGE"
+msgstr ""
+
+#: admin/views/tabs/activity.php:212
+msgid "CONFIG"
+msgstr ""
+
+#: admin/views/tabs/activity.php:213
+msgid "PLUGIN"
+msgstr ""
+
+#: admin/views/tabs/activity.php:214
+msgid "MEDIA"
+msgstr ""
+
+#: admin/views/tabs/activity.php:215
+msgid "THEME"
+msgstr ""
+
+#: admin/views/tabs/activity.php:216
+msgid "OPTION"
+msgstr ""
+
+#: admin/views/tabs/activity.php:217
+msgid "COMMENT"
+msgstr ""
+
+#: admin/views/tabs/activity.php:218
+msgid "MENU"
+msgstr ""
+
+#: admin/views/tabs/activity.php:219
+msgid "ROLE"
+msgstr ""
+
+#: admin/views/tabs/activity.php:220
+msgid "DEVICE"
+msgstr ""
+
+#. translators: %s: actions in last 7 days (wrapped in <b>).
+#: admin/views/tabs/activity.php:237
+msgid "%s actions in the last 7 days"
+msgstr ""
+
+#: admin/views/tabs/activity.php:243
+msgid "Track what changed and who changed it. Plugin installs, config edits, user role changes — all captured with IP and timestamp."
+msgstr ""
+
+#: admin/views/tabs/activity.php:246
+msgid "CSV export coming soon."
+msgstr ""
+
+#: admin/views/tabs/activity.php:248
+#: admin/views/tabs/incidents.php:745
+msgid "Export"
+msgstr ""
+
+#: admin/views/tabs/activity.php:264
+msgid "Plugin changes"
+msgstr ""
+
+#: admin/views/tabs/activity.php:268
+msgid "Config rotations"
+msgstr ""
+
+#: admin/views/tabs/activity.php:279
+msgid "Type"
+msgstr ""
+
+#: admin/views/tabs/activity.php:281
+#: admin/views/tabs/activity.php:294
+#: admin/views/tabs/events.php:191
+#: admin/views/tabs/incidents.php:778
+#: admin/views/tabs/incidents.php:788
+#: admin/views/tabs/incidents.php:803
+msgid "All"
+msgstr ""
+
+#: admin/views/tabs/activity.php:282
+msgid "Posts"
+msgstr ""
+
+#: admin/views/tabs/activity.php:285
+msgid "Plugins"
+msgstr ""
+
+#: admin/views/tabs/activity.php:286
+msgid "Themes"
+msgstr ""
+
+#: admin/views/tabs/activity.php:287
+msgid "Options"
+msgstr ""
+
+#: admin/views/tabs/activity.php:304
+#: admin/views/tabs/events.php:209
+#: admin/views/tabs/incidents.php:812
+msgid "Period"
+msgstr ""
+
+#: admin/views/tabs/activity.php:306
+#: admin/views/tabs/events.php:211
+#: admin/views/tabs/incidents.php:814
+msgid "All time"
+msgstr ""
+
+#: admin/views/tabs/activity.php:308
+#: admin/views/tabs/events.php:213
+#: admin/views/tabs/incidents.php:816
+msgid "Last 7 days"
+msgstr ""
+
+#: admin/views/tabs/activity.php:309
+#: admin/views/tabs/events.php:214
+#: admin/views/tabs/incidents.php:817
+msgid "Last 30 days"
+msgstr ""
+
+#: admin/views/tabs/activity.php:314
+#: admin/views/tabs/events.php:219
+#: admin/views/tabs/incidents.php:822
+#: admin/views/tabs/overview.php:427
+msgid "Filter"
+msgstr ""
+
+#: admin/views/tabs/activity.php:319
+msgid "No activity matches the current filters."
+msgstr ""
+
+#: admin/views/tabs/activity.php:323
+#: admin/views/tabs/events.php:228
+#: admin/views/tabs/overview.php:433
+msgid "Time"
+msgstr ""
+
+#: admin/views/tabs/activity.php:325
+msgid "Action"
+msgstr ""
+
+#: admin/views/tabs/activity.php:326
+msgid "Object"
+msgstr ""
+
+#: admin/views/tabs/activity.php:327
+#: admin/views/tabs/events.php:199
+msgid "IP"
+msgstr ""
+
+#. translators: 1: current page, 2: total pages, 3: total entries.
+#: admin/views/tabs/activity.php:393
+msgid "Page %1$d of %2$d · %3$d entries"
+msgstr ""
+
+#: admin/views/tabs/events.php:130
+msgid "Audit"
+msgstr ""
+
+#. translators: %s: total events in last 7 days (strong-wrapped).
+#: admin/views/tabs/events.php:137
+msgid "%s events in the last 7 days"
+msgstr ""
+
+#: admin/views/tabs/events.php:143
+msgid "A complete audit log — successful logins, failures, session refreshes. Filter, search, export for your records."
+msgstr ""
+
+#: admin/views/tabs/events.php:146
+#: admin/views/tabs/overview.php:418
+msgid "streaming"
+msgstr ""
+
+#: admin/views/tabs/events.php:154
+msgid "Export CSV"
+msgstr ""
+
+#: admin/views/tabs/events.php:158
+msgid "Live view"
+msgstr ""
+
+#: admin/views/tabs/events.php:166
+msgid "Total (7d)"
+msgstr ""
+
+#: admin/views/tabs/events.php:170
+msgid "Successful"
+msgstr ""
+
+#: admin/views/tabs/events.php:174
+msgid "Failed"
+msgstr ""
+
+#: admin/views/tabs/events.php:189
+#: admin/views/tabs/events.php:229
+#: admin/views/tabs/incidents.php:776
+#: admin/views/tabs/overview.php:434
+msgid "Status"
+msgstr ""
+
+#: admin/views/tabs/events.php:192
+msgid "Success"
+msgstr ""
+
+#: admin/views/tabs/events.php:193
+msgid "Failure"
+msgstr ""
+
+#: admin/views/tabs/events.php:194
+msgid "Blocked"
+msgstr ""
+
+#: admin/views/tabs/events.php:204
+msgid "Username"
+msgstr ""
+
+#: admin/views/tabs/events.php:205
+msgid "e.g. admin"
+msgstr ""
+
+#: admin/views/tabs/events.php:212
+#: admin/views/tabs/incidents.php:815
+msgid "Last 24h"
+msgstr ""
+
+#: admin/views/tabs/events.php:224
+msgid "No events match the current filters."
+msgstr ""
+
+#: admin/views/tabs/events.php:231
+#: admin/views/tabs/overview.php:436
+msgid "User · action"
+msgstr ""
+
+#: admin/views/tabs/events.php:232
+msgid "User agent"
+msgstr ""
+
+#: admin/views/tabs/events.php:233
+#: admin/views/tabs/overview.php:437
+msgid "When"
+msgstr ""
+
+#: admin/views/tabs/events.php:241
+#: admin/views/tabs/incidents.php:557
+#: admin/views/tabs/overview.php:456
+msgid "Wrong password"
+msgstr ""
+
+#: admin/views/tabs/events.php:250
+#: admin/views/tabs/overview.php:175
+msgid "Rate-limited"
+msgstr ""
+
+#: admin/views/tabs/events.php:252
+msgid "Unknown user"
+msgstr ""
+
+#. translators: 1: window start, 2: window end, 3: total.
+#: admin/views/tabs/events.php:316
+msgid "Showing %1$s of %2$s"
+msgstr ""
+
+#: admin/views/tabs/events.php:324
+msgid "Previous page"
+msgstr ""
+
+#: admin/views/tabs/events.php:336
+msgid "Next page"
+msgstr ""
+
+#. translators: %s: total events.
+#: admin/views/tabs/events.php:348
+msgid "Showing all %s events"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:182
+msgid "Incident not found."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:215
+msgid "Brute force attack"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:216
+msgid "Same IP hammering one username with different passwords. Automated tools cycle through common passwords trying to guess yours."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:217
+msgid "Change the targeted account's password immediately. Consider enabling Hide Login to conceal your login URL."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:220
+#: admin/views/tabs/incidents.php:790
+msgid "Credential stuffing"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:221
+msgid "Same IP trying many different usernames — likely using a leaked database of email/password pairs from other breached sites."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:222
+msgid "Force a password reset for targeted users. Enable two-factor authentication when available."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:225
+msgid "Username enumeration"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:226
+msgid "Probing for valid usernames before attempting passwords. Attackers confirm which accounts exist to target them later."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:227
+msgid "Ensure \"Mask login errors\" and \"Prevent author enumeration\" are enabled in Hardening settings."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:230
+msgid "Distributed attack"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:231
+msgid "Multiple IPs targeting the same username — coordinated botnet or proxy network. Harder to block by IP alone."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:232
+msgid "Block the subnet. Consider Cloudflare or CDN-level protection for additional filtering."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:235
+msgid "Post-compromise activity"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:236
+msgid "Successful login after many failures — possible compromised account. The attacker may have found valid credentials."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:237
+msgid "Immediately reset the password. Check for unauthorized changes and review recent admin activity."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:240
+msgid "Targeted attack"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:241
+msgid "Focused attack on a high-privilege account (editor, admin). Attackers specifically chose this account for its permissions."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:242
+msgid "Reset the password. Limit the number of admin accounts and use strong, unique passwords."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:245
+#: admin/views/tabs/incidents.php:794
+msgid "Reserved username probe"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:246
+msgid "Login attempts using a username on the configured reserved-name blacklist. Often signals automated scanning for default accounts."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:247
+msgid "Keep the Username Blacklist toggle enabled; review entries to match your deployment."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:250
+#: admin/views/tabs/incidents.php:795
+msgid "Bot honeypot"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:251
+msgid "Automated bot detected via the login honeypot trap. Banned for 24 hours on first hit."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:252
+msgid "No action required — the IP is already banned. Review source IPs if repeats occur."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:255
+#: admin/views/tabs/incidents.php:796
+msgid "2FA recovery requested"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:256
+msgid "A user requested a 2FA reset via the recovery flow. Informational — not a security incident per se, but surfaces coordinated abuse when multiple requests target the same account."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:257
+msgid "Review recurring requests from the same IP. Confirm the admin only authorizes legitimate resets."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:279
+msgid "Reset password"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:281
+msgid "Force \"%s\" to pick a new password."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:284
+msgid "Reset password →"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:293
+msgid "Biggest single lift against credential attacks."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:296
+msgid "Enable 2FA →"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:302
+msgid "Already enabled on this site."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:311
+msgid "Hide your login URL"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:312
+msgid "Most brute-force tools target /wp-login.php."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:315
+msgid "Enable →"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:325
+msgid "Blacklist %s and all siblings."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:330
+msgid "Block %s"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:337
+msgid "Back to incidents"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:347
+#: admin/views/tabs/incidents.php:780
+#: admin/views/tabs/incidents.php:853
+msgid "Resolved"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:349
+#: admin/views/tabs/incidents.php:781
+#: admin/views/tabs/incidents.php:856
+msgid "Ignored"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:351
+#: admin/views/tabs/incidents.php:753
+#: admin/views/tabs/incidents.php:779
+#: admin/views/tabs/incidents.php:850
+msgid "Open"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:357
+msgid "Attempts"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:365
+msgid "Usernames"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:369
+#: admin/views/tabs/incidents.php:896
+msgid "Window"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:384
+#: admin/views/tabs/incidents.php:911
+msgid "Blacklist 24h"
+msgstr ""
+
+#. translators: %d: minutes remaining in the current IP lockout.
+#: admin/views/tabs/incidents.php:392
+#: admin/views/tabs/incidents.php:919
+msgid "%d min"
+msgid_plural "%d min"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/incidents.php:397
+#: admin/views/tabs/incidents.php:552
+#: admin/views/tabs/incidents.php:924
+msgid "Auth blocked"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:403
+#: admin/views/tabs/incidents.php:930
+msgid "Subnet blocked"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:411
+msgid "Target user"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:415
+#: admin/views/tabs/incidents.php:945
+msgid "First seen"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:419
+#: admin/views/tabs/incidents.php:949
+msgid "Last seen"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:442
+#: admin/views/tabs/incidents.php:978
+msgid "Unblock IP"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:448
+#: admin/views/tabs/incidents.php:983
+msgid "Mark resolved"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:464
+msgid "What happened: %s"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:468
+msgid "What to do:"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:491
+msgid "Timeline"
+msgstr ""
+
+#. translators: 1: matched count, 2: related count
+#: admin/views/tabs/incidents.php:498
+msgid "%1$d matched · %2$d related"
+msgstr ""
+
+#. translators: %d: event count
+#: admin/views/tabs/incidents.php:511
+msgid "%d event"
+msgid_plural "%d events"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/incidents.php:522
+msgid "Matched events triggered this incident's pattern. Related events come from the same IP but are shown for context — they did not trigger the pattern."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:582
+msgid "Correlated by IP; did not trigger the pattern."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:582
+msgid "This event triggered the incident's pattern."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:583
+msgid "MATCH"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:583
+msgid "RELATED"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:597
+msgid "%1$d/%2$d attempt"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:604
+msgid "No correlated events found."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:611
+msgid "User agents observed"
+msgstr ""
+
+#. translators: %d: UA count
+#: admin/views/tabs/incidents.php:617
+msgid "%d UA"
+msgid_plural "%d UAs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/incidents.php:636
+msgid "BOT"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:642
+msgid "%d request"
+msgid_plural "%d requests"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/incidents.php:652
+msgid "Suggested actions"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:667
+msgid "Done"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:726
+msgid "Patterns worth your attention"
+msgstr ""
+
+#. translators: %s: number of incidents in the last 30 days.
+#: admin/views/tabs/incidents.php:731
+msgid "%s in the last 30 days"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:737
+msgid "Grouped signals — multiple failed attempts, suspicious IPs, repeated brute-force. One row per pattern, not per event."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:757
+msgid "Resolved (30d)"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:765
+msgid "Escalated"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:789
+msgid "Brute force"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:791
+msgid "Enumeration"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:792
+msgid "Distributed"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:793
+msgid "Post compromise"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:827
+msgid "No incidents match the current filters."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:880
+msgid "attempts"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:883
+msgid "username"
+msgid_plural "usernames"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/incidents.php:887
+#: admin/views/tabs/overview.php:320
+msgid "IP"
+msgid_plural "IPs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/incidents.php:957
+msgid "Investigate"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:996
+msgid "No other incidents in the selected period."
+msgstr ""
+
+#: admin/views/tabs/incidents.php:998
+msgid "Adjust filters"
+msgstr ""
+
+#: admin/views/tabs/incidents.php:1000
+msgid "to see more history."
+msgstr ""
+
+#. translators: 1: current page, 2: total pages, 3: total rows.
+#: admin/views/tabs/incidents.php:1011
+msgid "Page %1$d of %2$d · %3$d incidents"
+msgstr ""
+
+#: admin/views/tabs/overview.php:36
+msgid "just now"
+msgstr ""
+
+#: admin/views/tabs/overview.php:46
+msgid "All core defenses operational"
+msgstr ""
+
+#: admin/views/tabs/overview.php:47
+msgid "Elevated threat — review incidents"
+msgstr ""
+
+#: admin/views/tabs/overview.php:48
+msgid "Active attack in progress"
+msgstr ""
+
+#: admin/views/tabs/overview.php:53
+msgid "Active attack in progress."
+msgstr ""
+
+#: admin/views/tabs/overview.php:55
+msgid "Elevated threat — review incidents."
+msgstr ""
+
+#: admin/views/tabs/overview.php:57
+msgid "Your site is fully defended."
+msgstr ""
+
+#: admin/views/tabs/overview.php:69
+msgid "%d more than the previous 24 hours"
+msgstr ""
+
+#: admin/views/tabs/overview.php:71
+msgid "%d fewer than the previous 24 hours"
+msgstr ""
+
+#: admin/views/tabs/overview.php:79
+msgid "vs prev 24h"
+msgstr ""
+
+#: admin/views/tabs/overview.php:86
+msgid "Login attempts · last 24 h"
+msgstr ""
+
+#: admin/views/tabs/overview.php:87
+msgid "Live"
+msgstr ""
+
+#: admin/views/tabs/overview.php:87
+msgid "live"
+msgstr ""
+
+#: admin/views/tabs/overview.php:97
+msgid "No login events recorded yet. All core defenses are operational."
+msgstr ""
+
+#: admin/views/tabs/overview.php:99
+msgid "No login events recorded yet. Review active incidents below."
+msgstr ""
+
+#. translators: %s: relative time string like "4 minutes ago".
+#: admin/views/tabs/overview.php:104
+msgid "System last checked %s. All core defenses are operational and no active incidents require attention."
+msgstr ""
+
+#. translators: %s: relative time string like "4 minutes ago".
+#: admin/views/tabs/overview.php:110
+msgid "System last checked %s. Review active incidents below."
+msgstr ""
+
+#: admin/views/tabs/overview.php:122
+msgid "Login attempts"
+msgstr ""
+
+#: admin/views/tabs/overview.php:126
+msgid "Unique IP"
+msgid_plural "Unique IPs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/overview.php:130
+msgid "Lockout"
+msgid_plural "Lockouts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/overview.php:135
+msgid "Data breach"
+msgid_plural "Data breaches"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/overview.php:167
+msgid "URL camouflaged"
+msgstr ""
+
+#. translators: 1: active toggles, 2: total toggles
+#: admin/views/tabs/overview.php:183
+msgid "%1$d of %2$d toggles"
+msgstr ""
+
+#: admin/views/tabs/overview.php:191
+msgid "30-day retention"
+msgstr ""
+
+#: admin/views/tabs/overview.php:199
+msgid "Admin actions"
+msgstr ""
+
+#: admin/views/tabs/overview.php:207
+msgid "Enabled"
+msgstr ""
+
+#: admin/views/tabs/overview.php:215
+msgid "HTTP protection"
+msgstr ""
+
+#. translators: %d: number of users with a flagged password or email.
+#: admin/views/tabs/overview.php:227
+msgid "%d account flagged"
+msgid_plural "%d accounts flagged"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/overview.php:230
+msgid "No flagged accounts"
+msgstr ""
+
+#: admin/views/tabs/overview.php:232
+msgid "Password and email leaks"
+msgstr ""
+
+#: admin/views/tabs/overview.php:280
+#: admin/views/tabs/settings.php:103
+msgid "Protection modules"
+msgstr ""
+
+#. translators: 1: active module count, 2: total module count.
+#: admin/views/tabs/overview.php:285
+msgid "%1$d of %2$d active"
+msgstr ""
+
+#: admin/views/tabs/overview.php:292
+msgid "Manage all →"
+msgstr ""
+
+#: admin/views/tabs/overview.php:314
+msgid "24 H"
+msgstr ""
+
+#: admin/views/tabs/overview.php:318
+msgid "event"
+msgid_plural "events"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/overview.php:324
+msgid "24-hour activity chart"
+msgstr ""
+
+#: admin/views/tabs/overview.php:344
+msgid "24h ago"
+msgstr ""
+
+#: admin/views/tabs/overview.php:352
+msgid "%d fail blocked"
+msgid_plural "%d fails blocked"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/tabs/overview.php:359
+msgid "all clean"
+msgstr ""
+
+#: admin/views/tabs/overview.php:363
+msgid "no activity"
+msgstr ""
+
+#: admin/views/tabs/overview.php:366
+msgid "now"
+msgstr ""
+
+#: admin/views/tabs/overview.php:417
+msgid "Live events"
+msgstr ""
+
+#: admin/views/tabs/overview.php:423
+msgid "Pause"
+msgstr ""
+
+#: admin/views/tabs/overview.php:443
+msgid "No events recorded yet — your site is quiet."
+msgstr ""
+
+#: admin/views/tabs/overview.php:491
+msgid "One quick win: enable Two-Factor Auth."
+msgstr ""
+
+#: admin/views/tabs/overview.php:492
+msgid "Biggest single lift to your security score. Takes about 2 minutes per user."
+msgstr ""
+
+#: admin/views/tabs/overview.php:494
+msgid "Set up 2FA →"
+msgstr ""
+
+#: admin/views/tabs/overview.php:516
+msgid "Skip this advice"
+msgstr ""
+
+#: admin/views/tabs/protection.php:35
+msgid "Protection Status"
+msgstr ""
+
+#. translators: %s: login slug.
+#: admin/views/tabs/protection.php:52
+msgid "Slug: /%s"
+msgstr ""
+
+#: admin/views/tabs/protection.php:54
+#: admin/views/tabs/protection.php:91
+#: admin/views/tabs/protection.php:137
+#: admin/views/tabs/settings.php:170
+#: admin/views/tabs/settings.php:191
+#: admin/views/tabs/settings.php:201
+#: admin/views/tabs/settings.php:211
+#: admin/views/tabs/settings.php:221
+#: admin/views/tabs/settings.php:237
+#: admin/views/tabs/settings.php:247
+#: admin/views/tabs/settings.php:257
+msgid "Disabled"
+msgstr ""
+
+#: admin/views/tabs/protection.php:55
+#: admin/views/tabs/protection.php:92
+msgid "Enable in Settings"
+msgstr ""
+
+#. translators: 1: locked IP count, 2: allowed retries, 3: lockout duration in minutes.
+#: admin/views/tabs/protection.php:81
+msgid "%1$d IPs locked out · %2$d retries / %3$d min lockout"
+msgstr ""
+
+#: admin/views/tabs/protection.php:89
+#: admin/views/tabs/protection.php:118
+#: admin/views/tabs/protection.php:139
+msgid "Configure"
+msgstr ""
+
+#. translators: 1: active toggle count, 2: total toggle count.
+#: admin/views/tabs/protection.php:111
+msgid "%1$d / %2$d active"
+msgstr ""
+
+#: admin/views/tabs/protection.php:161
+msgid "NOTICE"
+msgstr ""
+
+#: admin/views/tabs/protection.php:162
+msgid "Cache Plugin Detected"
+msgstr ""
+
+#. translators: %s: comma-separated list of active cache plugin names.
+#: admin/views/tabs/protection.php:169
+msgid "%s is active. Make sure to exclude your login URL from page caching to prevent lockout issues."
+msgstr ""
+
+#: admin/views/tabs/settings.php:102
+msgid "SETTINGS"
+msgstr ""
+
+#: admin/views/tabs/settings.php:104
+msgid "Eight surfaces, one click each. Enable what applies, skip what doesn't. Most sites run well with 5 of 8 active."
+msgstr ""
+
+#: admin/views/tabs/settings.php:118
+msgid "SECURITY SCORE"
+msgstr ""
+
+#: admin/views/tabs/settings.php:170
+msgid "Protected"
+msgstr ""
+
+#: admin/views/tabs/settings.php:178
+msgid "Quick security wins. Each toggle hardens one attack surface."
+msgstr ""
+
+#: admin/views/tabs/settings.php:181
+msgid "%1$d of %2$d"
+msgstr ""
+
+#: admin/views/tabs/settings.php:209
+msgid "Block clickjacking, MIME sniffing, and credential exfiltration on the login page."
+msgstr ""
+
+#: admin/views/tabs/settings.php:219
+msgid "Detect passwords and emails that appear in public data breach corpora."
+msgstr ""
+
+#: admin/views/tabs/settings.php:245
+msgid "Require a second code after password. Biggest single lift to your score."
+msgstr ""
+
+#: admin/views/tabs/settings.php:255
+msgid "Email alerts on incidents, lockouts, and configuration changes."
+msgstr ""
+
+#: admin/views/tabs/settings.php:338
+msgid "Unsaved changes"
+msgstr ""
+
+#: admin/views/tabs/settings.php:340
+msgid "Discard"
+msgstr ""
+
+#: admin/views/tabs/settings.php:341
+msgid "Save all changes"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:25
+msgid "2FA reset complete"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:33
+msgid "2FA has been reset"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:34
+msgid "The target user is back to the pre-2FA state and must reconfigure it before their next sensitive action. Every active session of that user has been destroyed."
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:35
+msgid "← Back to dashboard"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:50
+#: admin/views/two-factor-recovery-confirm.php:62
+msgid "Authorize 2FA reset"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:63
+msgid "A 2FA reset was requested for the account below. Authorizing this action will remove every 2FA credential, revoke every trusted device, and destroy every active session of that user."
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:66
+#: admin/views/tabs/activity.php:292
+#: admin/views/tabs/activity.php:324
+msgid "User"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:69
+msgid "Requester IP"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:72
+msgid "Requester User-Agent"
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:77
+msgid "Authorize reset"
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:19
+#: admin/views/two-factor-recovery-sent.php:11
+msgid "2FA recovery"
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:32
+msgid "Request 2FA reset"
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:33
+msgid "If you lost access to every second factor, request a reset. A site administrator will be emailed and must authorize the operation. Every request is recorded in the activity log."
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:36
+msgid "Your username or email"
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:39
+msgid "Your account email (must match)"
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:42
+msgid "Request reset"
+msgstr ""
+
+#: admin/views/two-factor-recovery-request.php:43
+#: admin/views/two-factor-recovery-sent.php:22
+msgid "← Back to login"
+msgstr ""
+
+#: admin/views/two-factor-recovery-sent.php:20
+msgid "Request received"
+msgstr ""
+
+#: admin/views/two-factor-recovery-sent.php:21
+msgid "If the account exists and 2FA is enabled, a site administrator has been emailed. The link expires in one hour."
+msgstr ""
+
+#: admin/views/two-factor-verify.php:46
+#: admin/views/profile/two-factor.php:189
+#: admin/views/sections/two-factor-settings.php:110
+msgid "Email verification code"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:47
+#: admin/views/two-factor-verify.php:173
+msgid "Backup code"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:48
+#: admin/views/profile/two-factor.php:179
+msgid "Authenticator verification code"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:58
+msgid "Verify Your Identity — %s"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:78
+msgid "Verify your identity"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:85
+msgid "A new code has been sent to your email."
+msgstr ""
+
+#: admin/views/two-factor-verify.php:91
+msgid "Enter the 6-digit code sent to your email address."
+msgstr ""
+
+#: admin/views/two-factor-verify.php:92
+msgid "Enter one of your backup codes."
+msgstr ""
+
+#: admin/views/two-factor-verify.php:93
+msgid "Enter the 6-digit code from your authenticator app."
+msgstr ""
+
+#. translators: %d: trust duration in days
+#: admin/views/two-factor-verify.php:140
+msgid "Trust this device for %d days"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:147
+msgid "Verify"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:171
+msgid "Authenticator app"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:172
+#: admin/views/sidebar/settings.php:56
+msgid "Email code"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:190
+msgid "Lost your device? Use a backup code"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:201
+msgid "Lost access? Request 2FA reset"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:208
+msgid "Back to login"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:143
+#: admin/views/widget-dashboard.php:158
+#: admin/views/tabs/overview.php:169
+#: admin/views/tabs/overview.php:177
+#: admin/views/tabs/overview.php:193
+#: admin/views/tabs/overview.php:201
+#: admin/views/tabs/overview.php:209
+#: admin/views/tabs/overview.php:217
+#: admin/views/tabs/overview.php:250
+msgid "Off"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:144
+msgid "All on"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:157
+#: admin/views/profile/two-factor.php:39
+#: admin/views/tabs/overview.php:169
+#: admin/views/tabs/overview.php:177
+#: admin/views/tabs/overview.php:193
+#: admin/views/tabs/overview.php:201
+#: admin/views/tabs/overview.php:209
+#: admin/views/tabs/overview.php:217
+#: admin/views/tabs/overview.php:248
+#: admin/views/tabs/protection.php:51
+#: admin/views/tabs/protection.php:70
+#: admin/views/tabs/protection.php:135
+#: admin/views/tabs/settings.php:191
+#: admin/views/tabs/settings.php:201
+#: admin/views/tabs/settings.php:211
+#: admin/views/tabs/settings.php:221
+#: admin/views/tabs/settings.php:237
+#: admin/views/tabs/settings.php:247
+#: admin/views/tabs/settings.php:257
+msgid "Active"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:162
+#: admin/views/widget-dashboard.php:196
+#: admin/views/sidebar/overview.php:26
+#: admin/views/sidebar/settings.php:29
+#: admin/views/tabs/overview.php:174
+msgid "Brute Force"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:163
+#: admin/views/sidebar/overview.php:27
+#: admin/views/sidebar/settings.php:24
+#: admin/views/tabs/overview.php:182
+#: admin/views/tabs/protection.php:105
+#: admin/views/tabs/settings.php:177
+msgid "Hardening"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:164
+#: admin/views/widget-dashboard.php:198
+#: admin/views/sidebar/overview.php:28
+#: admin/views/tabs/overview.php:190
+msgid "Detection"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:165
+msgid "Headers"
+msgstr ""
+
+#. translators: %d: total number of accounts with a flagged password or email.
+#: admin/views/widget-dashboard.php:176
+#: admin/views/tabs/overview.php:245
+#: admin/views/tabs/settings.php:291
+msgid "%d flagged"
+msgid_plural "%d flagged"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/widget-dashboard.php:199
+#: admin/views/sections/activity-settings.php:30
+#: admin/views/sidebar/settings.php:48
+#: admin/views/tabs/overview.php:198
+#: admin/views/tabs/settings.php:234
+msgid "Activity Log"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:234
+#: admin/views/sections/hide-login.php:38
+msgid "PROTECTED"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:239
+msgid "Last event %s"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:247
+msgid "%d attacks blocked in the last 7 days"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:251
+msgid "attacks blocked"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:254
+msgid "Past 7 days"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:258
+msgid "— flat"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:262
+msgid "%d%% vs prev"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:271
+msgid "fewer"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:271
+msgid "more"
+msgstr ""
+
+#. translators: 1: absolute percent difference, 2: "fewer" or "more" word.
+#: admin/views/widget-dashboard.php:274
+msgid "Trend: %1$d%% %2$s attacks than previous week"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:293
+msgid "Peak this week: %d"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:299
+msgid "Today: %d"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:310
+#: admin/views/tabs/activity.php:307
+msgid "Today"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:342
+msgid "Quick win: enable %s"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:344
+msgid "Closes the biggest remaining gap. +%d points to your security score."
+msgstr ""
+
+#: admin/views/widget-dashboard.php:349
+msgid "Set up"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:359
+msgid "All defenses active."
+msgstr ""
+
+#: admin/views/widget-dashboard.php:360
+msgid "Keep Login Armor up to date."
+msgstr ""
+
+#: admin/views/widget-dashboard.php:372
+msgid "View events"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:375
+msgid "Open Login Armor"
+msgstr ""
+
+#: includes/Hardening/Honeypot.php:47
+msgid "Leave this field empty"
+msgstr ""
+
+#: includes/Hardening/Honeypot.php:111
+msgid "Authentication failed."
+msgstr ""
+
+#: includes/Hardening/UsernameBlacklist.php:155
+#: includes/Hardening/UsernameBlacklist.php:175
+#: includes/Hardening/UsernameBlacklist.php:199
+msgid "This username is reserved and cannot be used."
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:108
+msgid "Too many failed attempts"
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:109
+msgid "IP blacklisted"
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:111
+msgid "You are blocked for 20 minutes. Please come back later."
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:112
+msgid "Your IP has been blacklisted. Please contact the administrator of this site."
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:67
+msgid "This is a test notification from Login Armor."
+msgstr ""
+
+#. translators: %s: site name
+#: includes/Notifications/Channels/EmailChannel.php:70
+msgid "Login Armor detected a security incident on %s."
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:74
+#: admin/views/tabs/incidents.php:786
+msgid "Pattern"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:75
+#: admin/views/tabs/incidents.php:801
+msgid "Severity"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:76
+#: admin/views/tabs/events.php:230
+#: admin/views/tabs/incidents.php:376
+#: admin/views/tabs/incidents.php:903
+#: admin/views/tabs/overview.php:435
+msgid "Source IP"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:77
+#: admin/views/tabs/incidents.php:940
+msgid "Target"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:78
+msgid "Failed attempts"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:79
+#: admin/views/tabs/events.php:178
+#: admin/views/tabs/incidents.php:361
+#: admin/views/tabs/incidents.php:761
+msgid "Unique IPs"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:83
+msgid "View details:"
+msgstr ""
+
+#. translators: %s: site name
+#: includes/TwoFactor/BackupCodes.php:120
+msgid "Login Armor Backup Codes — %s"
+msgstr ""
+
+#: includes/TwoFactor/BackupCodes.php:131
+msgid "Each code can only be used once."
+msgstr ""
+
+#: includes/TwoFactor/BackupCodes.php:132
+msgid "Keep these codes in a safe place."
+msgstr ""
+
+#. translators: %s: date
+#: includes/TwoFactor/BackupCodes.php:135
+msgid "Generated: %s"
+msgstr ""
+
+#. translators: %s: site name
+#: includes/TwoFactor/EmailOTP.php:64
+msgid "[%s] Your login verification code"
+msgstr ""
+
+#. translators: 1: display name, 2: verification code, 3: minutes
+#: includes/TwoFactor/EmailOTP.php:70
+msgid ""
+"Hello %1$s,\n"
+"\n"
+"Your verification code is: %2$s\n"
+"\n"
+"This code is valid for %3$d minutes.\n"
+"\n"
+"If you did not request this code, you can safely ignore this email."
+msgstr ""
+
+#. translators: %s: site name
+#: includes/TwoFactor/Recovery.php:216
+msgid "[%s] 2FA reset request"
+msgstr ""
+
+#. translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5: confirmation URL
+#: includes/TwoFactor/Recovery.php:221
+msgid ""
+"A two-factor reset was requested for user %1$s (%2$s).\n"
+"\n"
+"IP: %3$s\n"
+"User-Agent: %4$s\n"
+"\n"
+"If you authorize this reset, click the link below. It expires in 1 hour and can only be used once.\n"
+"\n"
+"%5$s\n"
+"\n"
+"If you did not expect this request, ignore this email - no action will be taken."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:286
+msgid "2FA recovery is disabled on this site."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:289
+msgid "You must be logged in as an administrator to authorize a 2FA reset."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:294
+msgid "This 2FA reset link is invalid or has expired."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:298
+msgid "Target user no longer exists."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:307
+msgid "This reset link has already been used."
+msgstr ""
+
+#: includes/TwoFactor/TrustedDevices.php:165
+msgid "Unknown device"
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:440
+msgid "Too many failed verification attempts. Please try again in 15 minutes."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:448
+msgid "Too many failed verification attempts from your network. Please try again later."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:689
+msgid "Invalid verification code. Please try again."
+msgstr ""
+
+#. translators: %s: deadline date
+#: includes/TwoFactor/TwoFactor.php:724
+msgid "Two-factor authentication will be required for your account before %s."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:728
+msgid "Set up now"
+msgstr ""
+
+#: includes/class-breach-check.php:472
+msgid "Login Armor — password breach notice"
+msgstr ""
+
+#. translators: %s: formatted number of appearances of the current password in public breach corpora.
+#: includes/class-breach-check.php:477
+msgid "The password you are currently using appears in a public data breach corpus (seen %s time). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
+msgid_plural "The password you are currently using appears in a public data breach corpus (seen %s times). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-breach-check.php:487
+msgid "The password you are currently using appears in a public data breach corpus. We recommend changing it below."
+msgstr ""
+
+#: includes/class-breach-check.php:494
+msgid "Login Armor — email breach notice"
+msgstr ""
+
+#. translators: %d: number of data breaches in which the user's email address appears.
+#: includes/class-breach-check.php:498
+msgid "Your email address appears in %d publicly disclosed data breach. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
+msgid_plural "Your email address appears in %d publicly disclosed data breaches. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-breach-check.php:508
+msgid "Breach sources:"
+msgstr ""
+
+#: includes/class-hardening.php:165
+msgid "Disable XML-RPC"
+msgstr ""
+
+#: includes/class-hardening.php:166
+msgid "Block XML-RPC requests (keep off if using Jetpack or WP mobile app)."
+msgstr ""
+
+#: includes/class-hardening.php:170
+msgid "Disable file editor"
+msgstr ""
+
+#: includes/class-hardening.php:171
+msgid "Block theme/plugin file editing from dashboard."
+msgstr ""
+
+#: includes/class-hardening.php:175
+msgid "Hide WordPress version"
+msgstr ""
+
+#: includes/class-hardening.php:176
+msgid "Strip version from page source and feeds."
+msgstr ""
+
+#: includes/class-hardening.php:180
+msgid "Mask login errors"
+msgstr ""
+
+#: includes/class-hardening.php:181
+msgid "Generic error message to prevent user enumeration."
+msgstr ""
+
+#: includes/class-hardening.php:185
+msgid "Disable application passwords"
+msgstr ""
+
+#: includes/class-hardening.php:186
+msgid "Remove REST API app password feature."
+msgstr ""
+
+#: includes/class-hardening.php:190
+msgid "Block PHP in uploads"
+msgstr ""
+
+#: includes/class-hardening.php:191
+msgid "Prevent PHP execution in wp-content/uploads/. Apache/LiteSpeed only."
+msgstr ""
+
+#: includes/class-hardening.php:195
+msgid "Prevent author enumeration"
+msgstr ""
+
+#: includes/class-hardening.php:196
+msgid "Block ?author=N requests that reveal usernames."
+msgstr ""
+
+#: includes/class-hardening.php:200
+msgid "Obfuscate author slugs"
+msgstr ""
+
+#: includes/class-hardening.php:201
+msgid "Replace /author/username/ with an opaque token that cannot be reversed to a login."
+msgstr ""
+
+#: includes/class-hardening.php:205
+msgid "Restrict REST API"
+msgstr ""
+
+#: includes/class-hardening.php:206
+msgid "Require authentication for REST API requests."
+msgstr ""
+
+#: includes/class-hardening.php:210
+msgid "Block reserved usernames"
+msgstr ""
+
+#: includes/class-hardening.php:211
+msgid "Reject login and registration attempts for admin, root, test, and other well-known usernames."
+msgstr ""
+
+#: includes/class-hardening.php:215
+msgid "Anti-bot honeypot"
+msgstr ""
+
+#: includes/class-hardening.php:216
+msgid "Invisible trap on login, register, and lost-password forms. Bots that auto-fill every field are banned for 24 hours."
+msgstr ""
+
+#: includes/class-hardening.php:220
+msgid "Protect system files"
+msgstr ""
+
+#: includes/class-hardening.php:221
+msgid "Block access to readme.html, license.txt, wp-config-sample.php."
+msgstr ""
+
+#: includes/class-hardening.php:225
+msgid "Disable directory listing"
+msgstr ""
+
+#: includes/class-hardening.php:226
+msgid "Prevent browsing directory contents. Apache/LiteSpeed only."
+msgstr ""
+
+#: includes/class-hardening.php:320
+msgid "The login information is incorrect."
+msgstr ""
+
+#: includes/class-hardening.php:633
+msgid "REST API access restricted to authenticated users."
+msgstr ""
+
+#: includes/class-hide-login.php:127
+msgid "This feature is not enabled."
+msgstr ""
+
+#: includes/class-hide-login.php:128
+msgid "Forbidden"
+msgstr ""
+
+#: includes/class-hide-login.php:501
+msgid "Dashboard"
+msgstr ""
+
+#: includes/class-hide-login.php:528
+msgid "This slug cannot be used. Try Regenerate for a safe random slug."
+msgstr ""
+
+#: includes/class-hide-login.php:587
+msgid "Method 1 — WP-CLI (recommended)"
+msgstr ""
+
+#: includes/class-hide-login.php:588
+msgid "Run from your server shell. A fresh slug is generated on the next admin page load."
+msgstr ""
+
+#: includes/class-hide-login.php:592
+msgid "Method 2 — Database (phpMyAdmin, Adminer)"
+msgstr ""
+
+#. translators: %s: database table prefix.
+#: includes/class-hide-login.php:595
+msgid "Run this SQL query. Replace %s with your own prefix if different."
+msgstr ""
+
+#: includes/class-hide-login.php:604
+msgid "Method 3 — FTP last resort"
+msgstr ""
+
+#: includes/class-hide-login.php:605
+msgid "Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load."
+msgstr ""
+
+#: includes/class-hide-login.php:623
+msgid "[%s] LoginArmor: your login URL was regenerated"
+msgstr ""
+
+#: includes/class-hide-login.php:625
+msgid "[%s] LoginArmor: your login URL"
+msgstr ""
+
+#: includes/class-hide-login.php:629
+msgid "Your LoginArmor login URL was just regenerated."
+msgstr ""
+
+#: includes/class-hide-login.php:630
+msgid "Here is your current LoginArmor login URL."
+msgstr ""
+
+#: includes/class-hide-login.php:632
+msgid "Login URL:"
+msgstr ""
+
+#: includes/class-hide-login.php:635
+msgid "Bookmark this URL now. If you lose it, use one of these recovery methods:"
+msgstr ""
+
+#: includes/class-hide-login.php:645
+msgid "-- LoginArmor"
+msgstr ""
+
+#: includes/class-hide-login.php:816
 msgid "Page not found."
 msgstr ""
 
-#: includes/class-hide-login.php:322
+#: includes/class-hide-login.php:817
 msgid "Not Found"
 msgstr ""
 
 #. translators: %d: Number of minutes remaining in lockout period.
-#: includes/class-limit-login.php:69
+#: includes/class-limit-login.php:105
 msgid "<strong>Error:</strong> Too many failed login attempts. Please try again in %d minutes."
 msgstr ""
 
+#: includes/class-limit-login.php:116
+msgid "<strong>Access denied.</strong> Your network has been blocked by the site administrator."
+msgstr ""
+
 #. translators: %d: Number of login attempts remaining before lockout.
-#: includes/class-limit-login.php:163
+#: includes/class-limit-login.php:208
 msgid "<strong>%d attempt(s) remaining</strong> before your IP is temporarily locked."
 msgstr ""
 
 #. translators: %s: Site name.
-#: includes/class-limit-login.php:227
+#: includes/class-limit-login.php:278
 msgid "[%s] LoginArmor: Multiple lockouts detected"
 msgstr ""
 
-#. translators: 1: IP address, 2: Lockout count, 3: Site name, 4: Settings URL.
-#: includes/class-limit-login.php:233
+#. translators: 1: IP address, 2: Lockout count, 3: Site name.
+#: includes/class-limit-login.php:284
 msgid ""
 "The IP address %1$s has been locked out %2$d times on %3$s.\n"
 "\n"
@@ -46,365 +3945,210 @@ msgid ""
 "%4$s"
 msgstr ""
 
-#: includes/class-login-armor.php:234
+#: includes/class-limit-login.php:693
+msgid "<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled."
+msgstr ""
+
+#: includes/class-limit-login.php:751
+msgid "<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity."
+msgstr ""
+
+#: includes/class-limit-login.php:832
+msgid "Access to this endpoint is temporarily restricted due to suspicious activity from your IP."
+msgstr ""
+
+#: includes/class-login-armor.php:404
+#: admin/views/page.php:26
+#: admin/views/tabs/protection.php:37
 msgid "Settings"
 msgstr ""
 
-#: admin/class-admin.php:45
-#: admin/class-admin.php:46
-#: admin/views/dashboard.php:49
-msgid "LoginArmor"
+#: includes/class-overview.php:70
+msgid "No login attempts in the last 24 hours."
 msgstr ""
 
-#: admin/class-admin.php:84
-msgid "Unblock this IP address?"
+#. translators: 1: event count, 2: IP count.
+#: includes/class-overview.php:77
+msgid "%1$d login attempt from %2$d IP"
+msgid_plural "%1$d login attempts from %2$d IPs"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of active incidents.
+#: includes/class-overview.php:90
+msgid "%d active incident requires attention"
+msgid_plural "%d active incidents require attention"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-overview.php:99
+msgid "no active incidents"
 msgstr ""
 
-#: admin/class-admin.php:85
-msgid "Delete all logs older than the selected period? This cannot be undone."
+#: includes/class-overview.php:122
+msgid "UNDER ATTACK"
 msgstr ""
 
-#: admin/class-admin.php:86
-msgid "Done."
+#: includes/class-overview.php:125
+msgid "ELEVATED"
 msgstr ""
 
-#: admin/class-admin.php:87
-msgid "An error occurred. Please try again."
+#: includes/class-overview.php:128
+msgid "NORMAL"
 msgstr ""
 
-#: admin/class-admin.php:112
-msgid "Security check failed."
+#: includes/class-overview.php:247
+msgid "Turn on two-factor authentication"
 msgstr ""
 
-#: admin/class-admin.php:116
-msgid "Unauthorized access."
+#: includes/class-overview.php:248
+msgid "Stop credential-stuffing attacks even when passwords leak. LoginArmor includes TOTP apps, email codes and backup codes — no external service."
 msgstr ""
 
-#: admin/class-admin.php:184
-msgid "This slug is reserved and cannot be used. Please choose a different one."
+#: includes/class-overview.php:250
+msgid "Set up 2FA"
 msgstr ""
 
-#: admin/class-admin.php:198
-msgid "A page or post already uses this slug. Please choose a different one."
+#: includes/class-overview.php:257
+msgid "Hide your login page"
 msgstr ""
 
-#: admin/class-admin.php:268
-#: admin/class-admin.php:298
-msgid "Unauthorized."
+#: includes/class-overview.php:258
+msgid "Move /wp-login.php to a private URL. Bots that scan for the default path get a 404 and move on."
 msgstr ""
 
-#: admin/class-admin.php:276
-msgid "Invalid IP address."
+#: includes/class-overview.php:260
+msgid "Configure Hide Login"
 msgstr ""
 
-#. translators: %s: Unblocked IP address.
-#: admin/class-admin.php:284
-msgid "IP %s has been unblocked."
+#: includes/class-overview.php:267
+msgid "Detect leaked passwords automatically"
 msgstr ""
 
-#. translators: %d: Number of deleted log entries.
-#: admin/class-admin.php:312
-msgid "%d log entries deleted."
+#: includes/class-overview.php:268
+msgid "Quietly check each login password against the Have I Been Pwned corpus using a privacy-preserving lookup. Flagged users get a friendly warning on their profile — no one is locked out."
 msgstr ""
 
-#: admin/views/dashboard.php:21
-msgid "Settings saved."
+#: includes/class-overview.php:270
+msgid "Configure Breach Check"
 msgstr ""
 
-#: admin/views/dashboard.php:34
+#: includes/class-overview.php:278
+msgid "Get notified when something happens"
+msgstr ""
+
+#: includes/class-overview.php:279
+msgid "Pipe LoginArmor events to email, Slack, Discord or a custom webhook. Never miss a brute-force attempt."
+msgstr ""
+
+#: includes/class-overview.php:281
+msgid "Set up notifications"
+msgstr ""
+
+#: includes/class-overview.php:473
+#: admin/views/widget-dashboard.php:68
+#: admin/views/tabs/activity.php:142
+#: admin/views/tabs/events.php:78
+#: admin/views/tabs/incidents.php:112
+msgid "%ds ago"
+msgstr ""
+
+#: includes/class-overview.php:477
+#: admin/views/widget-dashboard.php:71
+#: admin/views/tabs/activity.php:146
+#: admin/views/tabs/events.php:82
+#: admin/views/tabs/incidents.php:116
+msgid "%dm ago"
+msgstr ""
+
+#: includes/class-overview.php:481
+#: admin/views/widget-dashboard.php:74
+#: admin/views/tabs/activity.php:150
+#: admin/views/tabs/events.php:86
+#: admin/views/tabs/incidents.php:120
+msgid "%dh ago"
+msgstr ""
+
+#: includes/class-overview.php:484
+#: admin/views/widget-dashboard.php:77
+#: admin/views/widget-dashboard.php:307
+#: admin/views/tabs/activity.php:154
+#: admin/views/tabs/events.php:90
+#: admin/views/tabs/incidents.php:124
+msgid "%dd ago"
+msgstr ""
+
+#: includes/class-security-score.php:74
+#: admin/views/widget-dashboard.php:186
+#: admin/views/widget-dashboard.php:194
+#: admin/views/sidebar/overview.php:30
+#: admin/views/tabs/overview.php:206
+msgid "2FA"
+msgstr ""
+
+#: includes/class-security-score.php:75
+#: admin/views/widget-dashboard.php:161
+#: admin/views/widget-dashboard.php:195
+#: admin/views/sections/hide-login.php:36
+#: admin/views/sidebar/overview.php:25
+#: admin/views/sidebar/settings.php:19
+#: admin/views/tabs/overview.php:166
+#: admin/views/tabs/protection.php:49
+#: admin/views/tabs/settings.php:165
 msgid "Hide Login"
 msgstr ""
 
-#: admin/views/dashboard.php:35
-msgid "Limit Login"
+#: includes/class-security-score.php:76
+#: admin/views/widget-dashboard.php:167
+#: admin/views/widget-dashboard.php:200
+#: admin/views/sections/breach-check.php:37
+#: admin/views/sidebar/overview.php:32
+#: admin/views/sidebar/settings.php:74
+#: admin/views/tabs/overview.php:222
+#: admin/views/tabs/settings.php:218
+msgid "Breach Check"
 msgstr ""
 
-#: admin/views/dashboard.php:36
-msgid "Activity Logs"
+#: includes/class-security-score.php:77
+#: admin/views/widget-dashboard.php:197
+#: admin/views/sidebar/overview.php:31
+#: admin/views/tabs/overview.php:214
+msgid "Login Headers"
 msgstr ""
 
-#: admin/views/dashboard.php:50
-msgid "Hide your login URL. Block brute force. Watch it happen."
+#: includes/class-security-score.php:114
+msgid "Your defenses are solid."
 msgstr ""
 
-#: admin/views/settings-hide.php:24
-msgid "Custom Login URL"
+#. translators: 1: active module count, 2: total modules.
+#: includes/class-security-score.php:117
+msgid "%1$d of %2$d modules active. Fine-tune details below."
 msgstr ""
 
-#: admin/views/settings-hide.php:28
-msgid "Login Slug"
+#: includes/class-security-score.php:122
+msgid "Review settings"
 msgstr ""
 
-#: admin/views/settings-hide.php:43
-msgid "Choose a custom URL to access your login page. Leave empty to disable this feature and use the default wp-login.php."
+#. translators: 1: active count, 2: total, 3: first module name, 4: second module name, 5: target score.
+#: includes/class-security-score.php:134
+msgid "%1$d of %2$d modules are active. Enabling %3$s and %4$s would raise your score to %5$d."
 msgstr ""
 
-#: admin/views/settings-hide.php:49
-msgid "Your current login URL:"
+#. translators: 1: active count, 2: total, 3: first module name, 4: target score.
+#: includes/class-security-score.php:143
+msgid "%1$d of %2$d modules are active. Enabling %3$s would raise your score to %4$d."
 msgstr ""
 
-#: admin/views/settings-hide.php:56
-msgid "Redirect Settings"
+#: includes/class-security-score.php:151
+msgid "Good, but Two-Factor would close the gap."
 msgstr ""
 
-#: admin/views/settings-hide.php:60
-msgid "Redirect URL"
+#. translators: %s: module name.
+#: includes/class-security-score.php:154
+msgid "Good — %s is your next quick win."
 msgstr ""
 
-#: admin/views/settings-hide.php:71
-msgid "URL to redirect visitors who try to access wp-login.php directly. Leave empty to show a standard 404 page."
-msgstr ""
-
-#: admin/views/settings-hide.php:78
-msgid "Important"
-msgstr ""
-
-#. translators: %s: The custom login URL.
-#: admin/views/settings-hide.php:83
-msgid "Bookmark your login URL: %s. If you forget it, you can reset the slug by deleting the \"login_armor_hide_slug\" option from the wp_options table in your database."
-msgstr ""
-
-#: admin/views/settings-hide.php:108
-msgid "Cache Plugin Detected"
-msgstr ""
-
-#. translators: %s: Comma-separated list of active cache plugin names.
-#: admin/views/settings-hide.php:113
-msgid "You are using %s. Make sure to exclude your custom login URL from the cache to avoid login issues."
-msgstr ""
-
-#: admin/views/settings-hide.php:122
-#: admin/views/settings-limit.php:158
-msgid "Save Settings"
-msgstr ""
-
-#: admin/views/settings-limit.php:30
-msgid "Lockout Rules"
-msgstr ""
-
-#: admin/views/settings-limit.php:35
-msgid "Allowed Retries"
-msgstr ""
-
-#: admin/views/settings-limit.php:39
-msgid "Failed attempts before temporary lockout."
-msgstr ""
-
-#: admin/views/settings-limit.php:44
-msgid "Lockout Duration (minutes)"
-msgstr ""
-
-#: admin/views/settings-limit.php:48
-msgid "How long an IP is locked out after exceeding retries."
-msgstr ""
-
-#: admin/views/settings-limit.php:53
-msgid "Max Lockouts"
-msgstr ""
-
-#: admin/views/settings-limit.php:57
-msgid "Lockouts before extended ban."
-msgstr ""
-
-#: admin/views/settings-limit.php:62
-msgid "Extended Ban Duration (hours)"
-msgstr ""
-
-#: admin/views/settings-limit.php:66
-msgid "Duration of the extended ban after reaching max lockouts."
-msgstr ""
-
-#: admin/views/settings-limit.php:72
-msgid "IP Whitelist"
-msgstr ""
-
-#: admin/views/settings-limit.php:76
-msgid "Whitelisted IPs"
-msgstr ""
-
-#: admin/views/settings-limit.php:86
-msgid "One IP address per line. These IPs will never be locked out. Localhost (127.0.0.1) is always whitelisted."
-msgstr ""
-
-#: admin/views/settings-limit.php:92
-msgid "Email Notifications"
-msgstr ""
-
-#: admin/views/settings-limit.php:96
-msgid "Notification Email"
-msgstr ""
-
-#: admin/views/settings-limit.php:102
-msgid "Leave empty to use the site admin email."
-msgstr ""
-
-#: admin/views/settings-limit.php:108
-msgid "Notification Threshold"
-msgstr ""
-
-#: admin/views/settings-limit.php:113
-msgid "Send a notification after this many lockouts from the same IP. Set to 0 to disable notifications."
-msgstr ""
-
-#. translators: %d: Number of currently locked-out IPs.
-#: admin/views/settings-limit.php:124
-msgid "Currently Locked Out (%d)"
-msgstr ""
-
-#: admin/views/settings-limit.php:132
-#: admin/views/settings-logs.php:126
-msgid "IP Address"
-msgstr ""
-
-#: admin/views/settings-limit.php:133
-msgid "Lockouts"
-msgstr ""
-
-#: admin/views/settings-limit.php:134
-msgid "Last Lockout"
-msgstr ""
-
-#: admin/views/settings-limit.php:135
-msgid "Action"
-msgstr ""
-
-#: admin/views/settings-limit.php:147
-msgid "Unblock"
-msgstr ""
-
-#: admin/views/settings-logs.php:37
-msgid "Failed Attempts Today"
-msgstr ""
-
-#: admin/views/settings-logs.php:41
-msgid "Currently Locked IPs"
-msgstr ""
-
-#: admin/views/settings-logs.php:45
-msgid "Successful Logins (7 days)"
-msgstr ""
-
-#: admin/views/settings-logs.php:51
-msgid "Failed Attempts (Last 30 Days)"
-msgstr ""
-
-#: admin/views/settings-logs.php:72
-msgid "Login Activity"
-msgstr ""
-
-#: admin/views/settings-logs.php:76
-msgid "Status:"
-msgstr ""
-
-#: admin/views/settings-logs.php:79
-msgid "All"
-msgstr ""
-
-#: admin/views/settings-logs.php:83
-msgid "Failed"
-msgstr ""
-
-#: admin/views/settings-logs.php:87
-msgid "Success"
-msgstr ""
-
-#: admin/views/settings-logs.php:91
-msgid "Locked"
-msgstr ""
-
-#: admin/views/settings-logs.php:96
-msgid "Period:"
-msgstr ""
-
-#: admin/views/settings-logs.php:99
-msgid "All Time"
-msgstr ""
-
-#: admin/views/settings-logs.php:103
-msgid "Today"
-msgstr ""
-
-#: admin/views/settings-logs.php:107
-msgid "7 Days"
-msgstr ""
-
-#: admin/views/settings-logs.php:111
-msgid "30 Days"
-msgstr ""
-
-#: admin/views/settings-logs.php:117
-msgid "No log entries found."
-msgstr ""
-
-#: admin/views/settings-logs.php:123
-msgid "Date"
-msgstr ""
-
-#: admin/views/settings-logs.php:124
-msgid "Status"
-msgstr ""
-
-#: admin/views/settings-logs.php:125
-msgid "Username"
-msgstr ""
-
-#: admin/views/settings-logs.php:127
-msgid "User Agent"
-msgstr ""
-
-#. translators: 1: Current page number, 2: Total pages, 3: Total entries.
-#: admin/views/settings-logs.php:181
-msgid "Page %1$d of %2$d (%3$d entries)"
-msgstr ""
-
-#: admin/views/settings-logs.php:195
-msgid "Log Maintenance"
-msgstr ""
-
-#: admin/views/settings-logs.php:203
-msgid "Auto-Purge Logs"
-msgstr ""
-
-#: admin/views/settings-logs.php:207
-msgid "Never"
-msgstr ""
-
-#: admin/views/settings-logs.php:208
-msgid "30 days"
-msgstr ""
-
-#: admin/views/settings-logs.php:209
-msgid "60 days"
-msgstr ""
-
-#: admin/views/settings-logs.php:210
-msgid "90 days"
-msgstr ""
-
-#: admin/views/settings-logs.php:211
-msgid "180 days"
-msgstr ""
-
-#: admin/views/settings-logs.php:213
-msgid "Save"
-msgstr ""
-
-#: admin/views/settings-logs.php:216
-msgid "Automatically delete log entries older than the selected period. Runs daily via WP-Cron."
-msgstr ""
-
-#: admin/views/settings-logs.php:222
-msgid "Manual Purge:"
-msgstr ""
-
-#: admin/views/settings-logs.php:224
-msgid "Older than 30 days"
-msgstr ""
-
-#: admin/views/settings-logs.php:227
-msgid "Older than 7 days"
-msgstr ""
-
-#: admin/views/settings-logs.php:230
-msgid "Delete All Logs"
+#. translators: %s: module name.
+#: includes/class-security-score.php:164
+msgid "Enable %s →"
 msgstr ""

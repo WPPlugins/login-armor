@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" data-la-section="hide-login">
+<section class="la-card la-card--section" id="hide-login" data-la-section="hide-login">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -185,25 +185,39 @@ if ( ! defined( 'ABSPATH' ) ) {
 </section>
 
 <?php if ( $la_enabled ) : ?>
-<details class="la-recovery">
+<details class="la-section-subhint la-recovery">
 	<summary>
-		<span class="la-arr">&#9654;</span>
-		<?php esc_html_e( 'Forgot your login URL?', 'login-armor' ); ?>
+		<span><?php esc_html_e( 'Forgot your login URL?', 'login-armor' ); ?></span>
+		<span class="la-section-subhint__chevron" aria-hidden="true"></span>
 	</summary>
-	<div class="la-recovery__body">
+	<div class="la-section-subhint__body la-recovery__body">
 		<p>
-			<?php esc_html_e( 'If you\'re locked out, use one of these methods:', 'login-armor' ); ?>
+			<?php esc_html_e( "If you're locked out, use one of these methods:", 'login-armor' ); ?>
 		</p>
-		<ol>
-			<?php foreach ( \LoginArmor\HideLogin::get_recovery_instructions() as $la_method ) : ?>
+		<ol class="la-recovery__list">
+			<?php
+			$la_methods = \LoginArmor\HideLogin::get_recovery_instructions();
+			foreach ( $la_methods as $la_method ) :
+				$la_is_ftp = ( false !== stripos( $la_method['title'], 'FTP' ) );
+				?>
 				<li>
-					<strong><?php echo esc_html( $la_method['title'] ); ?></strong><br>
-					<?php echo esc_html( $la_method['body'] ); ?>
+					<strong><?php echo esc_html( $la_method['title'] ); ?></strong>
+					<span class="la-recovery__desc"><?php echo esc_html( $la_method['body'] ); ?></span>
+					<?php if ( ! empty( $la_method['code'] ) ) : ?>
+						<code class="la-cli"><?php echo esc_html( $la_method['code'] ); ?></code>
+					<?php endif; ?>
+					<?php if ( $la_is_ftp ) : ?>
+						<div class="la-danger-note">
+							<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
+							<span><strong><?php esc_html_e( 'Heads up:', 'login-armor' ); ?></strong> <?php esc_html_e( 'This disables Login Armor entirely. Use only if methods 1 & 2 fail.', 'login-armor' ); ?></span>
+						</div>
+					<?php endif; ?>
 				</li>
 			<?php endforeach; ?>
 		</ol>
 		<div class="la-recovery__foot">
-			<button type="button" class="la-btn la-btn--outline la-btn--small" data-la-action="hide-email">
+			<button type="button" class="la-primary-btn" data-la-action="hide-email">
+				<?php \LoginArmor\Icons::render( 'mail', '', 14 ); ?>
 				<?php esc_html_e( 'Email me this URL', 'login-armor' ); ?>
 			</button>
 			<span class="la-recovery__hint">

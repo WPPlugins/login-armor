@@ -4,8 +4,8 @@
  *
  * Formats incidents as Discord embeds and sends via Webhook URL.
  *
- * @package LoginArmor
- * @since   1.0.0
+ * @package Login Armor
+ * @since   2.0.0
  */
 
 namespace LoginArmor\Notifications\Channels;

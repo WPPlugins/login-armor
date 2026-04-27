@@ -11,6 +11,9 @@
 
 namespace LoginArmor;
 
+use LoginArmor\Hardening\Honeypot;
+use LoginArmor\Hardening\UsernameBlacklist;
+
 // Exit if accessed directly.
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -36,9 +39,12 @@ class Hardening {
 		'disable_app_passwords'    => false,
 		'block_php_uploads'        => false,
 		'prevent_author_enum'      => false,
+		'obfuscate_author_slugs'   => false,
 		'restrict_rest_api'        => false,
 		'protect_system_files'     => false,
 		'disable_directory_listing' => false,
+		'block_reserved_usernames' => false,
+		'login_honeypot'           => false,
 	];
 
 	/** @var array<string, bool> Resolved settings for this request. */
@@ -83,6 +89,10 @@ class Hardening {
 			$this->register_prevent_author_enum();
 		}
 
+		if ( ! empty( $this->settings['obfuscate_author_slugs'] ) ) {
+			$this->register_obfuscate_author_slugs();
+		}
+
 		if ( ! empty( $this->settings['restrict_rest_api'] ) ) {
 			$this->register_restrict_rest_api();
 		}
@@ -93,6 +103,14 @@ class Hardening {
 
 		if ( ! empty( $this->settings['disable_directory_listing'] ) ) {
 			$this->register_disable_directory_listing();
+		}
+
+		if ( ! empty( $this->settings['block_reserved_usernames'] ) ) {
+			UsernameBlacklist::register();
+		}
+
+		if ( ! empty( $this->settings['login_honeypot'] ) ) {
+			Honeypot::register();
 		}
 	}
 
@@ -178,9 +196,24 @@ class Hardening {
 				'description' => __( 'Block ?author=N requests that reveal usernames.', 'login-armor' ),
 			],
 			[
+				'key'         => 'obfuscate_author_slugs',
+				'label'       => __( 'Obfuscate author slugs', 'login-armor' ),
+				'description' => __( 'Replace /author/username/ with an opaque token that cannot be reversed to a login.', 'login-armor' ),
+			],
+			[
 				'key'         => 'restrict_rest_api',
 				'label'       => __( 'Restrict REST API', 'login-armor' ),
 				'description' => __( 'Require authentication for REST API requests.', 'login-armor' ),
+			],
+			[
+				'key'         => 'block_reserved_usernames',
+				'label'       => __( 'Block reserved usernames', 'login-armor' ),
+				'description' => __( 'Reject login and registration attempts for admin, root, test, and other well-known usernames.', 'login-armor' ),
+			],
+			[
+				'key'         => 'login_honeypot',
+				'label'       => __( 'Anti-bot honeypot', 'login-armor' ),
+				'description' => __( 'Invisible trap on login, register, and lost-password forms. Bots that auto-fill every field are banned for 24 hours.', 'login-armor' ),
 			],
 			[
 				'key'         => 'protect_system_files',
@@ -230,8 +263,7 @@ class Hardening {
 
 		status_header( 403 );
 		header( 'Content-Type: text/plain; charset=UTF-8' );
-		echo 'XML-RPC is disabled.';
-		exit;
+		\LoginArmor\LoginArmor::flush_response_and_exit( 'XML-RPC is disabled.' );
 	}
 
 	// ------------------------------------------------------------------
@@ -239,13 +271,35 @@ class Hardening {
 	// ------------------------------------------------------------------
 
 	/**
-	 * Register hook to disable the theme/plugin file editor.
+	 * Disable the theme/plugin file editor.
 	 *
-	 * Uses the `file_edit_allowed` filter available since WordPress 6.x,
-	 * which supersedes the older DISALLOW_FILE_EDIT constant approach.
+	 * Defines DISALLOW_FILE_EDIT (the WordPress native mechanism) AND
+	 * filters map_meta_cap() to force-deny edit_themes, edit_plugins,
+	 * and edit_files. The filter is the deterministic path: it works
+	 * even if the constant gets defined too late (cached bytecode,
+	 * mu-plugins already defined it, etc.) or if another plugin
+	 * short-circuits the capability resolution before the core check
+	 * at wp-includes/capabilities.php:609. Belt-and-suspenders.
 	 */
 	private function register_disable_file_editor(): void {
-		add_filter( 'file_edit_allowed', '__return_false' );
+		if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
+			define( 'DISALLOW_FILE_EDIT', true );
+		}
+		add_filter( 'map_meta_cap', [ $this, 'deny_file_editor_caps' ], 10, 2 );
+	}
+
+	/**
+	 * Force-deny the edit_themes / edit_plugins / edit_files capabilities.
+	 *
+	 * @param array<int,string> $caps Required primitive capabilities.
+	 * @param string            $cap  Capability being checked.
+	 * @return array<int,string>
+	 */
+	public function deny_file_editor_caps( array $caps, string $cap ): array {
+		if ( 'edit_themes' === $cap || 'edit_plugins' === $cap || 'edit_files' === $cap ) {
+			return [ 'do_not_allow' ];
+		}
+		return $caps;
 	}
 
 	// ------------------------------------------------------------------
@@ -255,12 +309,33 @@ class Hardening {
 	/**
 	 * Register hooks to hide the WordPress version from public output.
 	 *
-	 * Removes the meta generator tag from wp_head and filters the
-	 * generator output in RSS/Atom feeds.
+	 * Removes the meta generator tag from wp_head, filters the generator
+	 * output in RSS/Atom feeds, and strips the `?ver=X.Y.Z` query argument
+	 * from `<script src="…">` and `<link rel="stylesheet" href="…">` URLs
+	 * so the WP version cannot be inferred from asset URLs either.
 	 */
 	private function register_hide_wp_version(): void {
 		remove_action( 'wp_head', 'wp_generator' );
 		add_filter( 'the_generator', '__return_empty_string' );
+		add_filter( 'script_loader_src', [ $this, 'strip_version_query_arg' ], 9999 );
+		add_filter( 'style_loader_src', [ $this, 'strip_version_query_arg' ], 9999 );
+		// WP 6.5+ ES module imports go through their own filter rather than
+		// `script_loader_src`. Block the leak there too.
+		add_filter( 'script_module_loader_src', [ $this, 'strip_version_query_arg' ], 9999 );
+	}
+
+	/**
+	 * Drop the `ver` query arg from an enqueued asset URL.
+	 *
+	 * @param string $src Asset URL as composed by WP_Scripts / WP_Styles.
+	 * @return string
+	 */
+	public function strip_version_query_arg( $src ): string {
+		$src = (string) $src;
+		if ( '' === $src || false === strpos( $src, 'ver=' ) ) {
+			return $src;
+		}
+		return remove_query_arg( 'ver', $src );
 	}
 
 	// ------------------------------------------------------------------
@@ -331,16 +406,34 @@ class Hardening {
 	/**
 	 * Write the .htaccess file that blocks PHP execution.
 	 *
+	 * Atomic write: render to a temp file in the same directory, then rename
+	 * onto the final path. A failed write surfaces an admin notice instead of
+	 * silently leaving the toggle UI out of sync with the on-disk state.
+	 *
 	 * @param string $path Full path to the .htaccess file.
+	 * @return bool True on success.
 	 */
-	public static function write_uploads_htaccess( string $path ): void {
-		$rules = "# LoginArmor — Block PHP execution\n";
+	public static function write_uploads_htaccess( string $path ): bool {
+		$rules  = "# LoginArmor — Block PHP execution\n";
 		$rules .= "<Files *.php>\n";
 		$rules .= "deny from all\n";
 		$rules .= "</Files>\n";
 
+		$tmp = $path . '.tmp-' . wp_generate_password( 8, false );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		file_put_contents( $path, $rules );
+		$bytes = @file_put_contents( $tmp, $rules, LOCK_EX );
+		if ( false === $bytes ) {
+			set_transient( 'login_armor_htaccess_write_failed', $path, MINUTE_IN_SECONDS * 5 );
+			return false;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		if ( ! @rename( $tmp, $path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			@unlink( $tmp );
+			set_transient( 'login_armor_htaccess_write_failed', $path, MINUTE_IN_SECONDS * 5 );
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -393,6 +486,170 @@ class Hardening {
 	}
 
 	// ------------------------------------------------------------------
+	// Toggle: obfuscate_author_slugs
+	// ------------------------------------------------------------------
+
+	/** @var string Prefix for obfuscated author slugs (also used to detect them on incoming queries). */
+	public const AUTHOR_SLUG_PREFIX = 'u-';
+
+	/** @var string User meta key storing the cached obfuscated slug. */
+	public const AUTHOR_SLUG_META_KEY = 'login_armor_author_slug';
+
+	/**
+	 * Register filters that rewrite author URLs and resolve obfuscated slugs.
+	 *
+	 * - `author_link` replaces the user_nicename segment with an HMAC-derived token.
+	 * - `request` maps an incoming obfuscated `author_name` back to the real user.
+	 * - `rest_prepare_user` scrubs `slug` so the REST API never leaks user_nicename
+	 *   (defense-in-depth alongside the `restrict_rest_api` toggle).
+	 */
+	private function register_obfuscate_author_slugs(): void {
+		add_filter( 'author_link', [ $this, 'filter_author_link' ], 10, 2 );
+		add_filter( 'request', [ $this, 'filter_author_request' ] );
+		add_filter( 'rest_prepare_user', [ $this, 'filter_rest_prepare_user' ], 10, 2 );
+	}
+
+	/**
+	 * Compute the obfuscated slug for a user.
+	 *
+	 * The slug is derived with `wp_hash()` (HMAC-MD5 keyed by WP's NONCE
+	 * constants) so it is deterministic on a given site but cannot be
+	 * predicted without access to the site's secret keys. The result is
+	 * cached in user_meta on first use to avoid recomputing and to allow
+	 * fast reverse lookup via a meta_value query.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return string Obfuscated slug (e.g. "u-a1b2c3d4e5f6"), or an empty string on invalid input.
+	 */
+	public static function get_author_slug( int $user_id ): string {
+		if ( $user_id <= 0 ) {
+			return '';
+		}
+
+		$cached = (string) get_user_meta( $user_id, self::AUTHOR_SLUG_META_KEY, true );
+		if ( '' !== $cached ) {
+			return $cached;
+		}
+
+		$token = substr( wp_hash( 'la_author_slug|' . $user_id, 'nonce' ), 0, 12 );
+		$slug  = self::AUTHOR_SLUG_PREFIX . $token;
+
+		update_user_meta( $user_id, self::AUTHOR_SLUG_META_KEY, $slug );
+
+		return $slug;
+	}
+
+	/**
+	 * Reverse-lookup an obfuscated slug to its user_id via user_meta.
+	 *
+	 * @param string $slug Obfuscated slug including prefix.
+	 * @return int User ID, or 0 if not found.
+	 */
+	public static function resolve_author_slug( string $slug ): int {
+		if ( '' === $slug || ! str_starts_with( $slug, self::AUTHOR_SLUG_PREFIX ) ) {
+			return 0;
+		}
+
+		$users = get_users(
+			[
+				'meta_key'    => self::AUTHOR_SLUG_META_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'  => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'number'      => 1,
+				'fields'      => 'ID',
+				'count_total' => false,
+			]
+		);
+
+		if ( empty( $users ) ) {
+			return 0;
+		}
+
+		return (int) $users[0];
+	}
+
+	/**
+	 * Replace the user_nicename segment in an author URL with the obfuscated slug.
+	 *
+	 * Uses a scoped regex (`/author/<nicename>(/|$)`) so the substitution can
+	 * only hit the author permalink segment — never arbitrary occurrences of
+	 * the nicename elsewhere in the URL.
+	 *
+	 * @param string $link      The original author URL.
+	 * @param int    $author_id The author's user ID.
+	 * @return string
+	 */
+	public function filter_author_link( string $link, int $author_id ): string {
+		$slug = self::get_author_slug( $author_id );
+		if ( '' === $slug ) {
+			return $link;
+		}
+
+		$user = get_userdata( $author_id );
+		if ( ! $user || '' === (string) $user->user_nicename ) {
+			return $link;
+		}
+
+		$pattern = '#/author/' . preg_quote( (string) $user->user_nicename, '#' ) . '(/|$)#';
+		$result  = preg_replace( $pattern, '/author/' . $slug . '$1', $link, 1 );
+
+		return null === $result ? $link : $result;
+	}
+
+	/**
+	 * Resolve an incoming obfuscated author_name back to a real user_id.
+	 *
+	 * Swaps the `author_name` query var for `author` (numeric) so the query
+	 * hits the correct user. Requests with a non-matching slug fall through
+	 * unchanged, producing a 404 — never a disclosure of valid user_logins.
+	 *
+	 * @param array<string, mixed> $query_vars Parsed query vars.
+	 * @return array<string, mixed>
+	 */
+	public function filter_author_request( array $query_vars ): array {
+		if ( empty( $query_vars['author_name'] ) || ! is_string( $query_vars['author_name'] ) ) {
+			return $query_vars;
+		}
+
+		$name = $query_vars['author_name'];
+		if ( ! str_starts_with( $name, self::AUTHOR_SLUG_PREFIX ) ) {
+			return $query_vars;
+		}
+
+		$user_id = self::resolve_author_slug( $name );
+		if ( $user_id > 0 ) {
+			unset( $query_vars['author_name'] );
+			$query_vars['author'] = $user_id;
+		}
+
+		return $query_vars;
+	}
+
+	/**
+	 * Remove `slug` (user_nicename) from REST user responses for unauthenticated users.
+	 *
+	 * @param \WP_REST_Response $response The outgoing response.
+	 * @param \WP_User          $user     The user being prepared.
+	 * @return \WP_REST_Response
+	 */
+	public function filter_rest_prepare_user( $response, $user ) {
+		if ( is_user_logged_in() ) {
+			return $response;
+		}
+
+		if ( ! $response instanceof \WP_REST_Response ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+		if ( is_array( $data ) && isset( $data['slug'] ) ) {
+			unset( $data['slug'] );
+			$response->set_data( $data );
+		}
+
+		return $response;
+	}
+
+	// ------------------------------------------------------------------
 	// Toggle: restrict_rest_api
 	// ------------------------------------------------------------------
 
@@ -421,13 +678,19 @@ class Hardening {
 			return $result;
 		}
 
-		// Allowlist public routes.
+		// Allowlist public routes by namespace prefix on the parsed REST path,
+		// so a payload like `?oembed=trick` cannot bypass the gate.
+		$rest_prefix = trailingslashit( rest_get_url_prefix() ); // 'wp-json/'.
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		$public_routes = [ 'oembed', 'contact-form-7', 'wp-site-health' ];
-
-		foreach ( $public_routes as $route ) {
-			if ( false !== strpos( $request_uri, $route ) ) {
-				return $result;
+		$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
+		$pos         = strpos( $path, $rest_prefix );
+		if ( false !== $pos ) {
+			$route = ltrim( substr( $path, $pos + strlen( $rest_prefix ) ), '/' );
+			$public_namespaces = [ 'oembed/', 'contact-form-7/', 'wp-site-health/' ];
+			foreach ( $public_namespaces as $namespace ) {
+				if ( 0 === strpos( $route, $namespace ) ) {
+					return $result;
+				}
 			}
 		}
 
@@ -470,8 +733,7 @@ class Hardening {
 				}
 				status_header( 403 );
 				header( 'Content-Type: text/plain; charset=UTF-8' );
-				echo 'Access denied.';
-				exit;
+				\LoginArmor\LoginArmor::flush_response_and_exit( 'Access denied.' );
 			}
 		}
 	}
@@ -493,6 +755,9 @@ class Hardening {
 
 	/**
 	 * Ensure Options -Indexes is present in root .htaccess.
+	 *
+	 * Atomic write via temp + rename so a failed flush does not leave the
+	 * site .htaccess truncated.
 	 */
 	private function maybe_write_directory_listing_htaccess(): void {
 		$htaccess = ABSPATH . '.htaccess';
@@ -502,20 +767,39 @@ class Hardening {
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$contents = file_get_contents( $htaccess );
+		$contents = (string) @file_get_contents( $htaccess );
+		if ( '' === $contents ) {
+			return;
+		}
 
 		if ( false !== strpos( $contents, 'Options -Indexes' ) ) {
 			return;
 		}
 
-		$rule = "\n# LoginArmor — Disable directory listing\nOptions -Indexes\n";
+		$rule = "\n# BEGIN LoginArmor — Disable directory listing\nOptions -Indexes\n# END LoginArmor — Disable directory listing\n";
 
+		$tmp = $htaccess . '.tmp-' . wp_generate_password( 8, false );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		file_put_contents( $htaccess, $contents . $rule );
+		$bytes = @file_put_contents( $tmp, $contents . $rule, LOCK_EX );
+		if ( false === $bytes ) {
+			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
+			return;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		if ( ! @rename( $tmp, $htaccess ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			@unlink( $tmp );
+			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
+		}
 	}
 
 	/**
 	 * Remove the Options -Indexes line from root .htaccess.
+	 *
+	 * Uses a regex bounded by `# BEGIN/END LoginArmor` markers so that admin
+	 * edits to whitespace or surrounding rules do not prevent removal.
+	 * Falls back to the legacy single-block string for sites upgraded from
+	 * an older version that did not write the END marker.
 	 */
 	public static function remove_directory_listing_htaccess(): void {
 		$htaccess = ABSPATH . '.htaccess';
@@ -525,16 +809,40 @@ class Hardening {
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$contents = file_get_contents( $htaccess );
+		$contents = (string) @file_get_contents( $htaccess );
+		if ( '' === $contents ) {
+			return;
+		}
 
-		$contents = str_replace(
-			"\n# LoginArmor — Disable directory listing\nOptions -Indexes\n",
+		$cleaned = preg_replace(
+			'/\n?# BEGIN LoginArmor — Disable directory listing.*?# END LoginArmor — Disable directory listing\n?/s',
 			'',
 			$contents
 		);
+		// Legacy block written before BEGIN/END markers existed.
+		$cleaned = str_replace(
+			"\n# LoginArmor — Disable directory listing\nOptions -Indexes\n",
+			'',
+			(string) $cleaned
+		);
 
+		if ( $cleaned === $contents ) {
+			return;
+		}
+
+		$tmp = $htaccess . '.tmp-' . wp_generate_password( 8, false );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		file_put_contents( $htaccess, $contents );
+		$bytes = @file_put_contents( $tmp, $cleaned, LOCK_EX );
+		if ( false === $bytes ) {
+			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
+			return;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		if ( ! @rename( $tmp, $htaccess ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			@unlink( $tmp );
+			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
+		}
 	}
 
 	// ------------------------------------------------------------------

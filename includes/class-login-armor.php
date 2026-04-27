@@ -48,19 +48,34 @@ class LoginArmor {
 	 * Load all plugin modules.
 	 */
 	private function load_modules(): void {
+		require_once LOGIN_ARMOR_DIR . 'includes/class-icons.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-security-score.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-hide-login.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-limit-login.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-login-logs.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-overview.php';
-		require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Detection/Incident.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Detection/Classifier.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Hardening/UsernameBlacklist.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Hardening/Honeypot.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-login-headers.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Lockout/LockoutPage.php';
 
 		new HideLogin();
 		new LimitLogin();
+		new \LoginArmor\Lockout\LockoutPage();
 		new LoginLogs();
 		new Hardening();
+		new LoginHeaders();
 		new \LoginArmor\Detection\Classifier();
+
+		// Lot 21 — Breach Check (HIBP + XposedOrNot). Class file is always
+		// required so AJAX enable handler can instantiate it on activation.
+		// The constructor early-returns when the module is disabled, so
+		// the zero-overhead contract holds for admins who leave it off.
+		require_once LOGIN_ARMOR_DIR . 'includes/class-breach-check.php';
+		new BreachCheck();
 
 		if ( is_admin() ) {
 			require_once LOGIN_ARMOR_DIR . 'admin/class-admin.php';
@@ -85,12 +100,31 @@ class LoginArmor {
 			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
 			new \LoginArmor\ActivityLog\ActivityLog();
 		}
+
+		// Two-Factor Authentication — loaded only if enabled (opt-in, zero overhead when off).
+		if ( get_option( 'login_armor_2fa_enabled', false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+			new \LoginArmor\TwoFactor\TwoFactor();
+
+			// Lot 16 — Trusted Devices: wire auto-revoke hooks + weekly cleanup cron.
+			// Safe to call at module load because every handler is lazy.
+			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+			\LoginArmor\TwoFactor\TrustedDevices::register();
+		}
 	}
 
 	/**
 	 * Register global hooks.
 	 */
 	private function register_hooks(): void {
+		// Load the bundled .mo so local and non-wp.org installs get translations.
+		// On wp.org-hosted installs with an approved GlotPress language pack,
+		// WordPress still serves the language pack first and falls back to this.
+		add_action( 'init', [ $this, 'load_textdomain' ] );
+
 		// Create tables when a new site is added to a multisite network.
 		add_action( 'wp_initialize_site', [ $this, 'on_new_site' ], 900 );
 
@@ -99,6 +133,22 @@ class LoginArmor {
 
 		// Plugin action links.
 		add_filter( 'plugin_action_links_' . LOGIN_ARMOR_BASENAME, [ $this, 'add_action_links' ] );
+	}
+
+	/**
+	 * Load plugin translations from the bundled languages/ directory.
+	 *
+	 * Hooked on `init` because some text domains (notably ones used from the
+	 * dashboard widget) are requested before `plugins_loaded` has finished on
+	 * multisite. Safe to call multiple times — WP guards against double-loads.
+	 */
+	public function load_textdomain(): void {
+		// phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- Needed for pre-WordPress.org distribution (direct ZIP install). Will become a no-op once the plugin ships through the wp.org language pack pipeline.
+		load_plugin_textdomain(
+			'login-armor',
+			false,
+			dirname( LOGIN_ARMOR_BASENAME ) . '/languages'
+		);
 	}
 
 	/**
@@ -123,6 +173,28 @@ class LoginArmor {
 		// Schedule daily purge if auto-purge is enabled.
 		if ( (bool) get_option( 'login_armor_auto_purge', true ) && ! wp_next_scheduled( 'login_armor_purge_logs' ) ) {
 			wp_schedule_event( time(), 'daily', 'login_armor_purge_logs' );
+		}
+
+		// Invalidate any stale bytecode for plugin files. Hosts with
+		// opcache.validate_timestamps=0 otherwise keep serving the previous
+		// version even after re-install.
+		self::invalidate_opcache();
+	}
+
+	/**
+	 * Walk every PHP file in the plugin and invalidate the OPcache entry.
+	 * Safe no-op when OPcache is unavailable or restricted.
+	 */
+	private static function invalidate_opcache(): void {
+		if ( ! function_exists( 'opcache_invalidate' ) ) {
+			return;
+		}
+		$plugin_dir = plugin_dir_path( __DIR__ );
+		$iterator   = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $plugin_dir, \FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $iterator as $file ) {
+			if ( $file->isFile() && 'php' === strtolower( $file->getExtension() ) ) {
+				@opcache_invalidate( $file->getPathname(), true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- opcache may be restricted per-file, we treat failures as harmless.
+			}
 		}
 	}
 
@@ -220,6 +292,21 @@ class LoginArmor {
 			'login_armor_activity_enabled'   => false,
 			'login_armor_activity_retention' => 90,
 			'login_armor_ip_method'          => 'REMOTE_ADDR',
+			'login_armor_2fa_enabled'        => false,
+			'login_armor_2fa_methods'        => [ 'totp', 'email', 'backup' ],
+			'login_armor_2fa_enforce_roles'  => [],
+			'login_armor_2fa_grace_days'     => 3,
+			// Lot 13 — Login Page Security Headers.
+			'login_armor_login_headers_enabled'    => false,
+			'login_armor_login_headers_mode'       => 'standard',
+			'login_armor_login_headers_report_uri' => '',
+			// Lot 21 — Breach Check.
+			// Email sub-check defaults to false because it transmits real
+			// email addresses to XposedOrNot. Admin must opt in explicitly.
+			'login_armor_breach_check_enabled'     => false,
+			'login_armor_breach_check_passwords'   => true,
+			'login_armor_breach_check_emails'      => false,
+			'login_armor_breach_check_force_reset' => false,
 		];
 
 		foreach ( $defaults as $key => $value ) {
@@ -320,6 +407,39 @@ class LoginArmor {
 		);
 		array_unshift( $links, $settings_link );
 		return $links;
+	}
+
+	/**
+	 * Send a fully-buffered body to the browser and terminate cleanly.
+	 *
+	 * Sets Content-Length so HTTP/2 clients (Firefox + LiteSpeed/LSAPI) get a
+	 * deterministic stream end instead of hanging on "Loading…". This is the
+	 * fix introduced in v2.1.2 for LockoutPage; applied here as a shared
+	 * helper to cover every early-exit hook that writes body before exit.
+	 *
+	 * Caller MUST have already sent any other headers (status, content-type,
+	 * cache-control). This helper only adds Content-Length, echoes the body,
+	 * flushes the FastCGI/output buffers, and exits.
+	 *
+	 * @param string $body Raw response body. Caller is responsible for escaping.
+	 * @return never
+	 */
+	public static function flush_response_and_exit( string $body ): void {
+		header( 'Content-Length: ' . strlen( $body ) );
+		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $body is caller-escaped.
+
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		} else {
+			// Best-effort flush for mod_php / dev servers.
+			while ( ob_get_level() > 0 ) {
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- No-op if no buffer is active.
+				@ob_end_flush();
+			}
+			flush();
+		}
+
+		exit;
 	}
 
 	/**

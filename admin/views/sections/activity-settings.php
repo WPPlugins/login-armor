@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" data-la-section="activity-log">
+<section class="la-card la-card--section" id="activity-log" data-la-section="activity-log">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -92,26 +92,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Field 1: Log Retention -->
 				<div class="la-field">
-					<div class="la-field__label"><?php esc_html_e( 'Log Retention', 'login-armor' ); ?></div>
+					<h4 class="la-field__label"><?php esc_html_e( 'Log Retention', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'How long to keep activity log records before automatic cleanup.', 'login-armor' ); ?></p>
 
-					<div class="la-inline-fields">
-						<div class="la-inline-field">
-							<span class="la-inline-field__label"><?php esc_html_e( 'Keep logs for', 'login-armor' ); ?></span>
-							<select class="la-select" name="activity_retention">
-								<?php
-								$la_retention_options = array( 30, 60, 90, 180, 365 );
-								foreach ( $la_retention_options as $la_days ) :
-									$la_label = sprintf(
-										/* translators: %d: number of days. */
-										_n( '%d day', '%d days', $la_days, 'login-armor' ),
-										$la_days
-									);
-								?>
-									<option value="<?php echo esc_attr( $la_days ); ?>" <?php selected( $la_activity_retention, $la_days ); ?>><?php echo esc_html( $la_label ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</div>
+					<div class="la-bf-field">
+						<span class="la-bf-field__label"><?php esc_html_e( 'Keep logs for', 'login-armor' ); ?></span>
+						<input
+							type="number"
+							class="la-bf-field__input"
+							name="activity_retention"
+							value="<?php echo esc_attr( (string) $la_activity_retention ); ?>"
+							min="1"
+							max="3650"
+						/>
+						<span class="la-bf-field__suffix"><?php esc_html_e( 'days', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -119,7 +113,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Field 2: Manual Purge -->
 				<div class="la-field">
-					<div class="la-field__label"><?php esc_html_e( 'Manual Purge', 'login-armor' ); ?></div>
+					<h4 class="la-field__label"><?php esc_html_e( 'Manual Purge', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Immediately delete all activity logs older than the retention period.', 'login-armor' ); ?></p>
 
 					<button type="button" class="la-btn la-btn--danger" data-la-action="activity-purge">

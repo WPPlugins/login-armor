@@ -189,7 +189,22 @@ class Classifier {
 			return;
 		}
 		$severity = $this->is_targeted( $username ) ? Incident::SEVERITY_HIGH : Incident::SEVERITY_MEDIUM;
-		$this->upsert_incident( Incident::PATTERN_BRUTE_FORCE, 'ip', $ip, $ip, $username, $metrics, $severity );
+
+		// Phase progression: an enumeration incident from the early attempts
+		// (threshold 3, before brute_force's threshold 5) describes the same
+		// attack. Two things to do: inherit its started_at so the brute_force
+		// window covers the full run (not just from attempt #5 onwards), then
+		// auto-resolve it so the Open panel shows one incident per attack.
+		$existing_enum  = Incident::find_active( Incident::PATTERN_ENUMERATION, $ip, 'ip' );
+		$inherited_from = ( $existing_enum instanceof Incident && $existing_enum->id > 0 )
+			? $existing_enum->started_at
+			: null;
+
+		$this->upsert_incident( Incident::PATTERN_BRUTE_FORCE, 'ip', $ip, $ip, $username, $metrics, $severity, $inherited_from );
+
+		if ( $existing_enum instanceof Incident && $existing_enum->id > 0 ) {
+			Incident::resolve( $existing_enum->id );
+		}
 	}
 
 	/**
@@ -222,6 +237,23 @@ class Classifier {
 		if ( $metrics['invalid_user_from_ip'] < self::THRESHOLD_ENUMERATION ) {
 			return;
 		}
+
+		// Don't double up with brute_force / credential_stuffing on the same
+		// snapshot — those are strictly more specific labels and will have
+		// fired in the same classify() pass. Enumeration is the fallback
+		// "fishing for usernames" pattern, reserved for runs that don't
+		// match a higher-specificity rule.
+		if (
+			$metrics['ip_total'] >= self::THRESHOLD_BRUTE_FORCE
+			&& $metrics['ip_total'] > 0
+			&& ( $metrics['ip_same_username'] / $metrics['ip_total'] ) >= self::RATIO_BRUTE_FORCE
+		) {
+			return;
+		}
+		if ( $metrics['ip_unique_usernames'] >= self::THRESHOLD_CREDENTIAL_STUFFING ) {
+			return;
+		}
+
 		$this->upsert_incident( Incident::PATTERN_ENUMERATION, 'ip', $ip, $ip, '', $metrics, Incident::SEVERITY_LOW );
 	}
 
@@ -301,8 +333,9 @@ class Classifier {
 	 * @param string                                                                                                                  $target    Target username to store.
 	 * @param array{ip_total:int, ip_unique_usernames:int, ip_same_username:int, distinct_ips_on_username:int, invalid_user_from_ip:int} $metrics   Metrics snapshot.
 	 * @param int                                                                                                                     $severity  Severity constant.
+	 * @param string|null                                                                                                             $inherited_started_at When creating a new incident, use this timestamp for started_at instead of "now" — lets a promoted pattern (brute_force after enumeration) report the real attack window.
 	 */
-	private function upsert_incident( string $pattern, string $key_col, string $key_value, string $ip, string $target, array $metrics, int $severity ): void {
+	private function upsert_incident( string $pattern, string $key_col, string $key_value, string $ip, string $target, array $metrics, int $severity, ?string $inherited_started_at = null ): void {
 		$existing = Incident::find_active( $pattern, $key_value, $key_col );
 		$now      = current_time( 'mysql', true );
 
@@ -326,7 +359,7 @@ class Classifier {
 		$incident                   = new Incident();
 		$incident->pattern          = $pattern;
 		$incident->severity         = $severity;
-		$incident->started_at       = $now;
+		$incident->started_at       = $inherited_started_at ?? $now;
 		$incident->last_seen_at     = $now;
 		$incident->ip               = $ip;
 		$incident->subnet           = $this->compute_subnet( $ip );

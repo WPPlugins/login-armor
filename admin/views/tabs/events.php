@@ -1,6 +1,9 @@
 <?php
 /**
- * LoginArmor Events tab — paginated tail with filters and CSV export.
+ * LoginArmor Events tab — Lot 18 pixel-perfect redesign.
+ *
+ * Header kicker + count, 4-sum strip (total/success/failed/unique IPs),
+ * filter bar, 6-col sticky table with avatar/UA, 26×26 pager.
  *
  * @package LoginArmor
  *
@@ -14,6 +17,8 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+use LoginArmor\Icons;
 
 // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filter routing on GET.
 $la_status   = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
@@ -36,137 +41,336 @@ $la_offset = ( $la_page_num - 1 ) * $la_per_page;
 $la_rows   = \LoginArmor\LoginLogs::get_filtered_logs( $la_filters, $la_per_page, $la_offset );
 $la_pages  = max( 1, (int) ceil( $la_total / $la_per_page ) );
 
-$la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'events' ), admin_url( 'admin.php' ) );
+// Sum-strip metrics — always in last 7 days, independent of active filters.
+$la_sum_total    = \LoginArmor\LoginLogs::count_filtered_logs( array( 'period' => '7d' ) );
+$la_sum_success  = \LoginArmor\LoginLogs::count_filtered_logs( array( 'status' => 'success', 'period' => '7d' ) );
+$la_sum_failed   = \LoginArmor\LoginLogs::count_filtered_logs( array( 'status' => 'failed', 'period' => '7d' ) );
+// Approximate unique-IPs from a bounded sample of recent rows.
+$la_sum_sample   = \LoginArmor\LoginLogs::get_filtered_logs( array( 'period' => '7d' ), 500, 0 );
+$la_unique_ips_m = array();
+foreach ( $la_sum_sample as $la_s ) {
+	if ( '' !== $la_s->ip ) {
+		$la_unique_ips_m[ $la_s->ip ] = true;
+	}
+}
+$la_sum_unique_ips = count( $la_unique_ips_m );
+
+$la_base_url     = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'events' ), admin_url( 'admin.php' ) );
+$la_overview_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'overview' ), admin_url( 'admin.php' ) );
+
+/**
+ * Short, human-readable User-Agent label. Guarded against re-declaration
+ * because the file can be included multiple times in long admin sessions.
+ */
+/**
+ * Translatable compact relative-time helper. Duplicated in activity.php
+ * with a function_exists guard so either tab can be rendered first.
+ */
+if ( ! function_exists( 'login_armor_time_ago' ) ) {
+	function login_armor_time_ago( string $utc_datetime ): string {
+		$timestamp = strtotime( $utc_datetime . ' UTC' );
+		if ( false === $timestamp || $timestamp <= 0 ) {
+			return '';
+		}
+		$diff = max( 0, time() - $timestamp );
+		if ( $diff < 60 ) {
+			/* translators: %d: number of seconds — short compact form. */
+			return sprintf( __( '%ds ago', 'login-armor' ), $diff );
+		}
+		if ( $diff < 3600 ) {
+			/* translators: %d: number of minutes — short compact form. */
+			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $diff / 60 ) );
+		}
+		if ( $diff < 86400 ) {
+			/* translators: %d: number of hours — short compact form. */
+			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $diff / 3600 ) );
+		}
+		if ( $diff < 604800 ) {
+			/* translators: %d: number of days — short compact form. */
+			return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $diff / 86400 ) );
+		}
+		if ( $diff < 2592000 ) {
+			/* translators: %d: number of weeks — short compact form. */
+			return sprintf( __( '%dw ago', 'login-armor' ), (int) floor( $diff / 604800 ) );
+		}
+		if ( $diff < 31536000 ) {
+			/* translators: %d: number of months — short compact form. */
+			return sprintf( __( '%dmo ago', 'login-armor' ), (int) floor( $diff / 2592000 ) );
+		}
+		/* translators: %d: number of years — short compact form. */
+		return sprintf( __( '%dy ago', 'login-armor' ), (int) floor( $diff / 31536000 ) );
+	}
+}
+
+if ( ! function_exists( 'login_armor_short_ua' ) ) {
+	function login_armor_short_ua( string $ua ): string {
+		if ( '' === $ua ) {
+			return '';
+		}
+		if ( preg_match( '#Chrome/[\d.]+#', $ua ) && false !== strpos( $ua, 'Mac OS' ) )  { return __( 'Chrome on macOS', 'login-armor' ); }
+		if ( preg_match( '#Chrome/[\d.]+#', $ua ) && false !== strpos( $ua, 'Windows' ) ) { return __( 'Chrome on Windows', 'login-armor' ); }
+		if ( preg_match( '#Chrome/[\d.]+#', $ua ) && false !== strpos( $ua, 'Linux' ) )   { return __( 'Chrome on Linux', 'login-armor' ); }
+		if ( preg_match( '#Safari/[\d.]+#', $ua ) && false !== strpos( $ua, 'iPhone' ) )  { return __( 'Safari on iOS', 'login-armor' ); }
+		if ( preg_match( '#Safari/[\d.]+#', $ua ) && false !== strpos( $ua, 'iPad' ) )    { return __( 'Safari on iPadOS', 'login-armor' ); }
+		if ( preg_match( '#Safari/[\d.]+#', $ua ) && false !== strpos( $ua, 'Mac OS' ) )  { return __( 'Safari on macOS', 'login-armor' ); }
+		if ( preg_match( '#Firefox/[\d.]+#', $ua ) )                                       { return __( 'Firefox', 'login-armor' ); }
+		if ( preg_match( '#Edg/[\d.]+#', $ua ) )                                           { return __( 'Edge', 'login-armor' ); }
+		if ( preg_match( '#curl/[\d.]+#', $ua ) )                                          { return __( 'curl', 'login-armor' ); }
+		if ( preg_match( '#wget/[\d.]+#', $ua ) )                                          { return __( 'wget', 'login-armor' ); }
+		if ( preg_match( '#python-requests/[\d.]+#', $ua ) )                               { return __( 'python-requests', 'login-armor' ); }
+		if ( preg_match( '#Go-http-client/[\d.]+#', $ua ) )                                { return __( 'Go http-client', 'login-armor' ); }
+		if ( preg_match( '#bot|spider|crawler#i', $ua ) )                                  { return __( 'Bot / crawler', 'login-armor' ); }
+		return mb_substr( $ua, 0, 30 );
+	}
+}
 ?>
-<section class="la-card la-card--flush">
-	<div class="la-card-header">
+
+<div class="la-page-header">
+	<div>
+		<span class="la-kicker"><?php esc_html_e( 'Audit', 'login-armor' ); ?></span>
 		<h2>
 			<?php esc_html_e( 'Events', 'login-armor' ); ?>
-			<span class="la-muted">· <?php echo esc_html( number_format_i18n( $la_total ) ); ?></span>
-		</h2>
-		<div class="la-card-header__right">
-			<button type="button" class="la-btn la-btn--xs" data-la-action="events-export"
-				data-la-status="<?php echo esc_attr( $la_status ); ?>"
-				data-la-ip="<?php echo esc_attr( $la_ip ); ?>"
-				data-la-username="<?php echo esc_attr( $la_username ); ?>"
-				data-la-period="<?php echo esc_attr( $la_period ); ?>">
-				<?php esc_html_e( 'Export CSV', 'login-armor' ); ?>
-			</button>
-		</div>
-	</div>
-
-	<form method="get" class="la-filters">
-		<input type="hidden" name="page" value="login-armor">
-		<input type="hidden" name="tab" value="events">
-		<label>
-			<?php esc_html_e( 'Status', 'login-armor' ); ?>
-			<select name="status">
-				<option value="" <?php selected( $la_status, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
-				<option value="success" <?php selected( $la_status, 'success' ); ?>>success</option>
-				<option value="failed" <?php selected( $la_status, 'failed' ); ?>>failed</option>
-				<option value="locked" <?php selected( $la_status, 'locked' ); ?>>locked</option>
-			</select>
-		</label>
-		<label>
-			<?php esc_html_e( 'IP', 'login-armor' ); ?>
-			<input type="text" name="ip" value="<?php echo esc_attr( $la_ip ); ?>" placeholder="192.0.2.1">
-		</label>
-		<label>
-			<?php esc_html_e( 'Username', 'login-armor' ); ?>
-			<input type="text" name="username" value="<?php echo esc_attr( $la_username ); ?>" placeholder="admin">
-		</label>
-		<label>
-			<?php esc_html_e( 'Period', 'login-armor' ); ?>
-			<select name="period">
-				<option value="" <?php selected( $la_period, '' ); ?>><?php esc_html_e( 'All time', 'login-armor' ); ?></option>
-				<option value="24h" <?php selected( $la_period, '24h' ); ?>>24h</option>
-				<option value="7d" <?php selected( $la_period, '7d' ); ?>>7d</option>
-				<option value="30d" <?php selected( $la_period, '30d' ); ?>>30d</option>
-			</select>
-		</label>
-		<div class="la-filters__actions">
-			<button type="submit" class="la-btn la-btn--xs"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
-			<a class="la-btn la-btn--xs" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
-		</div>
-	</form>
-
-	<?php if ( empty( $la_rows ) ) : ?>
-		<div class="la-live-events__empty"><?php esc_html_e( 'No events match the current filters.', 'login-armor' ); ?></div>
-	<?php else : ?>
-		<div class="la-live-events">
-			<div class="la-live-events__header">
-				<span><?php esc_html_e( 'Time', 'login-armor' ); ?></span>
-				<span><?php esc_html_e( 'Status', 'login-armor' ); ?></span>
-				<span><?php esc_html_e( 'Source', 'login-armor' ); ?></span>
-				<span><?php esc_html_e( 'User', 'login-armor' ); ?></span>
-				<span></span>
-			</div>
-			<?php
-			foreach ( $la_rows as $la_row ) :
-				$la_badge_class = 'la-badge--fail';
-				$la_status_txt  = 'FAIL';
-				if ( 'success' === $la_row->status ) {
-					$la_badge_class = 'la-badge--ok';
-					$la_status_txt  = 'OK';
-				} elseif ( 'locked' === $la_row->status ) {
-					$la_badge_class = 'la-badge--lock';
-					$la_status_txt  = 'LOCK';
-				}
-
-				$la_time_short = wp_date( 'H:i:s', strtotime( $la_row->log_time . ' UTC' ) );
-				$la_ago        = human_time_diff( strtotime( $la_row->log_time . ' UTC' ), time() );
+			<span class="la-count">
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s: total events in last 7 days (strong-wrapped). */
+						esc_html__( '%s events in the last 7 days', 'login-armor' ),
+						'<b>' . esc_html( number_format_i18n( $la_sum_total ) ) . '</b>'
+					)
+				);
 				?>
-				<div class="la-live-events__row">
-					<span class="la-live-events__time"><?php echo esc_html( $la_time_short ); ?></span>
-					<span class="la-badge <?php echo esc_attr( $la_badge_class ); ?>"><?php echo esc_html( $la_status_txt ); ?></span>
-					<span class="la-live-events__ip"><svg class="la-live-events__globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg><?php echo esc_html( (string) $la_row->ip ); ?></span>
-					<span class="la-live-events__user"><?php echo esc_html( '' === $la_row->username ? '—' : (string) $la_row->username ); ?></span>
-					<span class="la-live-events__ago"><?php echo esc_html( $la_ago ); ?></span>
-				</div>
-			<?php endforeach; ?>
-		</div>
+			</span>
+		</h2>
+		<p class="la-lead"><?php esc_html_e( 'A complete audit log — successful logins, failures, session refreshes. Filter, search, export for your records.', 'login-armor' ); ?></p>
+	</div>
+	<div class="la-page-header__actions">
+		<span class="la-streaming"><?php esc_html_e( 'streaming', 'login-armor' ); ?></span>
+		<button type="button" class="la-ghost-btn"
+			data-la-action="events-export"
+			data-la-status="<?php echo esc_attr( $la_status ); ?>"
+			data-la-ip="<?php echo esc_attr( $la_ip ); ?>"
+			data-la-username="<?php echo esc_attr( $la_username ); ?>"
+			data-la-period="<?php echo esc_attr( $la_period ); ?>">
+			<?php Icons::render( 'download', '', 12 );?>
+			<?php esc_html_e( 'Export CSV', 'login-armor' ); ?>
+		</button>
+		<a class="la-ghost-btn la-live-view-btn" href="<?php echo esc_url( $la_overview_url ); ?>">
+			<span class="la-live-dot" aria-hidden="true"></span>
+			<?php esc_html_e( 'Live view', 'login-armor' ); ?>
+		</a>
+	</div>
+</div>
 
-		<?php if ( $la_pages > 1 ) : ?>
-			<div class="la-pagination" style="padding: var(--la-space-3) var(--la-space-5);">
-				<span>
-					<?php
-					echo esc_html(
-						sprintf(
-							/* translators: 1: current page, 2: total pages, 3: total events. */
-							__( 'Page %1$d of %2$d · %3$d events', 'login-armor' ),
-							$la_page_num,
-							$la_pages,
-							$la_total
-						)
-					);
-					?>
-				</span>
-				<div class="la-pagination__links">
-					<?php
-					$la_start_p = max( 1, $la_page_num - 4 );
-					$la_end_p   = min( $la_pages, $la_page_num + 4 );
-					for ( $la_p = $la_start_p; $la_p <= $la_end_p; $la_p++ ) {
-						$la_url = add_query_arg(
-							array(
-								'page'     => 'login-armor',
-								'tab'      => 'events',
-								'status'   => $la_status,
-								'ip'       => $la_ip,
-								'username' => $la_username,
-								'period'   => $la_period,
-								'paged'    => $la_p,
-							),
-							admin_url( 'admin.php' )
-						);
-						if ( $la_p === $la_page_num ) {
-							echo '<span class="la-pagination__current">' . esc_html( (string) $la_p ) . '</span>';
-						} else {
-							echo '<a href="' . esc_url( $la_url ) . '">' . esc_html( (string) $la_p ) . '</a>';
-						}
-					}
-					?>
+<div class="la-sum-strip">
+	<div class="la-sum-box">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_total ) ); ?></b>
+		<span><?php esc_html_e( 'Total (7d)', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-sum-box la-sum-box--green">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_success ) ); ?></b>
+		<span><?php esc_html_e( 'Successful', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-sum-box la-sum-box--red">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_failed ) ); ?></b>
+		<span><?php esc_html_e( 'Failed', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-sum-box">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_unique_ips ) ); ?></b>
+		<span><?php esc_html_e( 'Unique IPs', 'login-armor' ); ?></span>
+	</div>
+</div>
+
+<div class="la-page-grid">
+	<div>
+		<form method="get" class="la-filter-bar">
+			<input type="hidden" name="page" value="login-armor">
+			<input type="hidden" name="tab" value="events">
+
+			<div class="la-fb-field">
+				<label for="la-evt-status"><?php esc_html_e( 'Status', 'login-armor' ); ?></label>
+				<select id="la-evt-status" name="status">
+					<option value="" <?php selected( $la_status, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
+					<option value="success" <?php selected( $la_status, 'success' ); ?>><?php esc_html_e( 'Success', 'login-armor' ); ?></option>
+					<option value="failed" <?php selected( $la_status, 'failed' ); ?>><?php esc_html_e( 'Failure', 'login-armor' ); ?></option>
+					<option value="locked" <?php selected( $la_status, 'locked' ); ?>><?php esc_html_e( 'Blocked', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-field">
+				<label for="la-evt-ip"><?php esc_html_e( 'IP', 'login-armor' ); ?></label>
+				<input type="text" id="la-evt-ip" name="ip" value="<?php echo esc_attr( $la_ip ); ?>" placeholder="e.g. 192.0.2.1">
+			</div>
+
+			<div class="la-fb-field">
+				<label for="la-evt-user"><?php esc_html_e( 'Username', 'login-armor' ); ?></label>
+				<input type="text" id="la-evt-user" name="username" value="<?php echo esc_attr( $la_username ); ?>" placeholder="<?php esc_attr_e( 'e.g. admin', 'login-armor' ); ?>">
+			</div>
+
+			<div class="la-fb-field">
+				<label for="la-evt-period"><?php esc_html_e( 'Period', 'login-armor' ); ?></label>
+				<select id="la-evt-period" name="period">
+					<option value="" <?php selected( $la_period, '' ); ?>><?php esc_html_e( 'All time', 'login-armor' ); ?></option>
+					<option value="24h" <?php selected( $la_period, '24h' ); ?>><?php esc_html_e( 'Last 24h', 'login-armor' ); ?></option>
+					<option value="7d" <?php selected( $la_period, '7d' ); ?>><?php esc_html_e( 'Last 7 days', 'login-armor' ); ?></option>
+					<option value="30d" <?php selected( $la_period, '30d' ); ?>><?php esc_html_e( 'Last 30 days', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-spacer"></div>
+			<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
+			<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+		</form>
+
+		<?php if ( empty( $la_rows ) ) : ?>
+			<div class="la-empty-hint"><?php esc_html_e( 'No events match the current filters.', 'login-armor' ); ?></div>
+		<?php else : ?>
+			<div class="la-events-wrap">
+				<div class="la-evt-head">
+					<span><?php esc_html_e( 'Time', 'login-armor' ); ?></span>
+					<span><?php esc_html_e( 'Status', 'login-armor' ); ?></span>
+					<span><?php esc_html_e( 'Source IP', 'login-armor' ); ?></span>
+					<span><?php esc_html_e( 'User · action', 'login-armor' ); ?></span>
+					<span><?php esc_html_e( 'User agent', 'login-armor' ); ?></span>
+					<span style="text-align:right;"><?php esc_html_e( 'When', 'login-armor' ); ?></span>
 				</div>
+
+				<?php
+				foreach ( $la_rows as $la_row ) :
+					$la_pill_class = 'la-badge la-badge--fail';
+					$la_pill_txt   = __( 'FAIL', 'login-armor' );
+					$la_is_fail    = true;
+					$la_det_txt    = __( 'Wrong password', 'login-armor' );
+					if ( 'success' === $la_row->status ) {
+						$la_pill_class = 'la-badge la-badge--ok';
+						$la_pill_txt   = __( 'OK', 'login-armor' );
+						$la_is_fail    = false;
+						$la_det_txt    = __( 'Successful sign-in', 'login-armor' );
+					} elseif ( 'locked' === $la_row->status ) {
+						$la_pill_class = 'la-badge la-badge--lock';
+						$la_pill_txt   = __( 'BLOCKED', 'login-armor' );
+						$la_det_txt    = __( 'Rate-limited', 'login-armor' );
+					} elseif ( '' === (string) $la_row->username ) {
+						$la_det_txt = __( 'Unknown user', 'login-armor' );
+					}
+
+					$la_ts         = strtotime( $la_row->log_time . ' UTC' );
+					$la_time_short = $la_ts ? wp_date( 'H:i:s', $la_ts ) : (string) $la_row->log_time;
+					$la_date_short = $la_ts ? mysql2date( 'M j', gmdate( 'Y-m-d H:i:s', $la_ts ), true ) : '';
+					$la_ago        = login_armor_time_ago( (string) $la_row->log_time );
+
+					$la_user_name  = '' === (string) $la_row->username ? '—' : (string) $la_row->username;
+					$la_avatar_ltr = '—' === $la_user_name ? '?' : mb_strtoupper( mb_substr( $la_user_name, 0, 1 ) );
+
+					$la_ua_short = isset( $la_row->user_agent ) ? login_armor_short_ua( (string) $la_row->user_agent ) : '';
+					?>
+					<div class="la-evt-row">
+						<span class="la-evt-t la-mono">
+							<?php echo esc_html( $la_time_short ); ?>
+							<small><?php echo esc_html( $la_date_short ); ?></small>
+						</span>
+						<span>
+							<span class="<?php echo esc_attr( $la_pill_class ); ?>"><?php echo esc_html( $la_pill_txt ); ?></span>
+						</span>
+						<span class="la-evt-ip la-mono">
+							<?php Icons::render( 'globe', '', 12 );?>
+							<?php echo esc_html( (string) $la_row->ip ); ?>
+						</span>
+						<span class="la-evt-user<?php echo $la_is_fail ? ' is-fail' : ''; ?>">
+							<span class="la-evt-avatar"><?php echo esc_html( $la_avatar_ltr ); ?></span>
+							<span class="la-evt-detail">
+								<b><?php echo esc_html( $la_user_name ); ?></b>
+								<small class="<?php echo $la_is_fail ? 'is-bad' : ''; ?>"><?php echo esc_html( $la_det_txt ); ?></small>
+							</span>
+						</span>
+						<span class="la-evt-ua">
+							<?php if ( '' !== $la_ua_short ) : ?>
+								<?php Icons::render( 'monitor', '', 12 );?>
+								<?php echo esc_html( $la_ua_short ); ?>
+							<?php else : ?>
+								<span style="color:var(--la-slate-400);">—</span>
+							<?php endif; ?>
+						</span>
+						<span class="la-evt-when la-mono"><?php echo esc_html( $la_ago ); ?></span>
+					</div>
+				<?php endforeach; ?>
+
+				<?php if ( $la_pages > 1 ) :
+					$la_window_start = max( 1, $la_page_num - 3 );
+					$la_window_end   = min( $la_pages, $la_page_num + 3 );
+					$la_showing_from = $la_offset + 1;
+					$la_showing_to   = min( $la_offset + $la_per_page, $la_total );
+					$la_link_args    = array(
+						'status'   => $la_status,
+						'ip'       => $la_ip,
+						'username' => $la_username,
+						'period'   => $la_period,
+					);
+					$la_page_url = static function ( int $p ) use ( $la_link_args, $la_base_url ) {
+						return add_query_arg( array_merge( $la_link_args, array( 'paged' => $p ) ), $la_base_url );
+					};
+					?>
+					<div class="la-evt-foot">
+						<span>
+							<?php
+							echo wp_kses_post(
+								sprintf(
+									/* translators: 1: window start, 2: window end, 3: total. */
+									esc_html__( 'Showing %1$s of %2$s', 'login-armor' ),
+									'<b>' . esc_html( number_format_i18n( $la_showing_from ) ) . '–' . esc_html( number_format_i18n( $la_showing_to ) ) . '</b>',
+									'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
+								)
+							);
+							?>
+						</span>
+						<div class="la-pager">
+							<?php if ( $la_page_num > 1 ) : ?>
+								<a class="la-pager__btn" href="<?php echo esc_url( $la_page_url( $la_page_num - 1 ) ); ?>" aria-label="<?php esc_attr_e( 'Previous page', 'login-armor' ); ?>">‹</a>
+							<?php else : ?>
+								<span class="la-pager__btn" aria-disabled="true" style="opacity:.4;">‹</span>
+							<?php endif; ?>
+							<?php for ( $la_p = $la_window_start; $la_p <= $la_window_end; $la_p++ ) : ?>
+								<?php if ( $la_p === $la_page_num ) : ?>
+									<span class="la-pager__btn is-active"><?php echo esc_html( (string) $la_p ); ?></span>
+								<?php else : ?>
+									<a class="la-pager__btn" href="<?php echo esc_url( $la_page_url( $la_p ) ); ?>"><?php echo esc_html( (string) $la_p ); ?></a>
+								<?php endif; ?>
+							<?php endfor; ?>
+							<?php if ( $la_page_num < $la_pages ) : ?>
+								<a class="la-pager__btn" href="<?php echo esc_url( $la_page_url( $la_page_num + 1 ) ); ?>" aria-label="<?php esc_attr_e( 'Next page', 'login-armor' ); ?>">›</a>
+							<?php else : ?>
+								<span class="la-pager__btn" aria-disabled="true" style="opacity:.4;">›</span>
+							<?php endif; ?>
+						</div>
+					</div>
+				<?php else : ?>
+					<div class="la-evt-foot">
+						<span>
+							<?php
+							echo wp_kses_post(
+								sprintf(
+									/* translators: %s: total events. */
+									esc_html__( 'Showing all %s events', 'login-armor' ),
+									'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
+								)
+							);
+							?>
+						</span>
+					</div>
+				<?php endif; ?>
 			</div>
 		<?php endif; ?>
-	<?php endif; ?>
-</section>
+	</div>
+
+	<aside>
+		<?php
+		$la_guide_file = LOGIN_ARMOR_DIR . 'admin/views/sidebar/events.php';
+		if ( file_exists( $la_guide_file ) ) {
+			echo '<div class="la-guide">';
+			include $la_guide_file;
+			echo '</div>';
+		}
+		include LOGIN_ARMOR_DIR . 'admin/views/sidebar/sponsored-ads.php';
+		?>
+	</aside>
+</div>

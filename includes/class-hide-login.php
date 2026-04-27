@@ -559,19 +559,31 @@ class HideLogin {
 
 	/**
 	 * Return the full login URL for the current site.
+	 *
+	 * Returns the custom slug URL only when Hide Login is enabled AND a
+	 * slug is stored. Otherwise falls back to the native wp_login_url()
+	 * so that callers (2FA redirect, email notifications, etc.) always
+	 * point to a routable URL even if an admin toggled the module off
+	 * without clearing the stored slug.
 	 */
 	public static function get_login_url(): string {
-		$slug = (string) get_option( self::OPTION_SLUG, '' );
-		if ( '' === $slug ) {
+		$slug    = (string) get_option( self::OPTION_SLUG, '' );
+		$enabled = 1 === (int) get_option( self::OPTION_ENABLED, 0 );
+		if ( '' === $slug || ! $enabled ) {
 			return wp_login_url();
 		}
-		return home_url( '/' . $slug );
+		return home_url( '/' . $slug . '/' );
 	}
 
 	/**
 	 * Return the three recovery methods.
 	 *
-	 * @return array<int, array{title: string, body: string}>
+	 * Body is a short one-line description. Code (optional) is the exact
+	 * command or SQL snippet to run — rendered on its own line in the UI
+	 * so each method reads as "title / desc / code" instead of a prose
+	 * paragraph with the command buried inside.
+	 *
+	 * @return array<int, array{title: string, body: string, code: string}>
 	 */
 	public static function get_recovery_instructions(): array {
 		global $wpdb;
@@ -580,19 +592,25 @@ class HideLogin {
 		return array(
 			array(
 				'title' => __( 'Method 1 — WP-CLI (recommended)', 'login-armor' ),
-				'body'  => __( 'Run from your server shell: wp option delete login_armor_hide_slug — LoginArmor will auto-generate a fresh slug on the next admin page load.', 'login-armor' ),
+				'body'  => __( 'Run from your server shell. A fresh slug is generated on the next admin page load.', 'login-armor' ),
+				'code'  => 'wp option delete login_armor_hide_slug',
 			),
 			array(
-				'title' => __( 'Method 2 — Database (phpMyAdmin, Adminer, etc.)', 'login-armor' ),
+				'title' => __( 'Method 2 — Database (phpMyAdmin, Adminer)', 'login-armor' ),
 				'body'  => sprintf(
-					/* translators: %1$s: database table prefix. */
-					__( 'Run: DELETE FROM %1$soptions WHERE option_name = \'login_armor_hide_slug\'; — replace %1$s with your own prefix if different.', 'login-armor' ),
+					/* translators: %s: database table prefix. */
+					__( 'Run this SQL query. Replace %s with your own prefix if different.', 'login-armor' ),
+					$prefix
+				),
+				'code'  => sprintf(
+					"DELETE FROM %soptions WHERE option_name = 'login_armor_hide_slug';",
 					$prefix
 				),
 			),
 			array(
 				'title' => __( 'Method 3 — FTP last resort', 'login-armor' ),
-				'body'  => __( 'Connect via FTP and rename /wp-content/plugins/login-armor/ to anything else (e.g. login-armor.off). WordPress will auto-deactivate the plugin on the next admin page load, restoring /wp-login.php.', 'login-armor' ),
+				'body'  => __( 'Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load.', 'login-armor' ),
+				'code'  => '/wp-content/plugins/login-armor/ → login-armor.off',
 			),
 		);
 	}
@@ -626,6 +644,9 @@ class HideLogin {
 		foreach ( self::get_recovery_instructions() as $method ) {
 			$lines[] = $method['title'];
 			$lines[] = $method['body'];
+			if ( ! empty( $method['code'] ) ) {
+				$lines[] = '    ' . $method['code'];
+			}
 			$lines[] = '';
 		}
 		$lines[] = __( '-- LoginArmor', 'login-armor' );
@@ -672,13 +693,39 @@ class HideLogin {
 		if ( is_string( $referer ) && str_contains( $referer, 'wp-login.php' ) ) {
 			return $url;
 		}
-		return str_replace( 'wp-login.php', $this->slug, $url );
+
+		$slug_with_slash = $this->user_trailingslashit( $this->slug );
+		$rewritten       = str_replace( 'wp-login.php', $slug_with_slash, $url );
+
+		// WP core's wp_safe_redirect()/wp_validate_redirect() resolves bare
+		// relative targets (e.g. 'wp-login.php?checkemail=confirm' from the
+		// lostpassword flow) against the spoofed REQUEST_URI '/<slug>/?...',
+		// producing '/<slug>/wp-login.php?...'. Naive str_replace would then
+		// double the slug to '/<slug>/<slug>/?...' → 404. Collapse the pattern
+		// back to a single slug segment.
+		if ( '' !== $this->slug && get_option( 'permalink_structure' ) ) {
+			$double = '/' . $this->slug . '/' . $slug_with_slash;
+			$single = '/' . $slug_with_slash;
+			if ( str_contains( $rewritten, $double ) ) {
+				$rewritten = str_replace( $double, $single, $rewritten );
+			}
+		}
+
+		// Defensive: if a plugin called wp_redirect() directly with the bare
+		// relative form (skipping wp_safe_redirect's resolver), the rewritten
+		// URL stays bare-relative. Prepend '/' so the browser doesn't resolve
+		// it against the current /<slug>/ base (same double-slug 404 risk).
+		if ( 0 === strpos( $url, 'wp-login.php' ) ) {
+			$rewritten = '/' . $rewritten;
+		}
+
+		return $rewritten;
 	}
 
 	/**
 	 * Build the login URL from the already-loaded slug property.
 	 */
-	private function new_login_url( string $scheme = null ): string {
+	private function new_login_url( ?string $scheme = null ): string {
 		if ( get_option( 'permalink_structure' ) ) {
 			return $this->user_trailingslashit( home_url( '/', $scheme ) . $this->slug );
 		}
@@ -695,6 +742,21 @@ class HideLogin {
 	private function serve_login_page(): void {
 		// Prevent caching plugins and proxies from caching the custom login page.
 		nocache_headers();
+
+		// HTTP/2 stream-termination guard: wp-login.php uses its own exit() at
+		// many points (after wp_safe_redirect, after rendering the form, etc.).
+		// On LiteSpeed/LSAPI + HTTP/2, those exits without an explicit
+		// fastcgi_finish_request() can leave Firefox stuck on "Loading…" —
+		// observed on cours-ndrc.fr. We register a shutdown function so the
+		// FastCGI stream is signalled cleanly regardless of which path
+		// wp-login.php takes. Same rationale as LockoutPage v2.1.2.
+		register_shutdown_function(
+			static function (): void {
+				if ( function_exists( 'fastcgi_finish_request' ) ) {
+					fastcgi_finish_request();
+				}
+			}
+		);
 
 		// Set pagenow so wp-login.php works correctly.
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -714,18 +776,40 @@ class HideLogin {
 
 	/**
 	 * Build the REQUEST_URI that wp-login.php expects.
+	 *
+	 * Crucial: we use the *slug* path, not `/wp-login.php`. wp-login.php
+	 * only reads REQUEST_URI to derive `$rp_path` for the password-reset
+	 * cookie scope and for `remove_query_arg()` redirect targets — both
+	 * must round-trip through our slug, otherwise:
+	 *
+	 *   - Reset cookie scoped to `/wp-login.php` is never sent back when
+	 *     the browser follows WP's post-setcookie redirect to `/<slug>/…`,
+	 *     so the next request fails the cookie check and the user lands
+	 *     on `?action=lostpassword&error=invalidkey` ("link expired").
+	 *   - `wp_safe_redirect( remove_query_arg( [ 'key', 'login' ] ) )`
+	 *     would produce a `/wp-login.php?action=rp` relative URL that
+	 *     intercept_request() immediately 404s.
+	 *
+	 * Both failure modes block `wp-login.php?action=rp`, making admin
+	 * password recovery impossible whenever Hide Login is enabled.
 	 */
 	private function build_login_request_uri(): string {
-		$uri = trailingslashit( str_replace( home_url( '', 'relative' ), '', site_url( '', 'relative' ) ) ) . 'wp-login.php';
+		if ( get_option( 'permalink_structure' ) ) {
+			$path = $this->user_trailingslashit( home_url( '/' . $this->slug, 'relative' ) );
+		} else {
+			// With query-string slug (?slug), the path is always /.
+			$path = home_url( '/', 'relative' );
+		}
 
 		$query = isset( $_SERVER['QUERY_STRING'] )
 			? sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
 			: '';
 		if ( $query !== '' ) {
-			$uri .= '?' . $query;
+			$sep   = str_contains( $path, '?' ) ? '&' : '?';
+			$path .= $sep . $query;
 		}
 
-		return $uri;
+		return $path;
 	}
 
 	/**
@@ -745,8 +829,10 @@ class HideLogin {
 		if ( function_exists( 'get_404_template' ) ) {
 			$template = get_404_template();
 			if ( $template ) {
+				ob_start();
 				include $template;
-				exit;
+				$body = (string) ob_get_clean();
+				\LoginArmor\LoginArmor::flush_response_and_exit( $body );
 			}
 		}
 
@@ -758,19 +844,46 @@ class HideLogin {
 	}
 
 	/**
-	 * Signal a WordPress 404 and let core finish the request.
+	 * Render a WordPress 404 page and terminate the request.
 	 *
 	 * REQUEST_URI was already rewritten to garbage by intercept_request().
-	 * We simply flip $pagenow to 'index.php' and return. WordPress's own
-	 * wp-blog-header.php flow — which called us via the wp_loaded hook —
-	 * then calls wp() (which sets $wp_query->is_404 against the rewritten
-	 * URI) and includes the theme's 404 template through the normal
-	 * template hierarchy. No direct require of core files: the former
-	 * wp() call + require_once template-loader.php were redundant with
-	 * the regular request lifecycle.
+	 * Because wp-login.php bootstraps itself via wp-load.php (not through
+	 * wp-blog-header.php), the wp_loaded hook fires *inside* wp-login.php's
+	 * own execution. Returning here would let wp-login.php continue rendering
+	 * its login form on /wp-login.php — defeating the whole point of the
+	 * Hide Login feature. We must explicitly render a 404 and exit.
+	 *
+	 * We use the standard template hierarchy via get_query_template( '404' ),
+	 * which only touches theme files — NOT core files. That's what WP.org
+	 * flagged in the previous implementation (a direct require of
+	 * wp-includes/template-loader.php); going through the theme's 404
+	 * template is the canonical, allowed pattern.
 	 */
 	private function serve_404_template(): void {
-		global $pagenow;
+		global $wp_query, $pagenow;
+
 		$pagenow = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		if ( ! defined( 'WP_USE_THEMES' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress core constant required for theme rendering.
+			define( 'WP_USE_THEMES', true );
+		}
+
+		if ( isset( $wp_query ) ) {
+			$wp_query->set_404();
+		}
+
+		status_header( 404 );
+		nocache_headers();
+
+		$template = get_query_template( '404' );
+		$body     = '';
+		if ( $template && file_exists( $template ) ) {
+			ob_start();
+			include $template;
+			$body = (string) ob_get_clean();
+		}
+
+		\LoginArmor\LoginArmor::flush_response_and_exit( $body );
 	}
 }

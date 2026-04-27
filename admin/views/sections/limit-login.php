@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" data-la-section="limit-login">
+<section class="la-card la-card--section" id="limit-login" data-la-section="limit-login">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -102,7 +102,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Field: IP Detection Method -->
 				<div class="la-field">
-					<div class="la-field__label"><?php esc_html_e( 'IP Detection Method', 'login-armor' ); ?></div>
+					<h4 class="la-field__label"><?php esc_html_e( 'IP Detection Method', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'How to detect the visitor IP address. Choose based on your server setup.', 'login-armor' ); ?></p>
 
 					<div class="la-inline-fields">
@@ -122,7 +122,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Group 1: Lockout Rules -->
 				<div class="la-field">
-					<div class="la-field__label"><?php esc_html_e( 'Lockout Rules', 'login-armor' ); ?></div>
+					<h4 class="la-field__label"><?php esc_html_e( 'Lockout Rules', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'How failed login attempts trigger temporary IP bans.', 'login-armor' ); ?></p>
 
 					<div class="la-numbers-grid">
@@ -174,7 +174,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Group 2: IP Safelist -->
 				<div class="la-field">
-					<div class="la-field__label"><?php esc_html_e( 'IP Safelist', 'login-armor' ); ?></div>
+					<h4 class="la-field__label"><?php esc_html_e( 'IP Safelist', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'These IPs will never be locked out. One per line. Localhost (127.0.0.1, ::1) is always safe.', 'login-armor' ); ?></p>
 
 					<textarea class="la-textarea" name="whitelist_ips" placeholder="192.168.1.100&#10;203.0.113.50"><?php echo esc_textarea( $la_whitelist_ips ); ?></textarea>
@@ -189,7 +189,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Group 3: Email Notifications -->
 				<div class="la-field">
-					<div class="la-field__label"><?php esc_html_e( 'Email Notifications', 'login-armor' ); ?></div>
+					<h4 class="la-field__label"><?php esc_html_e( 'Email Notifications', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Get notified when an IP triggers repeated lockouts. Set to 0 to disable.', 'login-armor' ); ?></p>
 
 					<div class="la-inline-fields">
@@ -208,7 +208,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<!-- Actions row -->
 				<div class="la-actions-row">
 					<button type="button" class="la-btn la-btn--recommend" data-la-action="limit-recommend">
-						<?php esc_html_e( 'Apply recommended', 'login-armor' ); ?>
+						<?php esc_html_e( 'Apply recommended defaults', 'login-armor' ); ?>
 					</button>
 					<button type="button" class="la-btn la-btn--reset-defaults" data-la-action="limit-reset">
 						<?php esc_html_e( 'Reset defaults', 'login-armor' ); ?>

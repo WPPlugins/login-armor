@@ -37,6 +37,9 @@ class Overview {
 	public static function get_dashboard_data(): array {
 		$active_incidents = self::get_active_incidents( 3 );
 		$stats            = self::get_stats_24h();
+		$active_count     = count( $active_incidents );
+		$all_quiet        = self::is_all_quiet( $stats, $active_count );
+
 		return array(
 			'threat'             => self::get_threat_level( $active_incidents, (int) $stats['events_24h'] ),
 			'stats'              => $stats,
@@ -45,8 +48,10 @@ class Overview {
 			'recent_events'      => self::get_recent_events( 6 ),
 			'last_event_ago'     => self::get_last_event_ago(),
 			'server_time'        => current_time( 'mysql', true ),
-			'summary_text'       => self::build_summary_text( $stats, count( $active_incidents ) ),
+			'summary_text'       => self::build_summary_text( $stats, $active_count ),
 			'total_blocked'      => self::get_total_blocked(),
+			'all_quiet'          => $all_quiet,
+			'next_advice'        => $all_quiet ? self::get_next_advice() : null,
 		);
 	}
 
@@ -218,6 +223,86 @@ class Overview {
 	}
 
 	/**
+	 * Next proactive advice for the current user based on what's not yet set up.
+	 *
+	 * Priority: 2FA > Hide Login > Salt Rotator > Notifications. Skipped entries
+	 * (persisted in user_meta[login_armor_skipped_advice]) are excluded. Returns
+	 * null when every known advice has been applied or dismissed.
+	 *
+	 * @return array{key:string, title:string, body:string, cta_url:string, cta_label:string}|null
+	 */
+	public static function get_next_advice(): ?array {
+		$user_id      = get_current_user_id();
+		$skipped      = (array) get_user_meta( $user_id, 'login_armor_skipped_advice', true );
+		$settings_url = add_query_arg(
+			array( 'page' => 'login-armor', 'tab' => 'settings' ),
+			admin_url( 'admin.php' )
+		);
+
+		$candidates = array();
+
+		if ( ! get_option( 'login_armor_2fa_enabled', false ) ) {
+			$candidates[] = array(
+				'key'       => '2fa',
+				'title'     => __( 'Turn on two-factor authentication', 'login-armor' ),
+				'body'      => __( 'Stop credential-stuffing attacks even when passwords leak. LoginArmor includes TOTP apps, email codes and backup codes — no external service.', 'login-armor' ),
+				'cta_url'   => $settings_url . '#two-factor',
+				'cta_label' => __( 'Set up 2FA', 'login-armor' ),
+			);
+		}
+
+		if ( ! HideLogin::is_enabled() ) {
+			$candidates[] = array(
+				'key'       => 'hide-login',
+				'title'     => __( 'Hide your login page', 'login-armor' ),
+				'body'      => __( 'Move /wp-login.php to a private URL. Bots that scan for the default path get a 404 and move on.', 'login-armor' ),
+				'cta_url'   => $settings_url . '#hide-login',
+				'cta_label' => __( 'Configure Hide Login', 'login-armor' ),
+			);
+		}
+
+		if ( ! (bool) get_option( 'login_armor_breach_check_enabled', false ) ) {
+			$candidates[] = array(
+				'key'       => 'breach-check',
+				'title'     => __( 'Detect leaked passwords automatically', 'login-armor' ),
+				'body'      => __( 'Quietly check each login password against the Have I Been Pwned corpus using a privacy-preserving lookup. Flagged users get a friendly warning on their profile — no one is locked out.', 'login-armor' ),
+				'cta_url'   => $settings_url . '#breach-check',
+				'cta_label' => __( 'Configure Breach Check', 'login-armor' ),
+			);
+		}
+
+		$notif_channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
+		if ( 'disabled' === $notif_channel ) {
+			$candidates[] = array(
+				'key'       => 'notifications',
+				'title'     => __( 'Get notified when something happens', 'login-armor' ),
+				'body'      => __( 'Pipe LoginArmor events to email, Slack, Discord or a custom webhook. Never miss a brute-force attempt.', 'login-armor' ),
+				'cta_url'   => $settings_url . '#notifications',
+				'cta_label' => __( 'Set up notifications', 'login-armor' ),
+			);
+		}
+
+		foreach ( $candidates as $advice ) {
+			if ( ! in_array( $advice['key'], $skipped, true ) ) {
+				return $advice;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * True when the site has had zero activity in the last 24h and no active incidents.
+	 *
+	 * @param array<string,int> $stats  Stats from get_stats_24h().
+	 * @param int               $active Active incident count.
+	 * @return bool
+	 */
+	public static function is_all_quiet( array $stats, int $active ): bool {
+		return 0 === (int) ( $stats['events_24h'] ?? 0 ) && 0 === $active;
+	}
+
+	/**
 	 * Return the N most recent active incidents.
 	 *
 	 * @param int $limit Max rows. Clamped to [1, 20].
@@ -303,7 +388,7 @@ class Overview {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, live tail.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, ip, username, status, log_time FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT %d",
+				"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT %d",
 				$limit
 			)
 		);
@@ -317,6 +402,7 @@ class Overview {
 					'username'   => (string) $row->username,
 					'status'     => (string) $row->status,
 					'log_time'   => (string) $row->log_time,
+					'user_agent' => (string) $row->user_agent,
 					'time_short' => self::short_time( (string) $row->log_time ),
 					'ago'        => self::time_ago( (string) $row->log_time ),
 				);
@@ -326,38 +412,76 @@ class Overview {
 	}
 
 	/**
-	 * Return a human-readable "N seconds ago" string for the latest log row,
-	 * or an em-dash when the table is empty.
+	 * Return a human-readable "N seconds ago" string for the latest plugin event.
+	 *
+	 * Considers three sources: login attempts (logs), incident sightings, and
+	 * admin activity — whichever is most recent. Falls back to an em-dash when
+	 * none of the tables has any row (or exists).
 	 */
 	public static function get_last_event_ago(): string {
 		global $wpdb;
+
+		$timestamps = [];
+
+		// Login events (always exists).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, dashboard header freshness indicator.
-		$latest = $wpdb->get_var( "SELECT log_time FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT 1" );
-		if ( ! $latest ) {
-			return '—';
+		$t = $wpdb->get_var( "SELECT log_time FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT 1" );
+		if ( $t ) {
+			$timestamps[] = (string) $t;
 		}
-		return self::time_ago( (string) $latest );
+
+		// Incident sightings (always exists).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, dashboard header freshness indicator.
+		$t = $wpdb->get_var( "SELECT last_seen_at FROM {$wpdb->prefix}login_armor_incidents ORDER BY last_seen_at DESC LIMIT 1" );
+		if ( $t ) {
+			$timestamps[] = (string) $t;
+		}
+
+		// Admin activity (optional module: table may not exist).
+		$activity_table = $wpdb->prefix . 'login_armor_activity';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $activity_table ) );
+		if ( $exists ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name built from trusted $wpdb->prefix + hard-coded suffix, no user input.
+			$t = $wpdb->get_var( "SELECT log_time FROM {$activity_table} ORDER BY log_time DESC LIMIT 1" );
+			if ( $t ) {
+				$timestamps[] = (string) $t;
+			}
+		}
+
+		if ( empty( $timestamps ) ) {
+			return '';
+		}
+
+		sort( $timestamps );
+		return self::time_ago( (string) end( $timestamps ) );
 	}
 
 	/**
-	 * Format a UTC datetime string as "Ns / Nm / Nh / Nd ago".
+	 * Format a UTC datetime string as a translatable compact relative time
+	 * ("Ns / Nm / Nh / Nd ago"). Each unit is its own msgid so translators
+	 * can pick the right abbreviation for their language.
 	 */
 	private static function time_ago( string $utc_datetime ): string {
 		$ts = strtotime( $utc_datetime . ' UTC' );
 		if ( ! $ts ) {
-			return '—';
+			return '';
 		}
 		$delta = max( 0, time() - $ts );
 		if ( $delta < 60 ) {
-			return $delta . 's ago';
+			/* translators: %d: number of seconds — short compact form. */
+			return sprintf( __( '%ds ago', 'login-armor' ), $delta );
 		}
 		if ( $delta < 3600 ) {
-			return floor( $delta / 60 ) . 'm ago';
+			/* translators: %d: number of minutes — short compact form. */
+			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $delta / 60 ) );
 		}
 		if ( $delta < 86400 ) {
-			return floor( $delta / 3600 ) . 'h ago';
+			/* translators: %d: number of hours — short compact form. */
+			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $delta / 3600 ) );
 		}
-		return floor( $delta / 86400 ) . 'd ago';
+		/* translators: %d: number of days — short compact form. */
+		return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $delta / 86400 ) );
 	}
 
 	/**
@@ -369,5 +493,65 @@ class Overview {
 			return '--:--:--';
 		}
 		return wp_date( 'H:i:s', $ts );
+	}
+
+	/**
+	 * Delta between last 24h events and the 24h window immediately before.
+	 * Positive → more attacks than yesterday. Zero if table is empty.
+	 */
+	public static function get_events_delta_24h(): int {
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_logs';
+		$now   = current_time( 'timestamp', true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is built from $wpdb->prefix + hard-coded suffix; freshness-sensitive dashboard counter, caching would make the metric stale.
+		$r24 = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE log_time >= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				gmdate( 'Y-m-d H:i:s', $now - 86400 )
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- see rationale above.
+		$r48 = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE log_time >= %s AND log_time < %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				gmdate( 'Y-m-d H:i:s', $now - 172800 ),
+				gmdate( 'Y-m-d H:i:s', $now - 86400 )
+			)
+		);
+		return $r24 - $r48;
+	}
+
+	/**
+	 * Distinct IPs seen in the last 24h.
+	 */
+	public static function get_unique_ips_24h(): int {
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_logs';
+		$since = gmdate( 'Y-m-d H:i:s', current_time( 'timestamp', true ) - 86400 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is trusted, see get_events_delta_24h() above.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT ip) FROM {$table} WHERE log_time >= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$since
+			)
+		);
+	}
+
+	/**
+	 * Count of failed login attempts in the last 24h (status != 'success').
+	 * Used by the overview chart footer to show "N fails blocked".
+	 */
+	public static function get_failed_attempts_24h(): int {
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_logs';
+		$since = gmdate( 'Y-m-d H:i:s', current_time( 'timestamp', true ) - 86400 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is trusted, see get_events_delta_24h() above.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE log_time >= %s AND status != %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$since,
+				'success'
+			)
+		);
 	}
 }

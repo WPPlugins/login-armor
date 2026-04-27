@@ -178,6 +178,100 @@ class ActivityLog {
 	}
 
 	/**
+	 * Stream the filtered activity log as a CSV download to php://output.
+	 *
+	 * Caller must have already sent the Content-Type and Content-Disposition
+	 * headers and called ob_end_clean(). Streams in batches of 500 to keep
+	 * memory bounded on large logs.
+	 *
+	 * @param array<string,string> $filters Same keys as get_logs(): object_type, user_id, period.
+	 */
+	public static function export_csv_stream( array $filters = [] ): void {
+		global $wpdb;
+
+		$table  = $wpdb->prefix . 'login_armor_activity';
+		$where  = [];
+		$values = [];
+
+		if ( ! empty( $filters['object_type'] ) ) {
+			$where[]  = 'object_type = %s';
+			$values[] = $filters['object_type'];
+		}
+		if ( ! empty( $filters['user_id'] ) ) {
+			$where[]  = 'user_id = %d';
+			$values[] = (int) $filters['user_id'];
+		}
+		if ( ! empty( $filters['period'] ) ) {
+			$cutoff = self::period_to_cutoff( $filters['period'] );
+			if ( $cutoff ) {
+				$where[]  = 'log_time >= %s';
+				$values[] = $cutoff;
+			}
+		}
+
+		$where_sql = ! empty( $where ) ? ( 'WHERE ' . implode( ' AND ', $where ) ) : '';
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streaming to php://output, WP_Filesystem does not support this.
+		$handle = fopen( 'php://output', 'w' );
+		if ( false === $handle ) {
+			return;
+		}
+
+		// UTF-8 BOM so Excel opens the file as UTF-8 by default.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Streaming to php://output, WP_Filesystem does not support this.
+		fwrite( $handle, "\xEF\xBB\xBF" );
+
+		fputcsv(
+			$handle,
+			[ 'id', 'log_time_utc', 'user_login', 'user_role', 'action', 'object_type', 'object_id', 'object_name', 'description', 'ip' ]
+		);
+
+		$batch_size = 500;
+		$offset     = 0;
+
+		while ( true ) {
+			$batch_params   = $values;
+			$batch_params[] = $batch_size;
+			$batch_params[] = $offset;
+
+			$sql = "SELECT id, log_time, user_login, user_role, action, object_type, object_id, object_name, description, ip FROM {$table} {$where_sql} ORDER BY log_time ASC, id ASC LIMIT %d OFFSET %d";
+
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Dynamic query built safely with $wpdb->prepare(); $where_sql is a static string built from a whitelist of column names.
+			$rows = $wpdb->get_results( $wpdb->prepare( $sql, ...$batch_params ) );
+
+			if ( empty( $rows ) ) {
+				break;
+			}
+
+			foreach ( $rows as $row ) {
+				fputcsv(
+					$handle,
+					[
+						(int) $row->id,
+						(string) $row->log_time,
+						(string) $row->user_login,
+						(string) $row->user_role,
+						(string) $row->action,
+						(string) $row->object_type,
+						(int) $row->object_id,
+						(string) $row->object_name,
+						(string) $row->description,
+						(string) $row->ip,
+					]
+				);
+			}
+
+			if ( count( $rows ) < $batch_size ) {
+				break;
+			}
+			$offset += $batch_size;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Streaming to php://output, WP_Filesystem does not support this.
+		fclose( $handle );
+	}
+
+	/**
 	 * Purge activity logs older than the retention period.
 	 *
 	 * @param int|null $days Override retention days. Null = use option.
@@ -234,6 +328,7 @@ class ActivityLog {
 		require_once $dir . 'PluginLogger.php';
 		require_once $dir . 'ThemeLogger.php';
 		require_once $dir . 'OptionLogger.php';
+		require_once $dir . 'TwoFactorLogger.php';
 
 		$loggers = [
 			new Loggers\UserLogger(),
@@ -242,6 +337,7 @@ class ActivityLog {
 			new Loggers\PluginLogger(),
 			new Loggers\ThemeLogger(),
 			new Loggers\OptionLogger(),
+			new Loggers\TwoFactorLogger(),
 		];
 
 		foreach ( $loggers as $logger ) {

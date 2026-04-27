@@ -16,6 +16,8 @@ use LoginArmor\HideLogin;
 use LoginArmor\LimitLogin;
 use LoginArmor\LoginArmor;
 use LoginArmor\Hardening;
+use LoginArmor\Hardening\Honeypot;
+use LoginArmor\Hardening\UsernameBlacklist;
 
 // Exit if accessed directly.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -68,7 +70,10 @@ class Commands extends \WP_CLI_Command {
 			global $wpdb;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- CLI status read.
 			$active_count = (int) $wpdb->get_var(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents WHERE status = 'active'"
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents WHERE status = %s",
+					'active'
+				)
 			);
 			\WP_CLI::line( \WP_CLI::colorize(
 				sprintf( 'Detection:      %%GON%%n (%d active incident%s)', $active_count, $active_count !== 1 ? 's' : '' )
@@ -106,6 +111,18 @@ class Commands extends \WP_CLI_Command {
 			) );
 		} else {
 			\WP_CLI::line( \WP_CLI::colorize( 'Activity Log:   %ROFF%n' ) );
+		}
+
+		// Two-Factor Authentication.
+		$tfa_on = (bool) get_option( 'login_armor_2fa_enabled', false );
+		if ( $tfa_on ) {
+			$enforce = (array) get_option( 'login_armor_2fa_enforce_roles', [] );
+			$enforce_label = empty( $enforce ) ? 'voluntary' : implode( ', ', $enforce );
+			\WP_CLI::line( \WP_CLI::colorize(
+				sprintf( 'Two-Factor:     %%GON%%n (enforce: %s)', $enforce_label )
+			) );
+		} else {
+			\WP_CLI::line( \WP_CLI::colorize( 'Two-Factor:     %ROFF%n' ) );
 		}
 	}
 
@@ -412,6 +429,212 @@ class Commands extends \WP_CLI_Command {
 		$formatter->display_items( $items );
 	}
 
+	/**
+	 * Manage two-factor authentication.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : Action to perform: status or reset.
+	 *
+	 * [<user_login>]
+	 * : User login (required for reset).
+	 *
+	 * [--yes]
+	 * : Skip confirmation prompt (for reset).
+	 *
+	 * [--format=<format>]
+	 * : Output format for status. Default: table.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 * ---
+	 *
+	 * [--fields=<fields>]
+	 * : Limit output to specific fields (comma-separated).
+	 *
+	 * [--user=<user>]
+	 * : Limit status output to a single user (login or email). Useful for diagnosing 2FA enrollment state.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp login-armor 2fa status
+	 *     wp login-armor 2fa status --user=alice
+	 *     wp login-armor 2fa reset admin --yes
+	 *
+	 * @subcommand 2fa
+	 * @param array<int,string>    $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	public function two_factor_auth( array $args, array $assoc_args ): void {
+		$action = $args[0] ?? '';
+
+		match ( $action ) {
+			'status'  => $this->do_2fa_status( $assoc_args ),
+			'reset'   => $this->do_2fa_reset( $args[1] ?? '', $assoc_args ),
+			'devices' => $this->do_2fa_devices( $args, $assoc_args ),
+			default   => \WP_CLI::error( "Unknown 2fa action '{$action}'. Use 'status', 'reset', or 'devices'." ),
+		};
+	}
+
+	/**
+	 * Display 2FA enrollment status for all users.
+	 *
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	private function do_2fa_status( array $assoc_args ): void {
+		$module_on = (bool) get_option( 'login_armor_2fa_enabled', false );
+		if ( ! $module_on ) {
+			\WP_CLI::warning( '2FA module is disabled globally. Per-user enrollment data is still shown below for diagnostic purposes.' );
+		}
+
+		$user_filter = isset( $assoc_args['user'] ) ? (string) $assoc_args['user'] : '';
+		if ( '' !== $user_filter ) {
+			$single = get_user_by( 'login', $user_filter );
+			if ( ! $single ) {
+				$single = get_user_by( 'email', $user_filter );
+			}
+			if ( ! $single ) {
+				\WP_CLI::error( sprintf( 'User "%s" not found.', $user_filter ) );
+			}
+			$users = [ $single ];
+		} else {
+			$users = get_users( [
+				'orderby' => 'user_login',
+				'order'   => 'ASC',
+			] );
+		}
+
+		if ( empty( $users ) ) {
+			\WP_CLI::log( 'No users found.' );
+			return;
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+
+		$items = [];
+		foreach ( $users as $user ) {
+			$enabled   = (bool) get_user_meta( $user->ID, 'login_armor_2fa_enabled', true );
+			$confirmed = (bool) get_user_meta( $user->ID, 'login_armor_2fa_confirmed', true );
+			$method    = (string) get_user_meta( $user->ID, 'login_armor_2fa_method', true );
+			$grace     = (int) get_user_meta( $user->ID, 'login_armor_2fa_grace_until', true );
+			$remaining = \LoginArmor\TwoFactor\BackupCodes::remaining( $user->ID );
+			$roles     = ! empty( $user->roles ) ? implode( ', ', $user->roles ) : 'none';
+
+			$items[] = [
+				'user_login'   => $user->user_login,
+				'role'         => $roles,
+				'enabled'      => $enabled ? 'yes' : 'no',
+				'confirmed'    => $confirmed ? 'yes' : 'no',
+				'method'       => '' !== $method ? $method : '-',
+				'backup_codes' => $enabled ? (string) $remaining : '-',
+				'grace_until'  => $grace > 0 ? gmdate( 'Y-m-d H:i', $grace ) : '-',
+			];
+		}
+
+		$default_fields = [ 'user_login', 'role', 'enabled', 'confirmed', 'method', 'backup_codes', 'grace_until' ];
+		$formatter      = new \WP_CLI\Formatter( $assoc_args, $default_fields );
+		$formatter->display_items( $items );
+	}
+
+	/**
+	 * Reset all 2FA data for a user.
+	 *
+	 * @param string               $user_login User login.
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	private function do_2fa_reset( string $user_login, array $assoc_args ): void {
+		if ( '' === $user_login ) {
+			\WP_CLI::error( 'Please provide a user login.' );
+		}
+
+		$user = get_user_by( 'login', $user_login );
+		if ( ! $user ) {
+			\WP_CLI::error( sprintf( 'User "%s" not found.', $user_login ) );
+		}
+
+		\WP_CLI::confirm(
+			sprintf( 'This will remove all 2FA data for "%s". Continue?', $user_login ),
+			$assoc_args
+		);
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+
+		\LoginArmor\TwoFactor\TwoFactor::reset_user( $user->ID );
+
+		\WP_CLI::success( sprintf( 'All 2FA data removed for "%s".', $user_login ) );
+	}
+
+	/**
+	 * Route `wp login-armor 2fa devices <list|revoke> <user> [--id=<id>|--all]`.
+	 *
+	 * @param array<int,string>    $args       CLI positional args (starts with 'devices').
+	 * @param array<string,string> $assoc_args CLI flags.
+	 */
+	private function do_2fa_devices( array $args, array $assoc_args ): void {
+		$sub        = $args[1] ?? '';
+		$user_login = $args[2] ?? '';
+		if ( '' === $user_login ) {
+			\WP_CLI::error( 'Please provide a user login.' );
+		}
+		$user = get_user_by( 'login', $user_login );
+		if ( ! $user ) {
+			\WP_CLI::error( sprintf( 'User "%s" not found.', $user_login ) );
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+
+		if ( 'list' === $sub ) {
+			$devices = \LoginArmor\TwoFactor\TrustedDevices::list_for_user( $user->ID );
+			if ( [] === $devices ) {
+				\WP_CLI::log( sprintf( 'No trusted devices for "%s".', $user_login ) );
+				return;
+			}
+			$items = array_map(
+				static fn( array $d ) => [
+					'id'           => $d['id'],
+					'label'        => $d['label'],
+					'ip_at_grant'  => $d['ip_at_grant'],
+					'granted'      => wp_date( 'Y-m-d H:i', (int) $d['granted_at'] ),
+					'expires'      => wp_date( 'Y-m-d H:i', (int) $d['expires_at'] ),
+					'last_seen'    => wp_date( 'Y-m-d H:i', (int) $d['last_seen_at'] ),
+				],
+				$devices
+			);
+			$formatter = new \WP_CLI\Formatter(
+				$assoc_args,
+				[ 'id', 'label', 'ip_at_grant', 'granted', 'expires', 'last_seen' ]
+			);
+			$formatter->display_items( $items );
+			return;
+		}
+
+		if ( 'revoke' === $sub ) {
+			if ( ! empty( $assoc_args['all'] ) ) {
+				$count = \LoginArmor\TwoFactor\TrustedDevices::revoke_all( $user->ID, 'admin' );
+				\WP_CLI::success( sprintf( '%d device(s) revoked for "%s".', $count, $user_login ) );
+				return;
+			}
+			$device_id = (string) ( $assoc_args['id'] ?? '' );
+			if ( '' === $device_id ) {
+				\WP_CLI::error( 'Pass --id=<device_id> or --all.' );
+			}
+			$ok = \LoginArmor\TwoFactor\TrustedDevices::revoke_device( $user->ID, $device_id );
+			if ( ! $ok ) {
+				\WP_CLI::error( sprintf( 'Device id "%s" not found for "%s".', $device_id, $user_login ) );
+			}
+			\WP_CLI::success( sprintf( 'Device "%s" revoked for "%s".', $device_id, $user_login ) );
+			return;
+		}
+
+		\WP_CLI::error( "Unknown devices subcommand '{$sub}'. Use 'list' or 'revoke'." );
+	}
+
 	// ── Private helpers ──────────────────────────────────────────────
 
 	/**
@@ -600,5 +823,111 @@ class Commands extends \WP_CLI_Command {
 		);
 
 		\WP_CLI::success( sprintf( 'Incident #%d marked as resolved.', $id ) );
+	}
+
+	/**
+	 * Manage hardening features (Lot 14).
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : blacklist | honeypot
+	 *
+	 * [<subaction>]
+	 * : blacklist: list | add | remove. honeypot: status.
+	 *
+	 * [<value>]
+	 * : Username value for blacklist add|remove.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp login-armor hardening blacklist list
+	 *     wp login-armor hardening blacklist add admin
+	 *     wp login-armor hardening blacklist remove demo
+	 *     wp login-armor hardening honeypot status
+	 *
+	 * @param array<int,string>    $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Named arguments (unused).
+	 */
+	public function hardening( array $args, array $assoc_args ): void {
+		unset( $assoc_args );
+
+		$action = $args[0] ?? '';
+
+		match ( $action ) {
+			'blacklist' => $this->do_hardening_blacklist( $args[1] ?? '', $args[2] ?? '' ),
+			'honeypot'  => $this->do_hardening_honeypot( $args[1] ?? '' ),
+			default     => \WP_CLI::error( "Unknown hardening action '{$action}'. Use 'blacklist' or 'honeypot'." ),
+		};
+	}
+
+	/**
+	 * Dispatch blacklist sub-actions.
+	 *
+	 * @param string $subaction list|add|remove.
+	 * @param string $value     Username for add/remove.
+	 */
+	private function do_hardening_blacklist( string $subaction, string $value ): void {
+		$list = UsernameBlacklist::get_blacklist();
+
+		switch ( $subaction ) {
+			case 'list':
+				if ( empty( $list ) ) {
+					\WP_CLI::log( '(blacklist is empty)' );
+					return;
+				}
+				foreach ( $list as $entry ) {
+					\WP_CLI::log( $entry );
+				}
+				return;
+
+			case 'add':
+				if ( '' === $value ) {
+					\WP_CLI::error( 'Please provide a username to add.' );
+				}
+				$value = strtolower( trim( $value ) );
+				if ( in_array( $value, $list, true ) ) {
+					\WP_CLI::warning( sprintf( '"%s" is already on the blacklist.', $value ) );
+					return;
+				}
+				$list[] = $value;
+				update_option( UsernameBlacklist::OPTION_KEY, UsernameBlacklist::normalize( implode( "\n", $list ) ), false );
+				\WP_CLI::success( sprintf( '"%s" added to the blacklist.', $value ) );
+				return;
+
+			case 'remove':
+				if ( '' === $value ) {
+					\WP_CLI::error( 'Please provide a username to remove.' );
+				}
+				$value = strtolower( trim( $value ) );
+				if ( ! in_array( $value, $list, true ) ) {
+					\WP_CLI::warning( sprintf( '"%s" is not on the blacklist.', $value ) );
+					return;
+				}
+				$list = array_values( array_filter( $list, static fn( string $n ): bool => $n !== $value ) );
+				update_option( UsernameBlacklist::OPTION_KEY, $list, false );
+				\WP_CLI::success( sprintf( '"%s" removed from the blacklist.', $value ) );
+				return;
+
+			default:
+				\WP_CLI::error( "Unknown blacklist subaction '{$subaction}'. Use 'list', 'add', or 'remove'." );
+		}
+	}
+
+	/**
+	 * Dispatch honeypot sub-actions (currently just 'status').
+	 *
+	 * @param string $subaction status.
+	 */
+	private function do_hardening_honeypot( string $subaction ): void {
+		if ( 'status' !== $subaction ) {
+			\WP_CLI::error( "Unknown honeypot subaction '{$subaction}'. Use 'status'." );
+		}
+
+		$settings = Hardening::get_settings();
+		$enabled  = ! empty( $settings['login_honeypot'] );
+
+		\WP_CLI::line( 'Field name: ' . Honeypot::field_name() );
+		\WP_CLI::line( 'Enabled:    ' . ( $enabled ? 'yes' : 'no' ) );
 	}
 }

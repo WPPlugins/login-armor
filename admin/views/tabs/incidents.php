@@ -1,6 +1,10 @@
 <?php
 /**
- * LoginArmor Incidents tab — filtered list + drill-down.
+ * LoginArmor Incidents tab — Lot 18 pixel-perfect redesign.
+ *
+ * Two modes:
+ *   - List: summary strip + filter bar + incident cards + guide side-panel.
+ *   - Drill-down (when ?incident=<id>): original timeline/UA modal preserved.
  *
  * @package LoginArmor
  *
@@ -16,6 +20,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use LoginArmor\Icons;
+
 // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filter routing on GET.
 $la_incident_id = isset( $_GET['incident'] ) ? (int) $_GET['incident'] : 0;
 $la_status      = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
@@ -25,223 +31,662 @@ $la_period      = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['pe
 $la_page_num    = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1;
 // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
+// Severity int → CSS class bucket (spec: 1 low, 2 med, 3-4 high).
 $la_sev_class_fn = static function ( int $sev ): string {
-	if ( $sev >= 4 ) {
-		return 'critical';
-	}
 	if ( $sev >= 3 ) {
 		return 'high';
 	}
 	if ( $sev >= 2 ) {
-		return 'medium';
+		return 'med';
 	}
 	return 'low';
 };
 
 $la_sev_label_fn = static function ( int $sev ): string {
 	if ( $sev >= 4 ) {
-		return 'CRITICAL';
+		return __( 'Critical', 'login-armor' );
 	}
 	if ( $sev >= 3 ) {
-		return 'HIGH';
+		return __( 'High', 'login-armor' );
 	}
 	if ( $sev >= 2 ) {
-		return 'MEDIUM';
+		return __( 'Medium', 'login-armor' );
 	}
-	return 'LOW';
+	return __( 'Low', 'login-armor' );
 };
+
+// ===========================================================================
+// Drill-down mode — Lot 18 V6 pixel-perfect rebuild.
+// ===========================================================================
+
+/**
+ * Detect known bot / scripting user-agents for the timeline + UA card BOT pill.
+ */
+if ( ! function_exists( 'login_armor_is_bot_ua' ) ) {
+	function login_armor_is_bot_ua( string $ua ): bool {
+		if ( '' === $ua ) {
+			return false;
+		}
+		return (bool) preg_match( '#(curl|wget|python-requests|python-urllib|Go-http-client|PHPUnit|scrapy|libwww-perl|java/|bot|crawler|spider)#i', $ua );
+	}
+}
+
+/**
+ * English-only duration formatter. We deliberately avoid human_time_diff()
+ * here because it uses the WP site locale — on a French-configured site
+ * that returned "2 secondes" / "1 heure" inside our otherwise-English
+ * admin UI. Plugin i18n happens via Lot 19; until then, keep our own
+ * strings in one language to avoid a mixed-locale surface.
+ */
+if ( ! function_exists( 'login_armor_format_duration_en' ) ) {
+	function login_armor_format_duration_en( int $seconds ): string {
+		$seconds = max( 0, $seconds );
+		if ( $seconds < 60 ) {
+			return 1 === $seconds ? '1 sec' : $seconds . ' sec';
+		}
+		if ( $seconds < 3600 ) {
+			$m = (int) floor( $seconds / 60 );
+			return 1 === $m ? '1 min' : $m . ' min';
+		}
+		if ( $seconds < 86400 ) {
+			$h = (int) floor( $seconds / 3600 );
+			return 1 === $h ? '1 hour' : $h . ' hours';
+		}
+		$d = (int) floor( $seconds / 86400 );
+		return 1 === $d ? '1 day' : $d . ' days';
+	}
+}
+
+/** Translatable compact relative-time helper — duplicated from activity.php
+ * and events.php with a function_exists guard so any of the three tabs can
+ * be rendered first without a redeclare error. */
+if ( ! function_exists( 'login_armor_time_ago' ) ) {
+	function login_armor_time_ago( string $utc_datetime ): string {
+		$timestamp = strtotime( $utc_datetime . ' UTC' );
+		if ( false === $timestamp || $timestamp <= 0 ) {
+			return '';
+		}
+		$diff = max( 0, time() - $timestamp );
+		if ( $diff < 60 ) {
+			/* translators: %d: number of seconds — short compact form. */
+			return sprintf( __( '%ds ago', 'login-armor' ), $diff );
+		}
+		if ( $diff < 3600 ) {
+			/* translators: %d: number of minutes — short compact form. */
+			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $diff / 60 ) );
+		}
+		if ( $diff < 86400 ) {
+			/* translators: %d: number of hours — short compact form. */
+			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $diff / 3600 ) );
+		}
+		if ( $diff < 604800 ) {
+			/* translators: %d: number of days — short compact form. */
+			return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $diff / 86400 ) );
+		}
+		if ( $diff < 2592000 ) {
+			/* translators: %d: number of weeks — short compact form. */
+			return sprintf( __( '%dw ago', 'login-armor' ), (int) floor( $diff / 604800 ) );
+		}
+		if ( $diff < 31536000 ) {
+			/* translators: %d: number of months — short compact form. */
+			return sprintf( __( '%dmo ago', 'login-armor' ), (int) floor( $diff / 2592000 ) );
+		}
+		/* translators: %d: number of years — short compact form. */
+		return sprintf( __( '%dy ago', 'login-armor' ), (int) floor( $diff / 31536000 ) );
+	}
+}
+
+/**
+ * Decide whether a given log row matches the incident's classifier pattern.
+ *
+ * The timeline query pulls every event from the incident's IP in a ±5 min
+ * window — so it can contain events that are merely correlated by IP but
+ * didn't trigger the specific pattern (e.g. enumeration incidents contain
+ * failures on existing users too). This helper flags each row so the UI
+ * can surface "MATCH" vs "RELATED" and stop the pattern-scoped stats
+ * (unique_usernames, events_count) from contradicting the raw timeline.
+ */
+if ( ! function_exists( 'login_armor_event_matches_incident' ) ) {
+	function login_armor_event_matches_incident( object $event, object $incident ): bool {
+		$pattern  = (string) ( $incident->pattern ?? '' );
+		$status   = (string) ( $event->status ?? '' );
+		$username = (string) ( $event->username ?? '' );
+		$target   = (string) ( $incident->target_username ?? '' );
+
+		switch ( $pattern ) {
+			case 'enumeration':
+				// Probing for NON-existent users.
+				return '' !== $username && ! get_user_by( 'login', $username );
+			case 'brute_force':
+			case 'targeted':
+			case 'distributed':
+				// Hammering a specific real user.
+				return 'failed' === $status && '' !== $target && $username === $target;
+			case 'credential_stuffing':
+				// Many unique usernames from one IP — every failed event contributes.
+				return 'failed' === $status;
+			case 'post_compromise':
+				// Success preceded by failures — all events from IP relevant.
+				return true;
+			default:
+				// Single-event patterns (honeypot, reserved username probe,
+				// 2FA recovery) or unknown — don't demote anything.
+				return true;
+		}
+	}
+}
 
 if ( $la_incident_id > 0 ) :
 	$la_drill = \LoginArmor\Detection\Incident::find_by_id( $la_incident_id );
 	if ( null === $la_drill ) {
-		echo '<div class="la-live-events__empty">' . esc_html__( 'Incident not found.', 'login-armor' ) . '</div>';
+		echo '<div class="la-empty-hint">' . esc_html__( 'Incident not found.', 'login-armor' ) . '</div>';
 		return;
 	}
 
-	$la_events = \LoginArmor\Detection\Incident::get_correlated_events( $la_incident_id );
-	$la_uas    = array();
+	$la_events     = \LoginArmor\Detection\Incident::get_correlated_events( $la_incident_id );
+	$la_event_count = count( $la_events );
+
+	// Aggregated user-agent counts, most frequent first.
+	$la_ua_counts = array();
 	foreach ( $la_events as $la_ev ) {
-		if ( ! empty( $la_ev->user_agent ) ) {
-			$la_uas[ (string) $la_ev->user_agent ] = true;
+		$la_ua = (string) ( $la_ev->user_agent ?? '' );
+		if ( '' === $la_ua ) {
+			continue;
 		}
+		if ( ! isset( $la_ua_counts[ $la_ua ] ) ) {
+			$la_ua_counts[ $la_ua ] = 0;
+		}
+		$la_ua_counts[ $la_ua ]++;
 	}
-	$la_uas = array_keys( $la_uas );
+	arsort( $la_ua_counts );
 
 	$la_back_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incidents' ), admin_url( 'admin.php' ) );
+
+	$la_drill_block_status = \LoginArmor\LimitLogin::get_block_status( (string) $la_drill->ip );
+	$la_drill_locked       = ! empty( $la_drill_block_status['locked'] );
+	$la_drill_mins_left    = $la_drill_locked
+		? max( 1, (int) ceil( ( (int) $la_drill_block_status['lockout_expires_sec'] ) / 60 ) )
+		: 0;
+	$la_drill_blocked_sub  = $la_drill_block_status['blocked_subnet'];
+
+	// Pattern → explainer content (kept verbatim from the previous template).
+	$la_pedagogy = array(
+		'brute_force' => array(
+			'title' => __( 'Brute force attack', 'login-armor' ),
+			'desc'  => __( 'Same IP hammering one username with different passwords. Automated tools cycle through common passwords trying to guess yours.', 'login-armor' ),
+			'todo'  => __( 'Change the targeted account\'s password immediately. Consider enabling Hide Login to conceal your login URL.', 'login-armor' ),
+		),
+		'credential_stuffing' => array(
+			'title' => __( 'Credential stuffing', 'login-armor' ),
+			'desc'  => __( 'Same IP trying many different usernames — likely using a leaked database of email/password pairs from other breached sites.', 'login-armor' ),
+			'todo'  => __( 'Force a password reset for targeted users. Enable two-factor authentication when available.', 'login-armor' ),
+		),
+		'enumeration' => array(
+			'title' => __( 'Username enumeration', 'login-armor' ),
+			'desc'  => __( 'Probing for valid usernames before attempting passwords. Attackers confirm which accounts exist to target them later.', 'login-armor' ),
+			'todo'  => __( 'Ensure "Mask login errors" and "Prevent author enumeration" are enabled in Hardening settings.', 'login-armor' ),
+		),
+		'distributed' => array(
+			'title' => __( 'Distributed attack', 'login-armor' ),
+			'desc'  => __( 'Multiple IPs targeting the same username — coordinated botnet or proxy network. Harder to block by IP alone.', 'login-armor' ),
+			'todo'  => __( 'Block the subnet. Consider Cloudflare or CDN-level protection for additional filtering.', 'login-armor' ),
+		),
+		'post_compromise' => array(
+			'title' => __( 'Post-compromise activity', 'login-armor' ),
+			'desc'  => __( 'Successful login after many failures — possible compromised account. The attacker may have found valid credentials.', 'login-armor' ),
+			'todo'  => __( 'Immediately reset the password. Check for unauthorized changes and review recent admin activity.', 'login-armor' ),
+		),
+		'targeted' => array(
+			'title' => __( 'Targeted attack', 'login-armor' ),
+			'desc'  => __( 'Focused attack on a high-privilege account (editor, admin). Attackers specifically chose this account for its permissions.', 'login-armor' ),
+			'todo'  => __( 'Reset the password. Limit the number of admin accounts and use strong, unique passwords.', 'login-armor' ),
+		),
+		'reserved_username_probe' => array(
+			'title' => __( 'Reserved username probe', 'login-armor' ),
+			'desc'  => __( 'Login attempts using a username on the configured reserved-name blacklist. Often signals automated scanning for default accounts.', 'login-armor' ),
+			'todo'  => __( 'Keep the Username Blacklist toggle enabled; review entries to match your deployment.', 'login-armor' ),
+		),
+		'bot_honeypot_caught' => array(
+			'title' => __( 'Bot honeypot', 'login-armor' ),
+			'desc'  => __( 'Automated bot detected via the login honeypot trap. Banned for 24 hours on first hit.', 'login-armor' ),
+			'todo'  => __( 'No action required — the IP is already banned. Review source IPs if repeats occur.', 'login-armor' ),
+		),
+		'2fa_recovery_requested' => array(
+			'title' => __( '2FA recovery requested', 'login-armor' ),
+			'desc'  => __( 'A user requested a 2FA reset via the recovery flow. Informational — not a security incident per se, but surfaces coordinated abuse when multiple requests target the same account.', 'login-armor' ),
+			'todo'  => __( 'Review recurring requests from the same IP. Confirm the admin only authorizes legitimate resets.', 'login-armor' ),
+		),
+	);
+
+	// Window between first-seen and last-seen. Formatted with unit (sec/min/hours/days)
+	// so 2-second windows never render as "0 min" (rounded-to-zero UX bug).
+	$la_window_seconds = max( 0, strtotime( (string) $la_drill->last_seen_at ) - strtotime( (string) $la_drill->started_at ) );
+	$la_window_label   = login_armor_format_duration_en( $la_window_seconds );
+
+	// Hero classes + short mono title (e.g. "BRUTE FORCE").
+	$la_hero_status = ( 'resolved' === $la_drill->status ) ? 'resolved' : 'open';
+	$la_sev_class   = $la_sev_class_fn( (int) $la_drill->severity );
+	$la_sev_label   = $la_sev_label_fn( (int) $la_drill->severity );
+	$la_short_title = strtoupper( str_replace( '_', ' ', (string) $la_drill->pattern ) );
+
+	// --- Suggested actions — computed from pattern + current module state.
+	$la_actions       = array();
+	$la_settings_url  = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'settings' ), admin_url( 'admin.php' ) );
+
+	if ( in_array( $la_drill->pattern, array( 'brute_force', 'credential_stuffing', 'targeted', 'post_compromise' ), true ) && '' !== $la_drill->target_username ) {
+		$la_actions[] = array(
+			'icon'     => 'key',
+			'title'    => __( 'Reset password', 'login-armor' ),
+			/* translators: %s: username */
+			'desc'     => sprintf( __( 'Force "%s" to pick a new password.', 'login-armor' ), $la_drill->target_username ),
+			'cta'      => 'ghost',
+			'cta_url'  => admin_url( 'users.php' ),
+			'cta_text' => __( 'Reset password →', 'login-armor' ),
+		);
+	}
+
+	$la_2fa_enabled = (bool) get_option( 'login_armor_2fa_enabled', false );
+	if ( ! $la_2fa_enabled ) {
+		$la_actions[] = array(
+			'icon'     => 'unlock',
+			'title'    => __( 'Enable Two-Factor Authentication', 'login-armor' ),
+			'desc'     => __( 'Biggest single lift against credential attacks.', 'login-armor' ),
+			'cta'      => 'primary',
+			'cta_url'  => $la_settings_url . '#two-factor-settings',
+			'cta_text' => __( 'Enable 2FA →', 'login-armor' ),
+		);
+	} else {
+		$la_actions[] = array(
+			'icon'  => 'unlock',
+			'title' => __( 'Two-Factor Authentication', 'login-armor' ),
+			'desc'  => __( 'Already enabled on this site.', 'login-armor' ),
+			'done'  => true,
+		);
+	}
+
+	$la_hide_enabled = class_exists( '\LoginArmor\HideLogin' ) && \LoginArmor\HideLogin::is_enabled();
+	if ( ! $la_hide_enabled ) {
+		$la_actions[] = array(
+			'icon'     => 'shield',
+			'title'    => __( 'Hide your login URL', 'login-armor' ),
+			'desc'     => __( 'Most brute-force tools target /wp-login.php.', 'login-armor' ),
+			'cta'      => 'ghost',
+			'cta_url'  => $la_settings_url . '#hide-login',
+			'cta_text' => __( 'Enable →', 'login-armor' ),
+		);
+	}
+
+	if ( '' !== $la_drill->ip && filter_var( $la_drill->ip, FILTER_VALIDATE_IP ) ) {
+		$la_subnet_display = '' !== $la_drill->subnet ? $la_drill->subnet : $la_drill->ip . '/24';
+		$la_actions[] = array(
+			'icon'       => 'circle-slash',
+			'title'      => __( 'Block subnet', 'login-armor' ),
+			/* translators: %s: CIDR subnet */
+			'desc'       => sprintf( __( 'Blacklist %s and all siblings.', 'login-armor' ), $la_subnet_display ),
+			'cta'        => 'ghost',
+			'cta_action' => 'subnet-block',
+			'cta_data'   => $la_drill->ip,
+			/* translators: %s: CIDR subnet */
+			'cta_text'   => sprintf( __( 'Block %s', 'login-armor' ), $la_subnet_display ),
+		);
+	}
 	?>
-	<div class="la-drill">
-		<div class="la-drill__header">
-			<a class="la-drill__back" href="<?php echo esc_url( $la_back_url ); ?>">← <?php esc_html_e( 'Back to incidents', 'login-armor' ); ?></a>
-		</div>
 
-		<section class="la-card">
-			<div class="la-alert la-alert--<?php echo esc_attr( $la_sev_class_fn( $la_drill->severity ) ); ?>" style="margin-bottom: 0;">
-				<div class="la-alert__header">
-					<span class="la-alert__sev"><?php echo esc_html( $la_sev_label_fn( $la_drill->severity ) ); ?></span>
-					<span class="la-alert__pattern"><?php echo esc_html( str_replace( '_', ' ', strtoupper( $la_drill->pattern ) ) ); ?></span>
-					<span class="la-alert__time"><?php echo esc_html( strtoupper( $la_drill->status ) ); ?></span>
-				</div>
-				<dl class="la-alert__details">
-					<dt><?php esc_html_e( 'Source', 'login-armor' ); ?></dt>
-					<dd>
-						<?php echo esc_html( '' !== $la_drill->ip ? $la_drill->ip : '—' ); ?>
-						<?php if ( '' !== $la_drill->subnet ) : ?>
-							<span style="color: var(--la-text-dim);">(<?php echo esc_html( $la_drill->subnet ); ?>)</span>
-						<?php endif; ?>
-					</dd>
-					<?php if ( '' !== $la_drill->target_username ) : ?>
-						<dt><?php esc_html_e( 'Target', 'login-armor' ); ?></dt>
-						<dd><?php echo esc_html( $la_drill->target_username ); ?></dd>
-					<?php endif; ?>
-					<dt><?php esc_html_e( 'Started', 'login-armor' ); ?></dt>
-					<dd><?php echo esc_html( $la_drill->started_at ); ?> UTC</dd>
-					<dt><?php esc_html_e( 'Last seen', 'login-armor' ); ?></dt>
-					<dd><?php echo esc_html( $la_drill->last_seen_at ); ?> UTC</dd>
-					<dt><?php esc_html_e( 'Attempts', 'login-armor' ); ?></dt>
-					<dd><?php echo esc_html( (string) $la_drill->events_count ); ?></dd>
-					<dt><?php esc_html_e( 'Unique IPs', 'login-armor' ); ?></dt>
-					<dd><?php echo esc_html( (string) $la_drill->unique_ips ); ?></dd>
-					<dt><?php esc_html_e( 'Unique usernames', 'login-armor' ); ?></dt>
-					<dd><?php echo esc_html( (string) $la_drill->unique_usernames ); ?></dd>
-				</dl>
-				<div class="la-alert__footer">
-					<?php if ( 'active' === $la_drill->status ) : ?>
-						<button type="button" class="la-btn" data-la-action="resolve" data-la-id="<?php echo esc_attr( (string) $la_drill->id ); ?>"><?php esc_html_e( 'Resolve', 'login-armor' ); ?></button>
-						<button type="button" class="la-btn la-btn--secondary" data-la-action="ignore" data-la-id="<?php echo esc_attr( (string) $la_drill->id ); ?>"><?php esc_html_e( 'Ignore', 'login-armor' ); ?></button>
-					<?php endif; ?>
-					<?php if ( '' !== $la_drill->ip && filter_var( $la_drill->ip, FILTER_VALIDATE_IP ) ) : ?>
-						<button type="button" class="la-btn la-btn--secondary" data-la-action="subnet-block" data-la-ip="<?php echo esc_attr( $la_drill->ip ); ?>"><?php esc_html_e( 'Block subnet', 'login-armor' ); ?></button>
-						<button type="button" class="la-btn la-btn--secondary" data-la-action="ip-unblock" data-la-ip="<?php echo esc_attr( $la_drill->ip ); ?>"><?php esc_html_e( 'Unblock IP', 'login-armor' ); ?></button>
-					<?php endif; ?>
-				</div>
-			</div>
-		</section>
+	<a class="la-incident-back" href="<?php echo esc_url( $la_back_url ); ?>">
+		<span class="la-incident-back__arrow" aria-hidden="true">&larr;</span>
+		<?php esc_html_e( 'Back to incidents', 'login-armor' ); ?>
+	</a>
 
-		<?php
-		// Pedagogical card — "What is this?" per pattern.
-		$la_pedagogy = [
-			'brute_force' => [
-				'title' => __( 'Brute Force Attack', 'login-armor' ),
-				'desc'  => __( 'Same IP hammering one username with different passwords. Automated tools cycle through common passwords trying to guess yours.', 'login-armor' ),
-				'todo'  => __( 'Change the targeted account\'s password immediately. Consider enabling Hide Login to conceal your login URL.', 'login-armor' ),
-			],
-			'credential_stuffing' => [
-				'title' => __( 'Credential Stuffing', 'login-armor' ),
-				'desc'  => __( 'Same IP trying many different usernames — likely using a leaked database of email/password pairs from other breached sites.', 'login-armor' ),
-				'todo'  => __( 'Force a password reset for targeted users. Enable two-factor authentication when available.', 'login-armor' ),
-			],
-			'enumeration' => [
-				'title' => __( 'Username Enumeration', 'login-armor' ),
-				'desc'  => __( 'Probing for valid usernames before attempting passwords. Attackers confirm which accounts exist to target them later.', 'login-armor' ),
-				'todo'  => __( 'Ensure "Mask login errors" and "Prevent author enumeration" are enabled in Hardening settings.', 'login-armor' ),
-			],
-			'distributed' => [
-				'title' => __( 'Distributed Attack', 'login-armor' ),
-				'desc'  => __( 'Multiple IPs targeting the same username — coordinated botnet or proxy network. Harder to block by IP alone.', 'login-armor' ),
-				'todo'  => __( 'Block the subnet. Consider Cloudflare or CDN-level protection for additional filtering.', 'login-armor' ),
-			],
-			'post_compromise' => [
-				'title' => __( 'Post-Compromise Activity', 'login-armor' ),
-				'desc'  => __( 'Successful login after many failures — possible compromised account. The attacker may have found valid credentials.', 'login-armor' ),
-				'todo'  => __( 'Immediately reset the password. Check for unauthorized changes and review recent admin activity.', 'login-armor' ),
-			],
-			'targeted' => [
-				'title' => __( 'Targeted Attack', 'login-armor' ),
-				'desc'  => __( 'Focused attack on a high-privilege account (editor, admin). Attackers specifically chose this account for its permissions.', 'login-armor' ),
-				'todo'  => __( 'Reset the password. Limit the number of admin accounts and use strong, unique passwords.', 'login-armor' ),
-			],
-		];
-
-		if ( isset( $la_pedagogy[ $la_drill->pattern ] ) ) :
-			$la_ped = $la_pedagogy[ $la_drill->pattern ];
-		?>
-		<div class="la-pedagogy">
-			<div class="la-pedagogy__icon">
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+	<section class="la-inc-hero la-inc-hero--<?php echo esc_attr( $la_hero_status ); ?>">
+		<div class="la-inc-hero__top">
+			<div class="la-inc-hero__title-row">
+				<span class="la-pill la-pill--<?php echo esc_attr( $la_sev_class ); ?>"><?php echo esc_html( strtoupper( $la_sev_label ) ); ?></span>
+				<h2 class="la-inc-hero__title la-mono"><?php echo esc_html( $la_short_title ); ?></h2>
 			</div>
-			<div class="la-pedagogy__body">
-				<strong class="la-pedagogy__title"><?php echo esc_html( $la_ped['title'] ); ?></strong>
-				<p class="la-pedagogy__desc"><?php echo esc_html( $la_ped['desc'] ); ?></p>
-				<p class="la-pedagogy__action"><strong><?php esc_html_e( 'What to do:', 'login-armor' ); ?></strong> <?php echo esc_html( $la_ped['todo'] ); ?></p>
-			</div>
-		</div>
-		<?php endif; ?>
-
-		<section class="la-card">
-			<div class="la-card-header">
-				<h2>
-					<?php esc_html_e( 'Timeline', 'login-armor' ); ?>
-					<span class="la-muted">·
-						<?php
-						echo esc_html(
-							sprintf(
-								/* translators: %d: number of correlated events. */
-								_n( '%d event', '%d events', count( $la_events ), 'login-armor' ),
-								count( $la_events )
-							)
-						);
-						?>
-					</span>
-				</h2>
-			</div>
-			<?php if ( empty( $la_events ) ) : ?>
-				<div class="la-live-events__empty"><?php esc_html_e( 'No correlated events found.', 'login-armor' ); ?></div>
+			<?php if ( 'resolved' === $la_drill->status ) : ?>
+				<span class="la-pill la-pill--resolved"><?php esc_html_e( 'Resolved', 'login-armor' ); ?></span>
+			<?php elseif ( 'ignored' === $la_drill->status ) : ?>
+				<span class="la-pill la-pill--neutral"><?php esc_html_e( 'Ignored', 'login-armor' ); ?></span>
 			<?php else : ?>
-				<div class="la-drill__timeline">
-					<?php foreach ( $la_events as $la_ev ) :
-						$la_ev_badge_class = 'la-badge--fail';
-						$la_ev_badge_txt   = 'FAIL';
-						if ( 'success' === $la_ev->status ) {
-							$la_ev_badge_class = 'la-badge--ok';
-							$la_ev_badge_txt   = 'OK';
-						} elseif ( 'locked' === $la_ev->status ) {
-							$la_ev_badge_class = 'la-badge--lock';
-							$la_ev_badge_txt   = 'LOCK';
-						}
-						?>
-						<div class="la-drill__timeline-row">
-							<span><?php echo esc_html( (string) $la_ev->log_time ); ?></span>
-							<span class="la-badge <?php echo esc_attr( $la_ev_badge_class ); ?>"><?php echo esc_html( $la_ev_badge_txt ); ?></span>
-							<span class="la-live-events__ip"><svg class="la-live-events__globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg><?php echo esc_html( (string) $la_ev->ip ); ?></span>
-							<span><?php echo esc_html( '' === $la_ev->username ? '—' : (string) $la_ev->username ); ?></span>
-						</div>
-					<?php endforeach; ?>
-				</div>
+				<span class="la-pill la-pill--warn"><?php esc_html_e( 'Open', 'login-armor' ); ?></span>
 			<?php endif; ?>
-		</section>
+		</div>
 
-		<?php if ( ! empty( $la_uas ) ) : ?>
-			<section class="la-card">
-				<div class="la-card-header">
-					<h2>
-						<?php esc_html_e( 'User agents observed', 'login-armor' ); ?>
-						<span class="la-muted">·
-							<?php
-							echo esc_html(
-								sprintf(
-									/* translators: %d: number of unique user agents. */
-									_n( '%d UA', '%d UAs', count( $la_uas ), 'login-armor' ),
-									count( $la_uas )
-								)
-							);
-							?>
-						</span>
-					</h2>
-				</div>
-				<ul class="la-drill__ua-list">
-					<?php foreach ( $la_uas as $la_ua ) : ?>
-						<li><?php echo esc_html( $la_ua ); ?></li>
-					<?php endforeach; ?>
-				</ul>
-			</section>
+		<dl class="la-inc-hero__metrics">
+			<div>
+				<dt><?php esc_html_e( 'Attempts', 'login-armor' ); ?></dt>
+				<dd><?php echo esc_html( (string) $la_drill->events_count ); ?></dd>
+			</div>
+			<div>
+				<dt><?php esc_html_e( 'Unique IPs', 'login-armor' ); ?></dt>
+				<dd><?php echo esc_html( (string) $la_drill->unique_ips ); ?></dd>
+			</div>
+			<div>
+				<dt><?php esc_html_e( 'Usernames', 'login-armor' ); ?></dt>
+				<dd><?php echo esc_html( (string) $la_drill->unique_usernames ); ?></dd>
+			</div>
+			<div>
+				<dt><?php esc_html_e( 'Window', 'login-armor' ); ?></dt>
+				<dd><?php echo esc_html( $la_window_label ); ?></dd>
+			</div>
+		</dl>
+
+		<dl class="la-inc-hero__tech">
+			<div>
+				<dt><?php esc_html_e( 'Source IP', 'login-armor' ); ?></dt>
+				<dd class="la-mono"><?php echo esc_html( '' !== $la_drill->ip ? $la_drill->ip : '—' ); ?></dd>
+				<?php if ( $la_drill_locked || null !== $la_drill_blocked_sub ) : ?>
+					<div class="la-inc-drill__block-row">
+						<?php if ( $la_drill_locked ) :
+							$la_drill_level = \LoginArmor\LimitLogin::get_lockout_level( (string) $la_drill->ip );
+							if ( $la_drill_level >= 2 ) : ?>
+								<span class="la-pill la-pill--blacklist">
+									<?php esc_html_e( 'Blacklist 24h', 'login-armor' ); ?>
+								</span>
+							<?php else : ?>
+								<span class="la-pill la-pill--locked">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %d: minutes remaining in the current IP lockout. */
+											_n( '%d min', '%d min', $la_drill_mins_left, 'login-armor' ),
+											$la_drill_mins_left
+										)
+									);
+									?>
+									<span class="la-pill__suffix"><?php esc_html_e( 'Auth blocked', 'login-armor' ); ?></span>
+								</span>
+							<?php endif; ?>
+						<?php endif; ?>
+						<?php if ( null !== $la_drill_blocked_sub ) : ?>
+							<span class="la-pill la-pill--blocked">
+								<?php esc_html_e( 'Subnet blocked', 'login-armor' ); ?>
+								<span class="la-pill__suffix la-mono"><?php echo esc_html( $la_drill_blocked_sub ); ?></span>
+							</span>
+						<?php endif; ?>
+					</div>
+				<?php endif; ?>
+			</div>
+			<div>
+				<dt><?php esc_html_e( 'Target user', 'login-armor' ); ?></dt>
+				<dd class="la-mono"><?php echo esc_html( '' !== $la_drill->target_username ? $la_drill->target_username : '—' ); ?></dd>
+			</div>
+			<div>
+				<dt><?php esc_html_e( 'First seen', 'login-armor' ); ?></dt>
+				<dd class="la-mono"><?php echo esc_html( (string) $la_drill->started_at ); ?></dd>
+			</div>
+			<div>
+				<dt><?php esc_html_e( 'Last seen', 'login-armor' ); ?></dt>
+				<dd class="la-mono"><?php echo esc_html( (string) $la_drill->last_seen_at ); ?></dd>
+			</div>
+		</dl>
+
+		<div class="la-inc-hero__actions">
+			<?php if ( '' !== $la_drill->ip && filter_var( $la_drill->ip, FILTER_VALIDATE_IP ) ) : ?>
+				<?php if ( null === $la_drill_blocked_sub ) : ?>
+					<button type="button" class="la-primary-btn"
+						data-la-action="subnet-block"
+						data-la-ip="<?php echo esc_attr( $la_drill->ip ); ?>">
+						<?php Icons::render( 'lock', '', 12 );?>
+						<?php esc_html_e( 'Block subnet', 'login-armor' ); ?>
+					</button>
+				<?php else : ?>
+					<button type="button" class="la-primary-btn"
+						data-la-action="subnet-unblock"
+						data-la-ip="<?php echo esc_attr( $la_drill->ip ); ?>">
+						<?php esc_html_e( 'Remove from blocklist', 'login-armor' ); ?>
+					</button>
+				<?php endif; ?>
+				<?php if ( $la_drill_locked ) : ?>
+					<button type="button" class="la-ghost-btn" data-la-action="ip-unblock" data-la-ip="<?php echo esc_attr( $la_drill->ip ); ?>">
+						<?php esc_html_e( 'Unblock IP', 'login-armor' ); ?>
+					</button>
+				<?php endif; ?>
+			<?php endif; ?>
+			<?php if ( 'resolved' !== $la_drill->status && 'ignored' !== $la_drill->status ) : ?>
+				<button type="button" class="la-ghost-btn" data-la-action="resolve" data-la-id="<?php echo esc_attr( (string) $la_drill->id ); ?>">
+					<?php esc_html_e( 'Mark resolved', 'login-armor' ); ?>
+				</button>
+			<?php endif; ?>
+		</div>
+	</section>
+
+	<?php if ( isset( $la_pedagogy[ $la_drill->pattern ] ) ) :
+		$la_ped = $la_pedagogy[ $la_drill->pattern ]; ?>
+		<div class="la-inc-explainer">
+			<div class="la-inc-explainer__icon">
+				<?php Icons::render( 'alert-triangle', '', 18 );?>
+			</div>
+			<div class="la-inc-explainer__body">
+				<h4 class="la-inc-explainer__title">
+					<?php
+					/* translators: %s: pattern explainer title */
+					printf( esc_html__( 'What happened: %s', 'login-armor' ), esc_html( $la_ped['title'] ) );
+					?>
+				</h4>
+				<p><?php echo esc_html( $la_ped['desc'] ); ?></p>
+				<p><strong><?php esc_html_e( 'What to do:', 'login-armor' ); ?></strong> <?php echo esc_html( $la_ped['todo'] ); ?></p>
+			</div>
+		</div>
+	<?php endif; ?>
+
+	<?php
+	// Pre-compute which timeline rows match this incident's pattern. Only
+	// render MATCH/RELATED badges when there's actually a mix — avoids
+	// noise on single-pattern incidents.
+	$la_ev_matches    = array();
+	$la_matched_count = 0;
+	foreach ( $la_events as $la_i => $la_ev ) {
+		$la_ev_matches[ $la_i ] = login_armor_event_matches_incident( $la_ev, $la_drill );
+		if ( $la_ev_matches[ $la_i ] ) {
+			++$la_matched_count;
+		}
+	}
+	$la_related_count = $la_event_count - $la_matched_count;
+	$la_show_badges   = $la_related_count > 0 && $la_matched_count > 0;
+	?>
+
+	<div class="la-inc-section-head">
+		<h3>
+			<?php esc_html_e( 'Timeline', 'login-armor' ); ?>
+			<?php if ( $la_show_badges ) : ?>
+				<span class="la-pill la-pill--neutral">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: 1: matched count, 2: related count */
+							__( '%1$d matched · %2$d related', 'login-armor' ),
+							$la_matched_count,
+							$la_related_count
+						)
+					);
+					?>
+				</span>
+			<?php else : ?>
+				<span class="la-pill la-pill--neutral">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %d: event count */
+							_n( '%d event', '%d events', $la_event_count, 'login-armor' ),
+							$la_event_count
+						)
+					);
+					?>
+				</span>
+			<?php endif; ?>
+		</h3>
+		<?php if ( $la_show_badges ) : ?>
+			<p class="la-inc-section-subhint">
+				<?php
+				esc_html_e(
+					'Matched events triggered this incident\'s pattern. Related events come from the same IP but are shown for context — they did not trigger the pattern.',
+					'login-armor'
+				);
+				?>
+			</p>
 		<?php endif; ?>
 	</div>
+
+	<?php if ( $la_event_count > 0 ) : ?>
+		<div class="la-inc-timeline-card <?php echo $la_show_badges ? 'la-inc-timeline-card--with-match' : ''; ?>">
+			<?php foreach ( $la_events as $la_i => $la_ev ) :
+				$la_ev_matched = ! empty( $la_ev_matches[ $la_i ] );
+				$la_ev_ok       = ( 'success' === $la_ev->status );
+				$la_ev_time     = (string) $la_ev->log_time;
+				$la_ev_ts       = strtotime( $la_ev_time );
+				$la_ev_hhmm     = mysql2date( 'H:i:s', $la_ev_time );
+				$la_ev_date     = mysql2date( 'M j', $la_ev_time, true );
+				$la_ev_ago      = login_armor_time_ago( $la_ev_time );
+				$la_ev_ua_full  = (string) ( $la_ev->user_agent ?? '' );
+				$la_ev_ua_short = function_exists( 'la_short_ua' )
+					? la_short_ua( $la_ev_ua_full )
+					: mb_substr( $la_ev_ua_full, 0, 24 );
+
+				if ( $la_ev_ok ) {
+					$la_ev_reason = __( 'Successful sign-in', 'login-armor' );
+					$la_dot_cls   = 'la-inc-timeline__dot--ok';
+					$la_badge_cls = 'la-badge--ok';
+					$la_badge_txt = __( 'OK', 'login-armor' );
+				} elseif ( 'locked' === $la_ev->status ) {
+					$la_ev_reason = __( 'Auth blocked', 'login-armor' );
+					$la_dot_cls   = 'la-inc-timeline__dot--lock';
+					$la_badge_cls = 'la-badge--lock';
+					$la_badge_txt = __( 'BLOCKED', 'login-armor' );
+				} else {
+					$la_ev_reason = __( 'Wrong password', 'login-armor' );
+					$la_dot_cls   = 'la-inc-timeline__dot--fail';
+					$la_badge_cls = 'la-badge--fail';
+					$la_badge_txt = __( 'FAIL', 'login-armor' );
+				}
+
+				$la_row_cls = array( $la_dot_cls );
+				if ( 0 === $la_i ) {
+					$la_row_cls[] = 'is-first';
+				}
+				if ( $la_i === $la_event_count - 1 ) {
+					$la_row_cls[] = 'is-last';
+				}
+				if ( $la_show_badges && ! $la_ev_matched ) {
+					$la_row_cls[] = 'la-inc-timeline__row--related';
+				}
+				?>
+				<div class="la-inc-timeline__row <?php echo esc_attr( implode( ' ', $la_row_cls ) ); ?>">
+					<span class="la-inc-timeline__time">
+						<span class="la-mono"><?php echo esc_html( $la_ev_hhmm ); ?></span>
+						<small><?php echo esc_html( $la_ev_date . ' · ' . $la_ev_ago ); ?></small>
+					</span>
+					<span class="la-badge <?php echo esc_attr( $la_badge_cls ); ?>"><?php echo esc_html( $la_badge_txt ); ?></span>
+					<?php if ( $la_show_badges ) : ?>
+						<span class="la-inc-timeline__match <?php echo $la_ev_matched ? 'la-inc-timeline__match--yes' : 'la-inc-timeline__match--no'; ?>"
+							title="<?php echo esc_attr( $la_ev_matched ? __( 'This event triggered the incident\'s pattern.', 'login-armor' ) : __( 'Correlated by IP; did not trigger the pattern.', 'login-armor' ) ); ?>">
+							<?php echo $la_ev_matched ? esc_html__( 'MATCH', 'login-armor' ) : esc_html__( 'RELATED', 'login-armor' ); ?>
+						</span>
+					<?php endif; ?>
+					<span class="la-inc-timeline__ip">
+						<?php Icons::render( 'globe', '', 12 );?>
+						<span class="la-mono"><?php echo esc_html( (string) $la_ev->ip ); ?></span>
+					</span>
+					<span class="la-inc-timeline__detail">
+						<b><?php echo esc_html( '' !== $la_ev->username ? (string) $la_ev->username : '—' ); ?></b>
+						<small><?php echo esc_html( $la_ev_reason . ( '' !== $la_ev_ua_short ? ' · ' . $la_ev_ua_short : '' ) ); ?></small>
+					</span>
+					<span class="la-inc-timeline__meta la-mono">
+						<?php
+						/* translators: 1: current attempt number, 2: total attempt count */
+						printf( esc_html__( '%1$d/%2$d attempt', 'login-armor' ), (int) ( $la_i + 1 ), (int) $la_event_count );
+						?>
+					</span>
+				</div>
+			<?php endforeach; ?>
+		</div>
+	<?php else : ?>
+		<div class="la-empty-hint"><?php esc_html_e( 'No correlated events found.', 'login-armor' ); ?></div>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $la_ua_counts ) ) :
+		$la_ua_distinct = count( $la_ua_counts ); ?>
+		<div class="la-inc-section-head">
+			<h3>
+				<?php esc_html_e( 'User agents observed', 'login-armor' ); ?>
+				<span class="la-pill la-pill--neutral">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %d: UA count */
+							_n( '%d UA', '%d UAs', $la_ua_distinct, 'login-armor' ),
+							$la_ua_distinct
+						)
+					);
+					?>
+				</span>
+			</h3>
+		</div>
+		<div class="la-inc-ua-card">
+			<?php foreach ( $la_ua_counts as $la_ua_str => $la_ua_count_n ) :
+				$la_is_bot = login_armor_is_bot_ua( (string) $la_ua_str );
+				?>
+				<div class="la-inc-ua-card__row">
+					<span class="la-inc-ua-card__icon">
+						<?php Icons::render( 'monitor', '', 14 );?>
+					</span>
+					<span class="la-inc-ua-card__ua la-mono">
+						<?php echo esc_html( (string) $la_ua_str ); ?>
+						<?php if ( $la_is_bot ) : ?>
+							<span class="la-pill la-pill--fail"><?php esc_html_e( 'BOT', 'login-armor' ); ?></span>
+						<?php endif; ?>
+					</span>
+					<span class="la-inc-ua-card__count la-mono">
+						<?php
+						/* translators: %d: number of requests for this UA */
+						printf( esc_html( _n( '%d request', '%d requests', (int) $la_ua_count_n, 'login-armor' ) ), (int) $la_ua_count_n );
+						?>
+					</span>
+				</div>
+			<?php endforeach; ?>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $la_actions ) ) : ?>
+		<div class="la-inc-section-head">
+			<h3><?php esc_html_e( 'Suggested actions', 'login-armor' ); ?></h3>
+		</div>
+		<div class="la-inc-actions-card">
+			<?php foreach ( $la_actions as $la_a ) :
+				$la_is_done = ! empty( $la_a['done'] );
+				?>
+				<div class="la-inc-action-row<?php echo $la_is_done ? ' la-inc-action-row--done' : ''; ?>">
+					<span class="la-inc-action__icon<?php echo $la_is_done ? ' la-inc-action__icon--done' : ''; ?>">
+						<?php Icons::render( $la_is_done ? 'check' : $la_a['icon'], '', 16 );?>
+					</span>
+					<span class="la-inc-action__text">
+						<b><?php echo esc_html( $la_a['title'] ); ?></b>
+						<small><?php echo esc_html( $la_a['desc'] ); ?></small>
+					</span>
+					<?php if ( $la_is_done ) : ?>
+						<span class="la-pill la-pill--resolved"><?php esc_html_e( 'Done', 'login-armor' ); ?></span>
+					<?php elseif ( ! empty( $la_a['cta_action'] ) ) : ?>
+						<button type="button" class="la-<?php echo esc_attr( $la_a['cta'] ); ?>-btn"
+							data-la-action="<?php echo esc_attr( $la_a['cta_action'] ); ?>"
+							data-la-ip="<?php echo esc_attr( $la_a['cta_data'] ?? '' ); ?>">
+							<?php echo esc_html( $la_a['cta_text'] ); ?>
+						</button>
+					<?php elseif ( ! empty( $la_a['cta_url'] ) ) : ?>
+						<a class="la-<?php echo esc_attr( $la_a['cta'] ); ?>-btn" href="<?php echo esc_url( $la_a['cta_url'] ); ?>">
+							<?php echo esc_html( $la_a['cta_text'] ); ?>
+						</a>
+					<?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+		</div>
+	<?php endif; ?>
+
 	<?php
 	return;
 endif;
 
 // ===========================================================================
-// List mode
+// List mode — Lot 18 pixel-perfect.
 // ===========================================================================
 $la_per_page = 25;
 $la_filters  = array(
@@ -256,152 +701,360 @@ $la_offset = ( $la_page_num - 1 ) * $la_per_page;
 $la_rows   = \LoginArmor\Detection\Incident::get_filtered( $la_filters, $la_per_page, $la_offset );
 $la_pages  = max( 1, (int) ceil( $la_total / $la_per_page ) );
 
+// Sum-strip metrics (overall, independent of filter state so the strip always
+// shows the "big picture"). Scoped to last 30 days for momentum.
+$la_sum_open       = \LoginArmor\Detection\Incident::count_filtered( array( 'status' => 'active' ) );
+$la_sum_resolved   = \LoginArmor\Detection\Incident::count_filtered( array( 'status' => 'resolved', 'period' => '30d' ) );
+$la_sum_critical   = \LoginArmor\Detection\Incident::count_filtered( array( 'severity' => 4, 'period' => '30d' ) );
+// Approximate unique IPs across last-30d incidents (count distinct via sample).
+$la_all_recent     = \LoginArmor\Detection\Incident::get_filtered( array( 'period' => '30d' ), 500, 0 );
+$la_unique_ips_map = array();
+foreach ( $la_all_recent as $la_r ) {
+	if ( '' !== $la_r->ip ) {
+		$la_unique_ips_map[ $la_r->ip ] = true;
+	}
+}
+$la_sum_unique_ips = count( $la_unique_ips_map );
+
 $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incidents' ), admin_url( 'admin.php' ) );
 ?>
-<section class="la-card">
-	<div class="la-card-header">
+
+<div class="la-page-header">
+	<div>
+		<span class="la-kicker"><?php esc_html_e( 'Incidents', 'login-armor' ); ?></span>
 		<h2>
-			<?php esc_html_e( 'Incidents', 'login-armor' ); ?>
-			<span class="la-muted">· <?php echo esc_html( number_format_i18n( $la_total ) ); ?></span>
+			<?php esc_html_e( 'Patterns worth your attention', 'login-armor' ); ?>
+			<span class="la-count">
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s: number of incidents in the last 30 days. */
+						esc_html__( '%s in the last 30 days', 'login-armor' ),
+						'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
+					)
+				);
+				?>
+			</span>
 		</h2>
+		<p class="la-lead"><?php esc_html_e( 'Grouped signals — multiple failed attempts, suspicious IPs, repeated brute-force. One row per pattern, not per event.', 'login-armor' ); ?></p>
+	</div>
+	<div class="la-page-header__actions">
+		<button type="button" class="la-ghost-btn"
+			data-la-action="events-export"
+			data-la-status="<?php echo esc_attr( $la_status ); ?>"
+			data-la-period="<?php echo esc_attr( $la_period ); ?>">
+			<?php Icons::render( 'download', '', 12 );?>
+			<?php esc_html_e( 'Export', 'login-armor' ); ?>
+		</button>
+	</div>
+</div>
+
+<div class="la-sum-strip">
+	<div class="la-sum-box la-sum-box--red">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_open ) ); ?></b>
+		<span><?php esc_html_e( 'Open', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-sum-box la-sum-box--green">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_resolved ) ); ?></b>
+		<span><?php esc_html_e( 'Resolved (30d)', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-sum-box">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_unique_ips ) ); ?></b>
+		<span><?php esc_html_e( 'Unique IPs', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-sum-box la-sum-box--green">
+		<b>0</b>
+		<span><?php esc_html_e( 'Escalated', 'login-armor' ); ?></span>
+	</div>
+</div>
+
+<div class="la-page-grid">
+	<div>
+		<form method="get" class="la-filter-bar">
+			<input type="hidden" name="page" value="login-armor">
+			<input type="hidden" name="tab" value="incidents">
+
+			<div class="la-fb-field">
+				<label for="la-inc-status"><?php esc_html_e( 'Status', 'login-armor' ); ?></label>
+				<select id="la-inc-status" name="status">
+					<option value="" <?php selected( $la_status, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
+					<option value="active" <?php selected( $la_status, 'active' ); ?>><?php esc_html_e( 'Open', 'login-armor' ); ?></option>
+					<option value="resolved" <?php selected( $la_status, 'resolved' ); ?>><?php esc_html_e( 'Resolved', 'login-armor' ); ?></option>
+					<option value="ignored" <?php selected( $la_status, 'ignored' ); ?>><?php esc_html_e( 'Ignored', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-field">
+				<label for="la-inc-pattern"><?php esc_html_e( 'Pattern', 'login-armor' ); ?></label>
+				<select id="la-inc-pattern" name="pattern">
+					<option value="" <?php selected( $la_pattern, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
+					<option value="brute_force" <?php selected( $la_pattern, 'brute_force' ); ?>><?php esc_html_e( 'Brute force', 'login-armor' ); ?></option>
+					<option value="credential_stuffing" <?php selected( $la_pattern, 'credential_stuffing' ); ?>><?php esc_html_e( 'Credential stuffing', 'login-armor' ); ?></option>
+					<option value="enumeration" <?php selected( $la_pattern, 'enumeration' ); ?>><?php esc_html_e( 'Enumeration', 'login-armor' ); ?></option>
+					<option value="distributed" <?php selected( $la_pattern, 'distributed' ); ?>><?php esc_html_e( 'Distributed', 'login-armor' ); ?></option>
+					<option value="post_compromise" <?php selected( $la_pattern, 'post_compromise' ); ?>><?php esc_html_e( 'Post compromise', 'login-armor' ); ?></option>
+					<option value="reserved_username_probe" <?php selected( $la_pattern, 'reserved_username_probe' ); ?>><?php esc_html_e( 'Reserved username probe', 'login-armor' ); ?></option>
+					<option value="bot_honeypot_caught" <?php selected( $la_pattern, 'bot_honeypot_caught' ); ?>><?php esc_html_e( 'Bot honeypot', 'login-armor' ); ?></option>
+					<option value="2fa_recovery_requested" <?php selected( $la_pattern, '2fa_recovery_requested' ); ?>><?php esc_html_e( '2FA recovery requested', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-field">
+				<label for="la-inc-severity"><?php esc_html_e( 'Severity', 'login-armor' ); ?></label>
+				<select id="la-inc-severity" name="severity">
+					<option value="0" <?php selected( $la_severity, 0 ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
+					<option value="4" <?php selected( $la_severity, 4 ); ?>><?php esc_html_e( 'Critical', 'login-armor' ); ?></option>
+					<option value="3" <?php selected( $la_severity, 3 ); ?>><?php esc_html_e( 'High', 'login-armor' ); ?></option>
+					<option value="2" <?php selected( $la_severity, 2 ); ?>><?php esc_html_e( 'Medium', 'login-armor' ); ?></option>
+					<option value="1" <?php selected( $la_severity, 1 ); ?>><?php esc_html_e( 'Low', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-field">
+				<label for="la-inc-period"><?php esc_html_e( 'Period', 'login-armor' ); ?></label>
+				<select id="la-inc-period" name="period">
+					<option value="" <?php selected( $la_period, '' ); ?>><?php esc_html_e( 'All time', 'login-armor' ); ?></option>
+					<option value="24h" <?php selected( $la_period, '24h' ); ?>><?php esc_html_e( 'Last 24h', 'login-armor' ); ?></option>
+					<option value="7d" <?php selected( $la_period, '7d' ); ?>><?php esc_html_e( 'Last 7 days', 'login-armor' ); ?></option>
+					<option value="30d" <?php selected( $la_period, '30d' ); ?>><?php esc_html_e( 'Last 30 days', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-spacer"></div>
+			<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
+			<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+		</form>
+
+		<?php if ( empty( $la_rows ) ) : ?>
+			<div class="la-empty-hint"><?php esc_html_e( 'No incidents match the current filters.', 'login-armor' ); ?></div>
+		<?php else : ?>
+			<div class="la-incidents-list">
+				<?php
+				foreach ( $la_rows as $la_inc ) :
+					$la_sev_class = $la_sev_class_fn( $la_inc->severity );
+					$la_sev_label = $la_sev_label_fn( $la_inc->severity );
+					$la_is_resolved = ( 'resolved' === $la_inc->status );
+					$la_is_ignored  = ( 'ignored' === $la_inc->status );
+
+					$la_block_status   = \LoginArmor\LimitLogin::get_block_status( (string) $la_inc->ip );
+					$la_is_locked      = ! empty( $la_block_status['locked'] );
+					$la_lock_mins_left = $la_is_locked
+						? max( 1, (int) ceil( ( (int) $la_block_status['lockout_expires_sec'] ) / 60 ) )
+						: 0;
+					$la_blocked_subnet = $la_block_status['blocked_subnet'];
+					$la_classes = array( 'la-incident', 'la-incident--' . $la_sev_class );
+					if ( $la_is_resolved || $la_is_ignored ) {
+						$la_classes[] = 'la-incident--resolved';
+					}
+
+					// Status pill.
+					$la_status_pill_cls   = 'la-pill la-pill--warn';
+					$la_status_pill_label = __( 'Open', 'login-armor' );
+					if ( $la_is_resolved ) {
+						$la_status_pill_cls   = 'la-pill la-pill--resolved';
+						$la_status_pill_label = __( 'Resolved', 'login-armor' );
+					} elseif ( $la_is_ignored ) {
+						$la_status_pill_cls   = 'la-pill la-pill--neutral';
+						$la_status_pill_label = __( 'Ignored', 'login-armor' );
+					}
+
+					$la_drill_url = add_query_arg(
+						array(
+							'page'     => 'login-armor',
+							'tab'      => 'incidents',
+							'incident' => (int) $la_inc->id,
+						),
+						admin_url( 'admin.php' )
+					);
+
+					$la_pattern_label = str_replace( '_', ' ', $la_inc->pattern );
+					?>
+					<article class="<?php echo esc_attr( implode( ' ', $la_classes ) ); ?>">
+						<div class="la-incident__top">
+							<div class="la-incident__top-left">
+								<span class="la-pill la-pill--<?php echo esc_attr( $la_sev_class ); ?>"><?php echo esc_html( $la_sev_label ); ?></span>
+								<h4 class="la-mono"><?php echo esc_html( $la_pattern_label ); ?></h4>
+							</div>
+							<span class="<?php echo esc_attr( $la_status_pill_cls ); ?>"><?php echo esc_html( $la_status_pill_label ); ?></span>
+						</div>
+
+						<div class="la-incident__meta">
+							<span><b><?php echo esc_html( number_format_i18n( $la_inc->events_count ) ); ?></b> <?php esc_html_e( 'attempts', 'login-armor' ); ?></span>
+							<?php if ( $la_inc->unique_usernames > 0 ) : ?>
+								<span><b><?php echo esc_html( number_format_i18n( $la_inc->unique_usernames ) ); ?></b>
+									<?php echo esc_html( _n( 'username', 'usernames', (int) $la_inc->unique_usernames, 'login-armor' ) ); ?></span>
+							<?php endif; ?>
+							<?php if ( $la_inc->unique_ips > 0 ) : ?>
+								<span><b><?php echo esc_html( number_format_i18n( $la_inc->unique_ips ) ); ?></b>
+									<?php echo esc_html( _n( 'IP', 'IPs', (int) $la_inc->unique_ips, 'login-armor' ) ); ?></span>
+							<?php endif; ?>
+							<?php
+							// Window between first seen and last seen. Use our own formatter so
+							// the unit stays English regardless of WP site locale (Lot 18 V10.11).
+							$la_start_ts = strtotime( $la_inc->started_at . ' UTC' );
+							$la_end_ts   = strtotime( $la_inc->last_seen_at . ' UTC' );
+							if ( $la_start_ts && $la_end_ts && $la_end_ts > $la_start_ts ) :
+								?>
+								<span><?php esc_html_e( 'Window', 'login-armor' ); ?> <b><?php echo esc_html( login_armor_format_duration_en( $la_end_ts - $la_start_ts ) ); ?></b></span>
+							<?php endif; ?>
+						</div>
+
+						<div class="la-incident__details">
+							<?php if ( '' !== $la_inc->ip ) : ?>
+								<div>
+									<label><?php esc_html_e( 'Source IP', 'login-armor' ); ?></label>
+									<span class="la-mono"><?php echo esc_html( $la_inc->ip ); ?></span>
+									<?php if ( $la_is_locked || null !== $la_blocked_subnet ) : ?>
+										<div class="la-inc-card__block-row">
+											<?php if ( $la_is_locked ) :
+												$la_inc_level = \LoginArmor\LimitLogin::get_lockout_level( (string) $la_inc->ip );
+												if ( $la_inc_level >= 2 ) : ?>
+													<span class="la-pill la-pill--blacklist">
+														<?php esc_html_e( 'Blacklist 24h', 'login-armor' ); ?>
+													</span>
+												<?php else : ?>
+													<span class="la-pill la-pill--locked">
+														<?php
+														echo esc_html(
+															sprintf(
+																/* translators: %d: minutes remaining in the current IP lockout. */
+																_n( '%d min', '%d min', $la_lock_mins_left, 'login-armor' ),
+																$la_lock_mins_left
+															)
+														);
+														?>
+														<span class="la-pill__suffix"><?php esc_html_e( 'Auth blocked', 'login-armor' ); ?></span>
+													</span>
+												<?php endif; ?>
+											<?php endif; ?>
+											<?php if ( null !== $la_blocked_subnet ) : ?>
+												<span class="la-pill la-pill--blocked">
+													<?php esc_html_e( 'Subnet blocked', 'login-armor' ); ?>
+													<span class="la-pill__suffix la-mono"><?php echo esc_html( $la_blocked_subnet ); ?></span>
+												</span>
+											<?php endif; ?>
+										</div>
+									<?php endif; ?>
+								</div>
+							<?php endif; ?>
+							<?php if ( '' !== $la_inc->target_username ) : ?>
+								<div>
+									<label><?php esc_html_e( 'Target', 'login-armor' ); ?></label>
+									<span><?php echo esc_html( $la_inc->target_username ); ?></span>
+								</div>
+							<?php endif; ?>
+							<div>
+								<label><?php esc_html_e( 'First seen', 'login-armor' ); ?></label>
+								<span><?php echo esc_html( $la_inc->started_at ); ?> UTC</span>
+							</div>
+							<div>
+								<label><?php esc_html_e( 'Last seen', 'login-armor' ); ?></label>
+								<span><?php echo esc_html( $la_inc->last_seen_at ); ?> UTC</span>
+							</div>
+						</div>
+
+						<div class="la-incident__actions">
+							<a class="la-danger-btn" href="<?php echo esc_url( $la_drill_url ); ?>">
+								<?php Icons::render( 'search', '', 14 );?>
+								<?php esc_html_e( 'Investigate', 'login-armor' ); ?>
+							</a>
+							<?php if ( '' !== $la_inc->ip && filter_var( $la_inc->ip, FILTER_VALIDATE_IP ) ) : ?>
+								<?php if ( null === $la_blocked_subnet ) : ?>
+									<button type="button" class="la-ghost-btn"
+										data-la-action="subnet-block"
+										data-la-ip="<?php echo esc_attr( $la_inc->ip ); ?>">
+										<?php esc_html_e( 'Block subnet', 'login-armor' ); ?>
+									</button>
+								<?php else : ?>
+									<button type="button" class="la-ghost-btn la-ghost-btn--danger"
+										data-la-action="subnet-unblock"
+										data-la-ip="<?php echo esc_attr( $la_inc->ip ); ?>">
+										<?php esc_html_e( 'Remove from blocklist', 'login-armor' ); ?>
+									</button>
+								<?php endif; ?>
+							<?php endif; ?>
+							<?php if ( $la_is_locked ) : ?>
+								<button type="button" class="la-ghost-btn"
+									data-la-action="ip-unblock"
+									data-la-ip="<?php echo esc_attr( $la_inc->ip ); ?>">
+									<?php esc_html_e( 'Unblock IP', 'login-armor' ); ?>
+								</button>
+							<?php endif; ?>
+							<?php if ( ! $la_is_resolved && ! $la_is_ignored ) : ?>
+								<button type="button" class="la-ghost-btn" data-la-action="resolve" data-la-id="<?php echo esc_attr( (string) $la_inc->id ); ?>">
+									<?php esc_html_e( 'Mark resolved', 'login-armor' ); ?>
+								</button>
+								<button type="button" class="la-ghost-btn" data-la-action="ignore" data-la-id="<?php echo esc_attr( (string) $la_inc->id ); ?>">
+									<?php esc_html_e( 'Ignore', 'login-armor' ); ?>
+								</button>
+							<?php endif; ?>
+						</div>
+					</article>
+				<?php endforeach; ?>
+			</div>
+
+			<?php if ( count( $la_rows ) > 0 && count( $la_rows ) < 3 && $la_pages <= 1 ) : ?>
+				<div class="la-empty-hint" style="margin-top: 14px;">
+					<?php esc_html_e( 'No other incidents in the selected period.', 'login-armor' ); ?>
+					<a class="la-link" href="<?php echo esc_url( $la_base_url ); ?>">
+						<?php esc_html_e( 'Adjust filters', 'login-armor' ); ?>
+					</a>
+					<?php esc_html_e( 'to see more history.', 'login-armor' ); ?>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( $la_pages > 1 ) : ?>
+				<div class="la-pagination" style="margin-top: 16px;">
+					<span>
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: 1: current page, 2: total pages, 3: total rows. */
+								__( 'Page %1$d of %2$d · %3$d incidents', 'login-armor' ),
+								$la_page_num,
+								$la_pages,
+								$la_total
+							)
+						);
+						?>
+					</span>
+					<div class="la-pagination__links">
+						<?php
+						for ( $la_p = 1; $la_p <= $la_pages; $la_p++ ) {
+							$la_url = add_query_arg(
+								array(
+									'page'     => 'login-armor',
+									'tab'      => 'incidents',
+									'status'   => $la_status,
+									'pattern'  => $la_pattern,
+									'severity' => $la_severity,
+									'period'   => $la_period,
+									'paged'    => $la_p,
+								),
+								admin_url( 'admin.php' )
+							);
+							if ( $la_p === $la_page_num ) {
+								echo '<span class="la-pagination__current">' . esc_html( (string) $la_p ) . '</span>';
+							} else {
+								echo '<a href="' . esc_url( $la_url ) . '">' . esc_html( (string) $la_p ) . '</a>';
+							}
+						}
+						?>
+					</div>
+				</div>
+			<?php endif; ?>
+		<?php endif; ?>
 	</div>
 
-	<form method="get" class="la-filters">
-		<input type="hidden" name="page" value="login-armor">
-		<input type="hidden" name="tab" value="incidents">
-		<label>
-			<?php esc_html_e( 'Status', 'login-armor' ); ?>
-			<select name="status">
-				<option value="" <?php selected( $la_status, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
-				<option value="active" <?php selected( $la_status, 'active' ); ?>>active</option>
-				<option value="resolved" <?php selected( $la_status, 'resolved' ); ?>>resolved</option>
-				<option value="ignored" <?php selected( $la_status, 'ignored' ); ?>>ignored</option>
-			</select>
-		</label>
-		<label>
-			<?php esc_html_e( 'Pattern', 'login-armor' ); ?>
-			<select name="pattern">
-				<option value="" <?php selected( $la_pattern, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
-				<option value="brute_force" <?php selected( $la_pattern, 'brute_force' ); ?>>brute force</option>
-				<option value="credential_stuffing" <?php selected( $la_pattern, 'credential_stuffing' ); ?>>credential stuffing</option>
-				<option value="enumeration" <?php selected( $la_pattern, 'enumeration' ); ?>>enumeration</option>
-				<option value="distributed" <?php selected( $la_pattern, 'distributed' ); ?>>distributed</option>
-				<option value="post_compromise" <?php selected( $la_pattern, 'post_compromise' ); ?>>post compromise</option>
-			</select>
-		</label>
-		<label>
-			<?php esc_html_e( 'Severity', 'login-armor' ); ?>
-			<select name="severity">
-				<option value="0" <?php selected( $la_severity, 0 ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
-				<option value="1" <?php selected( $la_severity, 1 ); ?>>low</option>
-				<option value="2" <?php selected( $la_severity, 2 ); ?>>medium</option>
-				<option value="3" <?php selected( $la_severity, 3 ); ?>>high</option>
-				<option value="4" <?php selected( $la_severity, 4 ); ?>>critical</option>
-			</select>
-		</label>
-		<label>
-			<?php esc_html_e( 'Period', 'login-armor' ); ?>
-			<select name="period">
-				<option value="" <?php selected( $la_period, '' ); ?>><?php esc_html_e( 'All time', 'login-armor' ); ?></option>
-				<option value="24h" <?php selected( $la_period, '24h' ); ?>>24h</option>
-				<option value="7d" <?php selected( $la_period, '7d' ); ?>>7d</option>
-				<option value="30d" <?php selected( $la_period, '30d' ); ?>>30d</option>
-			</select>
-		</label>
-		<div class="la-filters__actions">
-			<button type="submit" class="la-btn la-btn--xs"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
-			<a class="la-btn la-btn--xs" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
-		</div>
-	</form>
-
-	<?php if ( empty( $la_rows ) ) : ?>
-		<div class="la-live-events__empty"><?php esc_html_e( 'No incidents match the current filters.', 'login-armor' ); ?></div>
-	<?php else : ?>
+	<aside>
 		<?php
-		foreach ( $la_rows as $la_inc ) :
-			$la_sev_class = $la_sev_class_fn( $la_inc->severity );
-			$la_sev_label = $la_sev_label_fn( $la_inc->severity );
-			$la_drill_url = add_query_arg(
-				array(
-					'page'     => 'login-armor',
-					'tab'      => 'incidents',
-					'incident' => (int) $la_inc->id,
-				),
-				admin_url( 'admin.php' )
-			);
-			?>
-			<div class="la-alert la-alert--<?php echo esc_attr( $la_sev_class ); ?>">
-				<div class="la-alert__header">
-					<span class="la-alert__sev"><?php echo esc_html( $la_sev_label ); ?></span>
-					<span class="la-alert__pattern"><?php echo esc_html( str_replace( '_', ' ', strtoupper( $la_inc->pattern ) ) ); ?></span>
-					<span class="la-alert__time"><?php echo esc_html( strtoupper( $la_inc->status ) ); ?></span>
-				</div>
-				<div class="la-alert__metrics">
-					<span><strong><?php echo esc_html( number_format_i18n( $la_inc->events_count ) ); ?></strong> <?php esc_html_e( 'attempts', 'login-armor' ); ?></span>
-					<?php if ( $la_inc->unique_usernames > 0 ) : ?>
-						<span><strong><?php echo esc_html( number_format_i18n( $la_inc->unique_usernames ) ); ?></strong> <?php esc_html_e( 'usernames', 'login-armor' ); ?></span>
-					<?php endif; ?>
-					<?php if ( $la_inc->unique_ips > 0 ) : ?>
-						<span><strong><?php echo esc_html( number_format_i18n( $la_inc->unique_ips ) ); ?></strong> <?php esc_html_e( 'IPs', 'login-armor' ); ?></span>
-					<?php endif; ?>
-				</div>
-				<dl class="la-alert__details">
-					<?php if ( '' !== $la_inc->ip ) : ?>
-						<dt><?php esc_html_e( 'Source', 'login-armor' ); ?></dt>
-						<dd><?php echo esc_html( $la_inc->ip ); ?></dd>
-					<?php endif; ?>
-					<dt><?php esc_html_e( 'Last seen', 'login-armor' ); ?></dt>
-					<dd><?php echo esc_html( $la_inc->last_seen_at ); ?> UTC</dd>
-				</dl>
-				<div class="la-alert__footer">
-					<a class="la-btn" href="<?php echo esc_url( $la_drill_url ); ?>"><?php esc_html_e( 'Investigate →', 'login-armor' ); ?></a>
-					<?php if ( 'active' === $la_inc->status ) : ?>
-						<button type="button" class="la-btn la-btn--secondary" data-la-action="resolve" data-la-id="<?php echo esc_attr( (string) $la_inc->id ); ?>"><?php esc_html_e( 'Resolve', 'login-armor' ); ?></button>
-						<button type="button" class="la-btn la-btn--secondary" data-la-action="ignore" data-la-id="<?php echo esc_attr( (string) $la_inc->id ); ?>"><?php esc_html_e( 'Ignore', 'login-armor' ); ?></button>
-					<?php endif; ?>
-				</div>
-			</div>
-		<?php endforeach; ?>
-
-		<?php if ( $la_pages > 1 ) : ?>
-			<div class="la-pagination">
-				<span>
-					<?php
-					echo esc_html(
-						sprintf(
-							/* translators: 1: current page, 2: total pages, 3: total rows. */
-							__( 'Page %1$d of %2$d · %3$d incidents', 'login-armor' ),
-							$la_page_num,
-							$la_pages,
-							$la_total
-						)
-					);
-					?>
-				</span>
-				<div class="la-pagination__links">
-					<?php
-					for ( $la_p = 1; $la_p <= $la_pages; $la_p++ ) {
-						$la_url = add_query_arg(
-							array(
-								'page'     => 'login-armor',
-								'tab'      => 'incidents',
-								'status'   => $la_status,
-								'pattern'  => $la_pattern,
-								'severity' => $la_severity,
-								'period'   => $la_period,
-								'paged'    => $la_p,
-							),
-							admin_url( 'admin.php' )
-						);
-						if ( $la_p === $la_page_num ) {
-							echo '<span class="la-pagination__current">' . esc_html( (string) $la_p ) . '</span>';
-						} else {
-							echo '<a href="' . esc_url( $la_url ) . '">' . esc_html( (string) $la_p ) . '</a>';
-						}
-					}
-					?>
-				</div>
-			</div>
-		<?php endif; ?>
-	<?php endif; ?>
-</section>
+		$la_guide_file = LOGIN_ARMOR_DIR . 'admin/views/sidebar/incidents.php';
+		if ( file_exists( $la_guide_file ) ) {
+			echo '<div class="la-guide">';
+			include $la_guide_file;
+			echo '</div>';
+		}
+		include LOGIN_ARMOR_DIR . 'admin/views/sidebar/sponsored-ads.php';
+		?>
+	</aside>
+</div>
