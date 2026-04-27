@@ -1,0 +1,111 @@
+<?php
+/**
+ * Slack notification channel.
+ *
+ * Formats incidents as Slack attachments and sends via Incoming Webhook.
+ *
+ * @package LoginArmor
+ * @since   2.0.0
+ */
+
+namespace LoginArmor\Notifications\Channels;
+
+use LoginArmor\Notifications\ChannelInterface;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Sends notification to a Slack Incoming Webhook.
+ */
+class SlackChannel implements ChannelInterface {
+
+	/**
+	 * Severity-to-color mapping (Slack hex format).
+	 *
+	 * @var array<int,string>
+	 */
+	private const COLORS = [
+		1 => '#FBC02D', // Low.
+		2 => '#F57C00', // Medium.
+		3 => '#E84A2E', // High.
+		4 => '#B71C1C', // Critical.
+	];
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_key(): string {
+		return 'slack';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function format( array $event ): array {
+		$pattern_label = ucwords( str_replace( '_', ' ', $event['pattern'] ?? 'unknown' ) );
+		$color         = self::COLORS[ $event['severity'] ?? 1 ] ?? self::COLORS[1];
+
+		return [
+			'attachments' => [
+				[
+					'color'   => $color,
+					'pretext' => sprintf( ':shield: LoginArmor Alert — %s', $event['site_name'] ?? '' ),
+					'title'   => sprintf( '%s Detected', $pattern_label ),
+					'fields'  => [
+						[
+							'title' => 'IP',
+							'value' => $event['ip'] ?? '—',
+							'short' => true,
+						],
+						[
+							'title' => 'Severity',
+							'value' => $event['severity_label'] ?? 'Unknown',
+							'short' => true,
+						],
+						[
+							'title' => 'Events',
+							'value' => (string) ( $event['events_count'] ?? 0 ),
+							'short' => true,
+						],
+						[
+							'title' => 'Target',
+							'value' => ( $event['target_username'] ?? '' ) !== '' ? $event['target_username'] : '—',
+							'short' => true,
+						],
+					],
+					'footer' => 'Login Armor',
+					'ts'     => time(),
+				],
+			],
+		];
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function send( array $event, string $url, bool $blocking = false ): bool {
+		$payload  = $this->format( $event );
+		$response = wp_remote_post( $url, [
+			'timeout'   => 15,
+			'sslverify' => true,
+			'blocking'  => $blocking,
+			'headers'   => [ 'Content-Type' => 'application/json' ],
+			'body'      => wp_json_encode( $payload ),
+		] );
+
+		if ( is_wp_error( $response ) ) {
+			return false;
+		}
+
+		if ( $blocking ) {
+			$code = wp_remote_retrieve_response_code( $response );
+			return $code >= 200 && $code < 300;
+		}
+
+		// Non-blocking: assume success (fire-and-forget).
+		return true;
+	}
+}

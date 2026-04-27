@@ -1,0 +1,389 @@
+<?php
+/**
+ * Incident model for the LoginArmor detection engine.
+ *
+ * @package LoginArmor
+ * @since   2.0.0
+ */
+
+namespace LoginArmor\Detection;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Represents one classified attack pattern occurrence.
+ * All properties are public for simplicity — this is a data transfer object
+ * plus a few static CRUD helpers, not a heavy ORM entity.
+ */
+class Incident {
+
+	public const PATTERN_BRUTE_FORCE         = 'brute_force';
+	public const PATTERN_CREDENTIAL_STUFFING = 'credential_stuffing';
+	public const PATTERN_ENUMERATION         = 'enumeration';
+	public const PATTERN_DISTRIBUTED         = 'distributed';
+	public const PATTERN_POST_COMPROMISE     = 'post_compromise';
+
+	public const SEVERITY_LOW      = 1;
+	public const SEVERITY_MEDIUM   = 2;
+	public const SEVERITY_HIGH     = 3;
+	public const SEVERITY_CRITICAL = 4;
+
+	public const STATUS_ACTIVE   = 'active';
+	public const STATUS_RESOLVED = 'resolved';
+	public const STATUS_IGNORED  = 'ignored';
+
+	public int    $id               = 0;
+	public string $pattern          = '';
+	public int    $severity         = self::SEVERITY_LOW;
+	public string $started_at       = '';
+	public string $last_seen_at     = '';
+	public string $ip               = '';
+	public string $subnet           = '';
+	public string $target_username  = '';
+	public int    $events_count     = 0;
+	public int    $unique_ips       = 0;
+	public int    $unique_usernames = 0;
+	public string $status           = self::STATUS_ACTIVE;
+
+	/**
+	 * Get the incidents table name.
+	 */
+	public static function table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'login_armor_incidents';
+	}
+
+	/**
+	 * Insert a new incident row and return its ID. Returns 0 on failure.
+	 */
+	public function insert(): int {
+		global $wpdb;
+
+		$now  = current_time( 'mysql', true );
+		$data = array(
+			'pattern'          => $this->pattern,
+			'severity'         => $this->severity,
+			'started_at'       => $this->started_at !== '' ? $this->started_at : $now,
+			'last_seen_at'     => $this->last_seen_at !== '' ? $this->last_seen_at : $now,
+			'ip'               => $this->ip,
+			'subnet'           => $this->subnet,
+			'target_username'  => $this->target_username,
+			'events_count'     => $this->events_count,
+			'unique_ips'       => $this->unique_ips,
+			'unique_usernames' => $this->unique_usernames,
+			'status'           => $this->status,
+		);
+		$formats = array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, incident creation.
+		$ok = $wpdb->insert( self::table(), $data, $formats );
+		if ( ! $ok ) {
+			return 0;
+		}
+		$this->id = (int) $wpdb->insert_id;
+		return $this->id;
+	}
+
+	/**
+	 * Find an active incident matching the given pattern and key within
+	 * the cooldown window (default 1h). Returns null if none found.
+	 *
+	 * @param string $pattern           One of PATTERN_* constants.
+	 * @param string $key               IP or username value to match.
+	 * @param string $key_col           Column to match: 'ip', 'subnet' or 'target_username'.
+	 * @param int    $cooldown_minutes  Cooldown window in minutes.
+	 */
+	public static function find_active( string $pattern, string $key, string $key_col = 'ip', int $cooldown_minutes = 60 ): ?self {
+		global $wpdb;
+
+		if ( ! in_array( $key_col, array( 'ip', 'subnet', 'target_username' ), true ) ) {
+			return null;
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( 'ip' === $key_col ) {
+			$row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT * FROM {$wpdb->prefix}login_armor_incidents WHERE pattern = %s AND ip = %s AND status = %s AND last_seen_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE) ORDER BY last_seen_at DESC LIMIT 1",
+					$pattern,
+					$key,
+					self::STATUS_ACTIVE,
+					$cooldown_minutes
+				)
+			);
+		} elseif ( 'subnet' === $key_col ) {
+			$row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT * FROM {$wpdb->prefix}login_armor_incidents WHERE pattern = %s AND subnet = %s AND status = %s AND last_seen_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE) ORDER BY last_seen_at DESC LIMIT 1",
+					$pattern,
+					$key,
+					self::STATUS_ACTIVE,
+					$cooldown_minutes
+				)
+			);
+		} else {
+			$row = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT * FROM {$wpdb->prefix}login_armor_incidents WHERE pattern = %s AND target_username = %s AND status = %s AND last_seen_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE) ORDER BY last_seen_at DESC LIMIT 1",
+					$pattern,
+					$key,
+					self::STATUS_ACTIVE,
+					$cooldown_minutes
+				)
+			);
+		}
+		// phpcs:enable
+
+		if ( ! $row ) {
+			return null;
+		}
+		return self::from_row( $row );
+	}
+
+	/**
+	 * Update mutable fields (last_seen_at, counts, severity, status) on an existing row.
+	 */
+	public function update(): bool {
+		global $wpdb;
+		if ( 0 === $this->id ) {
+			return false;
+		}
+
+		$data = array(
+			'last_seen_at'     => $this->last_seen_at,
+			'events_count'     => $this->events_count,
+			'unique_ips'       => $this->unique_ips,
+			'unique_usernames' => $this->unique_usernames,
+			'severity'         => $this->severity,
+			'status'           => $this->status,
+		);
+		$formats = array( '%s', '%d', '%d', '%d', '%d', '%s' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, incident update.
+		$ok = $wpdb->update( self::table(), $data, array( 'id' => $this->id ), $formats, array( '%d' ) );
+		return false !== $ok;
+	}
+
+	/**
+	 * Get all active incidents, optionally filtered.
+	 *
+	 * @param int $limit Max rows to return.
+	 * @return self[]
+	 */
+	public static function get_active( int $limit = 50 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, active incidents list.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$wpdb->prefix}login_armor_incidents WHERE status = %s ORDER BY last_seen_at DESC LIMIT %d",
+				self::STATUS_ACTIVE,
+				$limit
+			)
+		);
+
+		$out = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$out[] = self::from_row( $row );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Resolve an incident by id (mark it as resolved).
+	 */
+	public static function resolve( int $id ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, admin action.
+		return false !== $wpdb->update( self::table(), array( 'status' => self::STATUS_RESOLVED ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+	}
+
+	/**
+	 * Ignore an incident by id.
+	 */
+	public static function ignore( int $id ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, admin action.
+		return false !== $wpdb->update( self::table(), array( 'status' => self::STATUS_IGNORED ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+	}
+
+	/**
+	 * Fetch a single incident by its primary key.
+	 */
+	public static function find_by_id( int $id ): ?self {
+		global $wpdb;
+		if ( $id <= 0 ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, drill-down lookup.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$wpdb->prefix}login_armor_incidents WHERE id = %d LIMIT 1",
+				$id
+			)
+		);
+		return $row ? self::from_row( $row ) : null;
+	}
+
+	/**
+	 * Return a filtered, paginated list of incidents.
+	 *
+	 * @param array<string,mixed> $filters Accepted keys: status, pattern, severity, period.
+	 * @param int                 $limit   Max rows.
+	 * @param int                 $offset  Offset.
+	 * @return self[]
+	 */
+	public static function get_filtered( array $filters, int $limit = 50, int $offset = 0 ): array {
+		global $wpdb;
+		list( $where, $params ) = self::build_where( $filters );
+		$params[] = $limit;
+		$params[] = $offset;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_where(); all user values go through %s/%d placeholders in $params passed as array, Plugin Check cannot statically count them.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_incidents WHERE {$where} ORDER BY last_seen_at DESC LIMIT %d OFFSET %d", $params ) );
+
+		$out = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$out[] = self::from_row( $row );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Return the total count matching the same filters as `get_filtered()`.
+	 *
+	 * @param array<string,mixed> $filters Accepted keys: status, pattern, severity, period.
+	 */
+	public static function count_filtered( array $filters ): int {
+		global $wpdb;
+		list( $where, $params ) = self::build_where( $filters );
+
+		if ( empty( $params ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, full count.
+			return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents" );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_where(); all user values go through %s/%d placeholders in $params passed as array, Plugin Check cannot statically count them.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents WHERE {$where}", $params ) );
+	}
+
+	/**
+	 * Translate a filter array into a parameterised WHERE clause.
+	 *
+	 * @param array<string,mixed> $filters
+	 * @return array{0:string,1:array<int,mixed>}
+	 */
+	private static function build_where( array $filters ): array {
+		$clauses = array( '1=1' );
+		$params  = array();
+
+		$allowed_status   = array( self::STATUS_ACTIVE, self::STATUS_RESOLVED, self::STATUS_IGNORED );
+		$allowed_patterns = array(
+			self::PATTERN_BRUTE_FORCE,
+			self::PATTERN_CREDENTIAL_STUFFING,
+			self::PATTERN_ENUMERATION,
+			self::PATTERN_DISTRIBUTED,
+			self::PATTERN_POST_COMPROMISE,
+		);
+
+		if ( ! empty( $filters['status'] ) && in_array( $filters['status'], $allowed_status, true ) ) {
+			$clauses[] = 'status = %s';
+			$params[]  = $filters['status'];
+		}
+		if ( ! empty( $filters['pattern'] ) && in_array( $filters['pattern'], $allowed_patterns, true ) ) {
+			$clauses[] = 'pattern = %s';
+			$params[]  = $filters['pattern'];
+		}
+		if ( isset( $filters['severity'] ) && (int) $filters['severity'] >= 1 && (int) $filters['severity'] <= 4 ) {
+			$clauses[] = 'severity = %d';
+			$params[]  = (int) $filters['severity'];
+		}
+		if ( ! empty( $filters['period'] ) ) {
+			$hours = 0;
+			if ( '24h' === $filters['period'] ) {
+				$hours = 24;
+			} elseif ( '7d' === $filters['period'] ) {
+				$hours = 168;
+			} elseif ( '30d' === $filters['period'] ) {
+				$hours = 720;
+			}
+			if ( $hours > 0 ) {
+				$clauses[] = 'last_seen_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d HOUR)';
+				$params[]  = $hours;
+			}
+		}
+
+		return array( implode( ' AND ', $clauses ), $params );
+	}
+
+	/**
+	 * Return raw log rows correlated to an incident.
+	 * Matches by IP if set, else by target username, within [started_at, last_seen_at+5min].
+	 *
+	 * @return array<int,object>
+	 */
+	public static function get_correlated_events( int $id, int $limit = 500 ): array {
+		global $wpdb;
+		$inc = self::find_by_id( $id );
+		if ( null === $inc ) {
+			return array();
+		}
+		$limit = max( 1, min( 2000, $limit ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, drill-down timeline.
+		if ( '' !== $inc->ip ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND log_time BETWEEN %s AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
+					$inc->ip,
+					$inc->started_at,
+					$inc->last_seen_at,
+					$limit
+				)
+			);
+		} elseif ( '' !== $inc->target_username ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND log_time BETWEEN %s AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
+					$inc->target_username,
+					$inc->started_at,
+					$inc->last_seen_at,
+					$limit
+				)
+			);
+		} else {
+			$rows = array();
+		}
+		// phpcs:enable
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Convert a raw $wpdb row into a typed Incident instance.
+	 *
+	 * @param object $row Raw DB row.
+	 */
+	private static function from_row( object $row ): self {
+		$i                   = new self();
+		$i->id               = (int) $row->id;
+		$i->pattern          = (string) $row->pattern;
+		$i->severity         = (int) $row->severity;
+		$i->started_at       = (string) $row->started_at;
+		$i->last_seen_at     = (string) $row->last_seen_at;
+		$i->ip               = (string) $row->ip;
+		$i->subnet           = (string) $row->subnet;
+		$i->target_username  = (string) $row->target_username;
+		$i->events_count     = (int) $row->events_count;
+		$i->unique_ips       = (int) $row->unique_ips;
+		$i->unique_usernames = (int) $row->unique_usernames;
+		$i->status           = (string) $row->status;
+		return $i;
+	}
+}

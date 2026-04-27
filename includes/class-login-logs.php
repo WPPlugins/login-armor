@@ -1,0 +1,443 @@
+<?php
+/**
+ * Login Logs module.
+ *
+ * Records all login events (success, failure, lockout) with metadata
+ * and provides query methods for the admin dashboard.
+ *
+ * @package LoginArmor
+ * @since   1.0.0
+ */
+
+namespace LoginArmor;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Handles login activity logging and data retrieval.
+ */
+class LoginLogs {
+
+	/**
+	 * Constructor. Registers logging hooks.
+	 */
+	public function __construct() {
+		if ( ! (bool) get_option( 'login_armor_detection_enabled', true ) ) {
+			return;
+		}
+
+		add_action( 'wp_login', [ $this, 'log_success' ], 10, 2 );
+		add_action( 'wp_login_failed', [ $this, 'log_failure' ] );
+		add_action( 'login_armor_ip_blocked', [ $this, 'log_blocked' ], 10, 2 );
+	}
+
+	/**
+	 * Log a successful login.
+	 *
+	 * @param string   $user_login Username.
+	 * @param \WP_User $user       User object.
+	 */
+	public function log_success( string $user_login, \WP_User $user ): void {
+		$this->insert_log( $user_login, 'success' );
+	}
+
+	/**
+	 * Log a failed login attempt.
+	 *
+	 * @param string $username The attempted username.
+	 */
+	public function log_failure( string $username ): void {
+		// Skip if this failure was already logged as a blocked attempt.
+		$ip = LoginArmor::get_client_ip();
+		if ( LimitLogin::is_ip_locked( $ip ) ) {
+			return;
+		}
+		$this->insert_log( $username, 'failed' );
+	}
+
+	/**
+	 * Log a blocked login attempt (IP was locked out).
+	 *
+	 * @param string $ip       The blocked IP address.
+	 * @param string $username The attempted username.
+	 */
+	public function log_blocked( string $ip, string $username ): void {
+		$this->insert_log( $username, 'locked', $ip );
+	}
+
+	/**
+	 * Insert a log entry into the database.
+	 *
+	 * @param string      $username Username attempted.
+	 * @param string      $status   Log status: success, failed, or locked.
+	 * @param string|null $ip       IP address override. Defaults to auto-detection.
+	 */
+	private function insert_log( string $username, string $status, ?string $ip = null ): void {
+		global $wpdb;
+
+		$ip = $ip ?? LoginArmor::get_client_ip();
+
+		$user_agent = isset( $_SERVER['HTTP_USER_AGENT'] )
+			? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 500 )
+			: '';
+
+		$data = [
+			'ip'         => $ip,
+			'username'   => sanitize_user( $username ),
+			'log_time'   => current_time( 'mysql', true ),
+			'status'     => $status,
+			'user_agent' => $user_agent,
+		];
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time audit log write.
+		$wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s' ] );
+
+		/**
+		 * Fires after a login event has been recorded in the activity log.
+		 *
+		 * @param string              $status  Log status: success, failed, or locked.
+		 * @param array<string,mixed> $data    The log row data that was inserted.
+		 * @param int                 $log_id  Auto-increment ID of the new log row.
+		 */
+		do_action( 'login_armor_log_recorded', $status, $data, (int) $wpdb->insert_id );
+	}
+
+	/**
+	 * Get paginated log entries with optional filters.
+	 *
+	 * @param int    $page     Page number (1-based).
+	 * @param int    $per_page Items per page.
+	 * @param string $status   Filter by status: success, failed, locked, or empty for all.
+	 * @param string $period   Filter by period: today, 7days, 30days, or empty for all.
+	 * @return array{logs: array<object>, total: int, pages: int, page: int}
+	 */
+	public static function get_logs( int $page = 1, int $per_page = 20, string $status = '', string $period = '' ): array {
+		$status_valid = in_array( $status, [ 'success', 'failed', 'locked' ], true );
+		$status_arg   = $status_valid ? $status : '';
+
+		$total  = self::query_count( $status_arg, $period );
+		$offset = max( 0, ( $page - 1 ) * $per_page );
+		$rows   = self::query_rows( $status_arg, $period, $per_page, $offset );
+
+		return [
+			'logs'  => $rows,
+			'total' => $total,
+			'pages' => $per_page > 0 ? (int) ceil( $total / $per_page ) : 0,
+			'page'  => $page,
+		];
+	}
+
+	/**
+	 * Run the COUNT query for the log list with optional status/period filters.
+	 *
+	 * Each (status, period) combination has its own prepared statement so PCP
+	 * can statically validate placeholder counts.
+	 *
+	 * @param string $status Validated status value or empty.
+	 * @param string $period Period key: today, 7days, 30days, or empty.
+	 */
+	private static function query_count( string $status, string $period ): int {
+		global $wpdb;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $status !== '' && $period === 'today' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time >= %s", $status, gmdate( 'Y-m-d 00:00:00' ) ) );
+		}
+		if ( $status !== '' && $period === '7days' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)", $status, 7 ) );
+		}
+		if ( $status !== '' && $period === '30days' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)", $status, 30 ) );
+		}
+		if ( $status !== '' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE status = %s", $status ) );
+		}
+		if ( $period === 'today' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE log_time >= %s", gmdate( 'Y-m-d 00:00:00' ) ) );
+		}
+		if ( $period === '7days' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)", 7 ) );
+		}
+		if ( $period === '30days' ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)", 30 ) );
+		}
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs" );
+		// phpcs:enable
+	}
+
+	/**
+	 * Run the paginated SELECT for the log list with optional status/period filters.
+	 *
+	 * @param string $status   Validated status value or empty.
+	 * @param string $period   Period key: today, 7days, 30days, or empty.
+	 * @param int    $per_page Row limit.
+	 * @param int    $offset   Row offset.
+	 * @return array<object>
+	 */
+	private static function query_rows( string $status, string $period, int $per_page, int $offset ): array {
+		global $wpdb;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $status !== '' && $period === 'today' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time >= %s ORDER BY log_time DESC LIMIT %d OFFSET %d", $status, gmdate( 'Y-m-d 00:00:00' ), $per_page, $offset ) );
+		} elseif ( $status !== '' && $period === '7days' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY) ORDER BY log_time DESC LIMIT %d OFFSET %d", $status, 7, $per_page, $offset ) );
+		} elseif ( $status !== '' && $period === '30days' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY) ORDER BY log_time DESC LIMIT %d OFFSET %d", $status, 30, $per_page, $offset ) );
+		} elseif ( $status !== '' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE status = %s ORDER BY log_time DESC LIMIT %d OFFSET %d", $status, $per_page, $offset ) );
+		} elseif ( $period === 'today' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE log_time >= %s ORDER BY log_time DESC LIMIT %d OFFSET %d", gmdate( 'Y-m-d 00:00:00' ), $per_page, $offset ) );
+		} elseif ( $period === '7days' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY) ORDER BY log_time DESC LIMIT %d OFFSET %d", 7, $per_page, $offset ) );
+		} elseif ( $period === '30days' ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs WHERE log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY) ORDER BY log_time DESC LIMIT %d OFFSET %d", 30, $per_page, $offset ) );
+		} else {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT %d OFFSET %d", $per_page, $offset ) );
+		}
+		// phpcs:enable
+
+		return is_array( $rows ) ? $rows : [];
+	}
+
+	/**
+	 * Get dashboard statistics.
+	 *
+	 * @return array{failed_today: int, locked_ips: int, success_7days: int}
+	 */
+	public static function get_stats(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time dashboard stats.
+		$failed_today = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time >= %s",
+				'failed',
+				gmdate( 'Y-m-d 00:00:00' )
+			)
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time dashboard stats.
+		$success_7days = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE status = %s AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)",
+				'success',
+				7
+			)
+		);
+
+		return [
+			'failed_today'  => $failed_today,
+			'locked_ips'    => LimitLogin::get_locked_ips_count(),
+			'success_7days' => $success_7days,
+		];
+	}
+
+	/**
+	 * Get daily failed attempt counts for charting.
+	 *
+	 * @param int $days Number of days to include.
+	 * @return array<string, int> Associative array of date => count.
+	 */
+	public static function get_daily_chart_data( int $days = 30 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, chart dataset, fixed 30-day window.
+		$results = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DATE(log_time) as log_date, COUNT(*) as total
+				 FROM {$wpdb->prefix}login_armor_logs
+				 WHERE status IN ('failed', 'locked')
+				 AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)
+				 GROUP BY DATE(log_time)
+				 ORDER BY log_date ASC",
+				$days
+			)
+		);
+
+		// Build a complete date range with zeros for missing days.
+		$data = [];
+		for ( $i = $days - 1; $i >= 0; $i-- ) {
+			$date          = gmdate( 'Y-m-d', time() - $i * DAY_IN_SECONDS );
+			$data[ $date ] = 0;
+		}
+
+		if ( $results ) {
+			foreach ( $results as $row ) {
+				if ( isset( $data[ $row->log_date ] ) ) {
+					$data[ $row->log_date ] = (int) $row->total;
+				}
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Delete logs older than a given number of days.
+	 *
+	 * @param int $days Number of days to retain.
+	 * @return int Number of deleted rows.
+	 */
+	public static function purge_logs( int $days ): int {
+		global $wpdb;
+
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, retention-based cleanup.
+		return (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->prefix}login_armor_logs WHERE log_time < %s",
+				$cutoff
+			)
+		);
+	}
+
+	/**
+	 * Delete all logs.
+	 *
+	 * @return int Number of deleted rows.
+	 */
+	public static function purge_all_logs(): int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, explicit admin purge action.
+		return (int) $wpdb->query( "DELETE FROM {$wpdb->prefix}login_armor_logs" );
+	}
+
+	/**
+	 * Filtered paginated log query for the Events tab.
+	 *
+	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period.
+	 * @param int                 $limit   Max rows.
+	 * @param int                 $offset  Offset.
+	 * @return array<int,object>
+	 */
+	public static function get_filtered_logs( array $filters, int $limit = 50, int $offset = 0 ): array {
+		global $wpdb;
+		list( $where, $params ) = self::build_logs_where( $filters );
+		$params[] = $limit;
+		$params[] = $offset;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_logs_where(); all user values go through %s/%d placeholders in $params passed as array, Plugin Check cannot statically count them.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE {$where} ORDER BY log_time DESC LIMIT %d OFFSET %d", $params ) );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Count matching rows for the same filter set as `get_filtered_logs()`.
+	 *
+	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period.
+	 */
+	public static function count_filtered_logs( array $filters ): int {
+		global $wpdb;
+		list( $where, $params ) = self::build_logs_where( $filters );
+
+		if ( empty( $params ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, full count.
+			return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs" );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_logs_where(); all user values go through %s/%d placeholders in $params passed as array, Plugin Check cannot statically count them.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE {$where}", $params ) );
+	}
+
+	/**
+	 * Build a parameterised WHERE clause from a user filter array.
+	 *
+	 * @param array<string,mixed> $filters
+	 * @return array{0:string,1:array<int,mixed>}
+	 */
+	private static function build_logs_where( array $filters ): array {
+		global $wpdb;
+		$clauses = array( '1=1' );
+		$params  = array();
+
+		$allowed_statuses = array( 'success', 'failed', 'locked' );
+
+		if ( ! empty( $filters['status'] ) && in_array( $filters['status'], $allowed_statuses, true ) ) {
+			$clauses[] = 'status = %s';
+			$params[]  = $filters['status'];
+		}
+		if ( ! empty( $filters['ip'] ) && filter_var( $filters['ip'], FILTER_VALIDATE_IP ) ) {
+			$clauses[] = 'ip = %s';
+			$params[]  = $filters['ip'];
+		}
+		if ( ! empty( $filters['username'] ) ) {
+			$clauses[] = 'username LIKE %s';
+			$params[]  = '%' . $wpdb->esc_like( (string) $filters['username'] ) . '%';
+		}
+		if ( ! empty( $filters['period'] ) ) {
+			$hours = 0;
+			if ( '24h' === $filters['period'] ) {
+				$hours = 24;
+			} elseif ( '7d' === $filters['period'] ) {
+				$hours = 168;
+			} elseif ( '30d' === $filters['period'] ) {
+				$hours = 720;
+			}
+			if ( $hours > 0 ) {
+				$clauses[] = 'log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d HOUR)';
+				$params[]  = $hours;
+			}
+		}
+
+		return array( implode( ' AND ', $clauses ), $params );
+	}
+
+	/**
+	 * Stream all matching log rows as CSV to php://output.
+	 * Caller is responsible for sending headers and terminating the request.
+	 *
+	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period.
+	 */
+	public static function export_csv_stream( array $filters ): void {
+		global $wpdb;
+		list( $where, $base_params ) = self::build_logs_where( $filters );
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streaming to php://output, WP_Filesystem does not support this.
+		$handle = fopen( 'php://output', 'w' );
+		if ( false === $handle ) {
+			return;
+		}
+
+		fputcsv( $handle, array( 'id', 'log_time_utc', 'status', 'ip', 'username', 'user_agent' ) );
+
+		$batch_size = 500;
+		$offset     = 0;
+		while ( true ) {
+			$batch_params   = $base_params;
+			$batch_params[] = $batch_size;
+			$batch_params[] = $offset;
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_logs_where(); all user values go through %s/%d placeholders in $batch_params passed as array.
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, log_time, status, ip, username, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE {$where} ORDER BY log_time ASC LIMIT %d OFFSET %d", $batch_params ) );
+
+			if ( empty( $rows ) ) {
+				break;
+			}
+			foreach ( $rows as $row ) {
+				fputcsv(
+					$handle,
+					array(
+						(int) $row->id,
+						(string) $row->log_time,
+						(string) $row->status,
+						(string) $row->ip,
+						(string) $row->username,
+						(string) $row->user_agent,
+					)
+				);
+			}
+			if ( count( $rows ) < $batch_size ) {
+				break;
+			}
+			$offset += $batch_size;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Streaming to php://output, WP_Filesystem does not support this.
+		fclose( $handle );
+	}
+}

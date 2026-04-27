@@ -1,0 +1,410 @@
+# Copyright (C) 2026 Fabrice Ducarme
+# This file is distributed under the GPLv2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: LoginArmor 1.0.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-04-11T00:00:00+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: LoginArmor build\n"
+"X-Domain: login-armor\n"
+
+#: includes/class-hide-login.php:321
+msgid "Page not found."
+msgstr ""
+
+#: includes/class-hide-login.php:322
+msgid "Not Found"
+msgstr ""
+
+#. translators: %d: Number of minutes remaining in lockout period.
+#: includes/class-limit-login.php:69
+msgid "<strong>Error:</strong> Too many failed login attempts. Please try again in %d minutes."
+msgstr ""
+
+#. translators: %d: Number of login attempts remaining before lockout.
+#: includes/class-limit-login.php:163
+msgid "<strong>%d attempt(s) remaining</strong> before your IP is temporarily locked."
+msgstr ""
+
+#. translators: %s: Site name.
+#: includes/class-limit-login.php:227
+msgid "[%s] LoginArmor: Multiple lockouts detected"
+msgstr ""
+
+#. translators: 1: IP address, 2: Lockout count, 3: Site name, 4: Settings URL.
+#: includes/class-limit-login.php:233
+msgid ""
+"The IP address %1$s has been locked out %2$d times on %3$s.\n"
+"\n"
+"This may indicate a brute force attack. You can whitelist this IP or take further action from the LoginArmor settings page:\n"
+"%4$s"
+msgstr ""
+
+#: includes/class-login-armor.php:234
+msgid "Settings"
+msgstr ""
+
+#: admin/class-admin.php:45
+#: admin/class-admin.php:46
+#: admin/views/dashboard.php:49
+msgid "LoginArmor"
+msgstr ""
+
+#: admin/class-admin.php:84
+msgid "Unblock this IP address?"
+msgstr ""
+
+#: admin/class-admin.php:85
+msgid "Delete all logs older than the selected period? This cannot be undone."
+msgstr ""
+
+#: admin/class-admin.php:86
+msgid "Done."
+msgstr ""
+
+#: admin/class-admin.php:87
+msgid "An error occurred. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:112
+msgid "Security check failed."
+msgstr ""
+
+#: admin/class-admin.php:116
+msgid "Unauthorized access."
+msgstr ""
+
+#: admin/class-admin.php:184
+msgid "This slug is reserved and cannot be used. Please choose a different one."
+msgstr ""
+
+#: admin/class-admin.php:198
+msgid "A page or post already uses this slug. Please choose a different one."
+msgstr ""
+
+#: admin/class-admin.php:268
+#: admin/class-admin.php:298
+msgid "Unauthorized."
+msgstr ""
+
+#: admin/class-admin.php:276
+msgid "Invalid IP address."
+msgstr ""
+
+#. translators: %s: Unblocked IP address.
+#: admin/class-admin.php:284
+msgid "IP %s has been unblocked."
+msgstr ""
+
+#. translators: %d: Number of deleted log entries.
+#: admin/class-admin.php:312
+msgid "%d log entries deleted."
+msgstr ""
+
+#: admin/views/dashboard.php:21
+msgid "Settings saved."
+msgstr ""
+
+#: admin/views/dashboard.php:34
+msgid "Hide Login"
+msgstr ""
+
+#: admin/views/dashboard.php:35
+msgid "Limit Login"
+msgstr ""
+
+#: admin/views/dashboard.php:36
+msgid "Activity Logs"
+msgstr ""
+
+#: admin/views/dashboard.php:50
+msgid "Hide your login URL. Block brute force. Watch it happen."
+msgstr ""
+
+#: admin/views/settings-hide.php:24
+msgid "Custom Login URL"
+msgstr ""
+
+#: admin/views/settings-hide.php:28
+msgid "Login Slug"
+msgstr ""
+
+#: admin/views/settings-hide.php:43
+msgid "Choose a custom URL to access your login page. Leave empty to disable this feature and use the default wp-login.php."
+msgstr ""
+
+#: admin/views/settings-hide.php:49
+msgid "Your current login URL:"
+msgstr ""
+
+#: admin/views/settings-hide.php:56
+msgid "Redirect Settings"
+msgstr ""
+
+#: admin/views/settings-hide.php:60
+msgid "Redirect URL"
+msgstr ""
+
+#: admin/views/settings-hide.php:71
+msgid "URL to redirect visitors who try to access wp-login.php directly. Leave empty to show a standard 404 page."
+msgstr ""
+
+#: admin/views/settings-hide.php:78
+msgid "Important"
+msgstr ""
+
+#. translators: %s: The custom login URL.
+#: admin/views/settings-hide.php:83
+msgid "Bookmark your login URL: %s. If you forget it, you can reset the slug by deleting the \"login_armor_hide_slug\" option from the wp_options table in your database."
+msgstr ""
+
+#: admin/views/settings-hide.php:108
+msgid "Cache Plugin Detected"
+msgstr ""
+
+#. translators: %s: Comma-separated list of active cache plugin names.
+#: admin/views/settings-hide.php:113
+msgid "You are using %s. Make sure to exclude your custom login URL from the cache to avoid login issues."
+msgstr ""
+
+#: admin/views/settings-hide.php:122
+#: admin/views/settings-limit.php:158
+msgid "Save Settings"
+msgstr ""
+
+#: admin/views/settings-limit.php:30
+msgid "Lockout Rules"
+msgstr ""
+
+#: admin/views/settings-limit.php:35
+msgid "Allowed Retries"
+msgstr ""
+
+#: admin/views/settings-limit.php:39
+msgid "Failed attempts before temporary lockout."
+msgstr ""
+
+#: admin/views/settings-limit.php:44
+msgid "Lockout Duration (minutes)"
+msgstr ""
+
+#: admin/views/settings-limit.php:48
+msgid "How long an IP is locked out after exceeding retries."
+msgstr ""
+
+#: admin/views/settings-limit.php:53
+msgid "Max Lockouts"
+msgstr ""
+
+#: admin/views/settings-limit.php:57
+msgid "Lockouts before extended ban."
+msgstr ""
+
+#: admin/views/settings-limit.php:62
+msgid "Extended Ban Duration (hours)"
+msgstr ""
+
+#: admin/views/settings-limit.php:66
+msgid "Duration of the extended ban after reaching max lockouts."
+msgstr ""
+
+#: admin/views/settings-limit.php:72
+msgid "IP Whitelist"
+msgstr ""
+
+#: admin/views/settings-limit.php:76
+msgid "Whitelisted IPs"
+msgstr ""
+
+#: admin/views/settings-limit.php:86
+msgid "One IP address per line. These IPs will never be locked out. Localhost (127.0.0.1) is always whitelisted."
+msgstr ""
+
+#: admin/views/settings-limit.php:92
+msgid "Email Notifications"
+msgstr ""
+
+#: admin/views/settings-limit.php:96
+msgid "Notification Email"
+msgstr ""
+
+#: admin/views/settings-limit.php:102
+msgid "Leave empty to use the site admin email."
+msgstr ""
+
+#: admin/views/settings-limit.php:108
+msgid "Notification Threshold"
+msgstr ""
+
+#: admin/views/settings-limit.php:113
+msgid "Send a notification after this many lockouts from the same IP. Set to 0 to disable notifications."
+msgstr ""
+
+#. translators: %d: Number of currently locked-out IPs.
+#: admin/views/settings-limit.php:124
+msgid "Currently Locked Out (%d)"
+msgstr ""
+
+#: admin/views/settings-limit.php:132
+#: admin/views/settings-logs.php:126
+msgid "IP Address"
+msgstr ""
+
+#: admin/views/settings-limit.php:133
+msgid "Lockouts"
+msgstr ""
+
+#: admin/views/settings-limit.php:134
+msgid "Last Lockout"
+msgstr ""
+
+#: admin/views/settings-limit.php:135
+msgid "Action"
+msgstr ""
+
+#: admin/views/settings-limit.php:147
+msgid "Unblock"
+msgstr ""
+
+#: admin/views/settings-logs.php:37
+msgid "Failed Attempts Today"
+msgstr ""
+
+#: admin/views/settings-logs.php:41
+msgid "Currently Locked IPs"
+msgstr ""
+
+#: admin/views/settings-logs.php:45
+msgid "Successful Logins (7 days)"
+msgstr ""
+
+#: admin/views/settings-logs.php:51
+msgid "Failed Attempts (Last 30 Days)"
+msgstr ""
+
+#: admin/views/settings-logs.php:72
+msgid "Login Activity"
+msgstr ""
+
+#: admin/views/settings-logs.php:76
+msgid "Status:"
+msgstr ""
+
+#: admin/views/settings-logs.php:79
+msgid "All"
+msgstr ""
+
+#: admin/views/settings-logs.php:83
+msgid "Failed"
+msgstr ""
+
+#: admin/views/settings-logs.php:87
+msgid "Success"
+msgstr ""
+
+#: admin/views/settings-logs.php:91
+msgid "Locked"
+msgstr ""
+
+#: admin/views/settings-logs.php:96
+msgid "Period:"
+msgstr ""
+
+#: admin/views/settings-logs.php:99
+msgid "All Time"
+msgstr ""
+
+#: admin/views/settings-logs.php:103
+msgid "Today"
+msgstr ""
+
+#: admin/views/settings-logs.php:107
+msgid "7 Days"
+msgstr ""
+
+#: admin/views/settings-logs.php:111
+msgid "30 Days"
+msgstr ""
+
+#: admin/views/settings-logs.php:117
+msgid "No log entries found."
+msgstr ""
+
+#: admin/views/settings-logs.php:123
+msgid "Date"
+msgstr ""
+
+#: admin/views/settings-logs.php:124
+msgid "Status"
+msgstr ""
+
+#: admin/views/settings-logs.php:125
+msgid "Username"
+msgstr ""
+
+#: admin/views/settings-logs.php:127
+msgid "User Agent"
+msgstr ""
+
+#. translators: 1: Current page number, 2: Total pages, 3: Total entries.
+#: admin/views/settings-logs.php:181
+msgid "Page %1$d of %2$d (%3$d entries)"
+msgstr ""
+
+#: admin/views/settings-logs.php:195
+msgid "Log Maintenance"
+msgstr ""
+
+#: admin/views/settings-logs.php:203
+msgid "Auto-Purge Logs"
+msgstr ""
+
+#: admin/views/settings-logs.php:207
+msgid "Never"
+msgstr ""
+
+#: admin/views/settings-logs.php:208
+msgid "30 days"
+msgstr ""
+
+#: admin/views/settings-logs.php:209
+msgid "60 days"
+msgstr ""
+
+#: admin/views/settings-logs.php:210
+msgid "90 days"
+msgstr ""
+
+#: admin/views/settings-logs.php:211
+msgid "180 days"
+msgstr ""
+
+#: admin/views/settings-logs.php:213
+msgid "Save"
+msgstr ""
+
+#: admin/views/settings-logs.php:216
+msgid "Automatically delete log entries older than the selected period. Runs daily via WP-Cron."
+msgstr ""
+
+#: admin/views/settings-logs.php:222
+msgid "Manual Purge:"
+msgstr ""
+
+#: admin/views/settings-logs.php:224
+msgid "Older than 30 days"
+msgstr ""
+
+#: admin/views/settings-logs.php:227
+msgid "Older than 7 days"
+msgstr ""
+
+#: admin/views/settings-logs.php:230
+msgid "Delete All Logs"
+msgstr ""

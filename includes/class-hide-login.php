@@ -1,0 +1,776 @@
+<?php
+/**
+ * Hide Login module.
+ *
+ * Intercepts requests to wp-login.php and redirects them. Allows access
+ * only through a custom slug defined by the site administrator.
+ *
+ * @package LoginArmor
+ * @since   1.0.0
+ */
+
+namespace LoginArmor;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Handles login URL hiding.
+ */
+class HideLogin {
+
+	public const SLUG_LENGTH    = 8;
+	public const SLUG_ALPHABET  = 'abcdefghjkmnpqrstuvwxyz23456789';
+	public const OPTION_ENABLED       = 'login_armor_hide_enabled';
+	public const OPTION_SLUG          = 'login_armor_hide_slug';
+	public const OPTION_REDIRECT_TYPE = 'login_armor_redirect_type';
+	public const OPTION_REDIRECT_URL  = 'login_armor_redirect_url';
+	public const OPTION_ACK           = 'login_armor_activation_acknowledged';
+
+	public const RESERVED_SLUGS = array(
+		'wp-admin', 'wp-content', 'wp-includes', 'wp-json', 'wp-login',
+		'wp-signup', 'wp-register', 'wp-cron', 'wp-links-opml', 'wp-mail',
+		'wp-trackback', 'xmlrpc', 'readme', 'license',
+		'admin', 'login', 'logout', 'signin', 'signout', 'signup', 'register',
+		'dashboard', 'user', 'users', 'account', 'my-account', 'profile',
+		'feed', 'rss', 'rss2', 'atom', 'rdf', 'comments', 'trackback',
+		'author', 'category', 'tag', 'page', 'date', 'search', 'embed',
+		'robots', 'sitemap', 'sitemap_index',
+		'shop', 'cart', 'checkout', 'members', 'groups', 'forum', 'forums', 'bbp',
+	);
+
+	/** @var string Custom login slug. */
+	private readonly string $slug;
+
+	/** @var string Redirect URL for blocked access (empty = 404). */
+	private readonly string $redirect_url;
+
+	/** @var bool Flag set by intercept_request() when a wp-login.php request is trapped. */
+	private bool $wp_login_php = false;
+
+	/**
+	 * Constructor. Sets up hooks if a custom slug is configured.
+	 */
+	public function __construct() {
+		$enabled = (int) get_option( self::OPTION_ENABLED, 0 );
+		if ( 1 !== $enabled ) {
+			return;
+		}
+
+		$slug         = trim( (string) get_option( self::OPTION_SLUG, '' ) );
+		$redirect_url = trim( (string) get_option( self::OPTION_REDIRECT_URL, '' ) );
+
+		if ( '' === $slug ) {
+			$slug = self::generate_slug();
+			update_option( self::OPTION_SLUG, $slug );
+		}
+
+		$this->slug         = $slug;
+		$this->redirect_url = $redirect_url;
+
+		remove_action( 'template_redirect', 'wp_redirect_admin_locations', 1000 );
+
+		add_action( 'plugins_loaded', array( $this, 'intercept_request' ), 9999 );
+		add_action( 'wp_loaded', array( $this, 'handle_loaded' ) );
+		add_action( 'setup_theme', array( $this, 'block_customize_for_anonymous' ), 1 );
+		add_action( 'init', array( $this, 'block_signup_activate' ) );
+
+		add_filter( 'site_url', array( $this, 'filter_site_url' ), 10, 4 );
+		add_filter( 'network_site_url', array( $this, 'filter_network_site_url' ), 10, 3 );
+		add_filter( 'wp_redirect', array( $this, 'filter_wp_redirect' ), 10, 2 );
+		add_filter( 'login_url', array( $this, 'filter_login_url' ), 10, 3 );
+		add_filter( 'register_url', array( $this, 'filter_register_url' ) );
+		add_filter( 'lostpassword_url', array( $this, 'filter_lostpassword_url' ), 10, 2 );
+		add_filter( 'logout_url', array( $this, 'filter_logout_url' ), 10, 2 );
+		add_filter( 'wp_signup_location', array( $this, 'filter_signup_location' ) );
+
+		add_filter( 'user_request_action_email_content', array( $this, 'filter_gdpr_email' ), 999, 2 );
+		add_filter( 'site_option_welcome_email', array( $this, 'filter_welcome_email' ) );
+		add_filter( 'site_status_tests', array( $this, 'remove_loopback_test' ) );
+		add_action( 'template_redirect', array( $this, 'redirect_gdpr_confirmaction' ) );
+
+		if ( is_multisite() ) {
+			add_action( 'wp_before_admin_bar_render', array( $this, 'rewrite_admin_bar' ), 999 );
+			add_filter( 'manage_sites_action_links', array( $this, 'rewrite_sites_links' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * Block customize.php for unauthenticated visitors at setup_theme prio 1.
+	 */
+	public function block_customize_for_anonymous(): void {
+		global $pagenow;
+		if ( ! is_user_logged_in() && isset( $pagenow ) && 'customize.php' === $pagenow ) {
+			$this->block_access();
+		}
+	}
+
+	/**
+	 * Block wp-signup.php and wp-activate.php on non-multisite installs.
+	 */
+	public function block_signup_activate(): void {
+		if ( is_multisite() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Used only for URL path string matching, not output.
+		$raw = strtolower( rawurldecode( $_SERVER['REQUEST_URI'] ?? '' ) );
+
+		if (
+			false !== strpos( $raw, 'wp-signup' )
+			|| false !== strpos( $raw, 'wp-activate' )
+		) {
+			if ( apply_filters( 'login_armor_block_signup', true ) ) {
+				wp_die(
+					esc_html__( 'This feature is not enabled.', 'login-armor' ),
+					esc_html__( 'Forbidden', 'login-armor' ),
+					array( 'response' => 403 )
+				);
+			}
+		}
+	}
+
+	/**
+	 * Intercept login-related requests at the earliest possible hook.
+	 *
+	 * Runs at `plugins_loaded` priority 9999 (same as WPS Hide Login). This is
+	 * the first opportunity to rewrite $_SERVER['REQUEST_URI'] before WordPress
+	 * processes the request through its rewrite engine.
+	 *
+	 * Three cases:
+	 * 1. Request targets wp-login.php → flag it, rewrite URI to garbage, set
+	 *    pagenow to index.php so WP serves a natural 404 later.
+	 * 2. Request targets the custom slug → set pagenow to wp-login.php so WP
+	 *    knows we want the login page.
+	 * 3. Request targets wp-register.php (ghost endpoint) → same as case 1.
+	 */
+	public function intercept_request(): void {
+		global $pagenow;
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Used only for URL path string matching, not output.
+		$raw_uri = rawurldecode( $_SERVER['REQUEST_URI'] ?? '' );
+		$request = wp_parse_url( $raw_uri );
+		$path    = $request['path'] ?? '';
+
+		// Case 1: request targets wp-login.php directly.
+		if (
+			false !== stripos( $raw_uri, 'wp-login.php' )
+			|| (
+				isset( $request['path'] )
+				&& untrailingslashit( $request['path'] ) === site_url( 'wp-login', 'relative' )
+			)
+		) {
+			$this->wp_login_php = true;
+			$_SERVER['REQUEST_URI'] = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
+			$pagenow               = 'index.php';
+			return;
+		}
+
+		// Case 2: request targets the custom slug.
+		$slug_match = (
+			isset( $request['path'] )
+			&& untrailingslashit( $request['path'] ) === home_url( $this->slug, 'relative' )
+		);
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only slug detection, not form processing.
+		$query_match = (
+			! get_option( 'permalink_structure' )
+			&& isset( $_GET[ $this->slug ] )
+			&& '' === $_GET[ $this->slug ]
+		);
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( $slug_match || $query_match ) {
+			$pagenow = 'wp-login.php';
+			return;
+		}
+
+		// Case 3: wp-register.php ghost endpoint (removed WP 3.1).
+		if (
+			false !== stripos( $raw_uri, 'wp-register.php' )
+			|| (
+				isset( $request['path'] )
+				&& untrailingslashit( $request['path'] ) === site_url( 'wp-register', 'relative' )
+			)
+		) {
+			$this->wp_login_php = true;
+			$_SERVER['REQUEST_URI'] = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
+			$pagenow               = 'index.php';
+		}
+	}
+
+	private function use_trailing_slashes(): bool {
+		return '/' === substr( (string) get_option( 'permalink_structure' ), -1, 1 );
+	}
+
+	private function user_trailingslashit( string $string ): string {
+		return $this->use_trailing_slashes()
+			? trailingslashit( $string )
+			: untrailingslashit( $string );
+	}
+
+	/**
+	 * Gatekeeper at wp_loaded — handle the post-interception state.
+	 *
+	 * By this point, intercept_request() has already rewritten REQUEST_URI
+	 * for wp-login.php requests and set $pagenow for slug requests.
+	 */
+	public function handle_loaded(): void {
+		global $pagenow;
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Used only for URL path string matching, not output.
+		$request = wp_parse_url( rawurldecode( $_SERVER['REQUEST_URI'] ?? '' ) );
+
+		// Skip password-protected post flow entirely.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- Read-only action detection for login routing; password-protected posts use their own nonce.
+		$action = sanitize_key( $_GET['action'] ?? $_POST['action'] ?? '' );
+		if ( 'postpass' === $action && isset( $_POST['post_password'] ) ) {
+			// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
+			return;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
+
+		// Block /wp-admin for unauthenticated, non-CLI, non-AJAX, non-cron.
+		if (
+			is_admin()
+			&& ! is_user_logged_in()
+			&& ! defined( 'WP_CLI' )
+			&& ! defined( 'DOING_AJAX' )
+			&& ! defined( 'DOING_CRON' )
+			&& $pagenow !== 'admin-post.php'
+		) {
+			if ( 'enter_recovery_mode' === $action ) {
+				return;
+			}
+			$this->block_access();
+			return;
+		}
+
+		// Trailing slash normalization.
+		if (
+			'wp-login.php' === $pagenow
+			&& isset( $request['path'] )
+			&& $request['path'] !== $this->user_trailingslashit( $request['path'] )
+			&& get_option( 'permalink_structure' )
+		) {
+			$query = ! empty( $_SERVER['QUERY_STRING'] )
+				? '?' . sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
+				: '';
+			wp_safe_redirect( $this->user_trailingslashit( $this->new_login_url() ) . $query );
+			exit;
+		}
+
+		// wp-login.php was trapped by intercept_request() → serve 404.
+		if ( $this->wp_login_php ) {
+			// Handle wp-activate.php referer (multisite signup confirmation).
+			$referer = wp_get_referer();
+			if (
+				is_string( $referer )
+				&& false !== strpos( $referer, 'wp-activate.php' )
+				&& ( $ref_parsed = wp_parse_url( $referer ) )
+				&& ! empty( $ref_parsed['query'] )
+			) {
+				parse_str( $ref_parsed['query'], $ref_params );
+				if ( ! empty( $ref_params['key'] ) ) {
+					require_once WPINC . '/ms-functions.php';
+					$result = wpmu_activate_signup( $ref_params['key'] );
+					if (
+						is_wp_error( $result )
+						&& in_array( $result->get_error_code(), array( 'already_active', 'blog_taken' ), true )
+					) {
+						$query = ! empty( $_SERVER['QUERY_STRING'] )
+							? '?' . sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
+							: '';
+						wp_safe_redirect( $this->new_login_url() . $query );
+						exit;
+					}
+				}
+			}
+
+			$this->serve_404_template();
+			return;
+		}
+
+		// Slug was matched by intercept_request() → serve wp-login.php.
+		if ( 'wp-login.php' === $pagenow ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check for login redirect routing.
+			if ( is_user_logged_in() && ! isset( $_REQUEST['action'] ) ) {
+				wp_safe_redirect( admin_url() );
+				exit;
+			}
+			$this->serve_login_page();
+		}
+	}
+
+	/**
+	 * Replace wp-login.php in site_url().
+	 *
+	 * @param string      $url     The complete site URL.
+	 * @param string      $path    Path relative to the site URL.
+	 * @param string|null $scheme  URL scheme.
+	 * @param int|null    $blog_id Blog ID, or null for the current blog.
+	 * @return string
+	 */
+	public function filter_site_url( string $url, string $path, ?string $scheme, ?int $blog_id ): string {
+		return $this->rewrite_login_url( $url );
+	}
+
+	/**
+	 * Replace wp-login.php in network_site_url().
+	 *
+	 * @param string      $url    The complete network site URL.
+	 * @param string      $path   Path relative to the network site URL.
+	 * @param string|null $scheme URL scheme.
+	 * @return string
+	 */
+	public function filter_network_site_url( string $url, string $path, ?string $scheme ): string {
+		return $this->rewrite_login_url( $url );
+	}
+
+	/**
+	 * Rewrite any redirect targeting wp-login.php to use the custom slug.
+	 *
+	 * Skips redirects to wordpress.com/wp-login.php (Jetpack SSO).
+	 */
+	public function filter_wp_redirect( string $location, int $status ): string {
+		if ( false !== strpos( $location, 'https://wordpress.com/wp-login.php' ) ) {
+			return $location;
+		}
+		return $this->rewrite_login_url( $location );
+	}
+
+	/**
+	 * Filter the login URL.
+	 *
+	 * Conditioned on $force_reauth: when false, return the URL as-is.
+	 * On 404 pages, return '#' to avoid leaking the login URL in source.
+	 */
+	public function filter_login_url( string $login_url, string $redirect, bool $force_reauth ): string {
+		if ( is_404() ) {
+			return '#';
+		}
+		if ( false === $force_reauth ) {
+			return $login_url;
+		}
+		return $this->rewrite_login_url( $login_url );
+	}
+
+	/**
+	 * Filter the registration URL.
+	 *
+	 * @param string $url The registration URL.
+	 * @return string
+	 */
+	public function filter_register_url( string $url ): string {
+		return $this->rewrite_login_url( $url );
+	}
+
+	/**
+	 * Filter the lost password URL.
+	 *
+	 * @param string $url      The lost password URL.
+	 * @param string $redirect Redirect destination.
+	 * @return string
+	 */
+	public function filter_lostpassword_url( string $url, string $redirect ): string {
+		return $this->rewrite_login_url( $url );
+	}
+
+	/**
+	 * Filter the logout URL.
+	 *
+	 * @param string $url      The logout URL.
+	 * @param string $redirect Redirect destination.
+	 * @return string
+	 */
+	public function filter_logout_url( string $url, string $redirect ): string {
+		return $this->rewrite_login_url( $url );
+	}
+
+	/**
+	 * Filter the signup location for multisite.
+	 *
+	 * @param string $url Signup URL.
+	 * @return string
+	 */
+	public function filter_signup_location( string $url ): string {
+		return $this->rewrite_login_url( $url );
+	}
+
+	/**
+	 * Rewrite GDPR export/erasure confirmation email URLs.
+	 */
+	public function filter_gdpr_email( string $email_text, array $email_data ): string {
+		if ( isset( $email_data['confirm_url'] ) ) {
+			$email_text = str_replace(
+				'###CONFIRM_URL###',
+				esc_url_raw( str_replace( $this->slug . '/', 'wp-login.php', $email_data['confirm_url'] ) ),
+				$email_text
+			);
+		}
+		return $email_text;
+	}
+
+	/**
+	 * Rewrite the multisite welcome email to use the custom slug.
+	 */
+	public function filter_welcome_email( string $value ): string {
+		return str_replace( 'wp-login.php', trailingslashit( $this->slug ), $value );
+	}
+
+	/**
+	 * Remove the Site Health loopback test (false negative with hidden login).
+	 */
+	public function remove_loopback_test( array $tests ): array {
+		unset( $tests['async']['loopback_requests'] );
+		return $tests;
+	}
+
+	/**
+	 * Redirect GDPR confirmation links to the custom slug.
+	 */
+	public function redirect_gdpr_confirmaction(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- GDPR confirmation links carry their own request_id + confirm_key validation.
+		if (
+			! empty( $_GET['action'] )
+			&& 'confirmaction' === $_GET['action']
+			&& ! empty( $_GET['request_id'] )
+			&& ! empty( $_GET['confirm_key'] )
+		) {
+			$request_id = (int) $_GET['request_id'];
+			$key        = sanitize_text_field( wp_unslash( $_GET['confirm_key'] ) );
+			// phpcs:enable WordPress.Security.NonceVerification.Recommended
+			$result     = wp_validate_user_request_key( $request_id, $key );
+			if ( ! is_wp_error( $result ) ) {
+				wp_safe_redirect(
+					add_query_arg(
+						array(
+							'action'      => 'confirmaction',
+							'request_id'  => $request_id,
+							'confirm_key' => $key,
+						),
+						$this->new_login_url()
+					)
+				);
+				exit;
+			}
+		}
+	}
+
+	/**
+	 * Rewrite "My Sites" admin bar menu links in multisite.
+	 */
+	public function rewrite_admin_bar(): void {
+		global $wp_admin_bar;
+		if ( ! is_object( $wp_admin_bar ) ) {
+			return;
+		}
+
+		foreach ( $wp_admin_bar->get_nodes() as $node ) {
+			if ( preg_match( '/^blog-(\d+)(.*)/', $node->id, $matches ) ) {
+				$blog_id = (int) $matches[1];
+				$suffix  = $matches[2];
+				$slug    = (string) get_blog_option( $blog_id, self::OPTION_SLUG, '' );
+				if ( '' === $slug ) {
+					continue;
+				}
+				if ( ! $suffix || '-d' === $suffix ) {
+					$args       = $node;
+					$old_href   = $args->href;
+					$args->href = preg_replace( '/wp-admin\/$/', "$slug/", $old_href );
+					if ( $old_href !== $args->href ) {
+						$wp_admin_bar->add_node( $args );
+					}
+				} elseif ( is_string( $node->href ) && false !== strpos( $node->href, '/wp-admin/' ) ) {
+					$wp_admin_bar->remove_node( $node->id );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Rewrite "Dashboard" link in Network Admin > Sites list.
+	 */
+	public function rewrite_sites_links( array $actions, int $blog_id, string $blogname ): array {
+		$slug = (string) get_blog_option( $blog_id, self::OPTION_SLUG, '' );
+		if ( '' !== $slug && 1 === (int) get_blog_option( $blog_id, self::OPTION_ENABLED, 0 ) ) {
+			$actions['backend'] = sprintf(
+				'<a href="%1$s" class="edit">%2$s</a>',
+				esc_url( get_site_url( $blog_id, $slug ) ),
+				__( 'Dashboard', 'login-armor' )
+			);
+		}
+		return $actions;
+	}
+
+	/**
+	 * Generate a cryptographically random login slug.
+	 */
+	public static function generate_slug(): string {
+		$alphabet = self::SLUG_ALPHABET;
+		$max      = strlen( $alphabet ) - 1;
+		$out      = '';
+		for ( $i = 0; $i < self::SLUG_LENGTH; $i++ ) {
+			$out .= $alphabet[ random_int( 0, $max ) ];
+		}
+		return $out;
+	}
+
+	/**
+	 * Validate a slug candidate.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function validate_slug( string $slug ) {
+		$generic = new \WP_Error(
+			'invalid_slug',
+			__( 'This slug cannot be used. Try Regenerate for a safe random slug.', 'login-armor' )
+		);
+
+		if ( ! preg_match( '/^[a-z0-9][a-z0-9\-]{2,63}$/', $slug ) ) {
+			return $generic;
+		}
+
+		$query_vars = array();
+		$wp_obj     = isset( $GLOBALS['wp'] ) ? $GLOBALS['wp'] : null;
+		if ( $wp_obj instanceof \WP ) {
+			$query_vars = array_merge(
+				(array) $wp_obj->public_query_vars,
+				(array) $wp_obj->private_query_vars
+			);
+		}
+
+		$reserved = apply_filters(
+			'login_armor_reserved_slugs',
+			array_values( array_unique( array_merge( self::RESERVED_SLUGS, $query_vars ) ) )
+		);
+		if ( in_array( $slug, (array) $reserved, true ) ) {
+			return $generic;
+		}
+
+		$existing = get_page_by_path( $slug, OBJECT, array( 'page', 'post' ) );
+		if ( $existing instanceof \WP_Post ) {
+			return $generic;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Return the full login URL for the current site.
+	 */
+	public static function get_login_url(): string {
+		$slug = (string) get_option( self::OPTION_SLUG, '' );
+		if ( '' === $slug ) {
+			return wp_login_url();
+		}
+		return home_url( '/' . $slug );
+	}
+
+	/**
+	 * Return the three recovery methods.
+	 *
+	 * @return array<int, array{title: string, body: string}>
+	 */
+	public static function get_recovery_instructions(): array {
+		global $wpdb;
+		$prefix = $wpdb ? $wpdb->prefix : 'wp_';
+
+		return array(
+			array(
+				'title' => __( 'Method 1 — WP-CLI (recommended)', 'login-armor' ),
+				'body'  => __( 'Run from your server shell: wp option delete login_armor_hide_slug — LoginArmor will auto-generate a fresh slug on the next admin page load.', 'login-armor' ),
+			),
+			array(
+				'title' => __( 'Method 2 — Database (phpMyAdmin, Adminer, etc.)', 'login-armor' ),
+				'body'  => sprintf(
+					/* translators: %1$s: database table prefix. */
+					__( 'Run: DELETE FROM %1$soptions WHERE option_name = \'login_armor_hide_slug\'; — replace %1$s with your own prefix if different.', 'login-armor' ),
+					$prefix
+				),
+			),
+			array(
+				'title' => __( 'Method 3 — FTP last resort', 'login-armor' ),
+				'body'  => __( 'Connect via FTP and rename /wp-content/plugins/login-armor/ to anything else (e.g. login-armor.off). WordPress will auto-deactivate the plugin on the next admin page load, restoring /wp-login.php.', 'login-armor' ),
+			),
+		);
+	}
+
+	/**
+	 * Send the recovery email to the site administrator.
+	 *
+	 * @param string $context 'reminder' or 'regenerated'.
+	 */
+	public static function send_recovery_email( string $context = 'reminder' ): bool {
+		$to   = (string) get_option( 'admin_email', '' );
+		$site = (string) get_bloginfo( 'name' );
+		$url  = self::get_login_url();
+
+		$subject = 'regenerated' === $context
+			/* translators: %s: site name. */
+			? sprintf( __( '[%s] LoginArmor: your login URL was regenerated', 'login-armor' ), $site )
+			/* translators: %s: site name. */
+			: sprintf( __( '[%s] LoginArmor: your login URL', 'login-armor' ), $site );
+
+		$lines   = array();
+		$lines[] = 'regenerated' === $context
+			? __( 'Your LoginArmor login URL was just regenerated.', 'login-armor' )
+			: __( 'Here is your current LoginArmor login URL.', 'login-armor' );
+		$lines[] = '';
+		$lines[] = __( 'Login URL:', 'login-armor' );
+		$lines[] = $url;
+		$lines[] = '';
+		$lines[] = __( 'Bookmark this URL now. If you lose it, use one of these recovery methods:', 'login-armor' );
+		$lines[] = '';
+		foreach ( self::get_recovery_instructions() as $method ) {
+			$lines[] = $method['title'];
+			$lines[] = $method['body'];
+			$lines[] = '';
+		}
+		$lines[] = __( '-- LoginArmor', 'login-armor' );
+
+		return (bool) wp_mail( $to, $subject, implode( "\n", $lines ) );
+	}
+
+	/**
+	 * Check if the Hide Login module is currently enabled.
+	 */
+	public static function is_enabled(): bool {
+		return 1 === (int) get_option( self::OPTION_ENABLED, 0 );
+	}
+
+	/**
+	 * Check if a conflicting login-rewriting plugin is active.
+	 *
+	 * @return string|false The conflicting plugin name, or false.
+	 */
+	public static function get_conflicting_plugin() {
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( is_plugin_active( 'rename-wp-login/rename-wp-login.php' ) ) {
+			return 'Rename wp-login.php';
+		}
+		return false;
+	}
+
+	/**
+	 * Replace wp-login.php with the custom slug in any URL.
+	 *
+	 * @param string $url URL to rewrite.
+	 * @return string
+	 */
+	private function rewrite_login_url( string $url ): string {
+		if ( ! str_contains( $url, 'wp-login.php' ) ) {
+			return $url;
+		}
+		if ( str_contains( $url, 'action=postpass' ) ) {
+			return $url;
+		}
+		$referer = wp_get_referer();
+		if ( is_string( $referer ) && str_contains( $referer, 'wp-login.php' ) ) {
+			return $url;
+		}
+		return str_replace( 'wp-login.php', $this->slug, $url );
+	}
+
+	/**
+	 * Build the login URL from the already-loaded slug property.
+	 */
+	private function new_login_url( string $scheme = null ): string {
+		if ( get_option( 'permalink_structure' ) ) {
+			return $this->user_trailingslashit( home_url( '/', $scheme ) . $this->slug );
+		}
+		return home_url( '/', $scheme ) . '?' . $this->slug;
+	}
+
+	/**
+	 * Serve the login page by including wp-login.php.
+	 *
+	 * When the custom slug is accessed through WordPress (via index.php),
+	 * we manually include wp-login.php. Since wp-load.php uses require_once
+	 * internally, WordPress will not be loaded twice.
+	 */
+	private function serve_login_page(): void {
+		// Prevent caching plugins and proxies from caching the custom login page.
+		nocache_headers();
+
+		// Set pagenow so wp-login.php works correctly.
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$GLOBALS['pagenow'] = 'wp-login.php';
+
+		// Simulate a direct request to wp-login.php for compatibility.
+		$_SERVER['REQUEST_URI'] = $this->build_login_request_uri();
+
+		// Declare globals expected by wp-login.php.
+		global $error, $interim_login, $action, $user_login;
+
+		// Include wp-login.php. WordPress is already loaded, so the require_once
+		// calls inside wp-load.php / wp-config.php / wp-settings.php are no-ops.
+		require_once ABSPATH . 'wp-login.php';
+		exit;
+	}
+
+	/**
+	 * Build the REQUEST_URI that wp-login.php expects.
+	 */
+	private function build_login_request_uri(): string {
+		$uri = trailingslashit( str_replace( home_url( '', 'relative' ), '', site_url( '', 'relative' ) ) ) . 'wp-login.php';
+
+		$query = isset( $_SERVER['QUERY_STRING'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
+			: '';
+		if ( $query !== '' ) {
+			$uri .= '?' . $query;
+		}
+
+		return $uri;
+	}
+
+	/**
+	 * Block access by redirecting to custom URL or serving a 404 page.
+	 */
+	private function block_access(): void {
+		$redirect_type = (string) get_option( self::OPTION_REDIRECT_TYPE, '404' );
+
+		if ( 'custom' === $redirect_type && '' !== $this->redirect_url ) {
+			wp_safe_redirect( $this->redirect_url, 302 );
+			exit;
+		}
+
+		status_header( 404 );
+		nocache_headers();
+
+		if ( function_exists( 'get_404_template' ) ) {
+			$template = get_404_template();
+			if ( $template ) {
+				include $template;
+				exit;
+			}
+		}
+
+		wp_die(
+			esc_html__( 'Page not found.', 'login-armor' ),
+			esc_html__( 'Not Found', 'login-armor' ),
+			array( 'response' => 404 )
+		);
+	}
+
+	/**
+	 * Signal a WordPress 404 and let core finish the request.
+	 *
+	 * REQUEST_URI was already rewritten to garbage by intercept_request().
+	 * We simply flip $pagenow to 'index.php' and return. WordPress's own
+	 * wp-blog-header.php flow — which called us via the wp_loaded hook —
+	 * then calls wp() (which sets $wp_query->is_404 against the rewritten
+	 * URI) and includes the theme's 404 template through the normal
+	 * template hierarchy. No direct require of core files: the former
+	 * wp() call + require_once template-loader.php were redundant with
+	 * the regular request lifecycle.
+	 */
+	private function serve_404_template(): void {
+		global $pagenow;
+		$pagenow = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	}
+}

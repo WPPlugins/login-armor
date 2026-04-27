@@ -1,0 +1,357 @@
+<?php
+/**
+ * Main LoginArmor class.
+ *
+ * @package LoginArmor
+ * @since   1.0.0
+ */
+
+namespace LoginArmor;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Core plugin class.
+ *
+ * Handles initialization, module loading, database setup, and shared utilities.
+ */
+class LoginArmor {
+
+	/** @var self|null Singleton instance. */
+	private static ?self $instance = null;
+
+	/**
+	 * Get singleton instance.
+	 */
+	public static function get_instance(): self {
+		if ( self::$instance === null ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Constructor. Loads modules and hooks.
+	 *
+	 * Note: textdomain is loaded automatically by WordPress since 4.6
+	 * when the plugin is hosted on wordpress.org.
+	 */
+	private function __construct() {
+		$this->load_modules();
+		$this->register_hooks();
+	}
+
+	/**
+	 * Load all plugin modules.
+	 */
+	private function load_modules(): void {
+		require_once LOGIN_ARMOR_DIR . 'includes/class-hide-login.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-limit-login.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-login-logs.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-overview.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Detection/Incident.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Detection/Classifier.php';
+
+		new HideLogin();
+		new LimitLogin();
+		new LoginLogs();
+		new Hardening();
+		new \LoginArmor\Detection\Classifier();
+
+		if ( is_admin() ) {
+			require_once LOGIN_ARMOR_DIR . 'admin/class-admin.php';
+			new Admin();
+		}
+
+		// WP-CLI commands — loaded only in CLI context.
+		if ( defined( 'WP_CLI' ) && \WP_CLI ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/CLI/Commands.php';
+			\WP_CLI::add_command( 'login-armor', CLI\Commands::class );
+		}
+
+		// Notifications dispatcher — loaded only if a channel is configured.
+		if ( get_option( 'login_armor_notif_channel', 'disabled' ) !== 'disabled' ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/Notifications/ChannelInterface.php';
+			require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Dispatcher.php';
+			new Notifications\Dispatcher();
+		}
+
+		// Activity Log — loaded only if enabled (opt-in, zero overhead when off).
+		if ( get_option( 'login_armor_activity_enabled', false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+			new \LoginArmor\ActivityLog\ActivityLog();
+		}
+	}
+
+	/**
+	 * Register global hooks.
+	 */
+	private function register_hooks(): void {
+		// Create tables when a new site is added to a multisite network.
+		add_action( 'wp_initialize_site', [ $this, 'on_new_site' ], 900 );
+
+		// Schedule log purge cron.
+		add_action( 'login_armor_purge_logs', [ self::class, 'purge_old_data' ] );
+
+		// Plugin action links.
+		add_filter( 'plugin_action_links_' . LOGIN_ARMOR_BASENAME, [ $this, 'add_action_links' ] );
+	}
+
+	/**
+	 * Plugin activation callback.
+	 *
+	 * @param bool $network_wide Whether the plugin is being activated network-wide.
+	 */
+	public static function activate( bool $network_wide = false ): void {
+		if ( $network_wide && is_multisite() ) {
+			$login_armor_site_ids = get_sites( [ 'fields' => 'ids' ] );
+			foreach ( $login_armor_site_ids as $login_armor_site_id ) {
+				switch_to_blog( $login_armor_site_id );
+				self::create_tables();
+				self::set_default_options();
+				restore_current_blog();
+			}
+		} else {
+			self::create_tables();
+			self::set_default_options();
+		}
+
+		// Schedule daily purge if auto-purge is enabled.
+		if ( (bool) get_option( 'login_armor_auto_purge', true ) && ! wp_next_scheduled( 'login_armor_purge_logs' ) ) {
+			wp_schedule_event( time(), 'daily', 'login_armor_purge_logs' );
+		}
+	}
+
+	/**
+	 * Plugin deactivation callback.
+	 */
+	public static function deactivate(): void {
+		wp_clear_scheduled_hook( 'login_armor_purge_logs' );
+	}
+
+	/**
+	 * Create database tables.
+	 */
+	public static function create_tables(): void {
+		global $wpdb;
+
+		$charset_collate = $wpdb->get_charset_collate();
+
+		$sql_attempts = "CREATE TABLE {$wpdb->prefix}login_armor_attempts (
+			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			ip varchar(100) NOT NULL,
+			username varchar(200) DEFAULT '',
+			attempt_time datetime NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'failed',
+			PRIMARY KEY (id),
+			KEY ip (ip),
+			KEY attempt_time (attempt_time)
+		) $charset_collate;";
+
+		$sql_logs = "CREATE TABLE {$wpdb->prefix}login_armor_logs (
+			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			ip varchar(100) NOT NULL,
+			username varchar(200) DEFAULT '',
+			log_time datetime NOT NULL,
+			status varchar(20) NOT NULL,
+			user_agent varchar(500) DEFAULT '',
+			PRIMARY KEY (id),
+			KEY ip (ip),
+			KEY log_time (log_time),
+			KEY status (status)
+		) $charset_collate;";
+
+		$sql_incidents = "CREATE TABLE {$wpdb->prefix}login_armor_incidents (
+			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			pattern varchar(32) NOT NULL,
+			severity tinyint(3) UNSIGNED NOT NULL DEFAULT 1,
+			started_at datetime NOT NULL,
+			last_seen_at datetime NOT NULL,
+			ip varchar(100) DEFAULT '',
+			subnet varchar(100) DEFAULT '',
+			target_username varchar(200) DEFAULT '',
+			events_count int UNSIGNED NOT NULL DEFAULT 0,
+			unique_ips int UNSIGNED NOT NULL DEFAULT 0,
+			unique_usernames int UNSIGNED NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			PRIMARY KEY  (id),
+			KEY pattern (pattern),
+			KEY last_seen_at (last_seen_at),
+			KEY status (status)
+		) $charset_collate;";
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta( $sql_attempts );
+		dbDelta( $sql_logs );
+		dbDelta( $sql_incidents );
+
+		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION );
+	}
+
+	/**
+	 * Set default option values on first activation.
+	 */
+	private static function set_default_options(): void {
+		$defaults = [
+			'login_armor_hide_slug'          => '',
+			'login_armor_redirect_url'       => '',
+			'login_armor_limit_enabled'      => true,
+			'login_armor_allowed_retries'    => 4,
+			'login_armor_lockout_duration'   => 20,
+			'login_armor_max_lockouts'       => 4,
+			'login_armor_long_duration'      => 24,
+			'login_armor_valid_duration'     => 24,
+			'login_armor_whitelist_ips'      => '',
+			'login_armor_notify_email'       => '',
+			'login_armor_notify_threshold'   => 5,
+			'login_armor_detection_enabled'  => true,
+			'login_armor_log_retention_days' => 90,
+			'login_armor_auto_purge'         => true,
+			'login_armor_logs_auto_purge'    => 90,
+			'login_armor_blocked_subnets'    => array(),
+			'login_armor_notif_channel'      => 'disabled',
+			'login_armor_notif_webhook_url'  => '',
+			'login_armor_notif_min_severity' => 2,
+			'login_armor_notif_rate_limit'   => 10,
+			'login_armor_activity_enabled'   => false,
+			'login_armor_activity_retention' => 90,
+			'login_armor_ip_method'          => 'REMOTE_ADDR',
+		];
+
+		foreach ( $defaults as $key => $value ) {
+			if ( get_option( $key ) === false ) {
+				add_option( $key, $value );
+			}
+		}
+	}
+
+	/**
+	 * Create tables when a new site is added in multisite.
+	 *
+	 * @param \WP_Site $new_site The new site object.
+	 */
+	public function on_new_site( \WP_Site $new_site ): void {
+		if ( is_plugin_active_for_network( LOGIN_ARMOR_BASENAME ) ) {
+			switch_to_blog( (int) $new_site->blog_id );
+			self::create_tables();
+			self::set_default_options();
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Cron callback: purge old data if auto-purge is enabled.
+	 */
+	public static function purge_old_data(): void {
+		if ( ! (bool) get_option( 'login_armor_auto_purge', true ) ) {
+			return;
+		}
+
+		self::do_purge();
+	}
+
+	/**
+	 * Execute the purge logic. Called by cron (via purge_old_data) and manual purge AJAX.
+	 *
+	 * @param int|null $days Override retention days. Null = use configured option.
+	 * @return int Total number of deleted rows.
+	 */
+	public static function do_purge( ?int $days = null ): int {
+		if ( $days === null ) {
+			$days = (int) get_option( 'login_armor_log_retention_days',
+				(int) get_option( 'login_armor_logs_auto_purge', 90 )
+			);
+		}
+		if ( $days <= 0 ) {
+			return 0;
+		}
+
+		global $wpdb;
+		$cutoff  = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+		$deleted = 0;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin tables, retention-based cleanup, no caching layer needed.
+		$deleted += (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->prefix}login_armor_logs WHERE log_time < %s",
+				$cutoff
+			)
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin tables, retention-based cleanup, no caching layer needed.
+		$deleted += (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->prefix}login_armor_attempts WHERE attempt_time < %s",
+				$cutoff
+			)
+		);
+
+		// Purge resolved/ignored incidents if the table exists.
+		$incidents_table = $wpdb->prefix . 'login_armor_incidents';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $incidents_table ) ) === $incidents_table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$deleted += (int) $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$wpdb->prefix}login_armor_incidents WHERE status IN ('resolved','ignored') AND last_seen_at < %s",
+					$cutoff
+				)
+			);
+		}
+
+		return $deleted;
+	}
+
+	/**
+	 * Add Settings link in the plugins list.
+	 *
+	 * @param array<string> $links Existing action links.
+	 * @return array<string>
+	 */
+	public function add_action_links( array $links ): array {
+		$settings_link = sprintf(
+			'<a href="%s">%s</a>',
+			esc_url( admin_url( 'admin.php?page=login-armor' ) ),
+			esc_html__( 'Settings', 'login-armor' )
+		);
+		array_unshift( $links, $settings_link );
+		return $links;
+	}
+
+	/**
+	 * Get the real client IP address.
+	 *
+	 * The trusted header is configurable to prevent IP spoofing.
+	 * Default: REMOTE_ADDR (direct connection, safest).
+	 */
+	public static function get_client_ip(): string {
+		$method = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
+
+		$headers_map = [
+			'REMOTE_ADDR'           => [ 'REMOTE_ADDR' ],
+			'HTTP_CF_CONNECTING_IP' => [ 'HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR' ],
+			'HTTP_X_FORWARDED_FOR'  => [ 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR' ],
+			'HTTP_X_REAL_IP'        => [ 'HTTP_X_REAL_IP', 'REMOTE_ADDR' ],
+		];
+
+		$headers = $headers_map[ $method ] ?? [ 'REMOTE_ADDR' ];
+
+		foreach ( $headers as $header ) {
+			if ( ! empty( $_SERVER[ $header ] ) ) {
+				// HTTP_X_FORWARDED_FOR may contain multiple IPs: client, proxy1, proxy2.
+				$ip = strtok( sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) ), ',' );
+				$ip = trim( $ip );
+
+				if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+					return $ip;
+				}
+			}
+		}
+
+		return '0.0.0.0';
+	}
+}
