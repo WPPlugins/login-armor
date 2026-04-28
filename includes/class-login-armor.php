@@ -300,6 +300,10 @@ class LoginArmor {
 			'login_armor_login_headers_enabled'    => false,
 			'login_armor_login_headers_mode'       => 'standard',
 			'login_armor_login_headers_report_uri' => '',
+			// HSTS opt-in: 'off' on existing installs to avoid surprising
+			// admins mid-TLS migration. Admin UI surfaces three values:
+			// 'off' | 'enabled' (180 days) | 'enabled_subdomains' (1 year + includeSubDomains).
+			'login_armor_login_headers_hsts'       => 'off',
 			// Lot 21 — Breach Check.
 			// Email sub-check defaults to false because it transmits real
 			// email addresses to XposedOrNot. Admin must opt in explicitly.

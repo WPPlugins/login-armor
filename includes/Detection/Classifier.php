@@ -376,6 +376,11 @@ class Classifier {
 	/**
 	 * Derive a /24 (IPv4) or /64 (IPv6) subnet string from an IP, for correlation.
 	 *
+	 * IPv6 note: see LimitLogin::subnet_of() for the rationale on expanding
+	 * via bin2hex() rather than inet_ntop() — the latter returns the
+	 * compressed form which broke the previous group-slicing approach.
+	 * Behaviour aligned with LimitLogin::subnet_of() in 2.0.5.
+	 *
 	 * @param string $ip Client IP.
 	 */
 	private function compute_subnet( string $ip ): string {
@@ -387,15 +392,22 @@ class Classifier {
 		}
 		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
 			$packed = inet_pton( $ip );
-			if ( false !== $packed ) {
-				$expanded = inet_ntop( $packed );
-				if ( false !== $expanded ) {
-					$parts = explode( ':', $expanded );
-					if ( count( $parts ) >= 4 ) {
-						return $parts[0] . ':' . $parts[1] . ':' . $parts[2] . ':' . $parts[3] . '::/64';
-					}
-				}
+			if ( false === $packed || 16 !== strlen( $packed ) ) {
+				return '';
 			}
+			$groups = str_split( bin2hex( $packed ), 4 );
+			if ( false === $groups || 8 !== count( $groups ) ) {
+				return '';
+			}
+			$prefix = array_slice( $groups, 0, 4 );
+			$prefix = array_map(
+				static function ( string $g ): string {
+					$stripped = ltrim( $g, '0' );
+					return '' === $stripped ? '0' : $stripped;
+				},
+				$prefix
+			);
+			return implode( ':', $prefix ) . '::/64';
 		}
 		return '';
 	}

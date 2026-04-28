@@ -39,8 +39,20 @@ class LoginHeaders {
 	/** @var string Option key: optional CSP reporting endpoint. */
 	public const OPTION_REPORT_URI = 'login_armor_login_headers_report_uri';
 
+	/** @var string Option key: HSTS profile (`off` | `enabled` | `enabled_subdomains`). */
+	public const OPTION_HSTS = 'login_armor_login_headers_hsts';
+
 	/** @var string[] Allowed mode values. */
 	public const ALLOWED_MODES = [ 'standard', 'strict' ];
+
+	/** @var string[] Allowed HSTS modes. */
+	public const ALLOWED_HSTS_MODES = [ 'off', 'enabled', 'enabled_subdomains' ];
+
+	/** @var int HSTS max-age for `enabled` mode (180 days). */
+	public const HSTS_MAX_AGE = 15552000;
+
+	/** @var int HSTS max-age for `enabled_subdomains` mode (1 year). */
+	public const HSTS_MAX_AGE_LONG = 31536000;
 
 	/**
 	 * Constructor. Wires the login-page hooks only when enabled.
@@ -94,6 +106,19 @@ class LoginHeaders {
 		}
 		$uri = esc_url_raw( $uri );
 		return str_starts_with( (string) $uri, 'https://' ) ? (string) $uri : '';
+	}
+
+	/**
+	 * Return the sanitized HSTS mode value.
+	 *
+	 * Defaults to 'off' so existing installs upgrading from v2.0.4 do not
+	 * suddenly emit HSTS on a site that may still be served partly over
+	 * plain HTTP. New installs ship with the option visible in the admin
+	 * UI and the default switches to `enabled` once the admin opts in.
+	 */
+	public static function get_hsts_mode(): string {
+		$mode = (string) get_option( self::OPTION_HSTS, 'off' );
+		return in_array( $mode, self::ALLOWED_HSTS_MODES, true ) ? $mode : 'off';
 	}
 
 	/**
@@ -163,6 +188,23 @@ class LoginHeaders {
 			'X-Content-Type-Options'    => 'nosniff',
 			'Permissions-Policy'        => 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
 		];
+
+		// Strict-Transport-Security: opt-in. The login surface is the most
+		// credential-sensitive part of the site, so pinning TLS aggressively
+		// here pays off. We only emit when the request itself is over HTTPS
+		// — sending HSTS over a plain HTTP login response would be ignored
+		// by the browser anyway, and might surprise admins still mid-TLS
+		// migration. `enabled_subdomains` is opt-in because the
+		// `includeSubDomains` directive can break sub-sites the admin
+		// hasn't migrated yet.
+		$hsts_mode = self::get_hsts_mode();
+		if ( 'off' !== $hsts_mode && is_ssl() ) {
+			if ( 'enabled_subdomains' === $hsts_mode ) {
+				$headers['Strict-Transport-Security'] = 'max-age=' . self::HSTS_MAX_AGE_LONG . '; includeSubDomains';
+			} else {
+				$headers['Strict-Transport-Security'] = 'max-age=' . self::HSTS_MAX_AGE;
+			}
+		}
 
 		if ( '' !== $report_uri ) {
 			// Modern reporting endpoint (alongside the legacy report-uri directive inside the CSP).

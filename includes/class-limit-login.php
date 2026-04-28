@@ -82,6 +82,14 @@ class LimitLogin {
 
 		$ip = LoginArmor::get_client_ip();
 
+		// See record_failed_attempt() for the placeholder rationale: a single
+		// '0.0.0.0' lockout row would block every subsequent visitor whose
+		// resolution also falls through to the placeholder. Skip the lockout
+		// check entirely when the IP cannot be resolved.
+		if ( '' === $ip || '0.0.0.0' === $ip ) {
+			return $user;
+		}
+
 		if ( self::is_whitelisted( $ip ) ) {
 			return $user;
 		}
@@ -129,6 +137,18 @@ class LimitLogin {
 		global $wpdb;
 
 		$ip = LoginArmor::get_client_ip();
+
+		// Skip the unknown-IP placeholder. `LoginArmor::get_client_ip()` returns
+		// '0.0.0.0' when none of the configured headers carry a valid address —
+		// most commonly when an admin enabled `HTTP_X_FORWARDED_FOR` on a site
+		// without a proxy in front. Inserting attempts against the placeholder
+		// would let a single failed login lock out every subsequent visitor
+		// whose IP also resolves to '0.0.0.0' (self-DoS by misconfig). We also
+		// raise a transient flag so the admin can be alerted later.
+		if ( '' === $ip || '0.0.0.0' === $ip ) {
+			set_transient( 'login_armor_ip_method_misconfigured', time(), DAY_IN_SECONDS );
+			return;
+		}
 
 		if ( self::is_whitelisted( $ip ) ) {
 			return;
@@ -529,6 +549,13 @@ class LimitLogin {
 	/**
 	 * Return the /24 (IPv4) or /64 (IPv6) subnet string for a given IP.
 	 * Returns empty string if the input is not a valid IP.
+	 *
+	 * IPv6 expansion: previous implementation used inet_ntop() which returns
+	 * the *compressed* form (e.g. '2001:db8::1'). Naively splitting on ':'
+	 * then produced fewer than 8 groups and a malformed re-imploded string
+	 * ('2001:db8::1::/64'). Fixed in 2.0.5 by deriving groups from the raw
+	 * 16 bytes via bin2hex() so the canonical 8-group expansion is always
+	 * available before we slice the /64 prefix.
 	 */
 	public static function subnet_of( string $ip ): string {
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
@@ -539,13 +566,26 @@ class LimitLogin {
 			return $parts[0] . '.' . $parts[1] . '.' . $parts[2] . '.0/24';
 		}
 		$packed = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- inet_pton emits a warning on invalid input that we already filtered.
-		if ( false === $packed ) {
+		if ( false === $packed || 16 !== strlen( $packed ) ) {
 			return '';
 		}
-		$expanded = (string) inet_ntop( $packed );
-		$groups   = explode( ':', $expanded );
-		$prefix   = implode( ':', array_slice( $groups, 0, 4 ) );
-		return $prefix . '::/64';
+		// 16 bytes → 32 hex chars → 8 groups of 4 hex chars (canonical, no compression).
+		$groups = str_split( bin2hex( $packed ), 4 );
+		if ( false === $groups || 8 !== count( $groups ) ) {
+			return '';
+		}
+		// Take the first 4 groups (the /64 prefix); strip leading zeros for
+		// readable output. Empty-after-strip stays as '0' so we never produce
+		// a malformed `::` mid-string.
+		$prefix = array_slice( $groups, 0, 4 );
+		$prefix = array_map(
+			static function ( string $g ): string {
+				$stripped = ltrim( $g, '0' );
+				return '' === $stripped ? '0' : $stripped;
+			},
+			$prefix
+		);
+		return implode( ':', $prefix ) . '::/64';
 	}
 
 	/**
@@ -814,11 +854,14 @@ class LimitLogin {
 	}
 
 	/**
-	 * Short-circuit REST requests from locked IPs on the users route.
+	 * Short-circuit REST requests from locked IPs on user-leaking routes.
 	 *
-	 * We scope to the users endpoint only so the rest of the REST API
+	 * Scope expanded in 2.0.5: previously only `/wp-json/wp/v2/users` was
+	 * gated, which left the oEmbed API (`author_name`, `author_url`) wide
+	 * open to a locked IP doing reconnaissance for the next attempt. The
+	 * scope is now an explicit prefix list, so the rest of the REST API
 	 * (gutenberg, block-editor, webhooks-inbound from plugins) keeps
-	 * working for the public. Goal is specifically to deny enumeration.
+	 * working for legitimate clients.
 	 *
 	 * @param \WP_Error|null|true $result Result so far (null = pass).
 	 * @return \WP_Error|null|true
@@ -837,7 +880,21 @@ class LimitLogin {
 		$route = isset( $_SERVER['REQUEST_URI'] )
 			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
 			: '';
-		if ( strpos( $route, '/wp-json/wp/v2/users' ) === false ) {
+
+		// Closed list of REST prefixes that leak user identity. Allowlists
+		// for `oembed/1.0` cover both `/embed` and `/proxy` sub-routes.
+		$leaky_prefixes = [
+			'/wp-json/wp/v2/users',
+			'/wp-json/oembed/',
+		];
+		$matched = false;
+		foreach ( $leaky_prefixes as $prefix ) {
+			if ( false !== strpos( $route, $prefix ) ) {
+				$matched = true;
+				break;
+			}
+		}
+		if ( ! $matched ) {
 			return $result;
 		}
 

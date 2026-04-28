@@ -1143,12 +1143,14 @@
 			if (!lhForm) { return; }
 			var modeEl = lhForm.querySelector('[name="login_headers_mode"]:checked');
 			var reportEl = lhForm.querySelector('[name="login_headers_report_uri"]');
+			var hstsEl = lhForm.querySelector('[name="login_headers_hsts"]:checked');
 			btn.disabled = true;
 			var hint = lhForm.querySelector('[data-la-save-hint]');
 			if (hint) { hint.textContent = ''; }
 			postAction('login_armor_save_login_headers', {
 				login_headers_mode: modeEl ? modeEl.value : 'standard',
-				login_headers_report_uri: reportEl ? reportEl.value : ''
+				login_headers_report_uri: reportEl ? reportEl.value : '',
+				login_headers_hsts: hstsEl ? hstsEl.value : 'off'
 			}).then(function (json) {
 				btn.disabled = false;
 				if (json && json.success) {
@@ -1354,9 +1356,11 @@
 			if (lhFormSaveAll) {
 				var lhModeEl   = lhFormSaveAll.querySelector('[name="login_headers_mode"]:checked');
 				var lhReportEl = lhFormSaveAll.querySelector('[name="login_headers_report_uri"]');
+				var lhHstsEl   = lhFormSaveAll.querySelector('[name="login_headers_hsts"]:checked');
 				promises.push(postAction('login_armor_save_login_headers', {
 					login_headers_mode: lhModeEl ? lhModeEl.value : 'standard',
-					login_headers_report_uri: lhReportEl ? lhReportEl.value : ''
+					login_headers_report_uri: lhReportEl ? lhReportEl.value : '',
+					login_headers_hsts: lhHstsEl ? lhHstsEl.value : 'off'
 				}));
 			}
 

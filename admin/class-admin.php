@@ -1792,10 +1792,15 @@ class Admin {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$mode       = isset( $_POST['login_headers_mode'] ) ? sanitize_key( wp_unslash( $_POST['login_headers_mode'] ) ) : 'standard';
 		$report_uri = isset( $_POST['login_headers_report_uri'] ) ? esc_url_raw( wp_unslash( $_POST['login_headers_report_uri'] ) ) : '';
+		$hsts_mode  = isset( $_POST['login_headers_hsts'] ) ? sanitize_key( wp_unslash( $_POST['login_headers_hsts'] ) ) : 'off';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		if ( ! in_array( $mode, LoginHeaders::ALLOWED_MODES, true ) ) {
 			$mode = 'standard';
+		}
+
+		if ( ! in_array( $hsts_mode, LoginHeaders::ALLOWED_HSTS_MODES, true ) ) {
+			$hsts_mode = 'off';
 		}
 
 		if ( '' !== $report_uri && ! str_starts_with( $report_uri, 'https://' ) ) {
@@ -1804,6 +1809,7 @@ class Admin {
 
 		update_option( LoginHeaders::OPTION_MODE, $mode );
 		update_option( LoginHeaders::OPTION_REPORT_URI, $report_uri );
+		update_option( LoginHeaders::OPTION_HSTS, $hsts_mode );
 
 		// Recompute the preview so the UI can update without a reload.
 		$preview = LoginHeaders::build_headers();
@@ -1812,6 +1818,7 @@ class Admin {
 			[
 				'saved'   => true,
 				'mode'    => $mode,
+				'hsts'    => $hsts_mode,
 				'preview' => $preview,
 			]
 		);

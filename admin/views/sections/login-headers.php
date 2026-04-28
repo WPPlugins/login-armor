@@ -10,6 +10,7 @@
  * @var bool   $la_login_headers_enabled    Whether the module is on.
  * @var string $la_login_headers_mode       One of 'standard' | 'strict'.
  * @var string $la_login_headers_report_uri Reporting endpoint (https://...).
+ * @var string $la_login_headers_hsts       One of 'off' | 'enabled' | 'enabled_subdomains'.
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
@@ -121,6 +122,47 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 							</div>
 							<p class="la-radio-opt__desc">
 								<?php esc_html_e( 'Standard + default-src self, full CSP lockdown. Test before enabling on sites with custom login themes.', 'login-armor' ); ?>
+							</p>
+						</label>
+					</div>
+				</div>
+
+				<div class="la-inner-sep"></div>
+
+				<!-- Field 2 bis: HSTS -->
+				<div class="la-field">
+					<h4 class="la-field__label"><?php esc_html_e( 'HTTP Strict Transport Security (HSTS)', 'login-armor' ); ?></h4>
+					<p class="la-field__desc">
+						<?php esc_html_e( 'Pin TLS for the login surface. The browser will refuse to connect over plain HTTP for the configured duration. Only emitted on HTTPS requests.', 'login-armor' ); ?>
+					</p>
+
+					<div class="la-radio-grid">
+						<label class="la-radio-opt <?php echo 'off' === $la_login_headers_hsts ? 'la-radio-opt--active' : ''; ?>">
+							<div class="la-radio-opt__top">
+								<input type="radio" name="login_headers_hsts" value="off" <?php checked( $la_login_headers_hsts, 'off' ); ?> />
+								<span class="la-radio-opt__title"><?php esc_html_e( 'Off', 'login-armor' ); ?></span>
+							</div>
+							<p class="la-radio-opt__desc">
+								<?php esc_html_e( 'Do not emit HSTS. Pick this if the site is still being migrated to HTTPS.', 'login-armor' ); ?>
+							</p>
+						</label>
+						<label class="la-radio-opt <?php echo 'enabled' === $la_login_headers_hsts ? 'la-radio-opt--active' : ''; ?>">
+							<div class="la-radio-opt__top">
+								<input type="radio" name="login_headers_hsts" value="enabled" <?php checked( $la_login_headers_hsts, 'enabled' ); ?> />
+								<span class="la-radio-opt__title"><?php esc_html_e( '180 days', 'login-armor' ); ?></span>
+								<span class="la-radio-opt__tag"><?php esc_html_e( 'Recommended', 'login-armor' ); ?></span>
+							</div>
+							<p class="la-radio-opt__desc">
+								<?php esc_html_e( 'max-age=15552000. Safe default — six-month TLS commitment, no subdomain impact.', 'login-armor' ); ?>
+							</p>
+						</label>
+						<label class="la-radio-opt <?php echo 'enabled_subdomains' === $la_login_headers_hsts ? 'la-radio-opt--active' : ''; ?>">
+							<div class="la-radio-opt__top">
+								<input type="radio" name="login_headers_hsts" value="enabled_subdomains" <?php checked( $la_login_headers_hsts, 'enabled_subdomains' ); ?> />
+								<span class="la-radio-opt__title"><?php esc_html_e( '1 year + subdomains', 'login-armor' ); ?></span>
+							</div>
+							<p class="la-radio-opt__desc">
+								<?php esc_html_e( 'max-age=31536000; includeSubDomains. Verify every subdomain serves valid HTTPS first — recovery is hard.', 'login-armor' ); ?>
 							</p>
 						</label>
 					</div>

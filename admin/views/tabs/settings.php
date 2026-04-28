@@ -65,6 +65,7 @@ $la_auto_purge        = (bool) get_option( 'login_armor_auto_purge', true );
 $la_login_headers_enabled    = \LoginArmor\LoginHeaders::is_enabled();
 $la_login_headers_mode       = \LoginArmor\LoginHeaders::get_mode();
 $la_login_headers_report_uri = (string) get_option( \LoginArmor\LoginHeaders::OPTION_REPORT_URI, '' );
+$la_login_headers_hsts       = \LoginArmor\LoginHeaders::get_hsts_mode();
 
 // Lot 9 — Activity Log section.
 $la_activity_enabled   = (bool) get_option( 'login_armor_activity_enabled', false );

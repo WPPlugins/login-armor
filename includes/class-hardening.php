@@ -406,6 +406,12 @@ class Hardening {
 	/**
 	 * Write the .htaccess file that blocks PHP execution.
 	 *
+	 * Wraps the rules in `# BEGIN/END LoginArmor` markers so the toggle-off
+	 * path (`remove_uploads_htaccess`) can strip just our block instead of
+	 * deleting the whole file — important on sites where the uploads
+	 * directory already had admin-authored rules (hotlink protection,
+	 * mime restrictions, etc.).
+	 *
 	 * Atomic write: render to a temp file in the same directory, then rename
 	 * onto the final path. A failed write surfaces an admin notice instead of
 	 * silently leaving the toggle UI out of sync with the on-disk state.
@@ -414,10 +420,11 @@ class Hardening {
 	 * @return bool True on success.
 	 */
 	public static function write_uploads_htaccess( string $path ): bool {
-		$rules  = "# LoginArmor — Block PHP execution\n";
+		$rules  = "# BEGIN LoginArmor — Block PHP execution\n";
 		$rules .= "<Files *.php>\n";
 		$rules .= "deny from all\n";
 		$rules .= "</Files>\n";
+		$rules .= "# END LoginArmor — Block PHP execution\n";
 
 		$tmp = $path . '.tmp-' . wp_generate_password( 8, false );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
@@ -437,15 +444,67 @@ class Hardening {
 	}
 
 	/**
-	 * Remove the .htaccess file from uploads.
+	 * Remove LoginArmor's PHP-block rules from uploads/.htaccess.
+	 *
+	 * Strips only the LoginArmor BEGIN/END block (or the legacy single-line
+	 * marker written by v2.0.4 and earlier) so admin-authored rules are
+	 * preserved. If the file becomes empty after stripping, it is removed
+	 * altogether to keep the directory tidy.
+	 *
+	 * Mirrors the safe-strip pattern already used by
+	 * `remove_directory_listing_htaccess()`.
 	 */
 	public static function remove_uploads_htaccess(): void {
 		$upload_dir = wp_get_upload_dir();
 		$htaccess   = trailingslashit( $upload_dir['basedir'] ) . '.htaccess';
 
-		if ( file_exists( $htaccess ) ) {
+		if ( ! file_exists( $htaccess ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$contents = (string) @file_get_contents( $htaccess );
+		if ( '' === $contents ) {
+			return;
+		}
+
+		// Strip the modern BEGIN/END block.
+		$cleaned = preg_replace(
+			'/\n?# BEGIN LoginArmor — Block PHP execution.*?# END LoginArmor — Block PHP execution\n?/s',
+			'',
+			$contents
+		);
+		// Legacy block written before BEGIN/END markers existed (v2.0.4 and earlier).
+		$cleaned = str_replace(
+			"# LoginArmor — Block PHP execution\n<Files *.php>\ndeny from all\n</Files>\n",
+			'',
+			(string) $cleaned
+		);
+
+		if ( $cleaned === $contents ) {
+			return;
+		}
+
+		// File is now empty (or just whitespace) → remove it; otherwise
+		// rewrite atomically so admin rules are preserved.
+		if ( '' === trim( (string) $cleaned ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			unlink( $htaccess );
+			@unlink( $htaccess );
+			return;
+		}
+
+		$tmp = $htaccess . '.tmp-' . wp_generate_password( 8, false );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$bytes = @file_put_contents( $tmp, $cleaned, LOCK_EX );
+		if ( false === $bytes ) {
+			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
+			return;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		if ( ! @rename( $tmp, $htaccess ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			@unlink( $tmp );
+			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
 		}
 	}
 
@@ -455,10 +514,26 @@ class Hardening {
 
 	/**
 	 * Register hooks to prevent author enumeration via ?author=N and REST API.
+	 *
+	 * Scope expanded in 2.0.5: removing only the `/wp/v2/users` endpoint left
+	 * three sibling leaks unaddressed — `/wp/v2/posts?_embed=1` carries
+	 * `_embedded.author[].name`, the `/oembed/` family returns `author_name`
+	 * and `author_url`, and `wp-sitemap-users-N.xml` enumerates every
+	 * publishing account by login. All four surfaces are now gated together
+	 * when an admin enables this toggle.
 	 */
 	private function register_prevent_author_enum(): void {
 		add_action( 'init', [ $this, 'block_author_query' ], 1 );
 		add_filter( 'rest_endpoints', [ $this, 'restrict_users_endpoint' ] );
+
+		// oEmbed: drop author_name and author_url from JSON responses for unauthenticated callers.
+		add_filter( 'oembed_response_data', [ $this, 'scrub_oembed_user_info' ], 99, 1 );
+
+		// Sitemap: skip the user provider so wp-sitemap-users-N.xml returns 404 to anonymous bots.
+		add_filter( 'wp_sitemaps_add_provider', [ $this, 'disable_user_sitemap_provider' ], 10, 2 );
+
+		// REST: scrub username-equivalent fields when a `_embed` request fans out to /wp/v2/users.
+		add_filter( 'rest_prepare_user', [ $this, 'scrub_rest_user_for_anon' ], 99, 1 );
 	}
 
 	/**
@@ -483,6 +558,77 @@ class Hardening {
 			unset( $endpoints['/wp/v2/users'], $endpoints['/wp/v2/users/(?P<id>[\d]+)'] );
 		}
 		return $endpoints;
+	}
+
+	/**
+	 * Replace identifying author fields in oEmbed JSON with neutral values.
+	 *
+	 * The `author_name` field is the user's display name (often equal to the
+	 * user_login), and `author_url` resolves to `/author/<nicename>/` which
+	 * is the same enumeration vector as `?author=N`. Replacing them with a
+	 * single bland string `Site` and the home URL keeps the JSON well-formed
+	 * for clients that consume it (including most rich-link previews) while
+	 * eliminating the leak.
+	 *
+	 * @param array<string, mixed> $data Raw oEmbed response.
+	 * @return array<string, mixed>
+	 */
+	public function scrub_oembed_user_info( array $data ): array {
+		if ( is_user_logged_in() ) {
+			return $data;
+		}
+		if ( isset( $data['author_name'] ) ) {
+			$data['author_name'] = (string) get_bloginfo( 'name' );
+		}
+		if ( isset( $data['author_url'] ) ) {
+			$data['author_url'] = home_url( '/' );
+		}
+		return $data;
+	}
+
+	/**
+	 * Remove the `users` provider from the sitemap so
+	 * /wp-sitemap-users-1.xml returns 404 to anonymous probes.
+	 *
+	 * @param object|false $provider Sitemap provider instance.
+	 * @param string       $name     Provider slug.
+	 * @return object|false
+	 */
+	public function disable_user_sitemap_provider( $provider, string $name ) {
+		if ( 'users' === $name ) {
+			return false;
+		}
+		return $provider;
+	}
+
+	/**
+	 * Strip identifying fields when the REST users endpoint is reached
+	 * via `_embed` fan-out. Logged-in users keep the full response;
+	 * anonymous callers see only the integer id.
+	 *
+	 * @param mixed $response WP_REST_Response from rest_prepare_user.
+	 * @return mixed
+	 */
+	public function scrub_rest_user_for_anon( $response ) {
+		if ( is_user_logged_in() ) {
+			return $response;
+		}
+		if ( ! $response instanceof \WP_REST_Response ) {
+			return $response;
+		}
+		$data = $response->get_data();
+		if ( ! is_array( $data ) ) {
+			return $response;
+		}
+		// Keep only id + a neutral name; drop everything that could
+		// be reversed to a user_login.
+		$scrubbed = [];
+		if ( isset( $data['id'] ) ) {
+			$scrubbed['id'] = (int) $data['id'];
+		}
+		$scrubbed['name'] = (string) get_bloginfo( 'name' );
+		$response->set_data( $scrubbed );
+		return $response;
 	}
 
 	// ------------------------------------------------------------------
