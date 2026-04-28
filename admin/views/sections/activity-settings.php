@@ -121,6 +121,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</button>
 				</div>
 
+				<div class="la-inner-sep"></div>
+
+				<!-- Field 3: Reset everything (2.0.1) -->
+				<div class="la-field">
+					<h4 class="la-field__label"><?php esc_html_e( 'Reset activity log', 'login-armor' ); ?></h4>
+					<p class="la-field__desc"><?php esc_html_e( 'Delete every admin-action row regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs.', 'login-armor' ); ?></p>
+
+					<button type="button" class="la-btn la-btn--danger" data-la-action="activity-reset">
+						<?php esc_html_e( 'Reset all activity entries', 'login-armor' ); ?>
+					</button>
+				</div>
+
 			</div>
 		</div>
 

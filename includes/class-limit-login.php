@@ -246,6 +246,21 @@ class LimitLogin {
 			[ '%s', '%s', '%s', '%s' ]
 		);
 
+		/**
+		 * Fires immediately after the lockout marker has been committed
+		 * to the database. Subscribers can now safely call is_ip_locked()
+		 * and get_lockout_level() — the row is visible. This is the hook
+		 * to use for rendering the branded 429 page on the very request
+		 * that triggered the lockout (see LockoutPage::render_on_trigger).
+		 *
+		 * Distinct from login_armor_before_lockout, which fires BEFORE
+		 * the insert and is kept for back-compat with subscribers that
+		 * want to short-circuit or audit the lockout decision itself.
+		 *
+		 * @param string $ip The IP address that was just locked out.
+		 */
+		do_action( 'login_armor_lockout_triggered', $ip );
+
 		$this->maybe_notify_admin( $ip );
 	}
 

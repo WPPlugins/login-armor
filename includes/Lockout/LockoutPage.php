@@ -30,6 +30,35 @@ class LockoutPage {
 	 */
 	public function __construct() {
 		add_action( 'plugins_loaded', [ $this, 'maybe_intercept' ], 9998 );
+		add_action( 'login_armor_lockout_triggered', [ $this, 'render_on_trigger' ], 10, 1 );
+	}
+
+	/**
+	 * Render the branded 429 page in the same request that triggered the
+	 * lockout, so the user sees the lockout message immediately on attempt
+	 * #N (the one that crossed the threshold), not on a hypothetical #N+1.
+	 *
+	 * Hooked to `login_armor_lockout_triggered`, fired AFTER the lockout
+	 * row is committed — `is_ip_locked()` returns true, `get_lockout_level()`
+	 * returns 1 (or 2 if cascading).
+	 *
+	 * Skips CLI and cron contexts: those can also produce lockout markers
+	 * via custom integrations and have no HTTP response surface.
+	 *
+	 * @param string $ip The IP that was just locked out.
+	 */
+	public function render_on_trigger( string $ip ): void {
+		if ( ( defined( 'WP_CLI' ) && \WP_CLI ) || wp_doing_cron() ) {
+			return;
+		}
+
+		$level = LimitLogin::get_lockout_level( $ip );
+		if ( 0 === $level ) {
+			$level = 1; // Defensive: we're INSIDE trigger_lockout, level cannot be 0.
+		}
+
+		$this->render( $level, $ip );
+		exit;
 	}
 
 	/**

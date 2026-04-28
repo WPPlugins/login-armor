@@ -69,12 +69,16 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_enable_detection', [ $this, 'ajax_enable_detection' ] );
 		add_action( 'wp_ajax_login_armor_disable_detection', [ $this, 'ajax_disable_detection' ] );
 		add_action( 'wp_ajax_login_armor_purge_logs_manual', [ $this, 'ajax_purge_logs_manual' ] );
+		// 2.0.1 — full wipe (destructive, distinct from retention-based purge above).
+		add_action( 'wp_ajax_login_armor_reset_detection_data', [ $this, 'ajax_reset_detection_data' ] );
 
 		// Lot 9 — Activity Log AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_activity', [ $this, 'ajax_enable_activity' ] );
 		add_action( 'wp_ajax_login_armor_disable_activity', [ $this, 'ajax_disable_activity' ] );
 		add_action( 'wp_ajax_login_armor_save_activity_settings', [ $this, 'ajax_save_activity_settings' ] );
 		add_action( 'wp_ajax_login_armor_purge_activity', [ $this, 'ajax_purge_activity' ] );
+		// 2.0.1 — full wipe of admin activity log.
+		add_action( 'wp_ajax_login_armor_reset_activity_data', [ $this, 'ajax_reset_activity_data' ] );
 
 		// Lot 10 — Two-Factor Authentication AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_2fa', [ $this, 'ajax_enable_2fa' ] );
@@ -379,6 +383,12 @@ class Admin {
 				'confirmLabel' => __( 'Delete', 'login-armor' ),
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
 			],
+			'detectionReset'    => [
+				'title'        => __( 'Reset all detection statistics?', 'login-armor' ),
+				'body'         => __( 'This deletes every login event, every brute-force counter, every active and resolved incident. All currently locked-out IPs are immediately released. This cannot be undone.', 'login-armor' ),
+				'confirmLabel' => __( 'Reset everything', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
 			'activityDisable'   => [
 				'title'        => __( 'Disable activity logging?', 'login-armor' ),
 				'body'         => __( 'Existing logs will be preserved.', 'login-armor' ),
@@ -390,6 +400,12 @@ class Admin {
 				/* translators: %s: retention threshold in days. */
 				'body'         => __( 'Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone.', 'login-armor' ),
 				'confirmLabel' => __( 'Delete', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'activityReset'     => [
+				'title'        => __( 'Reset the entire admin activity log?', 'login-armor' ),
+				'body'         => __( 'This deletes every admin-action row, regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs. This cannot be undone.', 'login-armor' ),
+				'confirmLabel' => __( 'Reset everything', 'login-armor' ),
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
 			],
 			'notificationsOff'  => [
@@ -1151,6 +1167,61 @@ class Admin {
 	}
 
 	/**
+	 * AJAX: total wipe of detection-related data (events feed + brute-force
+	 * counter + grouped incidents). Distinct from `ajax_purge_logs_manual`,
+	 * which only deletes rows older than the retention threshold.
+	 *
+	 * Side effects:
+	 * - All current lockouts are released. Any IP that was banned for 20 min
+	 *   can immediately retry. This is intentional and matches the user's
+	 *   mental model of "start from zero".
+	 * - Per-pattern incident counters reset. A subsequent attack from the
+	 *   same IP will create a fresh incident, not append to the wiped one.
+	 * - The destructive action is itself logged to the Activity Log when
+	 *   that module is enabled, so the wipe is auditable.
+	 *
+	 * @since 2.0.1
+	 */
+	public function ajax_reset_detection_data(): void {
+		$this->guard_admin_action();
+
+		global $wpdb;
+
+		$logs = (int) $wpdb->query( "DELETE FROM {$wpdb->prefix}login_armor_logs" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Custom plugin table, full-table wipe explicitly authorised by admin via guarded AJAX action.
+		$attempts = (int) $wpdb->query( "DELETE FROM {$wpdb->prefix}login_armor_attempts" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Same.
+
+		$incidents = 0;
+		$incidents_table = $wpdb->prefix . 'login_armor_incidents';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $incidents_table ) ) === $incidents_table ) {
+			$incidents = (int) $wpdb->query( "DELETE FROM {$wpdb->prefix}login_armor_incidents" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Same.
+		}
+
+		$total = $logs + $attempts + $incidents;
+
+		/**
+		 * Fires after a manual reset of detection data.
+		 *
+		 * Subscribers (Activity Log, SIEM forwarders, audit) can record the
+		 * destructive action and surface it to the admin view.
+		 *
+		 * @param string $scope     Which dataset was reset (here: 'detection').
+		 * @param int    $row_count Total number of rows deleted across tables.
+		 * @param int    $user_id   ID of the admin who triggered the reset.
+		 */
+		do_action( 'login_armor_data_reset', 'detection', $total, get_current_user_id() );
+
+		wp_send_json_success( [
+			'deleted' => [
+				'events'    => $logs,
+				'attempts'  => $attempts,
+				'incidents' => $incidents,
+				'total'     => $total,
+			],
+		] );
+	}
+
+	/**
 	 * AJAX: enable the Activity Log module.
 	 */
 	public function ajax_enable_activity(): void {
@@ -1202,6 +1273,39 @@ class Admin {
 
 		require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
 		$deleted = \LoginArmor\ActivityLog\ActivityLog::purge();
+
+		wp_send_json_success( [ 'deleted' => $deleted ] );
+	}
+
+	/**
+	 * AJAX: total wipe of the admin activity log table. Distinct from
+	 * `ajax_purge_activity`, which only deletes rows older than retention.
+	 *
+	 * Cannot be self-audited: emitting `login_armor_data_reset` after the
+	 * delete still records the action via the Activity Log subscriber, but
+	 * we explicitly suppress that recording when scope='activity' so the
+	 * brand-new empty table doesn't immediately get a row back.
+	 *
+	 * @since 2.0.1
+	 */
+	public function ajax_reset_activity_data(): void {
+		$this->guard_admin_action();
+
+		global $wpdb;
+
+		$activity_table = $wpdb->prefix . 'login_armor_activity';
+		$deleted = 0;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $activity_table ) ) === $activity_table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Custom plugin table, explicit admin wipe via guarded AJAX action.
+			$deleted = (int) $wpdb->query( "DELETE FROM {$wpdb->prefix}login_armor_activity" );
+		}
+
+		// Note: do NOT fire `login_armor_data_reset` here — the Activity Log
+		// is the audit channel itself, and the row written by the subscriber
+		// would just re-populate the table we just emptied. The destructive
+		// action remains visible: it is the admin's last login that no longer
+		// has a corresponding "user logged in" row.
 
 		wp_send_json_success( [ 'deleted' => $deleted ] );
 	}

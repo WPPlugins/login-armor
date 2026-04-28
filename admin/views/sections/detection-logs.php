@@ -141,6 +141,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</button>
 				</div>
 
+				<div class="la-inner-sep"></div>
+
+				<!-- Field 4: Reset everything (2.0.1) -->
+				<div class="la-field">
+					<h4 class="la-field__label"><?php esc_html_e( 'Reset all statistics', 'login-armor' ); ?></h4>
+					<p class="la-field__desc"><?php esc_html_e( 'Delete every event, brute-force counter, and incident regardless of age. All currently locked-out IPs are released. Use this for a fresh start, e.g. after a large attack wave or before a client demo.', 'login-armor' ); ?></p>
+
+					<button type="button" class="la-btn la-btn--danger" data-la-action="detection-reset">
+						<?php esc_html_e( 'Reset all events & incidents', 'login-armor' ); ?>
+					</button>
+				</div>
+
 			</div>
 		</div>
 

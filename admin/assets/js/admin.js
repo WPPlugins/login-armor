@@ -856,6 +856,35 @@
 			return;
 		}
 
+		// 2.0.1 — full reset of detection data (events + counters + incidents).
+		if (action === 'detection-reset') {
+			var dr = s('detectionReset');
+			LA.confirm({
+				title: dr.title,
+				body: dr.body,
+				variant: 'danger',
+				confirmLabel: dr.confirmLabel,
+				cancelLabel: dr.cancelLabel,
+				requireCheckbox: true
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_reset_detection_data', {}).then(function (json) {
+					btn.disabled = false;
+					if (json && json.success && json.data && json.data.deleted) {
+						toast('Reset OK: ' + json.data.deleted.total + ' rows removed.', 'success');
+						setTimeout(function () { window.location.reload(); }, 800);
+					} else {
+						toast('Reset failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
 		/* ---------- Lot 9 — Activity Log actions ---------- */
 
 		if (action === 'activity-enable') {
@@ -924,6 +953,35 @@
 						toast('Purged ' + (json.data.deleted || 0) + ' old activity records.', 'success');
 					} else {
 						toast('Purge failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		// 2.0.1 — full reset of admin activity log.
+		if (action === 'activity-reset') {
+			var ar = s('activityReset');
+			LA.confirm({
+				title: ar.title,
+				body: ar.body,
+				variant: 'danger',
+				confirmLabel: ar.confirmLabel,
+				cancelLabel: ar.cancelLabel,
+				requireCheckbox: true
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_reset_activity_data', {}).then(function (json) {
+					btn.disabled = false;
+					if (json && json.success) {
+						toast('Reset OK: ' + (json.data.deleted || 0) + ' activity rows removed.', 'success');
+						setTimeout(function () { window.location.reload(); }, 800);
+					} else {
+						toast('Reset failed.', 'error');
 					}
 				}).catch(function () {
 					btn.disabled = false;

@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -225,6 +225,14 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.0.1 =
+
+Post-launch patch. Issues caught on the first day on WordPress.org.
+
+* Fix - The branded 429 lockout landing page is now rendered on the very request that triggers the lockout (attempt #N), not on the next one. Previously a user who reached the lockout threshold still saw the wp-login form with "wrong password" until they clicked submit a second time, which contradicted the readme promise of "locked attackers see a branded 429 landing page". Achieved by introducing a new action `login_armor_lockout_triggered` that fires after the lockout marker is committed; LockoutPage subscribes to it and renders + exits inline. The pre-existing `login_armor_before_lockout` hook is preserved unchanged for back-compat with third-party subscribers.
+* Feature - Two new "Reset" buttons in Settings. "Reset all events & incidents" (Detection & Logs section) wipes the events feed, brute-force counters, and every active or resolved incident in one click; all currently locked-out IPs are immediately released. "Reset all activity entries" (Activity Log section) wipes the admin-action audit trail. Both are confirmation-gated. Distinct from the existing "Purge old logs now" buttons, which only delete rows past their retention threshold.
+* Assets - WordPress.org banner and icon replaced with the navy-blue / yellow-padlock variant that matches the in-admin icon and the rest of the brand identity. The orange variant that shipped with 2.0.0 was an unvalidated draft.
 
 = 2.0.0 =
 
