@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.0.3
+Stable tag: 2.0.4
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -225,6 +225,14 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.0.4 =
+
+Real fix for the lockout 429 page never appearing on hosts with a public page cache fronting the Hide Login slug. After three wrong diagnoses across 2.0.1 to 2.0.3 (OPcache stale, output-buffer parent capture, HTTP/2 stream termination), live debugging on a production o2switch + LiteSpeed site via direct SSH revealed the actual root cause: the host's cache layer served the cached login form from `/[hide-slug]/` regardless of the lockout state, because `maybe_intercept` never ran. The cache layer answered without invoking PHP. The 2.0.1 inline render in `render_on_trigger` worked under HTTP/1.1 (POST responses are not cached) but the user's next interaction landed on the cached form, and the branded 429 page was never seen.
+
+* Fix - `LockoutPage::render_on_trigger` no longer renders inline. It now performs a fast 302 redirect to `/[hide-slug]/?_la_locked=<timestamp>`. The unique query string defeats every public page cache (LiteSpeed Cache, WP Rocket, Cloudflare full-page cache, hosting reverse-proxy cache), so the redirected GET reaches PHP, `maybe_intercept` sees the just-committed lockout marker, and renders the branded page in the shallow `plugins_loaded` stack where rendering works cleanly under HTTP/1.1 and HTTP/2 on every SAPI tested. Verified live with Playwright real Firefox 150 + httpx HTTP/2: branded page appears in 2.6 seconds end-to-end on the lockout-triggering attempt #N, with the 20-minute countdown active.
+* Fix - Branded lockout page logo now appears. Earlier code referenced `admin/assets/img/logo.svg`, which never existed in the plugin (only `icon-128x128.png` and `icon.png` are shipped), so the `<img>` fell back to its `alt="Login Armor"` text. Switched to `icon-128x128.png` so the navy-blue / yellow-padlock badge appears above the title on both lockout variants.
+* Internal - `LoginArmor::flush_response_and_exit()` reverted to its 2.0.2 form (`ob_end_clean` parent buffers + `Content-Length` + `fastcgi_finish_request` + `exit`). The SIGTERM and shutdown-action removal experiments tried during 2.0.3 development were diagnostic dead-ends.
 
 = 2.0.3 =
 

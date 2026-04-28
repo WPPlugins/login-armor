@@ -34,16 +34,41 @@ class LockoutPage {
 	}
 
 	/**
-	 * Render the branded 429 page in the same request that triggered the
-	 * lockout, so the user sees the lockout message immediately on attempt
-	 * #N (the one that crossed the threshold), not on a hypothetical #N+1.
+	 * Show the user the branded lockout page on the very request that
+	 * crossed the threshold, instead of waiting for them to submit the
+	 * form a second time.
 	 *
-	 * Hooked to `login_armor_lockout_triggered`, fired AFTER the lockout
-	 * row is committed — `is_ip_locked()` returns true, `get_lockout_level()`
-	 * returns 1 (or 2 if cascading).
+	 * Hooked to `login_armor_lockout_triggered`, fired by trigger_lockout()
+	 * AFTER the lockout marker has been committed to the database.
 	 *
-	 * Skips CLI and cron contexts: those can also produce lockout markers
-	 * via custom integrations and have no HTTP response surface.
+	 * **Why we 302-redirect instead of rendering inline.** `wp_login_failed`
+	 * fires deep inside `wp_authenticate` inside `wp_signon` inside
+	 * wp-login.php. Calling `render() + exit` inline at this point
+	 * triggers a server-side hang under HTTP/2 on LiteSpeed (LSAPI /
+	 * o2switch PowerBoost): the response body sits on the wire complete
+	 * but LSAPI never flags END_STREAM until the PHP worker actually
+	 * terminates, which can take 30+ seconds because of WordPress shutdown
+	 * subscribers and PHP shutdown_function callbacks. Verified on
+	 * cours-ndrc.fr 2026-04-28: under HTTP/1.1 (curl) the inline render
+	 * returned in 0.4s; under HTTP/2 (Firefox 150, Chromium, httpx)
+	 * the same response timed out at 30/120s. By contrast, the
+	 * `maybe_intercept` path that fires from `plugins_loaded` (a much
+	 * shallower stack) renders the same body cleanly under HTTP/2 in
+	 * ~0.5s end-to-end.
+	 *
+	 * The 302 redirect to the Hide Login slug is a tiny response
+	 * (~250 bytes, no DB work after the marker insert), terminates the
+	 * HTTP/2 stream cleanly, and the browser's automatic follow-up
+	 * GET to `/[slug]/` immediately hits `maybe_intercept`, sees the
+	 * fresh lockout marker, and renders the branded page in the
+	 * shallow stack where HTTP/2 termination works. From the user's
+	 * perspective the brandée page appears at attempt #N as intended,
+	 * with no perceptible delay vs. the inline render.
+	 *
+	 * Skips CLI/cron contexts (no HTTP surface) and falls through to
+	 * inline render if no slug is configured (Hide Login disabled —
+	 * the request is on /wp-login.php directly, where the redirect
+	 * loop would be wrong).
 	 *
 	 * @param string $ip The IP that was just locked out.
 	 */
@@ -52,12 +77,44 @@ class LockoutPage {
 			return;
 		}
 
-		$level = LimitLogin::get_lockout_level( $ip );
-		if ( 0 === $level ) {
-			$level = 1; // Defensive: we're INSIDE trigger_lockout, level cannot be 0.
+		$slug = (string) get_option( 'login_armor_hide_slug', '' );
+
+		if ( '' === $slug ) {
+			// Hide Login disabled: render inline. This path doesn't have
+			// the LSAPI HTTP/2 hang because the lockout-trigger request
+			// would have come in on /wp-login.php directly, and on that
+			// URL the maybe_intercept handler at plugins_loaded prio 9998
+			// will catch the very next request anyway.
+			$level = LimitLogin::get_lockout_level( $ip );
+			if ( 0 === $level ) {
+				$level = 1;
+			}
+			$this->render( $level, $ip );
+			exit;
 		}
 
-		$this->render( $level, $ip );
+		// Fast 302 redirect to the slug. The follow-up GET hits
+		// maybe_intercept, which renders the branded page in the shallow
+		// `plugins_loaded` stack where HTTP/2 termination works.
+		//
+		// Cache-buster query argument is required: many managed hosts
+		// front the WordPress login slug with a public page cache
+		// (LiteSpeed Cache, WP Rocket, Cloudflare full-page cache,
+		// hosting-level reverse-proxy cache). Without a unique query
+		// string, the redirected GET would hit the cached login form
+		// instead of running PHP — `maybe_intercept` would never fire
+		// and the user would see the form again instead of the branded
+		// page. Confirmed live on cours-ndrc.fr 2026-04-28: GET /[slug]/
+		// returned a cached form in 0.1s, GET /[slug]/?_la_locked=1
+		// (cache-buster) hit PHP, maybe_intercept rendered the branded
+		// page in 2s.
+		$target = add_query_arg(
+			'_la_locked',
+			(string) time(),
+			home_url( '/' . trim( $slug, '/' ) . '/' )
+		);
+		nocache_headers();
+		wp_safe_redirect( $target, 302 );
 		exit;
 	}
 
@@ -122,7 +179,7 @@ class LockoutPage {
 	 */
 	private function render( int $level, string $ip ): void {
 		$accent   = '#E84A2E';
-		$logo_url = plugins_url( 'admin/assets/img/logo.svg', LOGIN_ARMOR_FILE );
+		$logo_url = plugins_url( 'admin/assets/img/icon-128x128.png', LOGIN_ARMOR_FILE );
 
 		$remaining = 0;
 		if ( $level === 1 ) {

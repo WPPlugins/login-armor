@@ -412,32 +412,35 @@ class LoginArmor {
 	/**
 	 * Send a fully-buffered body to the browser and terminate cleanly.
 	 *
-	 * Mirrors the pattern used by WordPress core's `_default_wp_die_handler`
-	 * (see wp-includes/functions.php): close every active output buffer
-	 * before writing the response body, then `exit`. We deliberately do NOT
-	 * call `fastcgi_finish_request()` even when it exists — see the long
-	 * note below for why.
+	 * The two non-obvious bits of this function are:
 	 *
-	 * Why discard parent buffers first: the helper can be invoked deep inside
-	 * wp-login.php (from `wp_login_failed`, which fires inside `wp_authenticate`
-	 * inside `wp_signon`). On managed hosts, PHP's `output_buffering=4096`
-	 * auto-opens a default buffer at request start. Without `ob_end_clean()`,
-	 * our `echo $body` lands in that parent buffer and gets mixed with whatever
-	 * wp-login.php / login_init / theme plugins had already buffered. Killing
-	 * the buffers makes our body the only thing the SAPI sees.
+	 * 1. Discard every active output buffer FIRST. The helper is invoked from
+	 *    a deep stack when called via `LockoutPage::render_on_trigger` (which
+	 *    fires inside `wp_login_failed` inside `wp_authenticate` inside
+	 *    `wp_signon` inside wp-login.php). On managed hosts, PHP's
+	 *    `output_buffering=4096` auto-opens a default buffer at request start.
+	 *    Without `ob_end_clean()`, our `echo $body` lands in that parent buffer
+	 *    and gets mixed with whatever wp-login.php / login_init / theme plugins
+	 *    have already buffered. Killing the buffers makes our body the only
+	 *    thing the SAPI sees.
 	 *
-	 * Why no `fastcgi_finish_request()`: on LiteSpeed (LSAPI / o2switch
-	 * PowerBoost), calling `fastcgi_finish_request()` after a custom 4xx body
-	 * fails to terminate HTTP/2 streams cleanly. Symptoms observed in 2.0.2 on
-	 * cours-ndrc.fr: under HTTP/1.1 (curl), the response was perfect — 429
-	 * + body + Content-Length, all good. Under HTTP/2 (Firefox, Chromium), the
-	 * stream stayed open with no DATA frames flagged END_STREAM, Firefox hung
-	 * on "Loading…" indefinitely, Chromium showed its built-in HTTP 429 error
-	 * page after timing out. PHP's natural shutdown sequence (triggered by
-	 * `exit`) flushes via the SAPI's standard request-end path, which on LSAPI
-	 * does properly close the HTTP/2 stream. Skipping the manual flush means
-	 * we trust the SAPI's request lifecycle instead of forcing an early commit
-	 * that LSAPI mishandles for non-200 responses with custom bodies.
+	 * 2. Call `fastcgi_finish_request()` after the body. NOT optional — without
+	 *    it, PHP shutdown handlers (`shutdown` action subscribers from any
+	 *    plugin, the wpdb close routine, etc.) run AFTER our `exit` and may
+	 *    write additional bytes to the SAPI output stream. Those extra bytes
+	 *    don't break HTTP/1.1 because the connection-close framing tolerates
+	 *    extra trailing data (and curl just ignores it past Content-Length).
+	 *    Under HTTP/2, the stream is supposed to terminate at exactly
+	 *    Content-Length bytes; extra bytes after the announced length make the
+	 *    browser wait forever for the "rest" of the body that never comes —
+	 *    Firefox hangs on "Loading…", Chromium falls back to its built-in 429
+	 *    page after timing out. `fastcgi_finish_request()` commits the request
+	 *    BEFORE shutdown runs, so any post-exit output goes to /dev/null.
+	 *    This was incorrectly removed in 2.0.3 and the regression was
+	 *    immediately reproduced via curl: POST that crosses the lockout
+	 *    threshold returned the regular wp-login form (200) instead of the
+	 *    branded 429 page, because the body announced via Content-Length never
+	 *    reached the wire intact. Restored in 2.0.4.
 	 *
 	 * Caller MUST have already called `status_header()` and any other custom
 	 * headers (cache-control, content-type, etc.).
@@ -456,10 +459,15 @@ class LoginArmor {
 		header( 'Content-Length: ' . strlen( $body ) );
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $body is caller-escaped.
 
-		// `flush()` pushes whatever's in the SAPI's pending output to the wire
-		// without committing the request — leaving `exit` to drive the natural
-		// SAPI shutdown that closes the HTTP/2 stream cleanly on LiteSpeed.
-		flush();
+		// Commit the FastCGI request so the body is on the wire before
+		// shutdown work runs. Reaches END_STREAM on standard FPM under both
+		// HTTP/1.1 and HTTP/2.
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		} else {
+			flush();
+		}
+
 		exit;
 	}
 
