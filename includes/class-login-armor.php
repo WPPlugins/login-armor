@@ -412,35 +412,42 @@ class LoginArmor {
 	/**
 	 * Send a fully-buffered body to the browser and terminate cleanly.
 	 *
-	 * Sets Content-Length so HTTP/2 clients (Firefox + LiteSpeed/LSAPI) get a
-	 * deterministic stream end instead of hanging on "Loading…". This is the
-	 * fix introduced in v2.1.2 for LockoutPage; applied here as a shared
-	 * helper to cover every early-exit hook that writes body before exit.
+	 * Mirrors the pattern used by WordPress core's `_default_wp_die_handler`
+	 * (see wp-includes/functions.php): close every active output buffer
+	 * before writing the response body, then `exit`. We deliberately do NOT
+	 * call `fastcgi_finish_request()` even when it exists — see the long
+	 * note below for why.
 	 *
-	 * Discards every active output buffer FIRST. Without this, when the helper
-	 * is called from a deep stack (e.g. from inside `wp_login_failed`, which
-	 * fires inside wp_authenticate inside wp_signon inside wp-login.php), the
-	 * `echo $body` below is captured by PHP's default output buffer (the one
-	 * `output_buffering=4096` opens automatically). `fastcgi_finish_request()`
-	 * commits the FastCGI request to nginx but does NOT flush user-level ob
-	 * buffers — so the body never reaches the wire and the request that
-	 * triggered the lockout returns whatever wp-login.php had already buffered
-	 * (the regular login form) instead of the branded 429 page. Reproduced on
-	 * Local Flywheel + WordPress 6.9 in 2.0.2; fix is `ob_end_clean` until
-	 * level 0 so our `echo $body` writes directly to the SAPI output stream.
+	 * Why discard parent buffers first: the helper can be invoked deep inside
+	 * wp-login.php (from `wp_login_failed`, which fires inside `wp_authenticate`
+	 * inside `wp_signon`). On managed hosts, PHP's `output_buffering=4096`
+	 * auto-opens a default buffer at request start. Without `ob_end_clean()`,
+	 * our `echo $body` lands in that parent buffer and gets mixed with whatever
+	 * wp-login.php / login_init / theme plugins had already buffered. Killing
+	 * the buffers makes our body the only thing the SAPI sees.
+	 *
+	 * Why no `fastcgi_finish_request()`: on LiteSpeed (LSAPI / o2switch
+	 * PowerBoost), calling `fastcgi_finish_request()` after a custom 4xx body
+	 * fails to terminate HTTP/2 streams cleanly. Symptoms observed in 2.0.2 on
+	 * cours-ndrc.fr: under HTTP/1.1 (curl), the response was perfect — 429
+	 * + body + Content-Length, all good. Under HTTP/2 (Firefox, Chromium), the
+	 * stream stayed open with no DATA frames flagged END_STREAM, Firefox hung
+	 * on "Loading…" indefinitely, Chromium showed its built-in HTTP 429 error
+	 * page after timing out. PHP's natural shutdown sequence (triggered by
+	 * `exit`) flushes via the SAPI's standard request-end path, which on LSAPI
+	 * does properly close the HTTP/2 stream. Skipping the manual flush means
+	 * we trust the SAPI's request lifecycle instead of forcing an early commit
+	 * that LSAPI mishandles for non-200 responses with custom bodies.
 	 *
 	 * Caller MUST have already called `status_header()` and any other custom
-	 * headers (cache-control, content-type, etc.). The shared parts done here
-	 * are: discard parent buffers, add Content-Length, echo body, flush, exit.
+	 * headers (cache-control, content-type, etc.).
 	 *
 	 * @param string $body Raw response body. Caller is responsible for escaping.
 	 * @return never
 	 */
 	public static function flush_response_and_exit( string $body ): void {
-		// Critical: discard any parent buffer (e.g. PHP's default output handler
-		// auto-opened by `output_buffering` in php.ini, or any other buffer a
-		// theme/plugin may have started above us). See docblock above for the
-		// concrete failure mode this prevents.
+		// Discard every active output buffer so our body is the only thing the
+		// SAPI receives. Same pattern as WordPress core's wp_die handler.
 		while ( ob_get_level() > 0 ) {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- No-op when buffer cannot be cleaned.
 			@ob_end_clean();
@@ -449,15 +456,10 @@ class LoginArmor {
 		header( 'Content-Length: ' . strlen( $body ) );
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $body is caller-escaped.
 
-		if ( function_exists( 'fastcgi_finish_request' ) ) {
-			fastcgi_finish_request();
-		} else {
-			// mod_php / dev servers: there are no parent buffers left at this
-			// point (we cleaned them above) but flush() ensures the SAPI sends
-			// what we just echoed.
-			flush();
-		}
-
+		// `flush()` pushes whatever's in the SAPI's pending output to the wire
+		// without committing the request — leaving `exit` to drive the natural
+		// SAPI shutdown that closes the HTTP/2 stream cleanly on LiteSpeed.
+		flush();
 		exit;
 	}
 

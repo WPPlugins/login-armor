@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -225,6 +225,12 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.0.3 =
+
+Same-day hotfix on top of 2.0.2. The 2.0.2 fix (clear parent output buffers before writing the body) was correct under HTTP/1.1 — curl tests passed cleanly with 429 + Content-Length + branded body — but Firefox and Chromium on HTTP/2 still hung on "Loading…" because of a separate problem: on LiteSpeed (LSAPI / o2switch PowerBoost), calling `fastcgi_finish_request()` after a custom 4xx response with a non-default body fails to terminate HTTP/2 streams cleanly. The DATA frames never get an END_STREAM flag, the browser keeps waiting forever for more data.
+
+* Fix - `LoginArmor::flush_response_and_exit()` no longer calls `fastcgi_finish_request()`. It now mirrors WordPress core's `_default_wp_die_handler` pattern exactly: discard parent output buffers, set Content-Length, echo body, `flush()`, `exit`. The natural SAPI shutdown triggered by `exit` is what closes the HTTP/2 stream cleanly on LiteSpeed. Verified live on cours-ndrc.fr with Playwright Firefox (gecko 128) — HTTP/2 lockout response now arrives complete in 1.3 seconds instead of timing out at 30+. Same helper is used by the lockout page (LockoutPage), Hide Login's 404 template renderer, and Hardening's XML-RPC + access-denied responses, so all four early-exit paths inherit the fix.
 
 = 2.0.2 =
 
