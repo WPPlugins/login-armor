@@ -417,25 +417,44 @@ class LoginArmor {
 	 * fix introduced in v2.1.2 for LockoutPage; applied here as a shared
 	 * helper to cover every early-exit hook that writes body before exit.
 	 *
-	 * Caller MUST have already sent any other headers (status, content-type,
-	 * cache-control). This helper only adds Content-Length, echoes the body,
-	 * flushes the FastCGI/output buffers, and exits.
+	 * Discards every active output buffer FIRST. Without this, when the helper
+	 * is called from a deep stack (e.g. from inside `wp_login_failed`, which
+	 * fires inside wp_authenticate inside wp_signon inside wp-login.php), the
+	 * `echo $body` below is captured by PHP's default output buffer (the one
+	 * `output_buffering=4096` opens automatically). `fastcgi_finish_request()`
+	 * commits the FastCGI request to nginx but does NOT flush user-level ob
+	 * buffers — so the body never reaches the wire and the request that
+	 * triggered the lockout returns whatever wp-login.php had already buffered
+	 * (the regular login form) instead of the branded 429 page. Reproduced on
+	 * Local Flywheel + WordPress 6.9 in 2.0.2; fix is `ob_end_clean` until
+	 * level 0 so our `echo $body` writes directly to the SAPI output stream.
+	 *
+	 * Caller MUST have already called `status_header()` and any other custom
+	 * headers (cache-control, content-type, etc.). The shared parts done here
+	 * are: discard parent buffers, add Content-Length, echo body, flush, exit.
 	 *
 	 * @param string $body Raw response body. Caller is responsible for escaping.
 	 * @return never
 	 */
 	public static function flush_response_and_exit( string $body ): void {
+		// Critical: discard any parent buffer (e.g. PHP's default output handler
+		// auto-opened by `output_buffering` in php.ini, or any other buffer a
+		// theme/plugin may have started above us). See docblock above for the
+		// concrete failure mode this prevents.
+		while ( ob_get_level() > 0 ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- No-op when buffer cannot be cleaned.
+			@ob_end_clean();
+		}
+
 		header( 'Content-Length: ' . strlen( $body ) );
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $body is caller-escaped.
 
 		if ( function_exists( 'fastcgi_finish_request' ) ) {
 			fastcgi_finish_request();
 		} else {
-			// Best-effort flush for mod_php / dev servers.
-			while ( ob_get_level() > 0 ) {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- No-op if no buffer is active.
-				@ob_end_flush();
-			}
+			// mod_php / dev servers: there are no parent buffers left at this
+			// point (we cleaned them above) but flush() ensures the SAPI sends
+			// what we just echoed.
 			flush();
 		}
 

@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.0.1
+Stable tag: 2.0.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -225,6 +225,12 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.0.2 =
+
+Critical fix for the lockout 429 page. The 2.0.1 attempt did not actually deliver the branded page to the client when the lockout was triggered from inside `wp_login_failed`.
+
+* Fix - The branded 429 lockout page now actually reaches the browser when the lockout is triggered (attempt #N). Root cause: PHP's default output buffer (auto-opened by `output_buffering=4096` in php.ini, which is the default on most managed hosts) was capturing the page body. `fastcgi_finish_request()` flushes the FastCGI request to nginx but does NOT flush user-level output buffers, so the body was discarded at PHP shutdown after the FastCGI connection had already been closed. The client received whatever wp-login.php had buffered earlier (the regular login form) instead. Fix: discard every parent output buffer before writing the response in `LoginArmor::flush_response_and_exit()`. This shared helper is also used by Hide Login's 404 template renderer and Hardening's XML-RPC + access-denied responses, so they all benefit from the same fix.
 
 = 2.0.1 =
 

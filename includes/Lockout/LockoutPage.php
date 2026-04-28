@@ -218,26 +218,22 @@ body {
 		<?php
 		$body = (string) ob_get_clean();
 
+		// Headers must be set BEFORE flush_response_and_exit(), which discards
+		// parent ob buffers and writes body straight to the SAPI. status_header
+		// stays in PHP's internal state until the first byte of body output, so
+		// it is correctly applied even after ob_end_clean.
 		nocache_headers();
 		header( 'Cache-Control: no-store, private, max-age=0' );
 		header( 'X-Robots-Tag: noindex, nofollow', true );
 		// The branded page carries no interactive CTA, but deny framing anyway
 		// for consistency with the rest of the login surface (class-login-headers.php).
 		header( 'X-Frame-Options: DENY' );
-		header( 'Content-Length: ' . strlen( $body ) );
 		status_header( $level >= 2 ? 403 : 429 );
 
-		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $body is a self-generated, fully-escaped document built above.
-
-		// Finalise the HTTP/2 stream deterministically before PHP tears down.
-		// fastcgi_finish_request() is the LiteSpeed/PHP-FPM clean path;
-		// the ob_flush()/flush() pair covers mod_php / dev servers.
-		if ( function_exists( 'fastcgi_finish_request' ) ) {
-			fastcgi_finish_request();
-		} else {
-			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting,WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- No-op if output buffering already closed.
-			@ob_end_flush();
-			flush();
-		}
+		// Hand off to the shared helper. It discards parent buffers (essential
+		// when render() is called from inside wp_login_failed — see helper's
+		// docblock), adds Content-Length, echoes the body, finishes the FastCGI
+		// request, and exits.
+		LoginArmor::flush_response_and_exit( $body );
 	}
 }
