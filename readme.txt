@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,13 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.2 =
+
+Critical hotfix + UX polish.
+
+* Fix - Settings tab fatal error on fresh installs that have not yet enabled the Activity Log module. The class `LoginArmor\ActivityLog\WebhookDispatcher` was referenced in the Settings tab without an explicit `require_once`, and the file is only loaded when Activity Log is on. Visiting the Settings tab on a default install crashed with `Class "LoginArmor\ActivityLog\WebhookDispatcher" not found`. Fixed by loading the file unconditionally before its first use.
+* Fix - Save-confirmation toast (`Settings saved.`) was anchored top-right and overlapped the LoginArmor admin tabs nav, making the message unreadable behind the dark Réglages tab. Moved to bottom-right (Gutenberg snackbar convention), bumped z-index above sticky elements, and re-tuned the entrance animation to slide up from the bottom edge.
+
 = 2.1.1 =
 
 * Feature - Activity Log integrity: every row is HMAC-SHA256 signed and chained to the previous one. Detects any direct-SQL tampering, deletion or insertion. First-in-market for WP audit-log plugins.
@@ -292,6 +299,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.2 =
+Critical hotfix: the Settings tab fatal-errored on every fresh install that had not yet enabled the Activity Log module (Class WebhookDispatcher not found). Recommended for every install.
 
 = 2.1.1 =
 Activity Log integrity: every row is HMAC-signed and chained, detects any tampering. Optional signed webhook forwarding (SIEM / Slack / Datadog / any HTTPS). New WP-CLI verify-chain. Bundles 6 hardening fixes. Migration automatic. Recommended for every install.

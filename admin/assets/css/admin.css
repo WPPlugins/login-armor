@@ -1667,15 +1667,24 @@ details.la-sidebar__section[open] {
 }
 
 /* ---------- Toast notifications ---------- */
+/*
+ * V2.1.2 hotfix: previously top:48px right:20px which landed on top of the
+ * LoginArmor admin tabs nav (Réglages, Activité, etc.) — text became
+ * unreadable behind the dark Réglages tab. Switched to bottom-right
+ * (Gutenberg snackbar convention) and bumped z-index above any future
+ * sticky-bar / nav element.
+ */
 .la-toast-zone {
     position: fixed;
-    top: 48px;
-    right: 20px;
-    z-index: 9999;
+    bottom: 24px;
+    right: 24px;
+    top: auto;
+    z-index: 100000;
     display: flex;
-    flex-direction: column;
+    flex-direction: column-reverse;
     gap: var(--la-space-2);
     pointer-events: none;
+    max-width: calc(100vw - 48px);
 }
 
 .la-toast {
@@ -1696,8 +1705,10 @@ details.la-sidebar__section[open] {
 .la-toast--error   { border-left-color: var(--la-attack); }
 
 @keyframes la-toast-in {
-    from { opacity: 0; transform: translateX(12px); }
-    to   { opacity: 1; transform: translateX(0);    }
+    /* V2.1.2 hotfix: enter from bottom-right matches the new bottom-right
+       anchor; the previous translateX(12px) was tuned for top-right entry. */
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0);    }
 }
 
 /* ---------- Full-bleed override on LoginArmor page only ---------- */

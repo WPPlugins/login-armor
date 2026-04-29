@@ -72,6 +72,12 @@ $la_activity_enabled   = (bool) get_option( 'login_armor_activity_enabled', fals
 $la_activity_retention = (int) get_option( 'login_armor_activity_retention', 90 );
 
 // V2.1.1 B12 — Activity Webhook Forwarding section.
+// V2.1.2 hotfix — WebhookDispatcher lives under ActivityLog/ which is loaded
+// conditionally (Activity Log module disabled by default on fresh installs).
+// The Settings tab MUST require_once the file explicitly, otherwise this whole
+// tab fatal-errors with "Class WebhookDispatcher not found" on every fresh
+// install where the user hasn't yet enabled Activity Log.
+require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/WebhookDispatcher.php';
 $la_webhook_enabled = (bool) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_ENABLED, false );
 $la_webhook_url     = (string) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, '' );
 $la_webhook_secret  = \LoginArmor\ActivityLog\WebhookDispatcher::get_secret();
