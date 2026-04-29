@@ -36,8 +36,21 @@ class TwoFactor {
 	/** @var string URL parameter for verification screen. */
 	public const VERIFY_PARAM = 'login-armor-2fa';
 
-	/** @var string Transient prefix for temporary login tokens. */
-	public const TOKEN_PREFIX = 'login_armor_2fa_token_';
+	/**
+	 * Transient prefix for hashed pending-2FA tokens (V2.1.0+).
+	 *
+	 * NB the renamed prefix vs V2.0.x is intentional. The V2.0.x prefix was
+	 * `login_armor_2fa_token_` and the suffix was the *clear* token, leaking
+	 * the token via wp_options reads. The V2.1.0 transient_key() helper
+	 * concatenates `login_armor_2fa_pending_` with sha256($token) so the
+	 * clear token never appears in DB rows.
+	 *
+	 * The V2.1.0 upgrade hook (LoginArmor::maybe_run_v210_upgrade) deletes
+	 * any orphaned old-format rows on first activation/load post-upgrade.
+	 *
+	 * @var string
+	 */
+	public const TOKEN_PREFIX = 'login_armor_2fa_pending_';
 
 	/** @var int Token validity in seconds. */
 	private const TOKEN_TTL = 600; // 10 minutes.
@@ -164,7 +177,7 @@ class TwoFactor {
 	public static function create_token( int $user_id, string $redirect_to = '' ): string {
 		$token = bin2hex( random_bytes( 32 ) );
 
-		set_transient( self::TOKEN_PREFIX . $token, [
+		set_transient( self::transient_key( $token ), [
 			'user_id'     => $user_id,
 			'redirect_to' => $redirect_to,
 			'failures'    => 0,
@@ -185,7 +198,7 @@ class TwoFactor {
 			return false;
 		}
 
-		$data = get_transient( self::TOKEN_PREFIX . $token );
+		$data = get_transient( self::transient_key( $token ) );
 		if ( ! is_array( $data ) || ! isset( $data['user_id'] ) ) {
 			return false;
 		}
@@ -206,11 +219,11 @@ class TwoFactor {
 		}
 
 		$data['failures']++;
-		set_transient( self::TOKEN_PREFIX . $token, $data, self::TOKEN_TTL );
+		set_transient( self::transient_key( $token ), $data, self::TOKEN_TTL );
 
 		// If max failures reached, delete the token and create a lockout.
 		if ( $data['failures'] >= self::MAX_FAILURES ) {
-			delete_transient( self::TOKEN_PREFIX . $token );
+			delete_transient( self::transient_key( $token ) );
 			set_transient(
 				'login_armor_2fa_lockout_' . $data['user_id'],
 				time() + self::LOCKOUT_DURATION,
@@ -301,7 +314,58 @@ class TwoFactor {
 	 * @return bool True if the token was consumed by this call.
 	 */
 	public static function consume_token( string $token ): bool {
-		return (bool) delete_transient( self::TOKEN_PREFIX . $token );
+		return (bool) delete_transient( self::transient_key( $token ) );
+	}
+
+	/**
+	 * Compute the transient key for a clear token.
+	 *
+	 * The clear token never appears in wp_options.option_name — only its
+	 * sha256 digest does. An attacker reading wp_options sees a 64-hex
+	 * digest, not a replayable token.
+	 *
+	 * @param string $token Clear 64-hex token (the value handed to the browser via cookie).
+	 * @return string The full transient name (sans WP's '_transient_' prefix).
+	 * @since 2.1.0
+	 */
+	private static function transient_key( string $token ): string {
+		return self::TOKEN_PREFIX . hash( 'sha256', $token );
+	}
+
+	/**
+	 * Resolve the pending-2FA token from request state.
+	 *
+	 * Priority: signed cookie (V2.1.0+ default) → $_GET['token'] (back-compat
+	 * fallback, V2.1.0 only — TODO removed in V2.2.0) → $_POST['token']
+	 * (back-compat fallback). Returns '' when no plausible token is present
+	 * (caller silently redirects to login).
+	 *
+	 * The fallback intentionally validates only the structural shape
+	 * ([a-f0-9]{64}); authenticity is enforced by the downstream
+	 * get_transient(self::transient_key($token)) call — the lookup fails
+	 * for any token that wasn't issued by intercept_login.
+	 *
+	 * @param array{user_id:int,token:string}|null $cookie PendingCookie::read() output.
+	 * @param array<string,mixed>                  $get    $_GET superglobal.
+	 * @param array<string,mixed>                  $post   $_POST superglobal.
+	 * @return string Clear token (64 hex) or '' if none found.
+	 * @since 2.1.0
+	 */
+	private static function resolve_pending_token( ?array $cookie, array $get, array $post ): string {
+		if ( null !== $cookie ) {
+			return $cookie['token'];
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Used as a back-compat lookup key only; downstream get_transient() validates.
+		$get_token = isset( $get['token'] ) ? sanitize_text_field( wp_unslash( (string) $get['token'] ) ) : '';
+		if ( preg_match( '/^[a-f0-9]{64}$/', $get_token ) ) {
+			return $get_token;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Used as a back-compat lookup key only; downstream get_transient() validates and the surrounding submit handler verifies a separate _wpnonce.
+		$post_token = isset( $post['token'] ) ? sanitize_text_field( wp_unslash( (string) $post['token'] ) ) : '';
+		if ( preg_match( '/^[a-f0-9]{64}$/', $post_token ) ) {
+			return $post_token;
+		}
+		return '';
 	}
 
 	/**
@@ -477,7 +541,7 @@ class TwoFactor {
 		// Store remember-me preference in the token.
 		$token_data              = self::get_token( $token );
 		$token_data['remember']  = $remember;
-		set_transient( self::TOKEN_PREFIX . $token, $token_data, self::TOKEN_TTL );
+		set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
 
 		// If user has email method, send the code now. Track the outcome
 		// so the verification screen can tell the user when delivery fails
@@ -490,15 +554,20 @@ class TwoFactor {
 			$email_send_failed = ( false === EmailOTP::send_code( $user->ID ) );
 			if ( $email_send_failed ) {
 				$token_data['send_failed'] = true;
-				set_transient( self::TOKEN_PREFIX . $token, $token_data, self::TOKEN_TTL );
+				set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
 			}
 		}
 
-		// Redirect to verification screen.
-		$verify_url = add_query_arg( [
-			self::VERIFY_PARAM => 'verify',
-			'token'            => $token,
-		], \LoginArmor\HideLogin::get_login_url() );
+		// Mint the pending cookie carrying the clear token. The transient key is
+		// hash('sha256', $token), so the DB never sees the clear token. The URL
+		// no longer carries it either — only the bare verify param.
+		require_once __DIR__ . '/PendingCookie.php';
+		PendingCookie::mint( $user->ID, $token );
+
+		$verify_url = add_query_arg(
+			[ self::VERIFY_PARAM => 'verify' ],
+			\LoginArmor\HideLogin::get_login_url()
+		);
 
 		wp_safe_redirect( $verify_url );
 		exit;
@@ -513,9 +582,10 @@ class TwoFactor {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Token validation happens below.
-		$token = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
-		$token_data = self::get_token( $token );
+		require_once __DIR__ . '/PendingCookie.php';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- resolve_pending_token() is a back-compat wrapper; cookie is signed, transient lookup validates the token.
+		$token      = self::resolve_pending_token( PendingCookie::read(), $_GET, $_POST );
+		$token_data = '' === $token ? false : self::get_token( $token );
 
 		if ( false === $token_data ) {
 			wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
@@ -542,7 +612,7 @@ class TwoFactor {
 		if ( $la_2fa_resent || $la_2fa_send_failed ) {
 			unset( $token_data['resent'] );
 			unset( $token_data['send_failed'] );
-			set_transient( self::TOKEN_PREFIX . $token, $token_data, self::TOKEN_TTL );
+			set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
 		}
 
 		// Load verification template.
@@ -569,8 +639,9 @@ class TwoFactor {
 			exit;
 		}
 
-		$token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '';
-		$token_data = self::get_token( $token );
+		require_once __DIR__ . '/PendingCookie.php';
+		$token      = self::resolve_pending_token( PendingCookie::read(), $_GET, $_POST );
+		$token_data = '' === $token ? false : self::get_token( $token );
 
 		if ( false === $token_data ) {
 			wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
@@ -597,12 +668,13 @@ class TwoFactor {
 			// can surface either the success notice or an actionable error.
 			$token_data['resent']      = true;
 			$token_data['send_failed'] = ( false === $sent );
-			set_transient( self::TOKEN_PREFIX . $token, $token_data, self::TOKEN_TTL );
+			set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
 
-			$verify_url = add_query_arg( [
-				self::VERIFY_PARAM => 'verify',
-				'token'            => $token,
-			], \LoginArmor\HideLogin::get_login_url() );
+			// Cookie carries the token; URL stays clean.
+			$verify_url = add_query_arg(
+				[ self::VERIFY_PARAM => 'verify' ],
+				\LoginArmor\HideLogin::get_login_url()
+			);
 			wp_safe_redirect( $verify_url );
 			exit;
 		}
@@ -655,6 +727,10 @@ class TwoFactor {
 				exit;
 			}
 
+			// Pending cookie has done its job — discard so the browser doesn't
+			// replay it on the next login attempt.
+			PendingCookie::clear();
+
 			require_once __DIR__ . '/TrustedDevices.php';
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce is already verified at the top of handle_verification_submit.
 			TrustedDevices::maybe_grant( $user_id, wp_unslash( $_POST ) );
@@ -688,7 +764,8 @@ class TwoFactor {
 		do_action( 'login_armor_2fa_failed', $user_id, $method, $failures );
 
 		if ( $failures >= self::MAX_FAILURES ) {
-			// Token was deleted by increment_failures. Redirect to login.
+			// Token was deleted by increment_failures — drop the now-orphaned cookie too.
+			PendingCookie::clear();
 			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_lockout', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}

@@ -525,7 +525,7 @@ msgid "Invalid code. Please try again."
 msgstr ""
 
 #: admin/class-admin.php:1644
-#: admin/views/two-factor-verify.php:164
+#: admin/views/two-factor-verify.php:163
 msgid "Use a different method"
 msgstr ""
 
@@ -534,7 +534,7 @@ msgid "Hide other methods"
 msgstr ""
 
 #: admin/class-admin.php:1646
-#: admin/views/two-factor-verify.php:156
+#: admin/views/two-factor-verify.php:155
 msgid "Resend code"
 msgstr ""
 
@@ -3377,7 +3377,7 @@ msgid "Email verification code"
 msgstr ""
 
 #: admin/views/two-factor-verify.php:50
-#: admin/views/two-factor-verify.php:178
+#: admin/views/two-factor-verify.php:176
 msgid "Backup code"
 msgstr ""
 
@@ -3415,32 +3415,32 @@ msgid "Enter the 6-digit code from your authenticator app."
 msgstr ""
 
 #. translators: %d: trust duration in days
-#: admin/views/two-factor-verify.php:145
+#: admin/views/two-factor-verify.php:144
 msgid "Trust this device for %d days"
 msgstr ""
 
-#: admin/views/two-factor-verify.php:152
+#: admin/views/two-factor-verify.php:151
 msgid "Verify"
 msgstr ""
 
-#: admin/views/two-factor-verify.php:176
+#: admin/views/two-factor-verify.php:174
 msgid "Authenticator app"
 msgstr ""
 
-#: admin/views/two-factor-verify.php:177
+#: admin/views/two-factor-verify.php:175
 #: admin/views/sidebar/settings.php:56
 msgid "Email code"
 msgstr ""
 
-#: admin/views/two-factor-verify.php:195
+#: admin/views/two-factor-verify.php:192
 msgid "Lost your device? Use a backup code"
 msgstr ""
 
-#: admin/views/two-factor-verify.php:206
+#: admin/views/two-factor-verify.php:203
 msgid "Lost access? Request 2FA reset"
 msgstr ""
 
-#: admin/views/two-factor-verify.php:213
+#: admin/views/two-factor-verify.php:210
 msgid "Back to login"
 msgstr ""
 
@@ -3769,24 +3769,24 @@ msgstr ""
 msgid "Unknown device"
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:440
+#: includes/TwoFactor/TwoFactor.php:504
 msgid "Too many failed verification attempts. Please try again in 15 minutes."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:448
+#: includes/TwoFactor/TwoFactor.php:512
 msgid "Too many failed verification attempts from your network. Please try again later."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:703
+#: includes/TwoFactor/TwoFactor.php:780
 msgid "Invalid verification code. Please try again."
 msgstr ""
 
 #. translators: %s: deadline date
-#: includes/TwoFactor/TwoFactor.php:738
+#: includes/TwoFactor/TwoFactor.php:815
 msgid "Two-factor authentication will be required for your account before %s."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:742
+#: includes/TwoFactor/TwoFactor.php:819
 msgid "Set up now"
 msgstr ""
 
@@ -4049,7 +4049,7 @@ msgstr ""
 msgid "Access to this endpoint is temporarily restricted due to suspicious activity from your IP."
 msgstr ""
 
-#: includes/class-login-armor.php:410
+#: includes/class-login-armor.php:445
 #: admin/views/page.php:26
 #: admin/views/tabs/protection.php:37
 msgid "Settings"

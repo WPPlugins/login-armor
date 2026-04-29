@@ -102,7 +102,6 @@ $la_2fa_input_label = match ( $la_2fa_method ) {
 
 			<form method="post" class="la-2fa-form" id="la-2fa-form">
 				<?php wp_nonce_field( 'login_armor_2fa_verify' ); ?>
-				<input type="hidden" name="token" value="<?php echo esc_attr( $la_2fa_token ); ?>">
 				<input type="hidden" name="method" value="<?php echo esc_attr( $la_2fa_method ); ?>" id="la-2fa-method">
 
 				<?php if ( 'backup' === $la_2fa_method ) : ?>
@@ -168,7 +167,6 @@ $la_2fa_input_label = match ( $la_2fa_method ) {
 							<?php if ( $la_m === $la_2fa_method ) { continue; } ?>
 							<a href="<?php echo esc_url( add_query_arg( [
 								\LoginArmor\TwoFactor\TwoFactor::VERIFY_PARAM => 'verify',
-								'token' => $la_2fa_token,
 								'method' => $la_m,
 							], wp_login_url() ) ); ?>" class="la-2fa-method-link">
 								<?php
@@ -189,7 +187,6 @@ $la_2fa_input_label = match ( $la_2fa_method ) {
 				<div class="la-2fa-footer">
 					<a href="<?php echo esc_url( add_query_arg( [
 						\LoginArmor\TwoFactor\TwoFactor::VERIFY_PARAM => 'verify',
-						'token' => $la_2fa_token,
 						'method' => 'backup',
 					], wp_login_url() ) ); ?>" class="la-2fa-link la-2fa-link--dim">
 						<?php esc_html_e( 'Lost your device? Use a backup code', 'login-armor' ); ?>

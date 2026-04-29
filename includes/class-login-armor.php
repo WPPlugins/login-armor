@@ -40,6 +40,13 @@ class LoginArmor {
 	 * when the plugin is hosted on wordpress.org.
 	 */
 	private function __construct() {
+		// Run any pending DB-version upgrade BEFORE module bootstrap. We're
+		// already inside the plugins_loaded callback, so adding a plugins_loaded
+		// hook would be too late (priority 10 > 1, and the dispatch is in
+		// progress). Calling directly here guarantees the migration completes
+		// before any module's hooks see stale state.
+		self::maybe_run_db_upgrade();
+
 		$this->load_modules();
 		$this->register_hooks();
 	}
@@ -133,6 +140,34 @@ class LoginArmor {
 
 		// Plugin action links.
 		add_filter( 'plugin_action_links_' . LOGIN_ARMOR_BASENAME, [ $this, 'add_action_links' ] );
+	}
+
+	/**
+	 * Run any one-shot DB-version migrations.
+	 *
+	 * Idempotent: gated by the `login_armor_db_version` option. The first
+	 * run after upgrading from V2.0.x stamps `login_armor_db_version` with
+	 * LOGIN_ARMOR_VERSION; subsequent calls are no-ops.
+	 *
+	 * @since 2.1.0
+	 */
+	public static function maybe_run_db_upgrade(): void {
+		$stored = (string) get_option( 'login_armor_db_version', '' );
+		if ( version_compare( $stored, '2.1.0', '>=' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		// V2.1.0: drop the V2.0.x 2FA pending transients. Their key was
+		// 'login_armor_2fa_token_<clear>'; the V2.1.0 prefix is
+		// 'login_armor_2fa_pending_<sha256>' so old rows are unreachable.
+		// Pure hygiene — they would naturally expire within 10 min anyway.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-shot upgrade purge over plugin-owned options.
+		$wpdb->query(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_login\\_armor\\_2fa\\_token\\_%' OR option_name LIKE '\\_transient\\_timeout\\_login\\_armor\\_2fa\\_token\\_%'"
+		);
+
+		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
 	}
 
 	/**
