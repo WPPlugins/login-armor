@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.2
+Stable tag: 2.1.3
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,13 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.3 =
+
+Critical hotfix.
+
+* Fix - Hardening "Hide WordPress version" toggle was stripping the `?ver=` cache-buster from LoginArmor's own admin assets (admin.css, admin.js), in addition to WP core and 3rd-party plugin files. Combined with hosting providers that run a server-side static cache (LiteSpeed LSADC on o2switch PowerBoost, Cloudflare full-page cache, hosting CDNs) keyed on the canonical URL, every LoginArmor update past 2.1.0 was invisible to admins for up to a year of cache TTL — the browser kept fetching the old admin.css from the server-side cache because `admin.css` (no query) and `admin.css?ver=2.1.2` are different cache keys. Filter now whitelists `/plugins/login-armor/` paths so our own assets always carry their version-derived hash, while WP core and 3rd-party version disclosure are still stripped.
+* Fix - Defense-in-depth `width="18" height="18"` HTML attributes on the Activity Log Integrity bar's shield SVG icon. Without these, if admin.css fails to reach the browser for any reason (CDN edge stale cache, content-blocker, proxy stripping CSS), the icon defaults to its intrinsic 300x150px and dominates the page layout. The CSS rule is still authoritative; HTML attrs are belt-and-suspenders.
+
 = 2.1.2 =
 
 Critical hotfix + UX polish.
@@ -299,6 +306,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.3 =
+Critical hotfix: Hardening "Hide WP version" was stripping cache-buster from our own assets, so updates past 2.1.0 were invisible behind hosting CDNs (LiteSpeed LSADC, Cloudflare). Recommended for every install.
 
 = 2.1.2 =
 Critical hotfix: the Settings tab fatal-errored on every fresh install that had not yet enabled the Activity Log module (Class WebhookDispatcher not found). Recommended for every install.

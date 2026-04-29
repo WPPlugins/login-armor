@@ -300,7 +300,7 @@ if ( '' !== $la_integrity_when ) {
 ?>
 <div class="la-integrity-bar <?php echo esc_attr( $la_status_class ); ?>" data-la-integrity-panel
 	title="<?php esc_attr_e( 'Each row of the activity log is cryptographically signed and chained. Direct database edits, malicious plugins, or attackers tampering with the table break the chain and surface here.', 'login-armor' ); ?>">
-	<svg class="la-integrity-bar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+	<svg class="la-integrity-bar__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 		<path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3z"/>
 		<path d="m9 12 2 2 4-4"/>
 	</svg>

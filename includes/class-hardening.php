@@ -335,6 +335,20 @@ class Hardening {
 		if ( '' === $src || false === strpos( $src, 'ver=' ) ) {
 			return $src;
 		}
+
+		// V2.1.3 hotfix: never strip ?ver= from LoginArmor's own assets.
+		// Server-side static caches (LiteSpeed LSADC on o2switch PowerBoost,
+		// Cloudflare, hosting CDNs) key on the canonical URL; without
+		// ?ver=hash on our files, a stale cache entry keeps serving the
+		// previous admin.css / admin.js for up to a year (cache-control
+		// max-age=31557600 from default Apache ExpiresByType). The version-
+		// disclosure risk this filter targets is for WP core + 3rd-party
+		// plugins; we control LoginArmor releases and NEED cache-busting
+		// when shipping fixes (otherwise users sit on stale CSS post-update).
+		if ( false !== strpos( $src, '/plugins/login-armor/' ) ) {
+			return $src;
+		}
+
 		return remove_query_arg( 'ver', $src );
 	}
 
