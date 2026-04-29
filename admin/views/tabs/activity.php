@@ -275,6 +275,121 @@ if ( ! function_exists( 'login_armor_object_label' ) ) {
 	</div>
 </div>
 
+<?php
+// V2.1.1 — Integrity panel (chain verification status).
+$la_integrity         = get_transient( 'login_armor_chain_verify_last' );
+$la_integrity_status  = is_array( $la_integrity ) && isset( $la_integrity['status'] ) ? (string) $la_integrity['status'] : 'never';
+$la_integrity_total   = is_array( $la_integrity ) ? (int) ( $la_integrity['total'] ?? 0 ) : 0;
+$la_integrity_when    = is_array( $la_integrity ) ? (string) ( $la_integrity['verified_at'] ?? '' ) : '';
+$la_integrity_broken  = is_array( $la_integrity ) ? (array) ( $la_integrity['broken'] ?? [] ) : [];
+$la_integrity_orphans = is_array( $la_integrity ) ? (int) ( $la_integrity['orphans'] ?? 0 ) : 0;
+
+$la_status_class = match ( $la_integrity_status ) {
+	'intact' => 'la-integrity--intact',
+	'broken' => 'la-integrity--broken',
+	default  => 'la-integrity--never',
+};
+
+$la_integrity_when_relative = '';
+$la_integrity_when_full     = '';
+if ( '' !== $la_integrity_when ) {
+	$la_integrity_when_relative = login_armor_time_ago( $la_integrity_when );
+	$la_ts                      = strtotime( $la_integrity_when . ' UTC' );
+	$la_integrity_when_full     = $la_ts ? wp_date( 'Y-m-d H:i:s T', $la_ts ) : $la_integrity_when;
+}
+?>
+<div class="la-integrity-bar <?php echo esc_attr( $la_status_class ); ?>" data-la-integrity-panel
+	title="<?php esc_attr_e( 'Each row of the activity log is cryptographically signed and chained. Direct database edits, malicious plugins, or attackers tampering with the table break the chain and surface here.', 'login-armor' ); ?>">
+	<svg class="la-integrity-bar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3z"/>
+		<path d="m9 12 2 2 4-4"/>
+	</svg>
+	<span class="la-integrity-bar__title"><?php esc_html_e( 'Activity Log Integrity', 'login-armor' ); ?></span>
+	<?php if ( 'intact' === $la_integrity_status ) : ?>
+		<span class="la-status-pill la-status-pill--on"><?php esc_html_e( 'INTACT', 'login-armor' ); ?></span>
+	<?php elseif ( 'broken' === $la_integrity_status ) : ?>
+		<span class="la-status-pill la-status-pill--danger"><?php esc_html_e( 'TAMPERED', 'login-armor' ); ?></span>
+	<?php else : ?>
+		<span class="la-status-pill la-status-pill--off"><?php esc_html_e( 'UNVERIFIED', 'login-armor' ); ?></span>
+	<?php endif; ?>
+	<span class="la-integrity-bar__meta" data-la-integrity-meta>
+		<?php if ( 'intact' === $la_integrity_status ) : ?>
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: %s: row count formatted (e.g. "1 234"). */
+					_n( '%s row signed', '%s rows signed', $la_integrity_total, 'login-armor' ),
+					number_format_i18n( $la_integrity_total )
+				)
+			);
+			if ( '' !== $la_integrity_when_relative ) :
+				?>
+				<span class="la-integrity-bar__sep" aria-hidden="true">&middot;</span>
+				<span title="<?php echo esc_attr( $la_integrity_when_full ); ?>">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: relative time (e.g. "5m ago"). */
+							__( 'verified %s', 'login-armor' ),
+							$la_integrity_when_relative
+						)
+					);
+					?>
+				</span>
+				<?php
+			endif;
+		elseif ( 'broken' === $la_integrity_status ) :
+			$first_break = isset( $la_integrity_broken[0]['id'] ) ? (int) $la_integrity_broken[0]['id'] : 0;
+			echo esc_html(
+				sprintf(
+					/* translators: %d: row id */
+					__( 'first break at row %d', 'login-armor' ),
+					$first_break
+				)
+			);
+		else :
+			esc_html_e( 'Run a check to verify the chain.', 'login-armor' );
+		endif;
+		?>
+	</span>
+	<button type="button" class="la-btn la-btn--outline la-btn--small la-integrity-bar__btn" data-la-action="activity-verify-chain">
+		<?php esc_html_e( 'Verify now', 'login-armor' ); ?>
+	</button>
+</div>
+
+<?php if ( 'broken' === $la_integrity_status || $la_integrity_orphans > 0 ) : ?>
+<div class="la-integrity-alert">
+	<?php if ( 'broken' === $la_integrity_status ) : ?>
+		<p>
+			<strong><?php esc_html_e( 'Tampering detected.', 'login-armor' ); ?></strong>
+			<?php
+			$first_break = isset( $la_integrity_broken[0]['id'] ) ? (int) $la_integrity_broken[0]['id'] : 0;
+			echo esc_html(
+				sprintf(
+					/* translators: %d: row id where the chain first breaks. */
+					__( 'The chain breaks at row %d. Inspect that row and the rows immediately before and after it for signs of unauthorized modification.', 'login-armor' ),
+					$first_break
+				)
+			);
+			?>
+		</p>
+	<?php endif; ?>
+	<?php if ( $la_integrity_orphans > 0 ) : ?>
+		<button type="button" class="la-btn la-btn--secondary la-btn--small" data-la-action="activity-repair-chain">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: %d: orphan count */
+					__( 'Repair %d orphan(s)', 'login-armor' ),
+					$la_integrity_orphans
+				)
+			);
+			?>
+		</button>
+	<?php endif; ?>
+</div>
+<?php endif; ?>
+
 <div class="la-page-grid">
 	<div>
 		<form method="get" class="la-filter-bar">

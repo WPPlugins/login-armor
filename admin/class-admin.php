@@ -112,6 +112,13 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_disable_breach_check', [ $this, 'ajax_disable_breach_check' ] );
 		add_action( 'wp_ajax_login_armor_save_breach_check', [ $this, 'ajax_save_breach_check' ] );
 
+		// V2.1.1 B10 — Activity Log integrity + Webhook AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_activity_verify_chain', [ $this, 'ajax_activity_verify_chain' ] );
+		add_action( 'wp_ajax_login_armor_activity_repair_chain', [ $this, 'ajax_activity_repair_chain' ] );
+		add_action( 'wp_ajax_login_armor_webhook_test', [ $this, 'ajax_webhook_test' ] );
+		add_action( 'wp_ajax_login_armor_webhook_regenerate_secret', [ $this, 'ajax_webhook_regenerate_secret' ] );
+		add_action( 'wp_ajax_login_armor_webhook_save', [ $this, 'ajax_webhook_save' ] );
+
 		// Lot 8d — WP Dashboard widget.
 		add_action( 'wp_dashboard_setup', [ $this, 'register_dashboard_widget' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_widget_css' ] );
@@ -293,6 +300,39 @@ class Admin {
 					'activate'         => __( 'Activate Hide Login', 'login-armor' ),
 					'invalidSlug'      => __( 'This slug cannot be used. Try another or click Regenerate.', 'login-armor' ),
 					'genericError'     => __( 'Something went wrong. Try again.', 'login-armor' ),
+				],
+				// V2.1.1 B12 — Activity Webhook UI strings (admin.js Copy / Regenerate / Test handlers).
+				'webhook'        => [
+					'secret_copied'        => __( 'Secret copied to clipboard.', 'login-armor' ),
+					'copy_failed'          => __( 'Copy failed; select and copy manually.', 'login-armor' ),
+					'regenerate_confirm'   => __( 'Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value.', 'login-armor' ),
+					'secret_regenerated'   => __( 'Secret regenerated. Update your receiver.', 'login-armor' ),
+					'regenerate_failed'    => __( 'Regenerate failed.', 'login-armor' ),
+					/* translators: %s: HTTP status code returned by the test webhook delivery (e.g. "HTTP 200"). */
+					'test_delivered'       => __( 'Test event delivered: %s', 'login-armor' ),
+					'test_failed'          => __( 'Test failed.', 'login-armor' ),
+				],
+				// V2.1.1 — Integrity panel UI strings (admin.js verify/repair handlers + in-place DOM patch).
+				'integrity'      => [
+					'verifying'   => __( 'Verifying…', 'login-armor' ),
+					'repairing'   => __( 'Repairing…', 'login-armor' ),
+					'verifyFail'  => __( 'Verify failed.', 'login-armor' ),
+					'repairFail'  => __( 'Repair failed.', 'login-armor' ),
+					/* translators: %s: row count formatted (e.g. "1 234"). */
+					'intactToast' => __( 'Chain intact: %s rows signed.', 'login-armor' ),
+					/* translators: %d: row id where chain integrity is broken. */
+					'brokenToast' => __( 'Chain BROKEN at row %d. See panel for details.', 'login-armor' ),
+					/* translators: %d: number of orphan rows repaired. */
+					'repairedToast' => __( 'Repaired %d orphan(s).', 'login-armor' ),
+					'labelIntact' => __( 'Chain intact', 'login-armor' ),
+					'labelBroken' => __( 'Chain BROKEN', 'login-armor' ),
+					/* translators: %s: row count formatted. */
+					'metaRows'    => __( '%s rows signed', 'login-armor' ),
+					/* translators: %s: relative time (e.g. "5m ago"). */
+					'metaWhen'    => __( 'verified %s', 'login-armor' ),
+					'pillIntact'  => __( 'INTACT', 'login-armor' ),
+					'pillBroken'  => __( 'BROKEN', 'login-armor' ),
+					'justNow'     => __( 'just now', 'login-armor' ),
 				],
 				'strings'        => self::get_admin_js_strings(),
 			]
@@ -2072,5 +2112,139 @@ class Admin {
 			$tab = 'hide';
 		}
 		return $tab;
+	}
+
+	/**
+	 * V2.1.1 B10 — AJAX: verify the activity-log hash chain.
+	 *
+	 * Runs ActivityLog::verify_chain() and caches the result in a transient
+	 * (login_armor_chain_verify_last, 7 day TTL) so the Integrity panel can
+	 * surface the last-known status without re-walking the table.
+	 */
+	public function ajax_activity_verify_chain(): void {
+		$this->guard_admin_action();
+
+		$result = \LoginArmor\ActivityLog\ActivityLog::verify_chain();
+		set_transient( 'login_armor_chain_verify_last', $result, 7 * DAY_IN_SECONDS );
+		wp_send_json_success( $result );
+	}
+
+	/**
+	 * V2.1.1 B10 — AJAX: repair the activity-log hash chain.
+	 *
+	 * Re-walks rows missing prev_hash/row_hash and links them to the latest
+	 * sealed row. Returns the number of repaired rows.
+	 */
+	public function ajax_activity_repair_chain(): void {
+		$this->guard_admin_action();
+
+		$repaired = \LoginArmor\ActivityLog\ActivityLog::repair_chain();
+		wp_send_json_success( [ 'repaired' => $repaired ] );
+	}
+
+	/**
+	 * V2.1.1 B10 — AJAX: send a synthetic test event to the configured webhook.
+	 *
+	 * Builds a fake row (genesis hashes, action=webhook_test, no DB write),
+	 * signs it via WebhookDispatcher::sign(), and POSTs the payload to the
+	 * configured OPTION_URL. Returns http_status + truncated response_body
+	 * so the admin UI can display the receiver's reaction.
+	 */
+	public function ajax_webhook_test(): void {
+		$this->guard_admin_action();
+
+		$url = (string) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, '' );
+		if ( '' === $url || ! wp_http_validate_url( $url ) ) {
+			wp_send_json_error( [ 'message' => __( 'Webhook URL is not configured or invalid.', 'login-armor' ) ] );
+		}
+
+		$current       = wp_get_current_user();
+		$synthetic_row = [
+			'id'          => 0,
+			'user_id'     => (int) $current->ID,
+			'user_login'  => (string) $current->user_login,
+			'user_role'   => 'administrator',
+			'action'      => 'webhook_test',
+			'object_type' => 'system',
+			'object_id'   => 0,
+			'object_name' => 'webhook-test',
+			'description' => 'LoginArmor webhook test event from admin UI',
+			'ip'          => \LoginArmor\LoginArmor::get_client_ip(),
+			'log_time'    => gmdate( 'Y-m-d H:i:s' ),
+			'prev_hash'   => str_repeat( '0', 64 ),
+			'row_hash'    => str_repeat( '0', 64 ),
+		];
+
+		$payload = \LoginArmor\ActivityLog\WebhookDispatcher::build_payload( $synthetic_row );
+		if ( '' === $payload ) {
+			wp_send_json_error( [ 'message' => __( 'Failed to build test payload.', 'login-armor' ) ] );
+		}
+		$signature = \LoginArmor\ActivityLog\WebhookDispatcher::sign( $payload );
+
+		$response = wp_remote_post(
+			$url,
+			[
+				'timeout'     => 10,
+				'redirection' => 0,
+				'blocking'    => true,
+				'headers'     => [
+					'Content-Type' => 'application/json',
+					'User-Agent'   => 'LoginArmor-Webhook/' . ( defined( 'LOGIN_ARMOR_VERSION' ) ? LOGIN_ARMOR_VERSION : '2.1.1' ) . ' (test)',
+					\LoginArmor\ActivityLog\WebhookDispatcher::SIGNATURE_HEADER => $signature,
+					\LoginArmor\ActivityLog\WebhookDispatcher::TIMESTAMP_HEADER => (string) time(),
+					\LoginArmor\ActivityLog\WebhookDispatcher::EVENT_ID_HEADER  => '0',
+				],
+				'body'        => $payload,
+			]
+		);
+
+		if ( is_wp_error( $response ) ) {
+			wp_send_json_error( [ 'message' => $response->get_error_message() ] );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = (string) wp_remote_retrieve_body( $response );
+		wp_send_json_success(
+			[
+				'http_status'   => $code,
+				'response_body' => mb_substr( $body, 0, 1000 ),
+			]
+		);
+	}
+
+	/**
+	 * V2.1.1 B10 — AJAX: rotate the webhook signing secret.
+	 *
+	 * Returns the freshly minted secret so the admin UI can show it once
+	 * (the same value is also persisted in OPTION_SECRET).
+	 */
+	public function ajax_webhook_regenerate_secret(): void {
+		$this->guard_admin_action();
+		$new_secret = \LoginArmor\ActivityLog\WebhookDispatcher::regenerate_secret();
+		wp_send_json_success( [ 'secret' => $new_secret ] );
+	}
+
+	/**
+	 * V2.1.1 B10 — AJAX: persist webhook URL + enabled toggle.
+	 *
+	 * Validates HTTPS scheme strictly (`stripos === 0`) so http:// (even with
+	 * mixed-case shenanigans) is rejected when the webhook is enabled. Empty
+	 * URL is allowed when disabling, so admins can clear the field.
+	 */
+	public function ajax_webhook_save(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$enabled = ! empty( $_POST['webhook_enabled'] ) ? 1 : 0;
+		$url     = isset( $_POST['webhook_url'] ) ? esc_url_raw( wp_unslash( (string) $_POST['webhook_url'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( $enabled && ( '' === $url || 0 !== stripos( $url, 'https://' ) || ! wp_http_validate_url( $url ) ) ) {
+			wp_send_json_error( [ 'message' => __( 'Webhook URL must be a valid HTTPS URL.', 'login-armor' ) ] );
+		}
+
+		update_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_ENABLED, $enabled );
+		update_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, $url );
+		wp_send_json_success();
 	}
 }

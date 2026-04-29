@@ -212,6 +212,14 @@ class LimitLogin {
 	 * @return string
 	 */
 	public function filter_login_errors( string $errors ): string {
+		// Audit S-9: when Hardening's mask_login_errors is on, our remaining-
+		// attempts hint must NOT leak. Hardening's generic error filter runs
+		// at priority 9999 (last writer wins), but we still short-circuit here
+		// to keep the two behaviors explicitly mutually exclusive.
+		if ( get_option( 'login_armor_mask_login_errors', false ) ) {
+			return $errors;
+		}
+
 		$ip = LoginArmor::get_client_ip();
 
 		if ( self::is_whitelisted( $ip ) || self::is_ip_locked( $ip ) ) {

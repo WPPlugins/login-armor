@@ -346,7 +346,10 @@ class Hardening {
 	 * Register hook to mask detailed login error messages.
 	 */
 	private function register_mask_login_errors(): void {
-		add_filter( 'login_errors', [ $this, 'return_generic_login_error' ] );
+		// Priority 9999 = last writer wins. LimitLogin's filter_login_errors
+		// short-circuits on this same option to keep mask + remaining-attempt
+		// hint mutually exclusive (audit S-9).
+		add_filter( 'login_errors', [ $this, 'return_generic_login_error' ], 9999 );
 	}
 
 	/**
@@ -832,7 +835,27 @@ class Hardening {
 		$pos         = strpos( $path, $rest_prefix );
 		if ( false !== $pos ) {
 			$route = ltrim( substr( $path, $pos + strlen( $rest_prefix ) ), '/' );
-			$public_namespaces = [ 'oembed/', 'contact-form-7/', 'wp-site-health/' ];
+			/**
+			 * Filter the list of REST API namespaces allowed for unauthenticated access.
+			 *
+			 * Default: oembed/, contact-form-7/, wp-site-health/. Admins running other
+			 * forms or analytics plugins (Gravity Forms, WPForms, Forminator, Fluent
+			 * Forms, etc.) can extend the list without editing plugin code.
+			 *
+			 * Example:
+			 *     add_filter( 'login_armor_rest_public_namespaces', function ( $list ) {
+			 *         $list[] = 'wpforms/';
+			 *         return $list;
+			 *     } );
+			 *
+			 * @since 2.1.1
+			 *
+			 * @param array<int,string> $public_namespaces Namespaces (with trailing slash) allowed without auth.
+			 */
+			$public_namespaces = apply_filters(
+				'login_armor_rest_public_namespaces',
+				[ 'oembed/', 'contact-form-7/', 'wp-site-health/' ]
+			);
 			foreach ( $public_namespaces as $namespace ) {
 				if ( 0 === strpos( $route, $namespace ) ) {
 					return $result;

@@ -333,21 +333,33 @@ class Commands extends \WP_CLI_Command {
 	}
 
 	/**
-	 * View recent activity log entries.
+	 * View recent activity log entries or verify HMAC chain integrity.
 	 *
 	 * ## OPTIONS
 	 *
 	 * <action>
-	 * : Action to perform: list.
+	 * : Action to perform: list | verify-chain.
 	 *
 	 * [--limit=<limit>]
-	 * : Number of entries to show. Default: 20.
+	 * : (list) Number of entries to show. Default: 20.
 	 *
 	 * [--user=<user_login>]
-	 * : Filter by user login.
+	 * : (list) Filter by user login.
 	 *
 	 * [--type=<type>]
-	 * : Filter by object type (post, user, media, plugin, theme, option).
+	 * : (list) Filter by object type (post, user, media, plugin, theme, option).
+	 *
+	 * [--from=<id>]
+	 * : (verify-chain) Start row id. Default: chain start id.
+	 *
+	 * [--to=<id>]
+	 * : (verify-chain) End row id. Default: latest row.
+	 *
+	 * [--repair-orphans]
+	 * : (verify-chain) Recompute row_hash for any row where row_hash IS NULL before verifying.
+	 *
+	 * [--verbose]
+	 * : (verify-chain) Print progress and detailed counters.
 	 *
 	 * [--format=<format>]
 	 * : Output format. Default: table.
@@ -369,16 +381,39 @@ class Commands extends \WP_CLI_Command {
 	 *     wp login-armor activity list --type=plugin --limit=50
 	 *     wp login-armor activity list --user=admin --format=json
 	 *
+	 *     # Verify entire chain
+	 *     wp login-armor activity verify-chain
+	 *
+	 *     # Verify a specific range, JSON output (for CI/SIEM piping)
+	 *     wp login-armor activity verify-chain --from=1000 --to=2000 --format=json
+	 *
+	 *     # Repair orphans first, then verify
+	 *     wp login-armor activity verify-chain --repair-orphans --verbose
+	 *
+	 * Exit codes (verify-chain):
+	 * - 0: chain intact
+	 * - 1: chain broken (one or more rows fail HMAC check)
+	 * - 2: error (DB unreachable, secret missing, etc.)
+	 *
 	 * @param array<int,string>    $args       Positional arguments.
 	 * @param array<string,string> $assoc_args Named arguments.
 	 */
 	public function activity( array $args, array $assoc_args ): void {
 		$action = $args[0] ?? '';
 
-		if ( 'list' !== $action ) {
-			\WP_CLI::error( "Unknown activity action '{$action}'. Use 'list'." );
-		}
+		match ( $action ) {
+			'list'         => $this->do_activity_list( $assoc_args ),
+			'verify-chain' => $this->do_activity_verify_chain( $assoc_args ),
+			default        => \WP_CLI::error( "Unknown activity action '{$action}'. Use 'list' or 'verify-chain'." ),
+		};
+	}
 
+	/**
+	 * List activity log entries.
+	 *
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	private function do_activity_list( array $assoc_args ): void {
 		require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
 
 		if ( ! \LoginArmor\ActivityLog\ActivityLog::is_enabled() ) {
@@ -427,6 +462,87 @@ class Commands extends \WP_CLI_Command {
 		$default_fields = [ 'id', 'log_time', 'user_login', 'action', 'object_type', 'object_name', 'ip' ];
 		$formatter      = new \WP_CLI\Formatter( $assoc_args, $default_fields );
 		$formatter->display_items( $items );
+	}
+
+	/**
+	 * Verify the HMAC chain integrity of the Activity Log.
+	 *
+	 * Exit codes:
+	 * - 0: chain intact
+	 * - 1: chain broken (one or more rows fail HMAC check) or invalid input
+	 * - 2: error (DB unreachable, secret missing, etc. — surfaces as PHP fatal)
+	 *
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	private function do_activity_verify_chain( array $assoc_args ): void {
+		require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+
+		$from           = isset( $assoc_args['from'] ) ? (int) $assoc_args['from'] : null;
+		$to             = isset( $assoc_args['to'] ) ? (int) $assoc_args['to'] : null;
+		$repair_orphans = isset( $assoc_args['repair-orphans'] );
+		$format         = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		$verbose        = isset( $assoc_args['verbose'] );
+
+		if ( ! in_array( $format, [ 'table', 'json' ], true ) ) {
+			\WP_CLI::error( "Unknown format: {$format}. Use 'table' or 'json'." );
+		}
+
+		$orphans_repaired = 0;
+		if ( $repair_orphans ) {
+			if ( $verbose ) {
+				\WP_CLI::log( 'Repairing orphan rows...' );
+			}
+			$orphans_repaired = \LoginArmor\ActivityLog\ActivityLog::repair_chain();
+			if ( $verbose ) {
+				\WP_CLI::log( sprintf( 'Repaired %d orphan(s).', $orphans_repaired ) );
+			}
+		}
+
+		if ( $verbose ) {
+			\WP_CLI::log( 'Verifying chain...' );
+		}
+		$result = \LoginArmor\ActivityLog\ActivityLog::verify_chain( $from, $to );
+
+		if ( 'json' === $format ) {
+			$payload = [
+				'status'           => $result['status'],
+				'total_verified'   => $result['total'],
+				'broken_rows'      => $result['broken'],
+				'first_break'      => ! empty( $result['broken'] ) ? $result['broken'][0]['id'] : null,
+				'orphans_repaired' => $orphans_repaired,
+				'orphans_present'  => $result['orphans'],
+				'verified_at'      => $result['verified_at'],
+			];
+			\WP_CLI::log( wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+		} else {
+			\WP_CLI::log( '' );
+			\WP_CLI::log( 'Chain status: ' . strtoupper( $result['status'] ) );
+			if ( ! empty( $result['broken'] ) ) {
+				$rows = array_map(
+					static function ( $b ) {
+						return [
+							'row_id'   => $b['id'],
+							'log_time' => $b['log_time'],
+							'issue'    => $b['issue'],
+						];
+					},
+					$result['broken']
+				);
+				\WP_CLI\Utils\format_items( 'table', $rows, [ 'row_id', 'log_time', 'issue' ] );
+			}
+			\WP_CLI::log( '' );
+			\WP_CLI::log( '  Total rows verified: ' . number_format_i18n( $result['total'] ) );
+			\WP_CLI::log( '  Broken rows: ' . count( $result['broken'] ) );
+			if ( ! empty( $result['broken'] ) ) {
+				\WP_CLI::log( '  First break: row ' . $result['broken'][0]['id'] );
+			}
+			\WP_CLI::log( '  Orphans present: ' . $result['orphans'] );
+			\WP_CLI::log( '  Repaired orphans: ' . $orphans_repaired );
+		}
+
+		if ( 'broken' === $result['status'] ) {
+			\WP_CLI::halt( 1 );
+		}
 	}
 
 	/**

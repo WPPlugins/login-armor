@@ -662,7 +662,22 @@ class HideLogin {
 	}
 
 	/**
-	 * Check if a conflicting login-rewriting plugin is active.
+	 * Check if a conflicting login-rewriting / security plugin is active.
+	 *
+	 * Detected plugins claim ownership of `wp-login.php` and would compete
+	 * with LoginArmor's Hide Login: a silent winner-takes-all situation
+	 * where the admin believes their slug is hiding wp-login while another
+	 * plugin still serves it on a different path. Audit S-20.
+	 *
+	 * The list is filterable so the community can extend coverage as new
+	 * plugins ship comparable features:
+	 *
+	 *     add_filter( 'login_armor_conflicting_hide_login_plugins', function ( $list ) {
+	 *         $list['custom-login-rewriter/plugin.php'] = 'Custom Login Rewriter';
+	 *         return $list;
+	 *     } );
+	 *
+	 * @since 2.1.1 Expanded from a single hardcoded check to 6 known plugins + filter.
 	 *
 	 * @return string|false The conflicting plugin name, or false.
 	 */
@@ -670,9 +685,25 @@ class HideLogin {
 		if ( ! function_exists( 'is_plugin_active' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
-		if ( is_plugin_active( 'rename-wp-login/rename-wp-login.php' ) ) {
-			return 'Rename wp-login.php';
+
+		$known = apply_filters(
+			'login_armor_conflicting_hide_login_plugins',
+			[
+				'rename-wp-login/rename-wp-login.php'                 => 'Rename wp-login.php',
+				'wps-hide-login/wps-hide-login.php'                   => 'WPS Hide Login',
+				'defender-security/wp-defender.php'                   => 'Defender Security',
+				'better-wp-security/better-wp-security.php'           => 'Solid Security (formerly iThemes)',
+				'wordfence/wordfence.php'                             => 'Wordfence Security',
+				'all-in-one-wp-security-and-firewall/wp-security.php' => 'All-In-One WP Security',
+			]
+		);
+
+		foreach ( $known as $plugin_path => $plugin_name ) {
+			if ( is_plugin_active( $plugin_path ) ) {
+				return $plugin_name;
+			}
 		}
+
 		return false;
 	}
 

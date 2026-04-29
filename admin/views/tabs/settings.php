@@ -71,6 +71,26 @@ $la_login_headers_hsts       = \LoginArmor\LoginHeaders::get_hsts_mode();
 $la_activity_enabled   = (bool) get_option( 'login_armor_activity_enabled', false );
 $la_activity_retention = (int) get_option( 'login_armor_activity_retention', 90 );
 
+// V2.1.1 B12 — Activity Webhook Forwarding section.
+$la_webhook_enabled = (bool) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_ENABLED, false );
+$la_webhook_url     = (string) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, '' );
+$la_webhook_secret  = \LoginArmor\ActivityLog\WebhookDispatcher::get_secret();
+
+// V2.1.1 B12-fixup — Activity Webhook stats (cached 5min — admin tab read on every page load).
+$la_webhook_stats = wp_cache_get( 'login_armor_webhook_stats_7d', 'login-armor' );
+if ( false === $la_webhook_stats ) {
+	global $wpdb;
+	$la_queue_table = $wpdb->prefix . 'login_armor_webhook_queue';
+	$la_cutoff      = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
+	// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+	$la_webhook_stats = array(
+		'queued' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state IN ('new','sending') AND created_at >= %s", $la_cutoff ) ),
+		'sent'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='sent' AND created_at >= %s", $la_cutoff ) ),
+		'dead'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='dead' AND created_at >= %s", $la_cutoff ) ),
+	);
+	wp_cache_set( 'login_armor_webhook_stats_7d', $la_webhook_stats, 'login-armor', 5 * MINUTE_IN_SECONDS );
+}
+
 // Lot 10 — Two-Factor Authentication section.
 $la_2fa_enabled = (bool) get_option( 'login_armor_2fa_enabled', false );
 $la_2fa_methods = (array) get_option( 'login_armor_2fa_methods', array( 'totp', 'email', 'backup' ) );
@@ -237,6 +257,16 @@ $la_sections = array(
 		'state'  => $la_activity_on ? 'on' : 'off',
 		'pill'   => $la_activity_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'activity-disable',
+	),
+	array(
+		'id'     => 'activity-webhook',
+		'file'   => 'activity-webhook.php',
+		'icon'   => 'pulse',
+		'label'  => __( 'Activity Webhook Forwarding', 'login-armor' ),
+		'desc'   => __( 'Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS endpoint.', 'login-armor' ),
+		'state'  => $la_webhook_enabled ? 'on' : 'off',
+		'pill'   => $la_webhook_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => '', // Disable handled by toggle inside the section + sticky bar save.
 	),
 	array(
 		'id'     => 'two-factor',

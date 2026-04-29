@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,15 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.1 =
+
+* Feature - Activity Log integrity: every row is HMAC-SHA256 signed and chained to the previous one. Detects any direct-SQL tampering, deletion or insertion. First-in-market for WP audit-log plugins.
+* Feature - Signed webhook forwarding: optional async POST of every activity event to your SIEM, Slack, Datadog, Discord or any HTTPS receiver. `X-LoginArmor-Signature` HMAC header, adaptive retry policy, max 5 attempts.
+* Feature - WP-CLI command `wp login-armor activity verify-chain` for scheduled audits and orphan repair (`--from`, `--to`, `--repair-orphans`, `--format`, `--verbose`).
+* Feature - Admin UI: new compact "Activity Log Integrity" status bar in Activity tab + full Webhook configuration panel in Settings (URL, secret regenerate, send test event, queue stats).
+* Feature - Login Page Security Headers (CSP + X-Frame + Referrer-Policy) now ON by default on fresh installs; REST public-namespace allowlist filterable via `login_armor_rest_public_namespaces`; auto-detection of 6 conflicting Hide Login plugins (Rename wp-login.php, WPS Hide Login, Defender, Solid Security, Wordfence, AIOS).
+* Fix - Hardening: `mask_login_errors` no longer leaks remaining-attempt hint through LimitLogin filter (S-9), Honeypot switched to `<input type="hidden">` to survive theme stripping (S-22), User-Agent truncation cap reduced 500 -> 256 chars (S-19).
+
 = 2.1.0 =
 
 * Security (HIGH) - 2FA pending-verification token no longer travels in the URL. After the password step, the partially-authenticated session is held in a HttpOnly + SameSite=Strict cookie scoped to the login slug, signed with HMAC-SHA256 over `wp_salt('auth')`. Closes a leak surface that exposed the token via browser history, server access logs and the `Referer` header.
@@ -283,6 +292,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.1 =
+Activity Log integrity: every row is HMAC-signed and chained, detects any tampering. Optional signed webhook forwarding (SIEM / Slack / Datadog / any HTTPS). New WP-CLI verify-chain. Bundles 6 hardening fixes. Migration automatic. Recommended for every install.
 
 = 2.1.0 =
 Security: 2FA pending token moved from URL query string to a signed HttpOnly + SameSite=Strict cookie. Closes URL-leak (browser history / Referer / access logs) and DB-leak (clear token no longer in wp_options). Recommended for every install with 2FA enabled.

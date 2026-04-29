@@ -138,8 +138,44 @@ class LoginArmor {
 		// Schedule log purge cron.
 		add_action( 'login_armor_purge_logs', [ self::class, 'purge_old_data' ] );
 
+		// V2.1.1 — register custom cron intervals (B6 chain repair + B8 webhook).
+		// Static callback so the same filter handler is reachable from the
+		// activation context (register_activation_hook fires before this
+		// singleton's hooks would be wired in CLI activation flows).
+		add_filter( 'cron_schedules', [ self::class, 'register_cron_intervals' ] );
+
 		// Plugin action links.
 		add_filter( 'plugin_action_links_' . LOGIN_ARMOR_BASENAME, [ $this, 'add_action_links' ] );
+
+		// V2.1.1 — initialize ActivityLog HMAC chain on first init post-upgrade.
+		// Priority 5 runs BEFORE the 7 loggers register on default priority 10,
+		// so the synthetic 'chain_initialized' row is row #1 of the chain.
+		add_action( 'init', [ $this, 'maybe_initialize_activity_chain' ], 5 );
+	}
+
+	/**
+	 * Register custom cron intervals for V2.1.1+ features.
+	 *
+	 * - login_armor_5min: chain repair (B6)
+	 * - login_armor_1min: webhook dispatch when "connected" (B8)
+	 * - login_armor_1hour: webhook dispatch when "disconnected" (B8)
+	 *
+	 * Idempotent — safe to call repeatedly. WP merges into the global schedule.
+	 *
+	 * @param array<string,array{interval:int,display:string}> $schedules Existing schedules.
+	 * @return array<string,array{interval:int,display:string}>
+	 */
+	public static function register_cron_intervals( array $schedules ): array {
+		if ( ! isset( $schedules['login_armor_5min'] ) ) {
+			$schedules['login_armor_5min'] = [ 'interval' => 300, 'display' => __( 'LoginArmor every 5 minutes', 'login-armor' ) ];
+		}
+		if ( ! isset( $schedules['login_armor_1min'] ) ) {
+			$schedules['login_armor_1min'] = [ 'interval' => 60, 'display' => __( 'LoginArmor every minute', 'login-armor' ) ];
+		}
+		if ( ! isset( $schedules['login_armor_1hour'] ) ) {
+			$schedules['login_armor_1hour'] = [ 'interval' => 3600, 'display' => __( 'LoginArmor hourly', 'login-armor' ) ];
+		}
+		return $schedules;
 	}
 
 	/**
@@ -153,21 +189,115 @@ class LoginArmor {
 	 */
 	public static function maybe_run_db_upgrade(): void {
 		$stored = (string) get_option( 'login_armor_db_version', '' );
-		if ( version_compare( $stored, '2.1.0', '>=' ) ) {
+		if ( version_compare( $stored, LOGIN_ARMOR_VERSION, '>=' ) ) {
 			return;
 		}
 
 		global $wpdb;
+
 		// V2.1.0: drop the V2.0.x 2FA pending transients. Their key was
 		// 'login_armor_2fa_token_<clear>'; the V2.1.0 prefix is
 		// 'login_armor_2fa_pending_<sha256>' so old rows are unreachable.
 		// Pure hygiene — they would naturally expire within 10 min anyway.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-shot upgrade purge over plugin-owned options.
-		$wpdb->query(
-			"DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_login\\_armor\\_2fa\\_token\\_%' OR option_name LIKE '\\_transient\\_timeout\\_login\\_armor\\_2fa\\_token\\_%'"
-		);
+		if ( version_compare( $stored, '2.1.0', '<' ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-shot upgrade purge over plugin-owned options.
+			$wpdb->query(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_login\\_armor\\_2fa\\_token\\_%' OR option_name LIKE '\\_transient\\_timeout\\_login\\_armor\\_2fa\\_token\\_%'"
+			);
+		}
+
+		// V2.1.1: ALTER existing wp_login_armor_activity to add prev_hash + row_hash
+		// columns + the new wp_login_armor_webhook_queue table. ActivityLog::create_table()
+		// is dbDelta-idempotent so it's safe to re-run on installs that ALREADY have
+		// the V2.1.1 schema (e.g. post-`wp plugin install --force` reactivation).
+		// The corresponding webhook_queue table is created by self::create_tables()
+		// on the activation hook, but only if the plugin is *re-activated* — `wp plugin
+		// install --force` does NOT re-fire activation. Mirror it here so existing
+		// admin sessions on managed hosts get the V2.1.1 schema without needing a
+		// manual deactivate/activate cycle.
+		if ( version_compare( $stored, '2.1.1', '<' ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+			\LoginArmor\ActivityLog\ActivityLog::create_table();
+			self::create_tables();
+		}
 
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
+	}
+
+	/**
+	 * V2.1.1 one-shot: initialize the ActivityLog HMAC chain.
+	 *
+	 * Inserts a synthetic system row with sentinel prev_hash, then stores its
+	 * id in OPTION_CHAIN_START_ID. verify_chain() (Task B5) skips rows below
+	 * this id (pre-V2.1.1 legacy rows are kept un-signed). One-shot via the
+	 * sentinel option login_armor_v211_chain_initialized.
+	 *
+	 * Called on the `init` action at priority 5 (before loggers register on
+	 * the default priority 10). Idempotent — runs at most once per install.
+	 */
+	public function maybe_initialize_activity_chain(): void {
+		if ( get_option( 'login_armor_v211_chain_initialized', 0 ) ) {
+			return;
+		}
+		if ( ! \LoginArmor\ActivityLog\ActivityLog::is_enabled() ) {
+			return;  // Module not on — initialize on first enable instead.
+		}
+
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_activity';
+
+		$row_data = [
+			'user_id'     => 0,
+			'user_login'  => 'system',
+			'user_role'   => 'system',
+			'action'      => 'chain_initialized',
+			'object_type' => 'system',
+			'object_id'   => 0,
+			'object_name' => 'login-armor',
+			'description' => 'Activity Log integrity chain initialized at upgrade to V2.1.1',
+			'ip'          => '',
+			'log_time'    => gmdate( 'Y-m-d H:i:s' ),
+			'prev_hash'   => \LoginArmor\ActivityLog\ActivityLog::CHAIN_GENESIS_HASH,
+			'row_hash'    => null,
+		];
+
+		$canonical = \LoginArmor\ActivityLog\ActivityLog::canonical_payload( $row_data );
+		if ( false === $canonical ) {
+			return;  // JSON encoding failed — bail, the function is idempotent and will retry next request.
+		}
+		$row_hash = hash_hmac(
+			'sha256',
+			$row_data['prev_hash'] . $canonical,
+			\LoginArmor\ActivityLog\ActivityLog::get_chain_secret()
+		);
+		$row_data['row_hash'] = $row_hash;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, one-shot upgrade insert.
+		$wpdb->insert(
+			$table,
+			$row_data,
+			[ '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ]
+		);
+		$new_id = (int) $wpdb->insert_id;
+
+		// On INSERT failure, return WITHOUT setting the sentinel — the function
+		// is idempotent and will retry on the next request (e.g. transient DB
+		// issue resolved). Setting the sentinel here would permanently block
+		// re-attempts and leave chain_start_id at 0, poisoning the chain
+		// silently for the lifetime of the install (audit B4 review I-2).
+		if ( $new_id <= 0 ) {
+			return;
+		}
+
+		// OPTION_CHAIN_START_ID stays autoloaded (read on every logger INSERT
+		// via get_chain_start_id() — autoload locality matters here).
+		update_option( \LoginArmor\ActivityLog\ActivityLog::OPTION_CHAIN_START_ID, $new_id );
+
+		// One-shot sentinels — autoload=false (read once during the lifetime
+		// of the install via the early-return guards above; alloptions weight
+		// would otherwise be permanent for two booleans).
+		update_option( 'login_armor_v211_chain_initialized', 1, false );
+		update_option( 'login_armor_v211_show_chain_init_notice', 1, false );
 	}
 
 	/**
@@ -210,6 +340,27 @@ class LoginArmor {
 			wp_schedule_event( time(), 'daily', 'login_armor_purge_logs' );
 		}
 
+		// V2.1.1 — schedule chain repair (every 5 min) + auto-verify (daily).
+		// register_activation_hook fires BEFORE plugins_loaded on the activation
+		// request, so the singleton constructor (which wires register_hooks()) has
+		// not yet run. Wire the cron_schedules filter directly here so
+		// wp_schedule_event() can resolve the 'login_armor_5min' interval.
+		// Idempotent: same callback registered later via register_hooks() is a
+		// no-op duplicate filter that WP de-duplicates by callback identity.
+		add_filter( 'cron_schedules', [ self::class, 'register_cron_intervals' ] );
+
+		if ( ! wp_next_scheduled( 'login_armor_chain_repair' ) ) {
+			wp_schedule_event( time() + 300, 'login_armor_5min', 'login_armor_chain_repair' );
+		}
+		if ( ! wp_next_scheduled( 'login_armor_chain_auto_verify' ) ) {
+			wp_schedule_event( time() + 3600, 'daily', 'login_armor_chain_auto_verify' );
+		}
+		// V2.1.1 B8 -- webhook dispatcher cron, default 1-minute interval. Adapts
+		// to 1-hour after 3 consecutive failures via WebhookDispatcher::reschedule_to().
+		if ( ! wp_next_scheduled( 'login_armor_webhook_dispatch' ) ) {
+			wp_schedule_event( time() + 60, 'login_armor_1min', 'login_armor_webhook_dispatch' );
+		}
+
 		// Invalidate any stale bytecode for plugin files. Hosts with
 		// opcache.validate_timestamps=0 otherwise keep serving the previous
 		// version even after re-install.
@@ -238,6 +389,9 @@ class LoginArmor {
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'login_armor_purge_logs' );
+		wp_clear_scheduled_hook( 'login_armor_chain_repair' );
+		wp_clear_scheduled_hook( 'login_armor_chain_auto_verify' );
+		wp_clear_scheduled_hook( 'login_armor_webhook_dispatch' );
 	}
 
 	/**
@@ -296,6 +450,26 @@ class LoginArmor {
 		dbDelta( $sql_logs );
 		dbDelta( $sql_incidents );
 
+		// V2.1.1 — Webhook queue for async signed forwarding (S-4 ActivityLog
+		// integrity stack). State machine populated by WebhookDispatcher
+		// (Task B7) and drained by cron (Task B8). Idempotent via dbDelta.
+		$webhook_queue_table = $wpdb->prefix . 'login_armor_webhook_queue';
+		$sql_webhook_queue   = "CREATE TABLE {$webhook_queue_table} (
+			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			activity_id bigint(20) UNSIGNED NOT NULL,
+			payload longtext NOT NULL,
+			signature char(64) NOT NULL,
+			state enum('new','sending','sent','dead') NOT NULL DEFAULT 'new',
+			attempts tinyint(3) UNSIGNED NOT NULL DEFAULT 0,
+			last_attempt_at datetime NULL,
+			last_error varchar(500) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_state_pickup (state, last_attempt_at),
+			KEY idx_activity (activity_id)
+		) $charset_collate;";
+		dbDelta( $sql_webhook_queue );
+
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION );
 	}
 
@@ -332,7 +506,12 @@ class LoginArmor {
 			'login_armor_2fa_enforce_roles'  => [],
 			'login_armor_2fa_grace_days'     => 3,
 			// Lot 13 — Login Page Security Headers.
-			'login_armor_login_headers_enabled'    => false,
+			// Default flipped to true in 2.1.1 (audit S-10): CSP, X-Frame-Options,
+			// Referrer-Policy etc. on by default for fresh installs, mode=standard
+			// (documented as never-breaks-WP-login). Existing installs preserve
+			// their stored value automatically because set_default_options() uses
+			// add_option() which is a no-op when the option already exists.
+			'login_armor_login_headers_enabled'    => true,
 			'login_armor_login_headers_mode'       => 'standard',
 			'login_armor_login_headers_report_uri' => '',
 			// HSTS opt-in: 'off' on existing installs to avoid surprising

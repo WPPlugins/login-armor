@@ -29,6 +29,31 @@ class ActivityLog {
 	/** @var string Cron hook name. */
 	public const CRON_HOOK = 'login_armor_activity_purge';
 
+	// ── Chain crypto (V2.1.1+) ──────────────────────────────────────
+
+	/** @var string Genesis sentinel for chain start (64 hex zeros). */
+	public const CHAIN_GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
+
+	/** @var string Option key for chain start ID (set on first INSERT post-upgrade by Task B4). */
+	public const OPTION_CHAIN_START_ID = 'login_armor_activity_chain_start_id';
+
+	/**
+	 * Canonical column order for HMAC payload — FROZEN FOREVER.
+	 *
+	 * NEVER reorder, remove, or append entries. Adding a new schema column in
+	 * a future version (e.g. V2.2 adds `request_uri`) requires a chain reset
+	 * (new OPTION_CHAIN_START_ID) and a separate CANONICAL_COLUMNS_V2 constant
+	 * to keep legacy rows verifiable. Touching this array invalidates every
+	 * prior row's row_hash silently — verify_chain() would report broken from
+	 * the first post-upgrade row.
+	 *
+	 * @var array<int,string>
+	 */
+	public const CANONICAL_COLUMNS = [
+		'user_id', 'user_login', 'user_role', 'action', 'object_type',
+		'object_id', 'object_name', 'description', 'ip', 'log_time',
+	];
+
 	/**
 	 * Constructor. Bails early if disabled — zero overhead.
 	 */
@@ -41,6 +66,12 @@ class ActivityLog {
 
 		// Daily purge cron.
 		add_action( self::CRON_HOOK, [ self::class, 'purge' ] );
+
+		// V2.1.1 — chain integrity crons. Registered conditionally inside
+		// is_enabled() so disabling the module disconnects the handlers
+		// without leaving zombie events firing against a torn-down chain.
+		add_action( 'login_armor_chain_repair', [ self::class, 'repair_chain' ] );
+		add_action( 'login_armor_chain_auto_verify', [ self::class, 'cron_auto_verify' ] );
 	}
 
 	/**
@@ -73,10 +104,13 @@ class ActivityLog {
 			description text NOT NULL,
 			ip varchar(100) NOT NULL DEFAULT '',
 			log_time datetime NOT NULL,
+			prev_hash char(64) NULL,
+			row_hash char(64) NULL,
 			PRIMARY KEY  (id),
 			KEY log_time (log_time),
 			KEY user_id_time (user_id, log_time),
-			KEY object_type_time (object_type, log_time)
+			KEY object_type_time (object_type, log_time),
+			KEY row_hash (row_hash)
 		) $charset_collate;";
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -313,6 +347,295 @@ class ActivityLog {
 		return $users;
 	}
 
+	/**
+	 * Get the HMAC secret used to sign Activity Log rows.
+	 *
+	 * Aligned with TwoFactor / TrustedDevices: keyed on wp_salt('auth').
+	 * AUTH_KEY rotation in wp-config.php breaks the chain cleanly — admins
+	 * see a "chain reset at row N" notice on next verify, consistent with
+	 * existing TOTP / TrustedDevices revoke behavior.
+	 *
+	 * @return string Secret string from wp_salt('auth'). Length varies by
+	 *                wp-config.php (typically 64 chars; 128 when both
+	 *                AUTH_KEY and SECURE_AUTH_KEY are defined). hash_hmac
+	 *                accepts any non-empty length.
+	 */
+	public static function get_chain_secret(): string {
+		return wp_salt( 'auth' );
+	}
+
+	/**
+	 * Get the row ID at which the cryptographic chain begins.
+	 *
+	 * Set on first INSERT post-upgrade by the chain_initialized hook (Task B4).
+	 * verify_chain() skips all rows with id < this value (legacy rows).
+	 *
+	 * @return int Row ID, or 0 if chain has not been initialized yet.
+	 */
+	public static function get_chain_start_id(): int {
+		return (int) get_option( self::OPTION_CHAIN_START_ID, 0 );
+	}
+
+	/**
+	 * Compute the canonical HMAC payload for a given row's data.
+	 *
+	 * Always uses the order defined in CANONICAL_COLUMNS — frozen forever
+	 * to keep prior rows verifiable even if the DB schema gains columns.
+	 *
+	 * Caller contract: every key in CANONICAL_COLUMNS must be present in
+	 * $row_data. Missing keys are silently coerced to empty string — this
+	 * keeps the function total but masks logger bugs (e.g. a typo
+	 * 'username' instead of 'user_login' produces a payload with
+	 * "user_login":""). In WP_DEBUG mode the function emits _doing_it_wrong()
+	 * on missing keys so CI / dev catch the omission.
+	 *
+	 * @param array<string,scalar|null> $row_data Row columns keyed by column name.
+	 * @return string|false Canonical JSON-encoded payload, or false if
+	 *                     wp_json_encode failed (e.g. broken UTF-8 in a
+	 *                     varchar column). Callers MUST handle the false
+	 *                     case — see ActivityLogger::log() for the
+	 *                     orphan-tolerant pattern (leave row with NULL
+	 *                     hashes, repair_chain cron picks it up later).
+	 */
+	public static function canonical_payload( array $row_data ) {
+		$ordered = [];
+		foreach ( self::CANONICAL_COLUMNS as $col ) {
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG && ! array_key_exists( $col, $row_data ) ) {
+				_doing_it_wrong(
+					__METHOD__,
+					sprintf(
+						/* translators: %s: missing column name */
+						esc_html__( 'Missing canonical column in HMAC payload: %s', 'login-armor' ),
+						esc_html( $col )
+					),
+					'2.1.1'
+				);
+			}
+			$ordered[ $col ] = $row_data[ $col ] ?? '';
+		}
+		return wp_json_encode( $ordered, JSON_UNESCAPED_SLASHES );
+	}
+
+	/**
+	 * Verify the integrity of the Activity Log HMAC chain.
+	 *
+	 * Reads rows ORDER BY id ASC starting from chain_start_id, recomputes
+	 * each row_hash from prev row's row_hash + canonical_payload, and
+	 * compares with stored row_hash via hash_equals (constant-time).
+	 *
+	 * Skips rows with id < chain_start_id (legacy pre-V2.1.1 rows).
+	 * Skips rows with row_hash IS NULL (orphans, surfaced separately).
+	 *
+	 * **Cost:** O(N) reads in 1000-row batches (~5µs HMAC/row). 100k rows ≈
+	 * 500ms wall time. Run from CLI / admin AJAX only — never on a public hook.
+	 *
+	 * **Trust gap on encoding-failed rows:** if `canonical_payload()` returns
+	 * `false` at verify time (e.g. PHP version drift breaking JSON encoding),
+	 * the row is reported as broken with that issue, but $prev_hash advances
+	 * to the stored row_hash so downstream rows can still be verified. A
+	 * downstream `intact` result is therefore *conditional* on the encoding-
+	 * failed row being honest — surface this in any UI explanation.
+	 *
+	 * **Partial-range caveat ($from > chain_start_id):** if an orphan exists
+	 * between the seed row and $from, the seed-fetch will skip backwards over
+	 * it (`row_hash IS NOT NULL` filter) and the row at $from will appear
+	 * broken even if its stored hash chains correctly to its true predecessor.
+	 * Run `repair_chain()` before partial-range calls, or call without args
+	 * for the full-range default which avoids this branch entirely.
+	 *
+	 * @param int|null $from Start row id (default: chain_start_id).
+	 * @param int|null $to   End row id (default: latest row).
+	 * @return array{status:string,total:int,broken:array<int,array{id:int,log_time:string,issue:string}>,orphans:int,verified_at:string}
+	 */
+	public static function verify_chain( ?int $from = null, ?int $to = null ): array {
+		global $wpdb;
+
+		$table          = $wpdb->prefix . 'login_armor_activity';
+		$chain_start_id = self::get_chain_start_id();
+		$from           = $from ?? max( 1, $chain_start_id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$latest_id      = (int) $wpdb->get_var( "SELECT MAX(id) FROM {$table}" );
+		$to             = $to ?? $latest_id;
+
+		if ( $to < $from ) {
+			return [ 'status' => 'intact', 'total' => 0, 'broken' => [], 'orphans' => 0, 'verified_at' => gmdate( 'Y-m-d H:i:s' ) ];
+		}
+
+		$broken     = [];
+		$orphans    = 0;
+		$batch_size = 1000;
+		$offset     = $from;
+		$secret     = self::get_chain_secret();
+		$prev_hash  = self::CHAIN_GENESIS_HASH;
+
+		// For from > chain_start_id, fetch the prev row's row_hash to seed the chain.
+		if ( $from > $chain_start_id ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$seed = $wpdb->get_var( $wpdb->prepare(
+				"SELECT row_hash FROM {$table} WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1",
+				$from
+			) );
+			if ( ! empty( $seed ) ) {
+				$prev_hash = (string) $seed;
+			}
+		}
+
+		while ( $offset <= $to ) {
+			$batch_end = min( $offset + $batch_size - 1, $to );
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE id BETWEEN %d AND %d ORDER BY id ASC",
+				$offset,
+				$batch_end
+			) );
+
+			foreach ( $rows as $row ) {
+				if ( $row->row_hash === null ) {
+					$orphans++;
+					continue;  // Orphans are fixable via repair_chain — don't break verify.
+				}
+
+				$row_data = [
+					'user_id'     => (int) $row->user_id,
+					'user_login'  => (string) $row->user_login,
+					'user_role'   => (string) $row->user_role,
+					'action'      => (string) $row->action,
+					'object_type' => (string) $row->object_type,
+					'object_id'   => (int) $row->object_id,
+					'object_name' => (string) $row->object_name,
+					'description' => (string) $row->description,
+					'ip'          => (string) $row->ip,
+					'log_time'    => (string) $row->log_time,
+				];
+				$canonical = self::canonical_payload( $row_data );
+				if ( false === $canonical ) {
+					$broken[] = [
+						'id'       => (int) $row->id,
+						'log_time' => (string) $row->log_time,
+						'issue'    => 'canonical_payload encoding failed',
+					];
+					$prev_hash = (string) $row->row_hash;
+					continue;
+				}
+				$expected = hash_hmac( 'sha256', $prev_hash . $canonical, $secret );
+
+				if ( ! hash_equals( $expected, (string) $row->row_hash ) ) {
+					$broken[] = [
+						'id'       => (int) $row->id,
+						'log_time' => (string) $row->log_time,
+						'issue'    => 'row_hash mismatch',
+					];
+				}
+
+				$prev_hash = (string) $row->row_hash;
+			}
+
+			$offset = $batch_end + 1;
+		}
+
+		$status = empty( $broken ) ? 'intact' : 'broken';
+
+		return [
+			'status'      => $status,
+			'total'       => $to - $from + 1,
+			'broken'      => $broken,
+			'orphans'     => $orphans,
+			'verified_at' => gmdate( 'Y-m-d H:i:s' ),
+		];
+	}
+
+	/**
+	 * Recompute row_hash for orphan rows (row_hash IS NULL) where prev row is signed.
+	 *
+	 * Used to fix crash recovery between INSERT and UPDATE in ActivityLogger::log().
+	 * Iterates orphans in id ASC order so each orphan's prev row is already
+	 * finalized (or another orphan we just fixed in this same pass).
+	 *
+	 * @return int Number of rows repaired.
+	 */
+	public static function repair_chain(): int {
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_activity';
+
+		// Single SELECT * fetches all orphan rows up-front — at typical
+		// description payloads (~500 B/row) 1000 orphans = ~500 KB transient,
+		// safe on default 64 MB PHP limits. LIMIT 5000 caps unbounded passes.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$orphans = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$table} WHERE row_hash IS NULL AND id >= %d ORDER BY id ASC LIMIT 5000",
+			max( 1, self::get_chain_start_id() )
+		) );
+		if ( empty( $orphans ) ) {
+			return 0;
+		}
+
+		$repaired = 0;
+		$secret   = self::get_chain_secret();
+
+		foreach ( $orphans as $row ) {
+			// Mirror ActivityLogger::log() prev-hash lookup pattern (file:117) —
+			// explicit empty check then string cast, instead of fragile ?:
+			// idiom. Returns CHAIN_GENESIS_HASH for the first chain row or when
+			// every prior row is also an orphan (mass-NULL recovery scenario).
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$fetched   = $wpdb->get_var( $wpdb->prepare(
+				"SELECT row_hash FROM {$table} WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1",
+				$row->id
+			) );
+			$prev_hash = ! empty( $fetched ) ? (string) $fetched : self::CHAIN_GENESIS_HASH;
+
+			$row_data = [
+				'user_id'     => (int) $row->user_id,
+				'user_login'  => (string) $row->user_login,
+				'user_role'   => (string) $row->user_role,
+				'action'      => (string) $row->action,
+				'object_type' => (string) $row->object_type,
+				'object_id'   => (int) $row->object_id,
+				'object_name' => (string) $row->object_name,
+				'description' => (string) $row->description,
+				'ip'          => (string) $row->ip,
+				'log_time'    => (string) $row->log_time,
+			];
+			$canonical = self::canonical_payload( $row_data );
+			if ( false === $canonical ) {
+				continue;  // Skip — orphan stays NULL, next pass may succeed.
+			}
+			$row_hash  = hash_hmac( 'sha256', $prev_hash . $canonical, $secret );
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->update(
+				$table,
+				[ 'prev_hash' => $prev_hash, 'row_hash' => $row_hash ],
+				[ 'id' => $row->id ],
+				[ '%s', '%s' ],
+				[ '%d' ]
+			);
+			$repaired++;
+		}
+
+		return $repaired;
+	}
+
+	/**
+	 * Daily cron: run verify_chain and cache result in transient.
+	 *
+	 * Surfaced by the admin Integrity panel (Task B11) via the cached transient.
+	 * Skips if module disabled or auto-verify option is off.
+	 *
+	 * @return void
+	 */
+	public static function cron_auto_verify(): void {
+		if ( ! self::is_enabled() ) {
+			return;
+		}
+		if ( ! get_option( 'login_armor_activity_auto_verify_daily', true ) ) {
+			return;
+		}
+
+		$result = self::verify_chain();
+		set_transient( 'login_armor_chain_verify_last', $result, 7 * DAY_IN_SECONDS );
+	}
+
 	// ── Private ─────────────────────────────────────────────────────
 
 	/**
@@ -343,6 +666,12 @@ class ActivityLog {
 		foreach ( $loggers as $logger ) {
 			$logger->register();
 		}
+
+		// V2.1.1 — Webhook dispatcher: subscribes to login_armor_activity_logged
+		// when admin has configured a webhook URL. Constructor self-gates on
+		// is_enabled() so off-by-default sites pay zero overhead.
+		require_once __DIR__ . '/WebhookDispatcher.php';
+		new WebhookDispatcher();
 	}
 
 	/**

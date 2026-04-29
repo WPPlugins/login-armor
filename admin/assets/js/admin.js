@@ -1377,6 +1377,17 @@
 				}));
 			}
 
+			// V2.1.1 B12 — Webhook form save
+			var webhookForm = document.querySelector('[data-la-webhook-form]');
+			if (webhookForm) {
+				var whEnabledEl = webhookForm.querySelector('input[name="webhook_enabled"]');
+				var whUrlEl     = webhookForm.querySelector('input[name="webhook_url"]');
+				promises.push(postAction('login_armor_webhook_save', {
+					webhook_enabled: (whEnabledEl && whEnabledEl.checked) ? '1' : '0',
+					webhook_url:     whUrlEl ? whUrlEl.value : ''
+				}));
+			}
+
 			// Save Notifications settings if the form exists
 			var notifForm = document.querySelector('[data-la-notifications-form]');
 			if (notifForm) {
@@ -1731,6 +1742,7 @@
 			'[data-la-limit-form] input, [data-la-limit-form] select, [data-la-limit-form] textarea, ' +
 			'[data-la-detection-form] input, [data-la-detection-form] select, ' +
 			'[data-la-activity-form] input, [data-la-activity-form] select, ' +
+			'[data-la-webhook-form] input, ' +
 			'[data-la-2fa-settings-form] input, [data-la-2fa-settings-form] select, ' +
 			'[data-la-login-headers-form] input, ' +
 			'[data-la-breach-check-form] input, ' +
@@ -1869,5 +1881,189 @@
 			{ duration: 1400, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
 		);
 	})();
+
+	/* ---------- V2.1.1 — Integrity panel actions (Activity tab) ---------- */
+	var INTEGRITY_L10N = (window.loginArmor && window.loginArmor.integrity) || {};
+
+	function integrityFmtNumber(n) {
+		try { return Number(n).toLocaleString(); } catch (e) { return String(n); }
+	}
+
+	function integrityPatchPanel(panel, data) {
+		if (!panel || !data) { return; }
+		var metaLine = panel.querySelector('[data-la-integrity-meta]');
+		var pill     = panel.querySelector('.la-card-title .la-status-pill');
+
+		var rows = integrityFmtNumber(data.total || 0);
+		var when = INTEGRITY_L10N.justNow || 'just now';
+		var verifiedAt = data.verified_at || '';
+
+		if (data.status === 'intact') {
+			panel.classList.remove('la-integrity--broken', 'la-integrity--never');
+			panel.classList.add('la-integrity--intact');
+			if (metaLine) {
+				metaLine.innerHTML =
+					(INTEGRITY_L10N.metaRows || '%s rows signed').replace('%s', rows) +
+					' <span class="la-integrity-bar__sep" aria-hidden="true">·</span> ' +
+					'<span title="' + verifiedAt + '">' +
+						(INTEGRITY_L10N.metaWhen || 'verified %s').replace('%s', when) +
+					'</span>';
+			}
+			if (pill) {
+				pill.className = 'la-status-pill la-status-pill--on';
+				pill.textContent = INTEGRITY_L10N.pillIntact || 'INTACT';
+			}
+		} else if (data.status === 'broken') {
+			panel.classList.remove('la-integrity--intact', 'la-integrity--never');
+			panel.classList.add('la-integrity--broken');
+			if (pill) {
+				pill.className = 'la-status-pill la-status-pill--danger';
+				pill.textContent = INTEGRITY_L10N.pillBroken || 'BROKEN';
+			}
+		}
+	}
+
+	document.addEventListener('click', function (e) {
+		var verify = e.target.closest('[data-la-action="activity-verify-chain"]');
+		if (verify) {
+			e.preventDefault();
+			verify.disabled = true;
+			verify.classList.add('is-loading');
+			var origLabel = verify.textContent;
+			verify.textContent = INTEGRITY_L10N.verifying || 'Verifying…';
+			postAction('login_armor_activity_verify_chain', {})
+				.then(function (resp) {
+					if (!resp || !resp.success || !resp.data) {
+						toast((resp && resp.data && resp.data.message) || INTEGRITY_L10N.verifyFail || 'Verify failed.', 'error');
+						return;
+					}
+					var data  = resp.data;
+					var panel = document.querySelector('[data-la-integrity-panel]');
+					integrityPatchPanel(panel, data);
+					if (data.status === 'intact') {
+						var msg = (INTEGRITY_L10N.intactToast || 'Chain intact: %s rows signed.').replace('%s', integrityFmtNumber(data.total || 0));
+						toast(msg, 'success');
+					} else if (data.status === 'broken') {
+						var firstBreak = (data.broken && data.broken[0] && data.broken[0].id) ? data.broken[0].id : 0;
+						var bmsg = (INTEGRITY_L10N.brokenToast || 'Chain BROKEN at row %d.').replace('%d', String(firstBreak));
+						toast(bmsg, 'error');
+						// Reload to expose the Repair button (PHP-rendered when orphans > 0).
+						setTimeout(function () { window.location.reload(); }, 1500);
+					}
+				})
+				.catch(function (err) {
+					toast(String(err && err.message ? err.message : err), 'error');
+				})
+				.then(function () {
+					verify.disabled = false;
+					verify.classList.remove('is-loading');
+					verify.textContent = origLabel;
+				});
+			return;
+		}
+
+		var repair = e.target.closest('[data-la-action="activity-repair-chain"]');
+		if (repair) {
+			e.preventDefault();
+			repair.disabled = true;
+			repair.classList.add('is-loading');
+			var origRepair = repair.textContent;
+			repair.textContent = INTEGRITY_L10N.repairing || 'Repairing…';
+			postAction('login_armor_activity_repair_chain', {})
+				.then(function (resp) {
+					if (resp && resp.success) {
+						var n = (resp.data && resp.data.repaired) ? resp.data.repaired : 0;
+						var msg = (INTEGRITY_L10N.repairedToast || 'Repaired %d orphan(s).').replace('%d', String(n));
+						toast(msg, 'success');
+						setTimeout(function () { window.location.reload(); }, 800);
+					} else {
+						toast((resp && resp.data && resp.data.message) || INTEGRITY_L10N.repairFail || 'Repair failed.', 'error');
+						repair.disabled = false;
+						repair.classList.remove('is-loading');
+						repair.textContent = origRepair;
+					}
+				})
+				.catch(function (err) {
+					toast(String(err && err.message ? err.message : err), 'error');
+					repair.disabled = false;
+					repair.classList.remove('is-loading');
+					repair.textContent = origRepair;
+				});
+		}
+	});
+
+	// V2.1.1 B12 — Webhook UI helpers (Copy / Regenerate / Test)
+	// Strings localized via wp_localize_script under window.loginArmor.webhook.
+	var WEBHOOK_L10N = (window.loginArmor && window.loginArmor.webhook) || {};
+	document.addEventListener('click', function (e) {
+		var copyBtn = e.target.closest('[data-la-action="webhook-copy-secret"]');
+		if (copyBtn) {
+			e.preventDefault();
+			var input = document.querySelector('[data-la-webhook-secret-display]');
+			if (input && navigator.clipboard) {
+				navigator.clipboard.writeText(input.value).then(function () {
+					toast(WEBHOOK_L10N.secret_copied || 'Secret copied to clipboard.', 'success');
+				}).catch(function () {
+					toast(WEBHOOK_L10N.copy_failed || 'Copy failed; select and copy manually.', 'error');
+				});
+			} else if (input) {
+				input.select();
+				try {
+					document.execCommand('copy');
+					toast(WEBHOOK_L10N.secret_copied || 'Secret copied to clipboard.', 'success');
+				} catch (err) {
+					toast(WEBHOOK_L10N.copy_failed || 'Copy failed; select and copy manually.', 'error');
+				}
+			}
+		}
+
+		var regen = e.target.closest('[data-la-action="webhook-regenerate-secret"]');
+		if (regen) {
+			e.preventDefault();
+			if (!window.confirm(WEBHOOK_L10N.regenerate_confirm || 'Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value.')) { return; }
+			regen.disabled = true;
+			postAction('login_armor_webhook_regenerate_secret', {})
+				.then(function (data) {
+					if (data && data.success && data.data && data.data.secret) {
+						var input = document.querySelector('[data-la-webhook-secret-display]');
+						if (input) { input.value = data.data.secret; }
+						toast(WEBHOOK_L10N.secret_regenerated || 'Secret regenerated. Update your receiver.', 'success');
+					} else {
+						toast((data && data.data && data.data.message) || WEBHOOK_L10N.regenerate_failed || 'Regenerate failed.', 'error');
+					}
+				})
+				.catch(function (err) { toast(String(err && err.message ? err.message : err), 'error'); })
+				.then(function () { regen.disabled = false; });
+		}
+
+		var test = e.target.closest('[data-la-action="webhook-test"]');
+		if (test) {
+			e.preventDefault();
+			var resultEl = document.querySelector('[data-la-webhook-test-result]');
+			test.disabled = true;
+			if (resultEl) { resultEl.textContent = '…'; }
+			postAction('login_armor_webhook_test', {})
+				.then(function (data) {
+					if (data && data.success && data.data) {
+						// Result span shows the raw status only; toast uses the localized template.
+						var statusStr = 'HTTP ' + data.data.http_status;
+						var msg = statusStr + ' OK';
+						if (resultEl) { resultEl.textContent = msg; }
+						var template = WEBHOOK_L10N.test_delivered || 'Test event delivered: %s';
+						toast(fmt(template, statusStr), 'success');
+					} else {
+						var err = (data && data.data && data.data.message) || WEBHOOK_L10N.test_failed || 'Test failed.';
+						if (resultEl) { resultEl.textContent = err; }
+						toast(err, 'error');
+					}
+				})
+				.catch(function (err) {
+					var msg = String(err && err.message ? err.message : err);
+					toast(msg, 'error');
+					if (resultEl) { resultEl.textContent = msg; }
+				})
+				.then(function () { test.disabled = false; });
+		}
+	});
 
 })();

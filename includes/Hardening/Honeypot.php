@@ -39,13 +39,18 @@ class Honeypot {
 	}
 
 	/**
-	 * Emit the hidden field inside a login/register/lostpassword form.
+	 * Emit the honeypot field inside a login/register/lostpassword form.
+	 *
+	 * Primary protection: <input type="hidden"> — HTML-level invisibility
+	 * survives any theme that strips inline styles (audit S-22). Defense-in-
+	 * depth layer 2: wrapping div + inject_inline_css() keep the field
+	 * visually hidden even if some upstream layer mutates the type attribute.
 	 */
 	public static function inject_field(): void {
 		$name = self::field_name();
 		echo '<div class="la-hp-wrap" aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">';
 		echo '<label for="' . esc_attr( $name ) . '">' . esc_html__( 'Leave this field empty', 'login-armor' ) . '</label>';
-		echo '<input type="text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" tabindex="-1" autocomplete="off" value="">';
+		echo '<input type="hidden" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" tabindex="-1" autocomplete="off" value="">';
 		echo '</div>';
 	}
 

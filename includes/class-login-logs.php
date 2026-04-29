@@ -120,7 +120,7 @@ class LoginLogs {
 		$ip = $ip ?? LoginArmor::get_client_ip();
 
 		$user_agent = isset( $_SERVER['HTTP_USER_AGENT'] )
-			? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 500 )
+			? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 256 )
 			: '';
 
 		$data = [

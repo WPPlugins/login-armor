@@ -2,10 +2,10 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.0.1\n"
+"Project-Id-Version: Login Armor 2.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
-"POT-Creation-Date: 2026-04-18T21:00:00+00:00\n"
-"PO-Revision-Date: 2026-04-19T18:00:00+0000\n"
+"POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
+"PO-Revision-Date: 2026-04-29 09:00:00+0000\n"
 "Last-Translator: Fabrice Ducarme <wibeweb@gmail.com>\n"
 "Language-Team: French (France) <fr@wpformation.com>\n"
 "Language: fr_FR\n"
@@ -3405,7 +3405,7 @@ msgstr "Page %1$d sur %2$d · %3$d incidents"
 
 #: admin/views/tabs/overview.php:36
 msgid "just now"
-msgstr "à l’instant"
+msgstr "à l'instant"
 
 #: admin/views/tabs/overview.php:46
 msgid "All core defenses operational"
@@ -4980,3 +4980,285 @@ msgstr ""
 "rencontre peut-être un problème de livraison. Cliquez sur « Renvoyer le "
 "code » ci-dessous pour réessayer, ou contactez un administrateur du site si "
 "le problème persiste."
+
+#: admin/class-admin.php:306
+msgid "Secret copied to clipboard."
+msgstr "Clé copiée dans le presse-papiers."
+
+#: admin/class-admin.php:307
+msgid "Copy failed; select and copy manually."
+msgstr "Copie échouée ; sélectionnez et copiez manuellement."
+
+#: admin/class-admin.php:308
+msgid ""
+"Regenerate the webhook secret? Your receiver will need to be reconfigured "
+"with the new value."
+msgstr ""
+"Régénérer la clé du webhook ? Votre récepteur devra être reconfiguré avec la"
+" nouvelle valeur."
+
+#: admin/class-admin.php:309
+msgid "Secret regenerated. Update your receiver."
+msgstr "Clé régénérée. Mettez à jour votre récepteur."
+
+#: admin/class-admin.php:310
+msgid "Regenerate failed."
+msgstr "Régénération échouée."
+
+#: admin/class-admin.php:312
+msgid "Test event delivered: %s"
+msgstr "Événement test livré : %s"
+
+#: admin/class-admin.php:313
+msgid "Test failed."
+msgstr "Test échoué."
+
+#: admin/class-admin.php:2136
+msgid "Webhook URL is not configured or invalid."
+msgstr "URL du webhook non configurée ou invalide."
+
+#: admin/class-admin.php:2158
+msgid "Failed to build test payload."
+msgstr "Échec de construction de la charge de test."
+
+#: admin/class-admin.php:2221
+msgid "Webhook URL must be a valid HTTPS URL."
+msgstr "L'URL du webhook doit être une URL HTTPS valide."
+
+#: admin/views/sections/activity-webhook.php:30
+#: admin/views/tabs/settings.php:265
+msgid "Activity Webhook Forwarding"
+msgstr "Transfert webhook du journal d'activité"
+
+#: admin/views/sections/activity-webhook.php:38
+#: admin/views/tabs/settings.php:266
+msgid ""
+"Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS "
+"endpoint."
+msgstr ""
+"Transférer chaque événement d'activité par requête POST signée vers un SIEM,"
+" Slack ou tout endpoint HTTPS."
+
+#: admin/views/sections/activity-webhook.php:52
+msgid "Enable webhook forwarding"
+msgstr "Activer le transfert par webhook"
+
+#: admin/views/sections/activity-webhook.php:60
+msgid "Must be HTTPS. The receiver verifies signatures via the secret below."
+msgstr ""
+"URL HTTPS obligatoire. Le récepteur vérifie les signatures via la clé ci-"
+"dessous."
+
+#: admin/views/sections/activity-webhook.php:75
+msgid "Shared Secret"
+msgstr "Clé partagée"
+
+#: admin/views/sections/activity-webhook.php:76
+msgid ""
+"Configure this secret on your receiver to verify HMAC-SHA256 signatures via "
+"the X-LoginArmor-Signature header."
+msgstr ""
+"Configurez cette clé sur votre récepteur pour vérifier les signatures HMAC-"
+"SHA256 via l'en-tête X-LoginArmor-Signature."
+
+#: admin/views/sections/activity-webhook.php:95
+msgid "Send test event"
+msgstr "Envoyer un événement test"
+
+#: admin/views/sections/activity-webhook.php:103
+msgid "Queue stats (last 7 days)"
+msgstr "Statistiques de file (7 derniers jours)"
+
+#: admin/views/sections/activity-webhook.php:105
+msgid "queued"
+msgstr "en attente"
+
+#: admin/views/sections/activity-webhook.php:106
+msgid "sent"
+msgstr "envoyés"
+
+#: admin/views/sections/activity-webhook.php:107
+msgid "dead"
+msgstr "abandonnés"
+
+#: admin/views/tabs/activity.php:296
+msgid "Integrity"
+msgstr "Intégrité"
+
+#: admin/views/tabs/activity.php:303
+msgid "Chain intact"
+msgstr "Chaîne intacte"
+
+#. translators: 1: row count, 2: ISO 8601 timestamp
+#: admin/views/tabs/activity.php:309
+msgid "%1$s rows : last verified %2$s"
+msgstr "%1$s lignes : dernière vérification %2$s"
+
+#: admin/views/tabs/activity.php:318
+msgid "Chain BROKEN"
+msgstr "Chaîne FALSIFIÉE"
+
+#. translators: %d: row id
+#: admin/views/tabs/activity.php:325
+msgid "first break at row %d"
+msgstr "première rupture à la ligne %d"
+
+#: admin/views/tabs/activity.php:333
+msgid "Chain not yet verified"
+msgstr "Chaîne non vérifiée"
+
+#: admin/views/tabs/activity.php:334
+msgid "Run verify to populate the integrity status."
+msgstr "Lancez une vérification pour afficher l'état d'intégrité."
+
+#: admin/views/tabs/activity.php:340
+msgid "Verify integrity now"
+msgstr "Vérifier l'intégrité maintenant"
+
+#. translators: %d: orphan count
+#: admin/views/tabs/activity.php:348
+msgid "Repair %d orphan(s)"
+msgstr "Réparer %d orphelin(s)"
+
+#. translators: %s: missing column name
+#: includes/ActivityLog/ActivityLog.php:408
+msgid "Missing canonical column in HMAC payload: %s"
+msgstr "Colonne canonique manquante dans la charge HMAC : %s"
+
+#. translators: %d: count of dead webhook events
+#: includes/ActivityLog/WebhookDispatcher.php:374
+msgid ""
+"%d webhook event(s) marked dead after retries. Check the queue stats in "
+"Activity -> Webhook."
+msgstr ""
+"%d événement(s) webhook abandonné(s) après relance. Voir les statistiques de"
+" file dans Journal d'activité, section Webhook."
+
+#: includes/class-login-armor.php:170
+msgid "LoginArmor every 5 minutes"
+msgstr "LoginArmor toutes les 5 minutes"
+
+#: includes/class-login-armor.php:173
+msgid "LoginArmor every minute"
+msgstr "LoginArmor toutes les minutes"
+
+#: includes/class-login-armor.php:176
+msgid "LoginArmor hourly"
+msgstr "LoginArmor toutes les heures"
+
+msgid "Tamper Detection"
+msgstr "Détection de falsification"
+
+msgid ""
+"Every activity row is cryptographically signed and chained. Any direct-SQL "
+"change — by an attacker, a compromised plugin, or a manual database edit — "
+"breaks the chain and surfaces here."
+msgstr ""
+"Chaque ligne du journal est signée cryptographiquement et chaînée à la "
+"précédente. Toute modification SQL directe (attaquant, plugin compromis, "
+"édition manuelle de la base) casse la chaîne et est signalée ici."
+
+msgid "INTACT"
+msgstr "INTACTE"
+
+msgid "TAMPERED"
+msgstr "FALSIFIÉE"
+
+msgid "UNVERIFIED"
+msgstr "NON VÉRIFIÉE"
+
+msgid "%s rows signed"
+msgstr "%s lignes signées"
+
+msgid "%s row signed"
+msgstr "%s ligne signée"
+
+msgid "verified %s"
+msgstr "vérifié %s"
+
+msgid "detected %s"
+msgstr "détecté %s"
+
+msgid "Verifying…"
+msgstr "Vérification en cours…"
+
+msgid "Repairing…"
+msgstr "Réparation en cours…"
+
+msgid "Verify failed."
+msgstr "Échec de la vérification."
+
+msgid "Repair failed."
+msgstr "Échec de la réparation."
+
+msgid "Chain intact: %s rows signed."
+msgstr "Chaîne intacte : %s lignes signées."
+
+msgid "Chain BROKEN at row %d. See panel for details."
+msgstr "Chaîne FALSIFIÉE à la ligne %d. Voir le panneau pour les détails."
+
+msgid "Repaired %d orphan(s)."
+msgstr "%d ligne(s) orpheline(s) réparée(s)."
+
+msgid "Activity Log Integrity"
+msgstr "Intégrité du journal d'activité"
+
+msgid "Verify now"
+msgstr "Vérifier maintenant"
+
+msgid ""
+"Each row of the activity table below is cryptographically signed and "
+"chained. If an attacker, a compromised plugin, or a manual database edit "
+"alters or removes a row, the chain breaks and the corrupted line is reported"
+" here."
+msgstr ""
+"Chaque ligne du tableau d'activité ci-dessous est signée cryptographiquement"
+" et chaînée à la précédente. Si un attaquant, un plugin compromis ou une "
+"édition manuelle de la base modifie ou supprime une ligne, la chaîne casse "
+"et la ligne corrompue est signalée ici."
+
+msgid ""
+"Push every admin action (user creation, plugin install, config change, "
+"login, etc.) to an external service in real time. Useful for off-site backup"
+" of the audit log (so an attacker who tampers with the database cannot also "
+"erase their tracks), instant alerts on sensitive events, or centralizing "
+"logs from multiple sites. Compatible with Slack, Discord, Datadog, Splunk, "
+"any SIEM, or any custom HTTPS receiver."
+msgstr ""
+"Envoie chaque action d'administration (création d'utilisateur, installation "
+"de plugin, modification de configuration, connexion, etc.) vers un service "
+"externe en temps réel. Utile pour archiver le journal hors-site (un "
+"attaquant qui modifie la base ne peut plus effacer ses traces), recevoir des"
+" alertes instantanées sur des événements sensibles ou centraliser les "
+"journaux de plusieurs sites. Compatible Slack, Discord, Datadog, Splunk, "
+"n'importe quel SIEM, ou tout récepteur HTTPS personnalisé."
+
+msgid "No verification has been run yet."
+msgstr "Aucune vérification n'a encore été effectuée."
+
+msgid "Tampering detected."
+msgstr "Falsification détectée."
+
+msgid ""
+"The chain breaks at row %d. Inspect that row and the rows immediately before"
+" and after it for signs of unauthorized modification."
+msgstr ""
+"La chaîne casse à la ligne %d. Inspectez cette ligne ainsi que les lignes "
+"immédiatement avant et après pour identifier les modifications non "
+"autorisées."
+
+msgid "Run a check to verify the chain."
+msgstr "Lancez une vérification pour authentifier la chaîne."
+
+msgid ""
+"Each row of the activity log is cryptographically signed and chained. Direct"
+" database edits, malicious plugins, or attackers tampering with the table "
+"break the chain and surface here."
+msgstr ""
+"Chaque ligne du journal d'activité est signée cryptographiquement et chaînée"
+" à la précédente. Une édition directe de la base, un plugin malveillant ou "
+"un attaquant qui modifie la table casse la chaîne, et la rupture est "
+"signalée ici."
+
+msgid "Queue stats over the last 7 days."
+msgstr "Statistiques de file d'attente sur les 7 derniers jours."
