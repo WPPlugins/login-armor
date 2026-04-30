@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.3
+Stable tag: 2.1.4
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,12 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.4 =
+
+Critical hotfix.
+
+* Fix - Fatal error `Class "LoginArmor\ActivityLog\ActivityLog" not found` on every fresh install. The class file was loaded only when the Activity Log module was enabled, but the V2.1.1 chain initializer hooked at `init` priority 5 references the class unconditionally. On a fresh install (Activity Log option not yet set), every request to `wp-login.php` and the front end crashed with a 500. Existing sites that already had Activity Log enabled were unaffected. Fixed by always loading the class file (constructor still gated — zero-overhead contract preserved) and adding a defensive `class_exists` guard at the top of `maybe_initialize_activity_chain()`.
+
 = 2.1.3 =
 
 Critical hotfix.
@@ -306,6 +312,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.4 =
+Critical hotfix: 2.1.3 fatal-errored on every fresh install (Class "LoginArmor\ActivityLog\ActivityLog" not found). Sites with Activity Log already enabled were unaffected. Recommended for every install, urgent for new installs.
 
 = 2.1.3 =
 Critical hotfix: Hardening "Hide WP version" was stripping cache-buster from our own assets, so updates past 2.1.0 were invisible behind hosting CDNs (LiteSpeed LSADC, Cloudflare). Recommended for every install.

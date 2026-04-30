@@ -102,9 +102,13 @@ class LoginArmor {
 			new Notifications\Dispatcher();
 		}
 
-		// Activity Log — loaded only if enabled (opt-in, zero overhead when off).
+		// Activity Log — class file always required so the chain initializer
+		// hooked at init priority 5 (and the AJAX enable handler) can statically
+		// reference ActivityLog constants/methods even when the module is off.
+		// Constructor only fires when the module is on — zero-overhead contract
+		// preserved (the file just declares the class).
+		require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
 		if ( get_option( 'login_armor_activity_enabled', false ) ) {
-			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
 			new \LoginArmor\ActivityLog\ActivityLog();
 		}
 
@@ -236,6 +240,12 @@ class LoginArmor {
 	 * the default priority 10). Idempotent — runs at most once per install.
 	 */
 	public function maybe_initialize_activity_chain(): void {
+		// Defense-in-depth: even though load_modules() now always requires the
+		// ActivityLog class file, a downstream regression that re-conditions the
+		// require would otherwise turn this into a fatal on every request.
+		if ( ! class_exists( '\LoginArmor\ActivityLog\ActivityLog' ) ) {
+			return;
+		}
 		if ( get_option( 'login_armor_v211_chain_initialized', 0 ) ) {
 			return;
 		}
