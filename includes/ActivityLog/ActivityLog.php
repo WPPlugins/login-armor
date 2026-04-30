@@ -377,6 +377,41 @@ class ActivityLog {
 	}
 
 	/**
+	 * Coverage stats for the HMAC chain.
+	 *
+	 * Returns the count of rows IN the chain (id >= chain_start_id) and the
+	 * count of rows BEFORE the chain (id < chain_start_id, "legacy" pre-V2.1.1
+	 * rows or rows that predate the most recent chain re-init). Pre-chain rows
+	 * are NOT verified by verify_chain() — surface this in the admin UI so
+	 * admins know the integrity guarantee scope.
+	 *
+	 * @since 2.1.5
+	 * @return array{scope_start_id:int,rows_covered:int,rows_pre_chain:int}
+	 */
+	public static function get_chain_coverage_stats(): array {
+		global $wpdb;
+		$table          = $wpdb->prefix . 'login_armor_activity';
+		$chain_start_id = self::get_chain_start_id();
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows_covered = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$table} WHERE id >= %d",
+			$chain_start_id
+		) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows_pre_chain = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$table} WHERE id < %d",
+			$chain_start_id
+		) );
+
+		return [
+			'scope_start_id' => $chain_start_id,
+			'rows_covered'   => $rows_covered,
+			'rows_pre_chain' => $rows_pre_chain,
+		];
+	}
+
+	/**
 	 * Compute the canonical HMAC payload for a given row's data.
 	 *
 	 * Always uses the order defined in CANONICAL_COLUMNS — frozen forever

@@ -357,6 +357,40 @@ if ( '' !== $la_integrity_when ) {
 	</button>
 </div>
 
+<?php
+// V2.1.5 — surface chain coverage scope. verify_chain() skips rows
+// before chain_start_id (legacy pre-V2.1.1 rows or rows that predate
+// the most recent chain re-init). Make this explicit so admins know
+// the integrity guarantee scope.
+$la_chain_stats = \LoginArmor\ActivityLog\ActivityLog::get_chain_coverage_stats();
+if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
+	?>
+<div class="la-integrity-coverage-note" role="note">
+	<svg class="la-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+		<circle cx="12" cy="12" r="10"></circle>
+		<line x1="12" y1="8" x2="12" y2="12"></line>
+		<line x1="12" y1="16" x2="12.01" y2="16"></line>
+	</svg>
+	<span>
+		<?php
+		echo esc_html(
+			sprintf(
+				/* translators: 1: number of rows before chain start, 2: chain start row id */
+				_n(
+					'%1$s row before the integrity chain (id < %2$s) is not covered by Verify. These legacy rows can be modified without detection.',
+					'%1$s rows before the integrity chain (id < %2$s) are not covered by Verify. These legacy rows can be modified without detection.',
+					$la_chain_stats['rows_pre_chain'],
+					'login-armor'
+				),
+				number_format_i18n( $la_chain_stats['rows_pre_chain'] ),
+				number_format_i18n( $la_chain_stats['scope_start_id'] )
+			)
+		);
+		?>
+	</span>
+</div>
+<?php endif; ?>
+
 <?php if ( 'broken' === $la_integrity_status || $la_integrity_orphans > 0 ) : ?>
 <div class="la-integrity-alert">
 	<?php if ( 'broken' === $la_integrity_status ) : ?>

@@ -29,6 +29,9 @@ function login_armor_uninstall_site(): void {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}login_armor_incidents" );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup of plugin-owned tables.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}login_armor_activity" );
+	// V2.1.1 — drop webhook queue table (added in V2.1.5 cleanup).
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup of plugin-owned tables.
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}login_armor_webhook_queue" );
 
 	// Delete all plugin options.
 	$options = [
@@ -63,6 +66,22 @@ function login_armor_uninstall_site(): void {
 		// Lot 14 — Hardening: Username Blacklist.
 		'login_armor_hardening_username_blacklist',
 		'login_armor_activation_acknowledged',
+		// V2.1.1 — Activity Log integrity chain (added in V2.1.5 cleanup).
+		'login_armor_v211_chain_initialized',
+		'login_armor_activity_chain_start_id',
+		// V2.1.1 — Activity Log auto-verify cron flag (added in V2.1.6 cleanup).
+		'login_armor_activity_auto_verify_daily',
+		// V2.1.1 — Admin notice flag for chain initialization (added in V2.1.6 cleanup).
+		'login_armor_v211_show_chain_init_notice',
+		// V2.1.1 — Webhook dispatcher (added in V2.1.5 cleanup).
+		'login_armor_webhook_enabled',
+		'login_armor_webhook_url',
+		'login_armor_webhook_secret',
+		'login_armor_webhook_consecutive_failures',
+		'login_armor_webhook_last_dead_notice',
+		// V2.0.5 — Login Page Security Headers (added in V2.1.6 cleanup).
+		'login_armor_login_headers_hsts',
+		'login_armor_login_headers_preset',
 		'login_armor_2fa_enabled',
 		'login_armor_2fa_methods',
 		'login_armor_2fa_enforce_roles',
@@ -156,14 +175,12 @@ function login_armor_uninstall_site(): void {
 	delete_transient( 'login_armor_settings_errors' );
 	delete_transient( 'login_armor_activation_acknowledged' );
 
-	// Clear 2FA verification token transients.
+	// V2.1.6 — generalized catch-all for any login_armor_* transient
+	// (covers 2fa_pending, email_otp, chain_verify_last, and any future
+	// transient added without updating uninstall.php).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
 	$wpdb->query(
-		"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_login_armor_2fa_%' OR option_name LIKE '_transient_timeout_login_armor_2fa_%'"
-	);
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
-	$wpdb->query(
-		"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_login_armor_email_otp_%' OR option_name LIKE '_transient_timeout_login_armor_email_otp_%'"
+		"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_login_armor_%' OR option_name LIKE '_transient_timeout_login_armor_%'"
 	);
 
 	// Clear notification rate-limit transients (current and recent hours).
@@ -189,3 +206,9 @@ wp_clear_scheduled_hook( 'login_armor_purge_logs' );
 wp_clear_scheduled_hook( 'login_armor_activity_purge' );
 wp_clear_scheduled_hook( 'login_armor_2fa_trusted_devices_cleanup' );
 wp_clear_scheduled_hook( 'login_armor_cleanup_rate_key' );
+// V2.1.1 — Webhook dispatcher + Activity Log chain crons (added in V2.1.5 cleanup).
+// Defense-in-depth: deactivate() also clears these, but uninstall on a
+// previously-deactivated plugin would otherwise leave them scheduled.
+wp_clear_scheduled_hook( 'login_armor_webhook_dispatch' );
+wp_clear_scheduled_hook( 'login_armor_chain_repair' );
+wp_clear_scheduled_hook( 'login_armor_chain_auto_verify' );

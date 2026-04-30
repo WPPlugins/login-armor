@@ -112,17 +112,20 @@ class LoginArmor {
 			new \LoginArmor\ActivityLog\ActivityLog();
 		}
 
-		// Two-Factor Authentication — loaded only if enabled (opt-in, zero overhead when off).
-		if ( get_option( 'login_armor_2fa_enabled', false ) ) {
-			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
-			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
-			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
-			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
-			new \LoginArmor\TwoFactor\TwoFactor();
+		// Two-Factor Authentication — class files always required so any future
+		// hook callback that statically references \LoginArmor\TwoFactor\* survives
+		// fresh installs (option not yet set). Constructor + register() are still
+		// gated by the enable option — zero-overhead contract preserved (the files
+		// just declare classes). Same pattern as Activity Log (V2.1.4) and
+		// BreachCheck (Lot 21). V2.1.5 preventive remediation.
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
 
-			// Lot 16 — Trusted Devices: wire auto-revoke hooks + weekly cleanup cron.
-			// Safe to call at module load because every handler is lazy.
-			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+		if ( get_option( 'login_armor_2fa_enabled', false ) ) {
+			new \LoginArmor\TwoFactor\TwoFactor();
 			\LoginArmor\TwoFactor\TrustedDevices::register();
 		}
 	}

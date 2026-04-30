@@ -364,6 +364,15 @@ class TrustedDevices {
 	 * handlers bail when the toggle is off or when no devices exist.
 	 */
 	public static function register(): void {
+		// V2.1.5 — defense-in-depth: TrustedDevices class file is now always
+		// required (see class-login-armor.php load_modules), so register() is
+		// reachable even when 2FA is disabled. Gate the actual hook wiring on
+		// the 2FA enable option to preserve the zero-overhead contract — no
+		// hooks attached, no cron scheduled, no work done when module is off.
+		if ( ! get_option( 'login_armor_2fa_enabled', false ) ) {
+			return;
+		}
+
 		// Auto-revoke on password change (WP core fires both hooks — we bind both
 		// because plugins sometimes shortcut the flow).
 		add_action( 'password_reset', [ self::class, 'on_password_reset' ] );

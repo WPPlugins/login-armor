@@ -7141,6 +7141,26 @@ body.login-armor-page #la-root {
 #la-root .la-integrity-bar__btn { flex-shrink: 0; }
 #la-root .la-integrity-bar .la-btn.is-loading { opacity: .65; cursor: progress; }
 
+/* V2.1.5 — Chain coverage scope note (rows before chain_start_id). */
+#la-root .la-integrity-coverage-note {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: -16px 0 20px;
+	padding: 8px 12px;
+	background: rgba(245, 158, 11, 0.08);
+	border-left: 3px solid #f59e0b;
+	border-radius: 4px;
+	font-size: 12px;
+	color: #6b7280;
+	line-height: 1.4;
+}
+#la-root .la-integrity-coverage-note .la-icon {
+	color: #f59e0b;
+	flex-shrink: 0;
+	margin-top: 1px;
+}
+
 #la-root .la-integrity-alert {
 	margin: -12px 0 24px;
 	padding: 14px 16px;
