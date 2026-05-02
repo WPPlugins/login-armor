@@ -5262,3 +5262,101 @@ msgstr ""
 
 msgid "Queue stats over the last 7 days."
 msgstr "Statistiques de file d'attente sur les 7 derniers jours."
+
+# 2.1.7 — Email 2FA pre-activation modal
+msgid "No email address found on your account."
+msgstr "Aucune adresse e-mail n'est associée à votre compte."
+
+#. translators: %s: site name
+msgid "[%s] Login Armor — Email delivery test"
+msgstr "[%s] Login Armor : test de réception"
+
+#. translators: 1: display name, 2: site name
+msgid ""
+"Hello %1$s,\n"
+"\n"
+"This is a test message from Login Armor on %2$s.\n"
+"\n"
+"If you can read this, your hosting delivers emails correctly. You can safely"
+" enable Email two-factor authentication.\n"
+"\n"
+"If you did not request this test, you can ignore this message."
+msgstr ""
+"Bonjour %1$s,\n"
+"\n"
+"Ceci est un message de test envoyé par Login Armor sur %2$s.\n"
+"\n"
+"Si vous lisez ce message, votre hébergement délivre bien les e-mails. Vous "
+"pouvez activer la double authentification par e-mail en toute sécurité.\n"
+"\n"
+"Si vous n'avez pas demandé ce test, vous pouvez ignorer ce message."
+
+msgid ""
+"The test email could not be sent. Configure WP Mail SMTP (or contact your "
+"host) before enabling Email 2FA, otherwise you will be locked out."
+msgstr ""
+"L'e-mail de test n'a pas pu être envoyé. Configurez WP Mail SMTP (ou "
+"contactez votre hébergeur) avant d'activer la 2FA par e-mail, sinon vous "
+"serez bloqué hors de votre site."
+
+msgid ""
+"Test email sent. Check your inbox (and spam folder) before continuing."
+msgstr ""
+"E-mail de test envoyé. Vérifiez votre boîte de réception (et le dossier "
+"spam) avant de continuer."
+
+msgid "Before enabling Email two-factor authentication"
+msgstr "Avant d'activer la double authentification par e-mail"
+
+msgid ""
+"If your hosting does not deliver emails, you will be locked out of your "
+"site."
+msgstr ""
+"Si votre hébergement ne délivre pas les e-mails, vous serez bloqué hors de "
+"votre site."
+
+msgid "Test email delivery"
+msgstr "Tester l'envoi d'e-mails"
+
+msgid "A test message will be sent to:"
+msgstr "Un message de test sera envoyé à :"
+
+msgid "Send test email"
+msgstr "Envoyer un e-mail de test"
+
+msgid "Send another test email"
+msgstr "Renvoyer un e-mail de test"
+
+msgid "Sending…"
+msgstr "Envoi en cours…"
+
+msgid "Open a safety-net session in a different browser"
+msgstr "Ouvrir une session de secours dans un autre navigateur"
+
+msgid ""
+"Open a DIFFERENT browser (for example Firefox if you are on Chrome) or a "
+"private/incognito window, and stay logged in as administrator there. Tabs "
+"of the same browser share cookies, so they are not a real safety net: if "
+"you log out to test 2FA, every tab disconnects at once. A different browser "
+"keeps a separate session you can use to disable 2FA if email delivery fails."
+msgstr ""
+"Ouvrez un AUTRE navigateur (par exemple Firefox si vous êtes sur Chrome) ou"
+" une fenêtre de navigation privée, et restez-y connecté en administrateur. "
+"Les onglets d'un même navigateur partagent les cookies : ils ne forment pas"
+" un vrai filet de sécurité, car si vous vous déconnectez pour tester la 2FA"
+" tous les onglets sautent en même temps. Un autre navigateur garde une "
+"session indépendante depuis laquelle vous pourrez désactiver la 2FA si "
+"l'envoi d'e-mail échoue."
+
+msgid ""
+"I have a different browser (or a private/incognito window) logged in as "
+"administrator."
+msgstr ""
+"J'ai ouvert un autre navigateur (ou une fenêtre de navigation privée) "
+"connecté en administrateur."
+
+msgid "Enable Email 2FA"
+msgstr "Activer la 2FA par e-mail"
+
+msgid "Missing AJAX configuration."
+msgstr "Configuration AJAX manquante."

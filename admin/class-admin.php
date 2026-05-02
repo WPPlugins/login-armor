@@ -87,6 +87,7 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_start_2fa_setup', [ $this, 'ajax_start_2fa_setup' ] );
 		add_action( 'wp_ajax_login_armor_verify_2fa_setup', [ $this, 'ajax_verify_2fa_setup' ] );
 		add_action( 'wp_ajax_login_armor_complete_2fa_setup', [ $this, 'ajax_complete_2fa_setup' ] );
+		add_action( 'wp_ajax_login_armor_2fa_email_test', [ $this, 'ajax_2fa_email_test' ] );
 		add_action( 'wp_ajax_login_armor_disable_user_2fa', [ $this, 'ajax_disable_user_2fa' ] );
 		add_action( 'wp_ajax_login_armor_regenerate_backup_codes', [ $this, 'ajax_regenerate_backup_codes' ] );
 		add_action( 'wp_ajax_login_armor_2fa_revoke_trusted_device', [ $this, 'ajax_2fa_revoke_trusted_device' ] );
@@ -1460,9 +1461,11 @@ class Admin {
 		} elseif ( 'email' === $method ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
 
-			update_user_meta( $user_id, 'login_armor_2fa_method', 'email' );
+			// Send the verification code first. Only persist the method
+			// choice if delivery succeeds: a failed wp_mail() must not
+			// leave a half-configured 2FA state behind. The user is not
+			// committed until the code reaches them.
 			$sent = TwoFactor\EmailOTP::send_code( $user_id );
-
 			if ( ! $sent ) {
 				wp_send_json_error(
 					[ 'message' => __( 'Unable to send the verification code email. Check your site email configuration, then try again.', 'login-armor' ) ],
@@ -1470,10 +1473,62 @@ class Admin {
 				);
 			}
 
+			update_user_meta( $user_id, 'login_armor_2fa_method', 'email' );
 			wp_send_json_success();
 		} else {
 			wp_send_json_error( [ 'message' => 'invalid_method' ], 400 );
 		}
+	}
+
+	/**
+	 * AJAX: Send a one-shot test email to confirm wp_mail() reaches
+	 * the user before they commit to Email-based 2FA.
+	 *
+	 * No transient, no OTP code, no user_meta write — pure delivery
+	 * probe. Used by the pre-activation modal on the profile page to
+	 * gate the "Set up Email" button until a real email succeeds.
+	 */
+	public function ajax_2fa_email_test(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+
+		$user = wp_get_current_user();
+		if ( ! $user || 0 === $user->ID || empty( $user->user_email ) ) {
+			wp_send_json_error(
+				[ 'message' => __( 'No email address found on your account.', 'login-armor' ) ],
+				400
+			);
+		}
+
+		$site_name = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
+		$subject   = sprintf(
+			/* translators: %s: site name */
+			__( '[%s] Login Armor — Email delivery test', 'login-armor' ),
+			$site_name
+		);
+		$message = sprintf(
+			/* translators: 1: display name, 2: site name */
+			__( "Hello %1\$s,\n\nThis is a test message from Login Armor on %2\$s.\n\nIf you can read this, your hosting delivers emails correctly. You can safely enable Email two-factor authentication.\n\nIf you did not request this test, you can ignore this message.", 'login-armor' ),
+			$user->display_name,
+			$site_name
+		);
+
+		$sent = wp_mail( $user->user_email, $subject, $message );
+
+		if ( ! $sent ) {
+			wp_send_json_error(
+				[
+					'message' => __( 'The test email could not be sent. Configure WP Mail SMTP (or contact your host) before enabling Email 2FA, otherwise you will be locked out.', 'login-armor' ),
+				],
+				500
+			);
+		}
+
+		wp_send_json_success(
+			[
+				'message' => __( 'Test email sent. Check your inbox (and spam folder) before continuing.', 'login-armor' ),
+				'email'   => $user->user_email,
+			]
+		);
 	}
 
 	/**
@@ -1661,13 +1716,52 @@ class Admin {
 			LOGIN_ARMOR_VERSION,
 			true
 		);
+		wp_enqueue_style(
+			'login-armor-2fa-email-preactivate',
+			plugins_url( 'admin/assets/css/two-factor-email-preactivate.css', LOGIN_ARMOR_FILE ),
+			[],
+			LOGIN_ARMOR_VERSION
+		);
 		wp_enqueue_script(
-			'login-armor-2fa',
-			plugins_url( 'admin/assets/js/two-factor.js', LOGIN_ARMOR_FILE ),
-			[ 'login-armor-qr', 'login-armor-confirm-modal' ],
+			'login-armor-2fa-email-preactivate',
+			plugins_url( 'admin/assets/js/two-factor-email-preactivate.js', LOGIN_ARMOR_FILE ),
+			[],
 			LOGIN_ARMOR_VERSION,
 			true
 		);
+		wp_enqueue_script(
+			'login-armor-2fa',
+			plugins_url( 'admin/assets/js/two-factor.js', LOGIN_ARMOR_FILE ),
+			[ 'login-armor-qr', 'login-armor-confirm-modal', 'login-armor-2fa-email-preactivate' ],
+			LOGIN_ARMOR_VERSION,
+			true
+		);
+		// Display the CURRENT user's email (not the edited profile's),
+		// because ajax_2fa_email_test() always sends to wp_get_current_user().
+		$la_current_user = wp_get_current_user();
+		wp_localize_script( 'login-armor-2fa-email-preactivate', 'la2faPreactivate', [
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'nonce'   => wp_create_nonce( 'login_armor_2fa_profile' ),
+			'email'   => $la_current_user ? (string) $la_current_user->user_email : '',
+			'i18n'    => [
+				'title'        => __( 'Before enabling Email two-factor authentication', 'login-armor' ),
+				'warning'      => __( 'If your hosting does not deliver emails, you will be locked out of your site.', 'login-armor' ),
+				'step1Title'   => __( 'Test email delivery', 'login-armor' ),
+				'step1Desc'    => __( 'A test message will be sent to:', 'login-armor' ),
+				'sendTest'     => __( 'Send test email', 'login-armor' ),
+				'sendAgain'    => __( 'Send another test email', 'login-armor' ),
+				'sending'      => __( 'Sending…', 'login-armor' ),
+				'testOk'       => __( 'Test email sent. Check your inbox (and spam folder) before continuing.', 'login-armor' ),
+				'testFail'     => __( 'The test email could not be sent. Configure WP Mail SMTP (or contact your host) before enabling Email 2FA, otherwise you will be locked out.', 'login-armor' ),
+				'step2Title'   => __( 'Open a safety-net session in a different browser', 'login-armor' ),
+				'step2Desc'    => __( 'Open a DIFFERENT browser (for example Firefox if you are on Chrome) or a private/incognito window, and stay logged in as administrator there. Tabs of the same browser share cookies, so they are not a real safety net: if you log out to test 2FA, every tab disconnects at once. A different browser keeps a separate session you can use to disable 2FA if email delivery fails.', 'login-armor' ),
+				'safetyLabel'  => __( 'I have a different browser (or a private/incognito window) logged in as administrator.', 'login-armor' ),
+				'cancel'       => __( 'Cancel', 'login-armor' ),
+				'confirm'      => __( 'Enable Email 2FA', 'login-armor' ),
+				'networkError' => __( 'Network error. Please try again.', 'login-armor' ),
+				'configError'  => __( 'Missing AJAX configuration.', 'login-armor' ),
+			],
+		] );
 		wp_localize_script( 'login-armor-confirm-modal', 'loginArmor', [
 			'confirmI18n' => [
 				'cancel'  => __( 'Cancel', 'login-armor' ),

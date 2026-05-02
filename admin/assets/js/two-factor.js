@@ -249,24 +249,53 @@
 		});
 	});
 
+	function startEmailSetup(btn) {
+		btn.disabled = true;
+		var body = new URLSearchParams();
+		body.append('action', 'login_armor_start_2fa_setup');
+		body.append('nonce', la2faData.nonce);
+		body.append('method', 'email');
+
+		fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(function (json) {
+				btn.disabled = false;
+				if (json && json.success) {
+					la2faData.method = 'email';
+					showStep(1); // Skip QR step, go to verify.
+					wizardEl.hidden = false;
+				} else {
+					// Surface a delivery failure (e.g. wp_mail returned false
+					// between the test and the real send) instead of failing
+					// silently — the user must know why nothing happened.
+					var msg = (json && json.data && json.data.message) || la2faStrings.networkError;
+					if (window.LA && window.LA.toast) {
+						window.LA.toast(msg, 'error');
+					} else {
+						window.alert(msg);
+					}
+				}
+			})
+			.catch(function () {
+				btn.disabled = false;
+				if (window.LA && window.LA.toast) {
+					window.LA.toast(la2faStrings.networkError, 'error');
+				}
+			});
+	}
+
 	document.querySelectorAll('[data-la-2fa-action="start-email"]').forEach(function (btn) {
 		btn.addEventListener('click', function () {
-			btn.disabled = true;
-			var body = new URLSearchParams();
-			body.append('action', 'login_armor_start_2fa_setup');
-			body.append('nonce', la2faData.nonce);
-			body.append('method', 'email');
-
-			fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
-				.then(function (r) { return r.json(); })
-				.then(function (json) {
-					btn.disabled = false;
-					if (json && json.success) {
-						la2faData.method = 'email';
-						showStep(1); // Skip QR step, go to verify.
-						wizardEl.hidden = false;
-					}
+			// Pre-activation gate: force a real wp_mail() round-trip and a
+			// safety-net acknowledgement before committing. Falls through to
+			// the legacy direct-start if the modal helper is unavailable.
+			if (window.LA && typeof window.LA.openEmailPreactivate === 'function') {
+				window.LA.openEmailPreactivate(function () {
+					startEmailSetup(btn);
 				});
+				return;
+			}
+			startEmailSetup(btn);
 		});
 	});
 

@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.6
+Stable tag: 2.1.7
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,14 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.7 =
+
+Preventive release on the Email 2FA enrollment flow. Closes a self-lockout pattern reported by a user whose hosting silently dropped outgoing mail.
+
+* Fix - Email 2FA enrollment no longer half-commits when `wp_mail()` fails. The `login_armor_2fa_method = email` user meta was previously written before the verification email was attempted, leaving a partially configured state behind on hosts where SMTP is broken (Wanadoo, mutualised hosts without SMTP relay, etc.). The order is now: send first, persist only on success.
+* Feature - New pre-activation modal on the user profile page when a user clicks "Set up Email" 2FA. Forces a real `wp_mail()` round-trip with a Send-test-email button and a safety-net checkbox confirming a different browser (or private/incognito window) is logged in as administrator, before the Enable button unlocks. Both gates must pass, eliminating the most common cause of admin-locked-out support tickets.
+* Internal - New AJAX endpoint `login_armor_2fa_email_test` (nonce-protected) sends a one-shot test message without consuming the OTP cooldown.
+
 = 2.1.6 =
 
 Preventive release bundling V2.1.5 + post-tag cleanup findings. No bug observed in production — eliminates a latent V2.1.3-style fatal risk in the TwoFactor module and finishes the uninstall.php cleanup audit.
@@ -320,6 +328,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.7 =
+Preventive: hardens the Email 2FA enrollment flow. Failed `wp_mail()` no longer leaves a half-committed 2FA state, and a new pre-activation modal forces a real test email + a safety-net check before the user can lock themselves out. Recommended for every install where Email-based 2FA is enabled.
 
 = 2.1.6 =
 Preventive release. Eliminates a latent V2.1.3-style fatal risk in the TwoFactor module. Finishes the uninstall.php cleanup (zero residual data). Surfaces Activity Log integrity coverage scope in admin UI. No new features, no DB migration.

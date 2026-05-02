@@ -4398,3 +4398,73 @@ msgstr ""
 #: includes/class-security-score.php:164
 msgid "Enable %s →"
 msgstr ""
+
+#: admin/class-admin.php:1497
+msgid "No email address found on your account."
+msgstr ""
+
+#. translators: %s: site name
+#: admin/class-admin.php:1505
+msgid "[%s] Login Armor — Email delivery test"
+msgstr ""
+
+#. translators: 1: display name, 2: site name
+#: admin/class-admin.php:1510
+msgid "Hello %1$s,\n\nThis is a test message from Login Armor on %2$s.\n\nIf you can read this, your hosting delivers emails correctly. You can safely enable Email two-factor authentication.\n\nIf you did not request this test, you can ignore this message."
+msgstr ""
+
+#: admin/class-admin.php:1520
+msgid "The test email could not be sent. Configure WP Mail SMTP (or contact your host) before enabling Email 2FA, otherwise you will be locked out."
+msgstr ""
+
+#: admin/class-admin.php:1528
+msgid "Test email sent. Check your inbox (and spam folder) before continuing."
+msgstr ""
+
+#: admin/class-admin.php:1684
+msgid "Before enabling Email two-factor authentication"
+msgstr ""
+
+#: admin/class-admin.php:1685
+msgid "If your hosting does not deliver emails, you will be locked out of your site."
+msgstr ""
+
+#: admin/class-admin.php:1686
+msgid "Test email delivery"
+msgstr ""
+
+#: admin/class-admin.php:1687
+msgid "A test message will be sent to:"
+msgstr ""
+
+#: admin/class-admin.php:1688
+msgid "Send test email"
+msgstr ""
+
+#: admin/class-admin.php:1689
+msgid "Send another test email"
+msgstr ""
+
+#: admin/class-admin.php:1690
+msgid "Sending…"
+msgstr ""
+
+#: admin/class-admin.php:1693
+msgid "Open a safety-net session in a different browser"
+msgstr ""
+
+#: admin/class-admin.php:1694
+msgid "Open a DIFFERENT browser (for example Firefox if you are on Chrome) or a private/incognito window, and stay logged in as administrator there. Tabs of the same browser share cookies, so they are not a real safety net: if you log out to test 2FA, every tab disconnects at once. A different browser keeps a separate session you can use to disable 2FA if email delivery fails."
+msgstr ""
+
+#: admin/class-admin.php:1695
+msgid "I have a different browser (or a private/incognito window) logged in as administrator."
+msgstr ""
+
+#: admin/class-admin.php:1697
+msgid "Enable Email 2FA"
+msgstr ""
+
+#: admin/class-admin.php:1699
+msgid "Missing AJAX configuration."
+msgstr ""
