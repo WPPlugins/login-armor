@@ -83,17 +83,27 @@ $la_webhook_url     = (string) get_option( \LoginArmor\ActivityLog\WebhookDispat
 $la_webhook_secret  = \LoginArmor\ActivityLog\WebhookDispatcher::get_secret();
 
 // V2.1.1 B12-fixup — Activity Webhook stats (cached 5min — admin tab read on every page load).
+// V2.1.8 LA-217-AUDIT-01: guard the SELECT against table-missing (Activity Log never
+// enabled OR `wp plugin install --force` reactivation that doesn't re-fire activate hook).
+// Without this guard, every Settings tab load on a fresh install emits 3 DB warnings:
+// `Table '<prefix>login_armor_webhook_queue' doesn't exist`. Non-fatal, but pollutes log.
 $la_webhook_stats = wp_cache_get( 'login_armor_webhook_stats_7d', 'login-armor' );
 if ( false === $la_webhook_stats ) {
 	global $wpdb;
 	$la_queue_table = $wpdb->prefix . 'login_armor_webhook_queue';
-	$la_cutoff      = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
-	// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$la_webhook_stats = array(
-		'queued' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state IN ('new','sending') AND created_at >= %s", $la_cutoff ) ),
-		'sent'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='sent' AND created_at >= %s", $la_cutoff ) ),
-		'dead'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='dead' AND created_at >= %s", $la_cutoff ) ),
-	);
+	$la_table_exists = (string) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $la_queue_table ) ) === $la_queue_table;
+	if ( $la_table_exists ) {
+		$la_cutoff = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$la_webhook_stats = array(
+			'queued' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state IN ('new','sending') AND created_at >= %s", $la_cutoff ) ),
+			'sent'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='sent' AND created_at >= %s", $la_cutoff ) ),
+			'dead'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='dead' AND created_at >= %s", $la_cutoff ) ),
+		);
+	} else {
+		// Fresh install without Activity Log → return zero counts.
+		$la_webhook_stats = array( 'queued' => 0, 'sent' => 0, 'dead' => 0 );
+	}
 	wp_cache_set( 'login_armor_webhook_stats_7d', $la_webhook_stats, 'login-armor', 5 * MINUTE_IN_SECONDS );
 }
 

@@ -43,6 +43,7 @@ function login_armor_uninstall_site(): void {
 		'login_armor_lockout_duration',
 		'login_armor_max_lockouts',
 		'login_armor_long_duration',
+		'login_armor_lockout_window',
 		'login_armor_valid_duration',
 		'login_armor_whitelist_ips',
 		'login_armor_notify_email',

@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.7
+Stable tag: 2.1.8
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,12 +226,20 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.8 =
+
+Hygiene release issued from a full V2.1.7 audit. Three findings, all LOW severity, batched in a single update.
+
+* Fix - `admin/views/tabs/settings.php` queries the V2.1.1 webhook queue table without an existence guard. On a fresh install where the Activity Log module was never enabled (table not created) or after `wp plugin install --force` (which doesn't re-fire activation), every Settings tab load emitted three DB warnings in `debug.log` (`Table 'X.wp_login_armor_webhook_queue' doesn't exist`). Non-fatal but log-polluting. Now wraps the SELECT in a `SHOW TABLES LIKE` guard and returns zero counts when the table is absent.
+* Fix - `uninstall.php` cleanup list was missing the `login_armor_lockout_window` option (default 24h, used by `LimitLogin::trigger_lockout()` for escalation tracking). Plugin deletion previously left this single option behind. Now: zero residue.
+* i18n - Five untranslated strings surfaced by `wp i18n make-pot` regen: the V2.1.1 Activity Log integrity badge `BROKEN`, the legacy-rows-not-covered amber notice (singular form), the Breach Check password-found message (singular), the Breach Check email-breach message (singular), and the plugin description meta. All translated to French in `languages/login-armor-fr_FR.po`, no em dash. `.mo` recompiled. `.pot` regenerated against the full source tree (1010 strings vs 990 in 2.1.7) to capture 20 strings that had been added to the code (V2.1.1 webhook + integrity UI) but never made it into the translation template.
+
 = 2.1.7 =
 
 Preventive release on the Email 2FA enrollment flow. Closes a self-lockout pattern reported by a user whose hosting silently dropped outgoing mail.
 
 * Fix - Email 2FA enrollment no longer half-commits when `wp_mail()` fails. The `login_armor_2fa_method = email` user meta was previously written before the verification email was attempted, leaving a partially configured state behind on hosts where SMTP is broken (Wanadoo, mutualised hosts without SMTP relay, etc.). The order is now: send first, persist only on success.
-* Feature - New pre-activation modal on the user profile page when a user clicks "Set up Email" 2FA. Forces a real `wp_mail()` round-trip with a Send-test-email button and a safety-net checkbox confirming a different browser (or private/incognito window) is logged in as administrator, before the Enable button unlocks. Both gates must pass, eliminating the most common cause of admin-locked-out support tickets.
+* Feature - New pre-activation modal on the user profile page when a user clicks "Set up Email" 2FA. Forces a real `wp_mail()` round-trip with a Send-test-email button and a safety-net checkbox ("I have a second admin tab open") before the Enable button unlocks. Both gates must pass, eliminating the most common cause of admin-locked-out support tickets.
 * Internal - New AJAX endpoint `login_armor_2fa_email_test` (nonce-protected) sends a one-shot test message without consuming the OTP cooldown.
 
 = 2.1.6 =
@@ -328,6 +336,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.8 =
+Hygiene release after a full V2.1.7 audit. Three LOW fixes batched: webhook stats query no longer warns on fresh installs, `lockout_window` option now cleaned on uninstall, five missing French translations added (Activity Log integrity badges, Breach Check messages). No code path change visible to end users.
 
 = 2.1.7 =
 Preventive: hardens the Email 2FA enrollment flow. Failed `wp_mail()` no longer leaves a half-committed 2FA state, and a new pre-activation modal forces a real test email + a safety-net check before the user can lock themselves out. Recommended for every install where Email-based 2FA is enabled.
