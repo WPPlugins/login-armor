@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.10
+Stable tag: 2.1.11
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,14 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.11 =
+
+Bug fix release. Fixes a V2.1.9 regression on multisite + domain mapping setups (where sub-sites are mapped to external domains via WP MU Domain Mapping or native WP 4.5+).
+
+* Fix - `HideLogin::build_login_url()` is now host-aware: chooses between `home_url()` and `site_url()` based on the request's `HTTP_HOST` header, instead of always returning `site_url()` (V2.1.9/V2.1.10 default). Resolves the case where a subsite mapped on an external domain would redirect immediately to `/wp-admin/` (404) when typing the slug, because `site_url()` pointed to the original network path while the request arrived on the mapped domain. Reported on the WP.org support forum by @graphandco. Standard installs (`siteurl == home`) and multisite headless setups (where the request arrives on the siteurl host) continue to work as in V2.1.9/V2.1.10.
+* Fix - Slug detection in `intercept_request()` now matches against BOTH `home_url($slug, 'relative')` AND `site_url($slug, 'relative')` (instead of just one). Same dual-base matching extended to the `wp-login.php` and `wp-register.php` traps. No security change: relative paths only, no new hostnames accepted.
+* Internal - Filter `login_armor_login_url_base` (introduced in V2.1.9) is unchanged and continues to wrap the final URL for advanced overrides (third-host scenarios, custom subdomain mapping plugins).
+
 = 2.1.10 =
 
 Cosmetic fix release. The 404 page served when an anonymous visitor hits `/wp-admin/` with Hide Login enabled now renders as a proper WordPress 404 instead of a half-bootstrapped theme page with a duplicated header.
@@ -351,6 +359,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.11 =
+Bug fix release for multisite + domain mapping setups. Hide Login URL is now host-aware (picks home_url or site_url based on HTTP_HOST). Fixes a V2.1.9 regression where mapped subsites would redirect to /wp-admin/ (404) instead of serving the slug page. Standard installs and multisite headless continue to work.
 
 = 2.1.10 =
 Cosmetic fix. The 404 page served when an anonymous visitor hits `/wp-admin/` with Hide Login enabled now renders as a proper WordPress 404 (body class `error404`, SEO `noindex` meta, theme 404 template) instead of a half-bootstrapped page. No security or functional change.

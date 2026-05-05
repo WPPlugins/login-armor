@@ -155,11 +155,18 @@ class HideLogin {
 		$path    = $request['path'] ?? '';
 
 		// Case 1: request targets wp-login.php directly.
+		// Match against BOTH home_url and site_url relative paths so the trap
+		// fires regardless of which base the request actually arrived on
+		// (matters on WP-in-subdir where they differ: /wp/wp-login vs /wp-login,
+		// and on multisite + domain mapping where home and siteurl diverge).
 		if (
 			false !== stripos( $raw_uri, 'wp-login.php' )
 			|| (
 				isset( $request['path'] )
-				&& untrailingslashit( $request['path'] ) === site_url( 'wp-login', 'relative' )
+				&& (
+					untrailingslashit( $request['path'] ) === site_url( 'wp-login', 'relative' )
+					|| untrailingslashit( $request['path'] ) === home_url( 'wp-login', 'relative' )
+				)
 			)
 		) {
 			$this->wp_login_php = true;
@@ -169,9 +176,18 @@ class HideLogin {
 		}
 
 		// Case 2: request targets the custom slug.
+		// Accept BOTH home_url and site_url as valid bases — see V2.1.11 fix
+		// for multisite + domain mapping where the slug URL is generated on
+		// home_url (mapped domain) but site_url points to the original network
+		// path. Both relative paths are usually identical (just `/<slug>`),
+		// they only diverge in WP-in-subdir setups, where matching either
+		// is the correct behaviour.
 		$slug_match = (
 			isset( $request['path'] )
-			&& untrailingslashit( $request['path'] ) === self::build_login_url( $this->slug, 'relative' )
+			&& (
+				untrailingslashit( $request['path'] ) === home_url( $this->slug, 'relative' )
+				|| untrailingslashit( $request['path'] ) === site_url( $this->slug, 'relative' )
+			)
 		);
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only slug detection, not form processing.
 		$query_match = (
@@ -186,12 +202,16 @@ class HideLogin {
 			return;
 		}
 
-		// Case 3: wp-register.php ghost endpoint (removed WP 3.1).
+		// Case 3: wp-register.php ghost endpoint (removed WP 3.1). Same
+		// dual-base matching as Case 1 for the same reasons.
 		if (
 			false !== stripos( $raw_uri, 'wp-register.php' )
 			|| (
 				isset( $request['path'] )
-				&& untrailingslashit( $request['path'] ) === site_url( 'wp-register', 'relative' )
+				&& (
+					untrailingslashit( $request['path'] ) === site_url( 'wp-register', 'relative' )
+					|| untrailingslashit( $request['path'] ) === home_url( 'wp-register', 'relative' )
+				)
 			)
 		) {
 			$this->wp_login_php = true;
@@ -578,17 +598,31 @@ class HideLogin {
 	/**
 	 * Build the base URL Hide Login uses for the rewritten slug.
 	 *
-	 * Defaults to site_url() — the same base WP core uses inside
-	 * wp_login_url(). Filterable via `login_armor_login_url_base` so users
-	 * on exotic setups (multisite headless with siteurl on a different
-	 * hostname than home, WordPress in a subdirectory, reverse-proxy with
-	 * custom routing) can pin a third hostname if neither matches.
+	 * Host-aware: chooses between home_url() and site_url() based on the
+	 * current request's HTTP_HOST. This covers simultaneously:
 	 *
-	 * Replaces the historical home_url() base inherited from the WPS Hide
-	 * Login fork, which broke silently whenever siteurl ≠ home (multisite
-	 * headless, WP-in-subdir, reverse-proxy with WP_HOME ≠ WP_SITEURL).
+	 *  - Standard install (siteurl == home): both branches return the same
+	 *    string, no observable difference.
+	 *  - Multisite headless / WordPress-in-subdir / reverse-proxy with
+	 *    WP_HOME ≠ WP_SITEURL: when the request arrives on the siteurl host
+	 *    (the WP back-end hostname), build URLs on site_url so they're
+	 *    routable. This is the case V2.1.9 fixed.
+	 *  - Multisite + domain mapping (typical WP MU Domain Mapping setup):
+	 *    when the request arrives on the home_url host (the mapped external
+	 *    domain), build URLs on home_url. site_url here points to the
+	 *    original network path which is NOT how the user accesses the site.
+	 *    This is the case V2.1.11 fixes (V2.1.9 regression).
+	 *  - CLI / cron / email rendering (no HTTP_HOST): fallback to home_url
+	 *    so admin emails carry the public-facing URL the admin recognises.
+	 *
+	 * Filterable via `login_armor_login_url_base` for any other scenario
+	 * (third hostname behind a reverse-proxy, subdomain mapping plugin
+	 * rewriting the admin URL, etc.).
 	 *
 	 * @since 2.1.9
+	 * @since 2.1.11 Default base is host-aware (home_url or site_url) instead
+	 *               of always site_url, fixing the V2.1.9 regression on
+	 *               multisite + domain mapping setups.
 	 *
 	 * @param string      $path   Path appended to the base URL.
 	 * @param string|null $scheme URL scheme ('http', 'https', 'login', 'relative', null).
@@ -596,13 +630,37 @@ class HideLogin {
 	 */
 	public static function build_login_url( string $path = '', ?string $scheme = null ): string {
 		$slug = (string) get_option( self::OPTION_SLUG, '' );
-		$url  = site_url( $path, $scheme );
+
+		$home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$site_host = strtolower( (string) wp_parse_url( site_url(), PHP_URL_HOST ) );
+
+		$request_host = '';
+		if ( isset( $_SERVER['HTTP_HOST'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised on next line.
+			$raw_host     = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
+			$request_host = strtolower( strtok( $raw_host, ':' ) ); // strip port if any
+		}
+
+		if ( '' !== $request_host && $request_host === $home_host ) {
+			$url = home_url( $path, $scheme );
+		} elseif ( '' !== $request_host && $request_host === $site_host ) {
+			$url = site_url( $path, $scheme );
+		} else {
+			// No request OR request host matches neither (proxy without
+			// X-Forwarded-Host rewrite, CLI, cron): fallback to home_url —
+			// it covers the V2.1.8 baseline (multisite domain mapping
+			// included) and is what the admin recognises in emails.
+			$url = home_url( $path, $scheme );
+		}
+
 		/**
 		 * Filter the base URL Hide Login uses to build the rewritten login URL.
 		 *
 		 * @since 2.1.9
+		 * @since 2.1.11 Default base is now host-aware (home_url or site_url
+		 *               depending on HTTP_HOST), no longer always site_url.
 		 *
-		 * @param string      $url    Base URL (default: site_url() with $path applied).
+		 * @param string      $url    Base URL (default: host-aware home_url or site_url).
 		 * @param string      $path   Requested path.
 		 * @param string|null $scheme URL scheme.
 		 * @param string      $slug   Current Hide Login slug.
