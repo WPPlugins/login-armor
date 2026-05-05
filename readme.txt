@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.9
+Stable tag: 2.1.10
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,13 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.10 =
+
+Cosmetic fix release. The 404 page served when an anonymous visitor hits `/wp-admin/` with Hide Login enabled now renders as a proper WordPress 404 instead of a half-bootstrapped theme page with a duplicated header.
+
+* Fix - `block_access()` now routes through `serve_404_template()` so the response carries the proper `WP_Query::set_404()` state. Visible effect: body class `error404` is set, Yoast (or any SEO plugin) emits `<meta name="robots" content="noindex">`, the theme renders its real 404 template instead of a default page layout, and themes with sticky headers (Astra Pro, many FSE themes) no longer show a duplicated header. No security change, no functional change for the actual 404 status header (still 404).
+* Internal - 30 lines of duplicated 404 rendering code removed from `block_access()`; both code paths now share `serve_404_template()`.
+
 = 2.1.9 =
 
 Bug fix release. Hide Login now uses `site_url()` instead of `home_url()` to build the rewritten login URL, matching what WordPress core does inside `wp_login_url()`.
@@ -344,6 +351,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.10 =
+Cosmetic fix. The 404 page served when an anonymous visitor hits `/wp-admin/` with Hide Login enabled now renders as a proper WordPress 404 (body class `error404`, SEO `noindex` meta, theme 404 template) instead of a half-bootstrapped page. No security or functional change.
 
 = 2.1.9 =
 Bug fix. Hide Login now builds the rewritten login URL from `site_url()` (matching `wp_login_url()` in WP core) instead of `home_url()`. Fixes silent breakage on multisite headless, WordPress in subdirectory, and reverse-proxy installs. Neutral on standard installs.

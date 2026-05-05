@@ -880,6 +880,13 @@ class HideLogin {
 
 	/**
 	 * Block access by redirecting to custom URL or serving a 404 page.
+	 *
+	 * Routes through serve_404_template() so the response carries the
+	 * proper WP_Query 404 state (`is_404()`, body class `error404`,
+	 * Yoast/SEO `noindex` meta, theme conditional CSS) and renders as
+	 * a clean theme 404 instead of a half-bootstrapped page with a
+	 * duplicated header (the V2.1.9 and earlier behaviour, observed
+	 * on Astra Pro / FSE themes when /wp-admin/ was hit by an anon).
 	 */
 	private function block_access(): void {
 		$redirect_type = (string) get_option( self::OPTION_REDIRECT_TYPE, '404' );
@@ -889,24 +896,7 @@ class HideLogin {
 			exit;
 		}
 
-		status_header( 404 );
-		nocache_headers();
-
-		if ( function_exists( 'get_404_template' ) ) {
-			$template = get_404_template();
-			if ( $template ) {
-				ob_start();
-				include $template;
-				$body = (string) ob_get_clean();
-				\LoginArmor\LoginArmor::flush_response_and_exit( $body );
-			}
-		}
-
-		wp_die(
-			esc_html__( 'Page not found.', 'login-armor' ),
-			esc_html__( 'Not Found', 'login-armor' ),
-			array( 'response' => 404 )
-		);
+		$this->serve_404_template();
 	}
 
 	/**
