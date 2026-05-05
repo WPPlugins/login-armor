@@ -34,7 +34,7 @@ if ( '' === $la_slug ) {
 	$la_slug = 'loginarmor';
 }
 
-$la_login_url     = home_url( '/' . $la_slug );
+$la_login_url     = \LoginArmor\HideLogin::build_login_url( '/' . $la_slug );
 $la_redirect_type = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_TYPE, 'notfound' );
 $la_redirect_url  = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_URL, '' );
 

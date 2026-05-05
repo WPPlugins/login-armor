@@ -12,6 +12,7 @@
 
 namespace LoginArmor\Lockout;
 
+use LoginArmor\HideLogin;
 use LoginArmor\LimitLogin;
 use LoginArmor\LoginArmor;
 
@@ -111,7 +112,7 @@ class LockoutPage {
 		$target = add_query_arg(
 			'_la_locked',
 			(string) time(),
-			home_url( '/' . trim( $slug, '/' ) . '/' )
+			HideLogin::build_login_url( '/' . trim( $slug, '/' ) . '/' )
 		);
 		nocache_headers();
 		wp_safe_redirect( $target, 302 );

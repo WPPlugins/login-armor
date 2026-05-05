@@ -167,7 +167,7 @@ class Commands extends \WP_CLI_Command {
 		\WP_CLI::confirm( 'This will change your login URL. The old URL will stop working. Continue?', $assoc_args );
 
 		update_option( HideLogin::OPTION_SLUG, $slug );
-		\WP_CLI::success( sprintf( 'Login URL changed to: %s', home_url( '/' . $slug ) ) );
+		\WP_CLI::success( sprintf( 'Login URL changed to: %s', HideLogin::build_login_url( '/' . $slug ) ) );
 	}
 
 	/**

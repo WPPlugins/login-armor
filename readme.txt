@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.8
+Stable tag: 2.1.9
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,14 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.9 =
+
+Bug fix release. Hide Login now uses `site_url()` instead of `home_url()` to build the rewritten login URL, matching what WordPress core does inside `wp_login_url()`.
+
+* Fix - Hide Login URL base switched from `home_url()` to `site_url()` (14 callsites migrated to a new public static helper `HideLogin::build_login_url()`). Inherited from the WPS Hide Login fork, the previous `home_url()` base was invisible on the ~99 percent of installs where `siteurl == home`, but broke silently on multisite headless (siteurl on `admin.example.com`, home on `example.com`), WordPress installed in a subdirectory (`/wp/`), and reverse-proxy installs with `WP_HOME` not equal to `WP_SITEURL`. Reported on the WP.org support forum by @graphandco.
+* Feature - New filter `login_armor_login_url_base` for exotic setups where neither `home_url()` nor `site_url()` matches the hostname that actually serves the login slug (third hostname behind a reverse-proxy, subdomain mapping plugin rewriting the admin URL, etc.). Receives `$url`, `$path`, `$scheme`, `$slug`.
+* Internal - Strictly neutral on the standard install where `siteurl == home`. Fresh-install, multisite-headless and WP-in-subdir validation suite passed before tag.
+
 = 2.1.8 =
 
 Hygiene release issued from a full V2.1.7 audit. Three findings, all LOW severity, batched in a single update.
@@ -336,6 +344,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.9 =
+Bug fix. Hide Login now builds the rewritten login URL from `site_url()` (matching `wp_login_url()` in WP core) instead of `home_url()`. Fixes silent breakage on multisite headless, WordPress in subdirectory, and reverse-proxy installs. Neutral on standard installs.
 
 = 2.1.8 =
 Hygiene release after a full V2.1.7 audit. Three LOW fixes batched: webhook stats query no longer warns on fresh installs, `lockout_window` option now cleaned on uninstall, five missing French translations added (Activity Log integrity badges, Breach Check messages). No code path change visible to end users.

@@ -887,7 +887,7 @@ class Admin {
 		wp_send_json_success(
 			array(
 				'slug' => $new_slug,
-				'url'  => home_url( '/' . $new_slug ),
+				'url'  => HideLogin::build_login_url( '/' . $new_slug ),
 			)
 		);
 	}
@@ -930,7 +930,7 @@ class Admin {
 		wp_send_json_success(
 			array(
 				'slug'          => $slug,
-				'url'           => home_url( '/' . $slug ),
+				'url'           => HideLogin::build_login_url( '/' . $slug ),
 				'redirect_type' => $redirect_type,
 				'redirect_url'  => 'url' === $redirect_type ? $redirect_url : '',
 			)
@@ -1012,7 +1012,7 @@ class Admin {
 			array(
 				'enabled'     => 1,
 				'slug'        => $slug,
-				'url'         => home_url( '/' . $slug ),
+				'url'         => HideLogin::build_login_url( '/' . $slug ),
 				'email_sent'  => $send_email,
 			)
 		);

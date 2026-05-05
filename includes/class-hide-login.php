@@ -171,7 +171,7 @@ class HideLogin {
 		// Case 2: request targets the custom slug.
 		$slug_match = (
 			isset( $request['path'] )
-			&& untrailingslashit( $request['path'] ) === home_url( $this->slug, 'relative' )
+			&& untrailingslashit( $request['path'] ) === self::build_login_url( $this->slug, 'relative' )
 		);
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only slug detection, not form processing.
 		$query_match = (
@@ -572,7 +572,42 @@ class HideLogin {
 		if ( '' === $slug || ! $enabled ) {
 			return wp_login_url();
 		}
-		return home_url( '/' . $slug . '/' );
+		return self::build_login_url( '/' . $slug . '/' );
+	}
+
+	/**
+	 * Build the base URL Hide Login uses for the rewritten slug.
+	 *
+	 * Defaults to site_url() — the same base WP core uses inside
+	 * wp_login_url(). Filterable via `login_armor_login_url_base` so users
+	 * on exotic setups (multisite headless with siteurl on a different
+	 * hostname than home, WordPress in a subdirectory, reverse-proxy with
+	 * custom routing) can pin a third hostname if neither matches.
+	 *
+	 * Replaces the historical home_url() base inherited from the WPS Hide
+	 * Login fork, which broke silently whenever siteurl ≠ home (multisite
+	 * headless, WP-in-subdir, reverse-proxy with WP_HOME ≠ WP_SITEURL).
+	 *
+	 * @since 2.1.9
+	 *
+	 * @param string      $path   Path appended to the base URL.
+	 * @param string|null $scheme URL scheme ('http', 'https', 'login', 'relative', null).
+	 * @return string
+	 */
+	public static function build_login_url( string $path = '', ?string $scheme = null ): string {
+		$slug = (string) get_option( self::OPTION_SLUG, '' );
+		$url  = site_url( $path, $scheme );
+		/**
+		 * Filter the base URL Hide Login uses to build the rewritten login URL.
+		 *
+		 * @since 2.1.9
+		 *
+		 * @param string      $url    Base URL (default: site_url() with $path applied).
+		 * @param string      $path   Requested path.
+		 * @param string|null $scheme URL scheme.
+		 * @param string      $slug   Current Hide Login slug.
+		 */
+		return (string) apply_filters( 'login_armor_login_url_base', $url, $path, $scheme, $slug );
 	}
 
 	/**
@@ -758,9 +793,9 @@ class HideLogin {
 	 */
 	private function new_login_url( ?string $scheme = null ): string {
 		if ( get_option( 'permalink_structure' ) ) {
-			return $this->user_trailingslashit( home_url( '/', $scheme ) . $this->slug );
+			return $this->user_trailingslashit( self::build_login_url( '/', $scheme ) . $this->slug );
 		}
-		return home_url( '/', $scheme ) . '?' . $this->slug;
+		return self::build_login_url( '/', $scheme ) . '?' . $this->slug;
 	}
 
 	/**
@@ -826,10 +861,10 @@ class HideLogin {
 	 */
 	private function build_login_request_uri(): string {
 		if ( get_option( 'permalink_structure' ) ) {
-			$path = $this->user_trailingslashit( home_url( '/' . $this->slug, 'relative' ) );
+			$path = $this->user_trailingslashit( self::build_login_url( '/' . $this->slug, 'relative' ) );
 		} else {
 			// With query-string slug (?slug), the path is always /.
-			$path = home_url( '/', 'relative' );
+			$path = self::build_login_url( '/', 'relative' );
 		}
 
 		$query = isset( $_SERVER['QUERY_STRING'] )
