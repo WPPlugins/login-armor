@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.11
+Stable tag: 2.1.12
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,15 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.12 =
+
+Bug fix release. Fixes broken-CSS rendering on the login page when both apex and `www` hostnames route to the same WordPress without a server-level canonical 301 (common on shared hosting). Two complementary fixes.
+
+* Fix - `HideLogin::intercept_request()` now canonicalises the request host before any URI rewriting. If the request lands on a hostname that matches neither `home_url()` nor `site_url()` (e.g. `example.com/<slug>` when `siteurl` is `https://www.example.com`), Hide Login issues a 301 to the canonical host preserving the full request URI. Closes the window where WP core's `redirect_canonical` (which runs later on `template_redirect`) was being short-circuited by Hide Login's `plugins_loaded` priority 9999 interception. Host-only comparison (not scheme/port) to avoid loop-redirects on misconfigured reverse-proxy setups. Skips WP-CLI, cron and AJAX defensively.
+* Fix - `LoginHeaders::build_csp()` is now host-aware. Every CSP directive that governs cross-origin resource loads (`script-src`, `style-src`, `img-src`, `font-src` strict mode, `connect-src` strict mode, `default-src` strict mode, `form-action`) emits `'self'` PLUS the parsed origins of `home_url()` AND `site_url()`. Without this, the previous `'self'`-only policy blocked every `wp_enqueue_style()`-emitted CSS link whenever the document host differed from the asset host. Defence-in-depth alongside the canonical-host fix. `base-uri` stays `'self'` — cross-origin `<base>` is always a security hole.
+* Feature - New filter `login_armor_canonical_host_redirect` to skip the V2.1.12 canonical-host 301 when returning false (proxy setups, dev environments, multisite configs with a third routing hostname). Receives `$http_host`, `$home_host`, `$site_host`.
+* Internal - Strictly neutral on installs where `home_url()` and `site_url()` resolve to the same single canonical host. Bug reported by Alexandre Puy on `dumouriez.com` (Dynamixhost / Apache / Debian).
+
 = 2.1.11 =
 
 Bug fix release. Fixes a V2.1.9 regression on multisite + domain mapping setups (where sub-sites are mapped to external domains via WP MU Domain Mapping or native WP 4.5+).
@@ -359,6 +368,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.12 =
+Bug fix. Hide Login rendered without CSS when both apex and www routed to the same WP (shared hosting). Two fixes: canonical-host 301 in Hide Login + host-aware CSP in Login Page Security Headers. Neutral on single-host installs. New filter login_armor_canonical_host_redirect for opt-out.
 
 = 2.1.11 =
 Bug fix release for multisite + domain mapping setups. Hide Login URL is now host-aware (picks home_url or site_url based on HTTP_HOST). Fixes a V2.1.9 regression where mapped subsites would redirect to /wp-admin/ (404) instead of serving the slug page. Standard installs and multisite headless continue to work.

@@ -154,6 +154,20 @@ class HideLogin {
 		$request = wp_parse_url( $raw_uri );
 		$path    = $request['path'] ?? '';
 
+		// V2.1.12: canonicalise the request host BEFORE any URI rewriting.
+		// Hide Login intercepts at plugins_loaded 9999, which is earlier than
+		// WP core's redirect_canonical (template_redirect). Without our own
+		// pre-emption, a request that lands on a non-canonical host (e.g.
+		// apex `example.com/<slug>` when siteurl/home are `https://www.example.com`)
+		// gets served HTML whose asset URLs and Login Page Security Headers
+		// `'self'` CSP all reference the canonical host — and the browser then
+		// blocks every cross-origin asset, producing the unstyled "wp-login
+		// plain HTML" symptom on shared-hosting setups that route both apex
+		// and www to the same WordPress without an HTTP-level 301.
+		if ( $this->is_intercepted_path( $raw_uri, $request ) ) {
+			$this->maybe_canonical_redirect();
+		}
+
 		// Case 1: request targets wp-login.php directly.
 		// Match against BOTH home_url and site_url relative paths so the trap
 		// fires regardless of which base the request actually arrived on
@@ -218,6 +232,164 @@ class HideLogin {
 			$_SERVER['REQUEST_URI'] = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
 			$pagenow               = 'index.php';
 		}
+	}
+
+	/**
+	 * Quick detection: would this request fall into one of the three cases
+	 * intercept_request() rewrites? Used to decide whether to pre-emptively
+	 * canonicalise the host on apex/www mismatches.
+	 *
+	 * Mirrors the detection logic of intercept_request() exactly. Kept as a
+	 * standalone helper so the canonical-redirect step does not need to
+	 * duplicate (and risk drifting from) the matching rules.
+	 *
+	 * @since 2.1.12
+	 *
+	 * @param string                                $raw_uri Raw REQUEST_URI (URL-decoded).
+	 * @param array<string, string|int|null>|false  $request Output of wp_parse_url() on $raw_uri.
+	 */
+	private function is_intercepted_path( string $raw_uri, $request ): bool {
+		if ( false !== stripos( $raw_uri, 'wp-login.php' ) ) {
+			return true;
+		}
+		if ( false !== stripos( $raw_uri, 'wp-register.php' ) ) {
+			return true;
+		}
+
+		if ( is_array( $request ) && isset( $request['path'] ) ) {
+			$path = untrailingslashit( $request['path'] );
+			if (
+				$path === site_url( 'wp-login', 'relative' )
+				|| $path === home_url( 'wp-login', 'relative' )
+				|| $path === site_url( 'wp-register', 'relative' )
+				|| $path === home_url( 'wp-register', 'relative' )
+				|| $path === home_url( $this->slug, 'relative' )
+				|| $path === site_url( $this->slug, 'relative' )
+			) {
+				return true;
+			}
+		}
+
+		// Query-string slug variant (when permalinks are disabled).
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only slug detection, not form processing.
+		if (
+			! get_option( 'permalink_structure' )
+			&& isset( $_GET[ $this->slug ] )
+			&& '' === $_GET[ $this->slug ]
+		) {
+			return true;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return false;
+	}
+
+	/**
+	 * Canonicalise the request host before Hide Login proceeds with rewriting.
+	 *
+	 * Strategy: if the current HTTP_HOST matches NEITHER home_url's host nor
+	 * site_url's host, 301-redirect to the home_url host preserving the full
+	 * REQUEST_URI. Matching either is acceptable — site_url is the canonical
+	 * back-end host (multisite headless / WP-in-subdir), home_url is the
+	 * canonical front-end host (default + multisite domain mapping).
+	 *
+	 * Comparison is host-only (not scheme/port) on purpose: a scheme mismatch
+	 * usually indicates a misconfigured reverse-proxy (WP thinks HTTP because
+	 * the proxy strips X-Forwarded-Proto). Including scheme in the comparison
+	 * would loop-redirect those setups. Hosting that legitimately runs apex
+	 * and www on different schemes is vanishingly rare; the CSP host-aware
+	 * fix in LoginHeaders V2.1.12 covers the same root cause from a second
+	 * angle.
+	 *
+	 * Skips: WP-CLI, cron, AJAX (these don't go through Hide Login
+	 * interception anyway — defensive). Filterable via
+	 * `login_armor_canonical_host_redirect` for proxy setups that legitimately
+	 * accept arbitrary inbound hostnames and don't want a 301.
+	 *
+	 * @since 2.1.12
+	 */
+	private function maybe_canonical_redirect(): void {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return;
+		}
+		if ( defined( 'DOING_CRON' ) && DOING_CRON ) {
+			return;
+		}
+		if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+			return;
+		}
+		if ( empty( $_SERVER['HTTP_HOST'] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised on next line.
+		$http_host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
+		$http_host = strtolower( (string) strtok( $http_host, ':' ) ); // strip port if present
+		if ( '' === $http_host ) {
+			return;
+		}
+
+		$home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$site_host = strtolower( (string) wp_parse_url( site_url(), PHP_URL_HOST ) );
+
+		// Already on a canonical host → nothing to canonicalise.
+		if ( $http_host === $home_host || $http_host === $site_host ) {
+			return;
+		}
+
+		/**
+		 * Filter whether to canonicalise the host on Hide Login interception.
+		 *
+		 * Returning false skips the 301, letting the request proceed on the
+		 * alternate hostname. Useful for proxy setups, dev environments, or
+		 * multisite configurations that legitimately route the login page
+		 * through a third hostname WP itself doesn't know about.
+		 *
+		 * @since 2.1.12
+		 *
+		 * @param bool   $should_redirect Default true.
+		 * @param string $http_host       Current request host (lowercased, port stripped).
+		 * @param string $home_host       Parsed host of home_url().
+		 * @param string $site_host       Parsed host of site_url().
+		 */
+		$should_redirect = (bool) apply_filters(
+			'login_armor_canonical_host_redirect',
+			true,
+			$http_host,
+			$home_host,
+			$site_host
+		);
+		if ( ! $should_redirect ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised on next line.
+		$request_uri = isset( $_SERVER['REQUEST_URI'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
+			: '/';
+		if ( '' === $request_uri || '/' !== $request_uri[0] ) {
+			$request_uri = '/' . ltrim( $request_uri, '/' );
+		}
+
+		// Build target on home_url's scheme + host + port. home_url is the
+		// canonical front-end URL per WP convention; site_url points at the
+		// back-end which is the right answer only on headless multisite (and
+		// in that case HTTP_HOST already matches site_host, so we don't get
+		// here). Using home_url() to source the parts keeps scheme/port
+		// tracking exactly what the admin configured.
+		$home_parts = wp_parse_url( home_url() );
+		if ( empty( $home_parts['scheme'] ) || empty( $home_parts['host'] ) ) {
+			return; // Defensive: can't construct a safe target.
+		}
+		$target = $home_parts['scheme'] . '://' . $home_parts['host'];
+		if ( ! empty( $home_parts['port'] ) ) {
+			$target .= ':' . (int) $home_parts['port'];
+		}
+		$target .= $request_uri;
+
+		nocache_headers();
+		wp_safe_redirect( $target, 301 );
+		exit;
 	}
 
 	private function use_trailing_slashes(): bool {

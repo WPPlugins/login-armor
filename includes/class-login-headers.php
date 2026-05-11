@@ -243,31 +243,80 @@ class LoginHeaders {
 	public static function build_csp( string $mode, string $report_uri ): string {
 		$directives = [];
 
+		// V2.1.12: include the parsed origins of home_url() AND site_url()
+		// alongside 'self' on every directive that governs cross-origin
+		// resource loads. Without this, sites that route both apex and www
+		// (or that run WP-in-subdir / headless multisite / domain mapping)
+		// can hit a CSP block when the login page renders on a hostname
+		// different from where WP-emitted asset URLs point. 'self' alone is
+		// too narrow on those setups — observed bug on dumouriez.com 2026-05-11
+		// where `wp_enqueue_style()` emitted CSS links on `https://www.example.com`
+		// while the page was served on `https://example.com` (apex), and the
+		// browser blocked every CSS via `style-src 'self'`.
+		$extra_origins = self::build_csp_extra_origins();
+		$source_list   = "'self'" . ( '' !== $extra_origins ? ' ' . $extra_origins : '' );
+
 		if ( 'strict' === $mode ) {
-			$directives[] = "default-src 'self'";
-			$directives[] = "script-src 'self' 'unsafe-inline'";
-			$directives[] = "style-src 'self' 'unsafe-inline'";
-			$directives[] = "img-src 'self' data:";
-			$directives[] = "font-src 'self' data:";
-			$directives[] = "connect-src 'self'";
+			$directives[] = "default-src {$source_list}";
+			$directives[] = "script-src {$source_list} 'unsafe-inline'";
+			$directives[] = "style-src {$source_list} 'unsafe-inline'";
+			$directives[] = "img-src {$source_list} data:";
+			$directives[] = "font-src {$source_list} data:";
+			$directives[] = "connect-src {$source_list}";
 			$directives[] = "object-src 'none'";
+			// base-uri stays 'self' — <base> always cross-origin = security hole.
 			$directives[] = "base-uri 'self'";
 		} else {
 			// standard — narrower but never breaks a WP login page.
-			$directives[] = "script-src 'self' 'unsafe-inline'";
-			$directives[] = "style-src 'self' 'unsafe-inline'";
-			$directives[] = "img-src 'self' data:";
+			$directives[] = "script-src {$source_list} 'unsafe-inline'";
+			$directives[] = "style-src {$source_list} 'unsafe-inline'";
+			$directives[] = "img-src {$source_list} data:";
 			$directives[] = "object-src 'none'";
 			$directives[] = "base-uri 'self'";
 		}
 
 		$directives[] = "frame-ancestors 'none'";
-		$directives[] = "form-action 'self'";
+		// form-action also takes the expanded source list: the login form POSTs
+		// to the slug URL (built from home_url / site_url), so the same
+		// apex/www mismatch would otherwise cause the browser to block the
+		// form submission with `'self'` alone.
+		$directives[] = "form-action {$source_list}";
 
 		if ( '' !== $report_uri ) {
 			$directives[] = 'report-uri ' . $report_uri;
 		}
 
 		return implode( '; ', $directives );
+	}
+
+	/**
+	 * Compute the space-separated list of CSP source origins derived from
+	 * WP's `home_url()` and `site_url()`. Empty string when both reduce to
+	 * the document's own origin (covered by `'self'` alone).
+	 *
+	 * Output format is `scheme://host[:port]` per origin, lowercased,
+	 * deduplicated. Used by build_csp() to widen every cross-origin-load
+	 * directive without weakening the rest of the policy.
+	 *
+	 * @since 2.1.12
+	 */
+	private static function build_csp_extra_origins(): string {
+		$origins = [];
+		foreach ( [ home_url(), site_url() ] as $url ) {
+			$url = (string) $url;
+			if ( '' === $url ) {
+				continue;
+			}
+			$parts = wp_parse_url( $url );
+			if ( empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+				continue;
+			}
+			$origin = strtolower( $parts['scheme'] ) . '://' . strtolower( $parts['host'] );
+			if ( ! empty( $parts['port'] ) ) {
+				$origin .= ':' . (int) $parts['port'];
+			}
+			$origins[ $origin ] = true; // dedupe by key
+		}
+		return implode( ' ', array_keys( $origins ) );
 	}
 }
