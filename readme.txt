@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 6.9
-Stable tag: 2.1.12
+Stable tag: 2.1.13
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,13 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.13 =
+
+Bug fix release. Fixes a silent 2FA failure on installs whose permalink_structure does not end with a trailing slash (e.g. `/%postname%`). With 2FA enabled, the verification challenge after submitting login credentials would disappear and the user would land back on the login form with no error message. Reported by a user on 2026-05-11.
+
+* Fix - `PendingCookie::get_path()` no longer appends a trailing slash to the Hide Login slug. The cookie was set with path `/<slug>/`, but the trailing-slash normalisation in `HideLogin::handle_loaded()` would 302 the verify URL to `/<slug>?login-armor-2fa=verify` (no trailing slash) on installs where permalink_structure does not end with `/`. RFC 6265 §5.1.4 path-match then refused to send the cookie on `/<slug>` because the cookie path `/<slug>/` is strictly longer than the request path. `maybe_render_verification` saw `token_data === false` and silently bounced to the login URL — exactly the "stuck on login page, no error" symptom. Setting the cookie path to `/<slug>` (no trailing slash) matches `/<slug>`, `/<slug>/`, and `/<slug>/...` per RFC 6265 while still rejecting `/<slug>XYZ`.
+* Internal - Strictly neutral on installs with trailing-slash permalinks (the V2.1.0-V2.1.12 majority). No security or functional change for those installs.
+
 = 2.1.12 =
 
 Bug fix release. Fixes broken-CSS rendering on the login page when both apex and `www` hostnames route to the same WordPress without a server-level canonical 301 (common on shared hosting). Two complementary fixes.
@@ -368,6 +375,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.13 =
+Bug fix. Silent 2FA failure on installs with permalink_structure without trailing slash (e.g. /%postname%) — the verify cookie path mismatched the request path after handle_loaded's normalisation. Fixed cookie path to omit trailing slash. Neutral on trailing-slash installs.
 
 = 2.1.12 =
 Bug fix. Hide Login rendered without CSS when both apex and www routed to the same WP (shared hosting). Two fixes: canonical-host 301 in Hide Login + host-aware CSP in Login Page Security Headers. Neutral on single-host installs. New filter login_armor_canonical_host_redirect for opt-out.

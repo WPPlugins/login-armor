@@ -108,12 +108,25 @@ class PendingCookie {
 	/**
 	 * Compute the cookie path. Uses the Hide Login slug when the module is active,
 	 * else falls back to COOKIEPATH (WP install directory).
+	 *
+	 * V2.1.13: returns the slug WITHOUT a trailing slash. RFC 6265 §5.1.4 path-match
+	 * accepts a cookie-path that's a strict prefix of the request-path as long as the
+	 * first byte of the request-path beyond the cookie-path is `/` — so cookie path
+	 * `/<slug>` matches request paths `/<slug>`, `/<slug>/`, and `/<slug>/...`, but
+	 * does NOT match `/<slug>XYZ`. Cookie path `/<slug>/` (the V2.1.12 default) only
+	 * matched `/<slug>/...` and FAILED to match a bare `/<slug>` request — which is
+	 * the URL the trailing-slash normalisation in `HideLogin::handle_loaded()` emits
+	 * on installs whose permalink_structure does NOT end with `/`. Result: the 2FA
+	 * pending cookie was silently dropped on those installs after the trailing-slash
+	 * 302, `maybe_render_verification()` saw `token_data === false`, and bounced the
+	 * user back to the login page with no error message. Reported by Alexandre Puy
+	 * on dumouriez.com 2026-05-11 (permalink `/%postname%` without trailing slash).
 	 */
 	public static function get_path(): string {
 		if ( class_exists( '\\LoginArmor\\HideLogin' ) && \LoginArmor\HideLogin::is_enabled() ) {
 			$slug = (string) get_option( 'login_armor_hide_slug', '' );
 			if ( '' !== $slug ) {
-				return '/' . trim( $slug, '/' ) . '/';
+				return '/' . trim( $slug, '/' );
 			}
 		}
 		return defined( 'COOKIEPATH' ) && COOKIEPATH !== '' ? COOKIEPATH : '/';
