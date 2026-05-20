@@ -3,8 +3,8 @@ Contributors: wpformation
 Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
-Tested up to: 6.9
-Stable tag: 2.1.13
+Tested up to: 7.0
+Stable tag: 2.1.14
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,13 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.14 =
+
+Bug fix release. Fixes the `prevent_author_enum` hardening toggle which was over-broad: it blocked the legitimate `?author=N` filter in the WordPress admin Posts/Pages list ("All / Mine / <author>" links) in addition to the intended public enumeration vector. Reported by `jeantelli` on the WP.org support forum on 2026-05-19.
+
+* Fix - `Hardening::block_author_query()` now early-returns when `is_admin() && current_user_can( 'edit_posts' )`, leaving the core admin author filter on `edit.php` functional for administrators, editors, authors, and contributors. The frontend enumeration vector (anonymous `/?author=N` requests, including admin-ajax.php without an authenticated user) remains fully blocked. Aligns with the existing `is_user_logged_in()` guard pattern used by the four other prevent_author_enum handlers (REST users endpoint, oEmbed user info, user sitemap, REST user prepare).
+* Internal - Strictly neutral on the public enumeration block: identical 301-to-home response for anonymous visitors with `?author=N`, anonymous AJAX, and REST author filtering. Three-line change in a single method.
+
 = 2.1.13 =
 
 Bug fix release. Fixes a silent 2FA failure on installs whose permalink_structure does not end with a trailing slash (e.g. `/%postname%`). With 2FA enabled, the verification challenge after submitting login credentials would disappear and the user would land back on the login form with no error message. Reported by a user on 2026-05-11.
@@ -375,6 +382,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.14 =
+Bug fix. The prevent_author_enum hardening toggle no longer blocks the legitimate ?author=N filter in wp-admin Posts/Pages lists ("All / Mine / <author>" links). Public enumeration block unchanged. Three-line fix.
 
 = 2.1.13 =
 Bug fix. Silent 2FA failure on installs with permalink_structure without trailing slash (e.g. /%postname%) — the verify cookie path mismatched the request path after handle_loaded's normalisation. Fixed cookie path to omit trailing slash. Neutral on trailing-slash installs.

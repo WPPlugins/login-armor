@@ -2,44 +2,22 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.1.7\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/PLUGIN LOGIN ARMOR\n"
+"Project-Id-Version: Login Armor 2.1.14\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-02T15:30:23+00:00\n"
+"POT-Creation-Date: 2026-04-18T21:00:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"X-Generator: Login Armor build-pot.py\n"
 "X-Domain: login-armor\n"
 
-#. Plugin Name of the plugin
-#: login-armor.php
 #: admin/class-admin.php:149
 #: admin/class-admin.php:150
 #: admin/views/two-factor-verify.php:73
 msgid "Login Armor"
-msgstr ""
-
-#. Plugin URI of the plugin
-#: login-armor.php
-msgid "https://wpformation.com/login-armor"
-msgstr ""
-
-#. Description of the plugin
-#: login-armor.php
-msgid "Hide your login URL, block brute force attacks, harden WordPress, and monitor all admin activity."
-msgstr ""
-
-#. Author of the plugin
-#: login-armor.php
-msgid "Fabrice Ducarme"
-msgstr ""
-
-#. Author URI of the plugin
-#: login-armor.php
-msgid "https://wpformation.com"
 msgstr ""
 
 #: admin/class-admin.php:252
@@ -225,9 +203,7 @@ msgstr ""
 msgid "Bot / crawler"
 msgstr ""
 
-#. translators: 1: retries allowed, 2: lockout minutes, 3: max lockouts in window, 4: window hours, 5: extended ban hours, 6: reset window hours. <strong> tags must be preserved around numbers.
 #: admin/class-admin.php:290
-#, php-format
 msgid "After <strong>%1$d</strong> failed attempts, the IP is locked for <strong>%2$d minutes</strong>. After <strong>%3$d</strong> lockouts within <strong>%4$d hours</strong>, the ban extends to <strong>%5$d hours</strong>. Failed attempts reset after <strong>%6$d hours</strong> of inactivity."
 msgstr ""
 
@@ -290,9 +266,7 @@ msgstr ""
 msgid "Regenerate failed."
 msgstr ""
 
-#. translators: %s: HTTP status code returned by the test webhook delivery (e.g. "HTTP 200").
 #: admin/class-admin.php:313
-#, php-format
 msgid "Test event delivered: %s"
 msgstr ""
 
@@ -316,21 +290,15 @@ msgstr ""
 msgid "Repair failed."
 msgstr ""
 
-#. translators: %s: row count formatted (e.g. "1 234").
 #: admin/class-admin.php:323
-#, php-format
 msgid "Chain intact: %s rows signed."
 msgstr ""
 
-#. translators: %d: row id where chain integrity is broken.
 #: admin/class-admin.php:325
-#, php-format
 msgid "Chain BROKEN at row %d. See panel for details."
 msgstr ""
 
-#. translators: %d: number of orphan rows repaired.
 #: admin/class-admin.php:327
-#, php-format
 msgid "Repaired %d orphan(s)."
 msgstr ""
 
@@ -342,16 +310,13 @@ msgstr ""
 msgid "Chain BROKEN"
 msgstr ""
 
-#. translators: %s: row count formatted.
 #: admin/class-admin.php:331
-#, php-format
 msgid "%s rows signed"
 msgstr ""
 
 #. translators: %s: relative time (e.g. "5m ago").
 #: admin/class-admin.php:333
 #: admin/views/tabs/activity.php:333
-#, php-format
 msgid "verified %s"
 msgstr ""
 
@@ -373,9 +338,7 @@ msgstr ""
 msgid "Block subnet?"
 msgstr ""
 
-#. translators: %s: IP address contained in the /24 subnet.
 #: admin/class-admin.php:355
-#, php-format
 msgid "Block the /24 subnet containing %s. All IPs in that range will be denied immediately."
 msgstr ""
 
@@ -390,9 +353,7 @@ msgstr ""
 msgid "Remove from blocklist?"
 msgstr ""
 
-#. translators: %s: IP address used to identify the /24 subnet being removed from the blocklist.
 #: admin/class-admin.php:362
-#, php-format
 msgid "The /24 subnet containing %s will be removed from the manual blocklist. Previously blocked IPs in that range can attempt logins again."
 msgstr ""
 
@@ -406,9 +367,7 @@ msgstr ""
 msgid "Unblock IP?"
 msgstr ""
 
-#. translators: %s: IP address being removed from the blocklist.
 #: admin/class-admin.php:369
-#, php-format
 msgid "IP %s will be removed from the blocklist and can attempt logins again immediately."
 msgstr ""
 
@@ -467,7 +426,7 @@ msgstr ""
 #: admin/views/sections/login-headers.php:55
 #: admin/views/sections/notifications.php:60
 #: admin/views/sections/two-factor-settings.php:54
-#: admin/views/tabs/settings.php:345
+#: admin/views/tabs/settings.php:355
 msgid "Disable"
 msgstr ""
 
@@ -517,9 +476,7 @@ msgstr ""
 msgid "Delete old logs?"
 msgstr ""
 
-#. translators: %s: retention threshold in days.
 #: admin/class-admin.php:423
-#, php-format
 msgid "Delete all logs and incidents older than %s days? This cannot be undone."
 msgstr ""
 
@@ -553,9 +510,7 @@ msgstr ""
 msgid "Delete old admin activity logs?"
 msgstr ""
 
-#. translators: %s: retention threshold in days.
 #: admin/class-admin.php:442
-#, php-format
 msgid "Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone."
 msgstr ""
 
@@ -616,9 +571,7 @@ msgstr ""
 msgid "Save failed."
 msgstr ""
 
-#. translators: 1: number of admin accounts scanned, 2: number of them flagged.
 #: admin/class-admin.php:478
-#, php-format
 msgid "Scanned %1$d administrator emails, %2$d flagged."
 msgstr ""
 
@@ -632,13 +585,11 @@ msgstr ""
 
 #. translators: %s: conflicting plugin name
 #: admin/class-admin.php:601
-#, php-format
 msgid "Login Armor Hide Login may conflict with %s. Please deactivate one of them to avoid unexpected behavior."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file we tried to write.
 #: admin/class-admin.php:628
-#, php-format
 msgid "Login Armor could not write to %s. Verify the file permissions, then re-toggle the affected hardening rule."
 msgstr ""
 
@@ -664,13 +615,11 @@ msgstr ""
 
 #. translators: %s: site name
 #: admin/class-admin.php:1505
-#, php-format
 msgid "[%s] Login Armor — Email delivery test"
 msgstr ""
 
 #. translators: 1: display name, 2: site name
 #: admin/class-admin.php:1510
-#, php-format
 msgid ""
 "Hello %1$s,\n"
 "\n"
@@ -763,9 +712,7 @@ msgstr ""
 msgid "Resend code"
 msgstr ""
 
-#. translators: %d: number of seconds remaining before the resend button unlocks
 #: admin/class-admin.php:1782
-#, php-format
 msgid "Resend in %ds"
 msgstr ""
 
@@ -829,13 +776,11 @@ msgstr ""
 
 #. translators: %s: IP address that was unblocked.
 #: admin/class-admin.php:2165
-#, php-format
 msgid "IP %s has been unblocked."
 msgstr ""
 
 #. translators: %d: Number of log entries deleted.
 #: admin/class-admin.php:2193
-#, php-format
 msgid "%d log entries deleted."
 msgstr ""
 
@@ -866,20 +811,14 @@ msgid "Events"
 msgstr ""
 
 #: admin/views/page.php:25
+#: admin/views/widget-dashboard.php:185
 #: admin/views/sidebar/overview.php:29
 #: admin/views/tabs/activity.php:32
 #: admin/views/tabs/activity.php:33
 #: admin/views/tabs/activity.php:230
 #: admin/views/tabs/activity.php:232
 #: admin/views/tabs/overview.php:317
-#: admin/views/widget-dashboard.php:185
 msgid "Activity"
-msgstr ""
-
-#: admin/views/page.php:26
-#: admin/views/tabs/protection.php:37
-#: includes/class-login-armor.php:637
-msgid "Settings"
 msgstr ""
 
 #: admin/views/page.php:49
@@ -896,29 +835,6 @@ msgstr ""
 
 #: admin/views/profile/two-factor.php:37
 msgid "Login Armor — Two-Factor Authentication"
-msgstr ""
-
-#: admin/views/profile/two-factor.php:39
-#: admin/views/tabs/overview.php:173
-#: admin/views/tabs/overview.php:181
-#: admin/views/tabs/overview.php:197
-#: admin/views/tabs/overview.php:205
-#: admin/views/tabs/overview.php:213
-#: admin/views/tabs/overview.php:221
-#: admin/views/tabs/overview.php:252
-#: admin/views/tabs/protection.php:51
-#: admin/views/tabs/protection.php:70
-#: admin/views/tabs/protection.php:135
-#: admin/views/tabs/settings.php:218
-#: admin/views/tabs/settings.php:228
-#: admin/views/tabs/settings.php:238
-#: admin/views/tabs/settings.php:248
-#: admin/views/tabs/settings.php:264
-#: admin/views/tabs/settings.php:274
-#: admin/views/tabs/settings.php:284
-#: admin/views/tabs/settings.php:294
-#: admin/views/widget-dashboard.php:157
-msgid "Active"
 msgstr ""
 
 #: admin/views/profile/two-factor.php:41
@@ -950,9 +866,7 @@ msgstr ""
 msgid "Backup codes"
 msgstr ""
 
-#. translators: %d: number of unused backup codes remaining
 #: admin/views/profile/two-factor.php:66
-#, php-format
 msgid "%d remaining"
 msgstr ""
 
@@ -962,7 +876,6 @@ msgstr ""
 
 #. translators: %d: number of active trusted devices
 #: admin/views/profile/two-factor.php:83
-#, php-format
 msgid "%d active"
 msgid_plural "%d active"
 msgstr[0] ""
@@ -970,7 +883,6 @@ msgstr[1] ""
 
 #. translators: 1: granted date, 2: expires date
 #: admin/views/profile/two-factor.php:104
-#, php-format
 msgid "granted %1$s · expires %2$s"
 msgstr ""
 
@@ -1018,11 +930,6 @@ msgstr ""
 msgid "Enter the 6-digit code from your app to verify:"
 msgstr ""
 
-#: admin/views/profile/two-factor.php:179
-#: admin/views/two-factor-verify.php:51
-msgid "Authenticator verification code"
-msgstr ""
-
 #: admin/views/profile/two-factor.php:182
 #: admin/views/profile/two-factor.php:192
 msgid "Verify and continue"
@@ -1030,12 +937,6 @@ msgstr ""
 
 #: admin/views/profile/two-factor.php:188
 msgid "A verification code has been sent to your email. Enter it below:"
-msgstr ""
-
-#: admin/views/profile/two-factor.php:189
-#: admin/views/sections/two-factor-settings.php:110
-#: admin/views/two-factor-verify.php:49
-msgid "Email verification code"
 msgstr ""
 
 #: admin/views/profile/two-factor.php:198
@@ -1052,14 +953,6 @@ msgstr ""
 
 #: admin/views/profile/two-factor.php:208
 msgid "Complete setup"
-msgstr ""
-
-#: admin/views/sections/activity-settings.php:30
-#: admin/views/sidebar/settings.php:48
-#: admin/views/tabs/overview.php:202
-#: admin/views/tabs/settings.php:261
-#: admin/views/widget-dashboard.php:199
-msgid "Activity Log"
 msgstr ""
 
 #: admin/views/sections/activity-settings.php:32
@@ -1086,7 +979,7 @@ msgid "DISABLED"
 msgstr ""
 
 #: admin/views/sections/activity-settings.php:39
-#: admin/views/tabs/settings.php:262
+#: admin/views/tabs/settings.php:272
 msgid "Tracking admin actions across your site."
 msgstr ""
 
@@ -1155,7 +1048,7 @@ msgid "Reset all activity entries"
 msgstr ""
 
 #: admin/views/sections/activity-webhook.php:30
-#: admin/views/tabs/settings.php:271
+#: admin/views/tabs/settings.php:281
 msgid "Activity Webhook Forwarding"
 msgstr ""
 
@@ -1202,17 +1095,6 @@ msgstr ""
 
 #: admin/views/sections/activity-webhook.php:101
 msgid "Send test event"
-msgstr ""
-
-#: admin/views/sections/breach-check.php:37
-#: admin/views/sidebar/overview.php:32
-#: admin/views/sidebar/settings.php:74
-#: admin/views/tabs/overview.php:226
-#: admin/views/tabs/settings.php:245
-#: admin/views/widget-dashboard.php:167
-#: admin/views/widget-dashboard.php:200
-#: includes/class-security-score.php:76
-msgid "Breach Check"
 msgstr ""
 
 #: admin/views/sections/breach-check.php:46
@@ -1321,7 +1203,6 @@ msgstr ""
 
 #. translators: %s: localized date when the account was flagged.
 #: admin/views/sections/breach-check.php:229
-#, php-format
 msgid "Flagged %s"
 msgstr ""
 
@@ -1336,12 +1217,12 @@ msgstr ""
 #: admin/views/sections/detection-logs.php:34
 #: admin/views/sidebar/settings.php:40
 #: admin/views/tabs/protection.php:133
-#: admin/views/tabs/settings.php:225
+#: admin/views/tabs/settings.php:235
 msgid "Detection & Logs"
 msgstr ""
 
 #: admin/views/sections/detection-logs.php:43
-#: admin/views/tabs/settings.php:226
+#: admin/views/tabs/settings.php:236
 msgid "Log retention and automatic cleanup."
 msgstr ""
 
@@ -1454,30 +1335,13 @@ msgstr ""
 msgid "These users will continue to log in normally — the blacklist applies only to new login attempts and registrations."
 msgstr ""
 
-#: admin/views/sections/hide-login.php:36
-#: admin/views/sidebar/overview.php:25
-#: admin/views/sidebar/settings.php:19
-#: admin/views/tabs/overview.php:170
-#: admin/views/tabs/protection.php:49
-#: admin/views/tabs/settings.php:192
-#: admin/views/widget-dashboard.php:161
-#: admin/views/widget-dashboard.php:195
-#: includes/class-security-score.php:75
-msgid "Hide Login"
-msgstr ""
-
-#: admin/views/sections/hide-login.php:38
-#: admin/views/widget-dashboard.php:233
-msgid "PROTECTED"
-msgstr ""
-
 #: admin/views/sections/hide-login.php:45
-#: admin/views/tabs/settings.php:194
+#: admin/views/tabs/settings.php:204
 msgid "Your login URL is hidden. Direct access attempts return a 404."
 msgstr ""
 
 #: admin/views/sections/hide-login.php:47
-#: admin/views/tabs/settings.php:195
+#: admin/views/tabs/settings.php:205
 msgid "Move your login page to a secret URL. Your /wp-login.php is currently reachable."
 msgstr ""
 
@@ -1580,12 +1444,12 @@ msgstr ""
 
 #: admin/views/sections/limit-login.php:39
 #: admin/views/tabs/protection.php:68
-#: admin/views/tabs/settings.php:215
+#: admin/views/tabs/settings.php:225
 msgid "Brute Force Protection"
 msgstr ""
 
 #: admin/views/sections/limit-login.php:48
-#: admin/views/tabs/settings.php:216
+#: admin/views/tabs/settings.php:226
 msgid "Rate-limit failed login attempts and lock out attacking IPs."
 msgstr ""
 
@@ -1727,7 +1591,7 @@ msgid "Reset defaults"
 msgstr ""
 
 #: admin/views/sections/login-headers.php:37
-#: admin/views/tabs/settings.php:235
+#: admin/views/tabs/settings.php:245
 msgid "Login Page Protection Headers"
 msgstr ""
 
@@ -1789,19 +1653,6 @@ msgstr ""
 msgid "Pin TLS for the login surface. The browser will refuse to connect over plain HTTP for the configured duration. Only emitted on HTTPS requests."
 msgstr ""
 
-#: admin/views/sections/login-headers.php:143
-#: admin/views/tabs/overview.php:173
-#: admin/views/tabs/overview.php:181
-#: admin/views/tabs/overview.php:197
-#: admin/views/tabs/overview.php:205
-#: admin/views/tabs/overview.php:213
-#: admin/views/tabs/overview.php:221
-#: admin/views/tabs/overview.php:254
-#: admin/views/widget-dashboard.php:143
-#: admin/views/widget-dashboard.php:158
-msgid "Off"
-msgstr ""
-
 #: admin/views/sections/login-headers.php:146
 msgid "Do not emit HSTS. Pick this if the site is still being migrated to HTTPS."
 msgstr ""
@@ -1840,7 +1691,7 @@ msgstr ""
 
 #: admin/views/sections/notifications.php:42
 #: admin/views/sidebar/settings.php:84
-#: admin/views/tabs/settings.php:291
+#: admin/views/tabs/settings.php:301
 msgid "Notifications"
 msgstr ""
 
@@ -1886,7 +1737,6 @@ msgstr ""
 
 #. translators: %s: admin email address
 #: admin/views/sections/notifications.php:127
-#, php-format
 msgid "Leave empty to use the site admin email (%s)."
 msgstr ""
 
@@ -1948,14 +1798,13 @@ msgstr ""
 
 #. translators: 1: Error message, 2: Human-readable time diff.
 #: admin/views/sections/notifications.php:195
-#, php-format
 msgid "Last error: %1$s (%2$s ago)"
 msgstr ""
 
 #: admin/views/sections/two-factor-settings.php:36
 #: admin/views/sidebar/settings.php:53
 #: admin/views/tabs/incidents.php:301
-#: admin/views/tabs/settings.php:281
+#: admin/views/tabs/settings.php:291
 msgid "Two-Factor Authentication"
 msgstr ""
 
@@ -2016,7 +1865,6 @@ msgstr ""
 #. translators: %d: number of days
 #: admin/views/sections/two-factor-settings.php:151
 #: admin/views/sections/two-factor-settings.php:189
-#, php-format
 msgid "%d day"
 msgid_plural "%d days"
 msgstr[0] ""
@@ -2056,7 +1904,6 @@ msgstr ""
 
 #. translators: 1: enrolled count, 2: total count, 3: role name
 #: admin/views/sections/two-factor-settings.php:229
-#, php-format
 msgid "%1$d of %2$d %3$s users have 2FA active"
 msgstr ""
 
@@ -2307,35 +2154,11 @@ msgid "conceals wp-login.php behind a secret URL."
 msgstr ""
 
 #: admin/views/sidebar/overview.php:26
-#: admin/views/sidebar/settings.php:29
-#: admin/views/tabs/overview.php:178
-#: admin/views/widget-dashboard.php:162
-#: admin/views/widget-dashboard.php:196
-msgid "Brute Force"
-msgstr ""
-
-#: admin/views/sidebar/overview.php:26
 msgid "locks out IPs after repeated failures."
 msgstr ""
 
 #: admin/views/sidebar/overview.php:27
-#: admin/views/sidebar/settings.php:24
-#: admin/views/tabs/overview.php:186
-#: admin/views/tabs/protection.php:105
-#: admin/views/tabs/settings.php:204
-#: admin/views/widget-dashboard.php:163
-msgid "Hardening"
-msgstr ""
-
-#: admin/views/sidebar/overview.php:27
 msgid "one-click security toggles."
-msgstr ""
-
-#: admin/views/sidebar/overview.php:28
-#: admin/views/tabs/overview.php:194
-#: admin/views/widget-dashboard.php:164
-#: admin/views/widget-dashboard.php:198
-msgid "Detection"
 msgstr ""
 
 #: admin/views/sidebar/overview.php:28
@@ -2347,22 +2170,7 @@ msgid "tracks admin actions across users, posts, plugins, and options."
 msgstr ""
 
 #: admin/views/sidebar/overview.php:30
-#: admin/views/tabs/overview.php:210
-#: admin/views/widget-dashboard.php:186
-#: admin/views/widget-dashboard.php:194
-#: includes/class-security-score.php:74
-msgid "2FA"
-msgstr ""
-
-#: admin/views/sidebar/overview.php:30
 msgid "adds a second factor (TOTP, email, backup codes) to the login flow."
-msgstr ""
-
-#: admin/views/sidebar/overview.php:31
-#: admin/views/tabs/overview.php:218
-#: admin/views/widget-dashboard.php:197
-#: includes/class-security-score.php:77
-msgid "Login Headers"
 msgstr ""
 
 #: admin/views/sidebar/overview.php:31
@@ -2459,11 +2267,6 @@ msgstr ""
 
 #: admin/views/sidebar/settings.php:55
 msgid "works with Google Authenticator, Authy, 1Password, Bitwarden. Most secure option."
-msgstr ""
-
-#: admin/views/sidebar/settings.php:56
-#: admin/views/two-factor-verify.php:175
-msgid "Email code"
 msgstr ""
 
 #: admin/views/sidebar/settings.php:56
@@ -2578,9 +2381,7 @@ msgstr ""
 msgid "OGEEAT adds E-E-A-T schemas, GEO scoring and an llms.txt generator so AI engines actually understand your site."
 msgstr ""
 
-#. translators: %s: number of modules in OGEEAT.
 #: admin/views/sidebar/sponsored-ads.php:43
-#, php-format
 msgid "<b>%s modules</b> · WordPress.org"
 msgstr ""
 
@@ -2639,68 +2440,21 @@ msgstr ""
 msgid "Go to Settings"
 msgstr ""
 
-#. translators: %d: number of seconds — short compact form.
-#: admin/views/tabs/activity.php:142
-#: admin/views/tabs/events.php:78
-#: admin/views/tabs/incidents.php:112
-#: admin/views/widget-dashboard.php:68
-#: includes/class-overview.php:473
-#, php-format
-msgid "%ds ago"
-msgstr ""
-
-#. translators: %d: number of minutes — short compact form.
-#: admin/views/tabs/activity.php:146
-#: admin/views/tabs/events.php:82
-#: admin/views/tabs/incidents.php:116
-#: admin/views/widget-dashboard.php:71
-#: includes/class-overview.php:477
-#, php-format
-msgid "%dm ago"
-msgstr ""
-
-#. translators: %d: number of hours — short compact form.
-#: admin/views/tabs/activity.php:150
-#: admin/views/tabs/events.php:86
-#: admin/views/tabs/incidents.php:120
-#: admin/views/widget-dashboard.php:74
-#: includes/class-overview.php:481
-#, php-format
-msgid "%dh ago"
-msgstr ""
-
-#. translators: %d: number of days — short compact form.
-#: admin/views/tabs/activity.php:154
-#: admin/views/tabs/events.php:90
-#: admin/views/tabs/incidents.php:124
-#: admin/views/widget-dashboard.php:77
-#: admin/views/widget-dashboard.php:306
-#: includes/class-overview.php:484
-#, php-format
-msgid "%dd ago"
-msgstr ""
-
-#. translators: %d: number of weeks — short compact form.
 #: admin/views/tabs/activity.php:158
 #: admin/views/tabs/events.php:94
 #: admin/views/tabs/incidents.php:128
-#, php-format
 msgid "%dw ago"
 msgstr ""
 
-#. translators: %d: number of months — short compact form.
 #: admin/views/tabs/activity.php:162
 #: admin/views/tabs/events.php:98
 #: admin/views/tabs/incidents.php:132
-#, php-format
 msgid "%dmo ago"
 msgstr ""
 
-#. translators: %d: number of years — short compact form.
 #: admin/views/tabs/activity.php:165
 #: admin/views/tabs/events.php:101
 #: admin/views/tabs/incidents.php:135
-#, php-format
 msgid "%dy ago"
 msgstr ""
 
@@ -2814,7 +2568,6 @@ msgstr ""
 
 #. translators: %s: actions in last 7 days (wrapped in <b>).
 #: admin/views/tabs/activity.php:238
-#, php-format
 msgid "%s actions in the last 7 days"
 msgstr ""
 
@@ -2853,7 +2606,6 @@ msgstr ""
 
 #. translators: %s: row count formatted (e.g. "1 234").
 #: admin/views/tabs/activity.php:321
-#, php-format
 msgid "%s row signed"
 msgid_plural "%s rows signed"
 msgstr[0] ""
@@ -2861,7 +2613,6 @@ msgstr[1] ""
 
 #. translators: %d: row id
 #: admin/views/tabs/activity.php:346
-#, php-format
 msgid "first break at row %d"
 msgstr ""
 
@@ -2875,7 +2626,6 @@ msgstr ""
 
 #. translators: 1: number of rows before chain start, 2: chain start row id
 #: admin/views/tabs/activity.php:379
-#, php-format
 msgid "%1$s row before the integrity chain (id < %2$s) is not covered by Verify. These legacy rows can be modified without detection."
 msgid_plural "%1$s rows before the integrity chain (id < %2$s) are not covered by Verify. These legacy rows can be modified without detection."
 msgstr[0] ""
@@ -2887,13 +2637,11 @@ msgstr ""
 
 #. translators: %d: row id where the chain first breaks.
 #: admin/views/tabs/activity.php:404
-#, php-format
 msgid "The chain breaks at row %d. Inspect that row and the rows immediately before and after it for signs of unauthorized modification."
 msgstr ""
 
 #. translators: %d: orphan count
 #: admin/views/tabs/activity.php:417
-#, php-format
 msgid "Repair %d orphan(s)"
 msgstr ""
 
@@ -2926,12 +2674,6 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
-#: admin/views/tabs/activity.php:447
-#: admin/views/tabs/activity.php:479
-#: admin/views/two-factor-recovery-confirm.php:66
-msgid "User"
-msgstr ""
-
 #: admin/views/tabs/activity.php:459
 #: admin/views/tabs/events.php:211
 #: admin/views/tabs/incidents.php:814
@@ -2942,11 +2684,6 @@ msgstr ""
 #: admin/views/tabs/events.php:213
 #: admin/views/tabs/incidents.php:816
 msgid "All time"
-msgstr ""
-
-#: admin/views/tabs/activity.php:462
-#: admin/views/widget-dashboard.php:309
-msgid "Today"
 msgstr ""
 
 #: admin/views/tabs/activity.php:463
@@ -2988,16 +2725,11 @@ msgstr ""
 
 #: admin/views/tabs/activity.php:482
 #: admin/views/tabs/events.php:201
-#: admin/views/tabs/incidents.php:889
-#: admin/views/tabs/overview.php:324
 msgid "IP"
-msgid_plural "IPs"
-msgstr[0] ""
-msgstr[1] ""
+msgstr ""
 
 #. translators: 1: current page, 2: total pages, 3: total entries.
 #: admin/views/tabs/activity.php:548
-#, php-format
 msgid "Page %1$d of %2$d · %3$d entries"
 msgstr ""
 
@@ -3007,7 +2739,6 @@ msgstr ""
 
 #. translators: %s: total events in last 7 days (strong-wrapped).
 #: admin/views/tabs/events.php:138
-#, php-format
 msgid "%s events in the last 7 days"
 msgstr ""
 
@@ -3034,13 +2765,6 @@ msgstr ""
 
 #: admin/views/tabs/events.php:176
 msgid "Failed"
-msgstr ""
-
-#: admin/views/tabs/events.php:180
-#: admin/views/tabs/incidents.php:361
-#: admin/views/tabs/incidents.php:763
-#: includes/Notifications/Channels/EmailChannel.php:79
-msgid "Unique IPs"
 msgstr ""
 
 #: admin/views/tabs/events.php:191
@@ -3079,14 +2803,6 @@ msgstr ""
 msgid "No events match the current filters."
 msgstr ""
 
-#: admin/views/tabs/events.php:232
-#: admin/views/tabs/incidents.php:376
-#: admin/views/tabs/incidents.php:905
-#: admin/views/tabs/overview.php:439
-#: includes/Notifications/Channels/EmailChannel.php:76
-msgid "Source IP"
-msgstr ""
-
 #: admin/views/tabs/events.php:233
 #: admin/views/tabs/overview.php:440
 msgid "User · action"
@@ -3118,7 +2834,6 @@ msgstr ""
 
 #. translators: 1: window start, 2: window end, 3: total.
 #: admin/views/tabs/events.php:319
-#, php-format
 msgid "Showing %1$s of %2$s"
 msgstr ""
 
@@ -3132,7 +2847,6 @@ msgstr ""
 
 #. translators: %s: total events.
 #: admin/views/tabs/events.php:353
-#, php-format
 msgid "Showing all %s events"
 msgstr ""
 
@@ -3256,9 +2970,7 @@ msgstr ""
 msgid "Reset password"
 msgstr ""
 
-#. translators: %s: username
 #: admin/views/tabs/incidents.php:281
-#, php-format
 msgid "Force \"%s\" to pick a new password."
 msgstr ""
 
@@ -3290,15 +3002,11 @@ msgstr ""
 msgid "Enable →"
 msgstr ""
 
-#. translators: %s: CIDR subnet
 #: admin/views/tabs/incidents.php:325
-#, php-format
 msgid "Blacklist %s and all siblings."
 msgstr ""
 
-#. translators: %s: CIDR subnet
 #: admin/views/tabs/incidents.php:330
-#, php-format
 msgid "Block %s"
 msgstr ""
 
@@ -3346,7 +3054,6 @@ msgstr ""
 #. translators: %d: minutes remaining in the current IP lockout.
 #: admin/views/tabs/incidents.php:392
 #: admin/views/tabs/incidents.php:921
-#, php-format
 msgid "%d min"
 msgid_plural "%d min"
 msgstr[0] ""
@@ -3387,9 +3094,7 @@ msgstr ""
 msgid "Mark resolved"
 msgstr ""
 
-#. translators: %s: pattern explainer title
 #: admin/views/tabs/incidents.php:464
-#, php-format
 msgid "What happened: %s"
 msgstr ""
 
@@ -3403,13 +3108,11 @@ msgstr ""
 
 #. translators: 1: matched count, 2: related count
 #: admin/views/tabs/incidents.php:498
-#, php-format
 msgid "%1$d matched · %2$d related"
 msgstr ""
 
 #. translators: %d: event count
 #: admin/views/tabs/incidents.php:511
-#, php-format
 msgid "%d event"
 msgid_plural "%d events"
 msgstr[0] ""
@@ -3420,11 +3123,11 @@ msgid "Matched events triggered this incident's pattern. Related events come fro
 msgstr ""
 
 #: admin/views/tabs/incidents.php:582
-msgid "This event triggered the incident's pattern."
+msgid "Correlated by IP; did not trigger the pattern."
 msgstr ""
 
 #: admin/views/tabs/incidents.php:582
-msgid "Correlated by IP; did not trigger the pattern."
+msgid "This event triggered the incident's pattern."
 msgstr ""
 
 #: admin/views/tabs/incidents.php:583
@@ -3435,9 +3138,7 @@ msgstr ""
 msgid "RELATED"
 msgstr ""
 
-#. translators: 1: current attempt number, 2: total attempt count
 #: admin/views/tabs/incidents.php:597
-#, php-format
 msgid "%1$d/%2$d attempt"
 msgstr ""
 
@@ -3451,7 +3152,6 @@ msgstr ""
 
 #. translators: %d: UA count
 #: admin/views/tabs/incidents.php:617
-#, php-format
 msgid "%d UA"
 msgid_plural "%d UAs"
 msgstr[0] ""
@@ -3461,9 +3161,7 @@ msgstr[1] ""
 msgid "BOT"
 msgstr ""
 
-#. translators: %d: number of requests for this UA
 #: admin/views/tabs/incidents.php:642
-#, php-format
 msgid "%d request"
 msgid_plural "%d requests"
 msgstr[0] ""
@@ -3483,7 +3181,6 @@ msgstr ""
 
 #. translators: %s: number of incidents in the last 30 days.
 #: admin/views/tabs/incidents.php:732
-#, php-format
 msgid "%s in the last 30 days"
 msgstr ""
 
@@ -3503,11 +3200,6 @@ msgstr ""
 msgid "Escalated"
 msgstr ""
 
-#: admin/views/tabs/incidents.php:788
-#: includes/Notifications/Channels/EmailChannel.php:74
-msgid "Pattern"
-msgstr ""
-
 #: admin/views/tabs/incidents.php:791
 msgid "Brute force"
 msgstr ""
@@ -3524,11 +3216,6 @@ msgstr ""
 msgid "Post compromise"
 msgstr ""
 
-#: admin/views/tabs/incidents.php:803
-#: includes/Notifications/Channels/EmailChannel.php:75
-msgid "Severity"
-msgstr ""
-
 #: admin/views/tabs/incidents.php:829
 msgid "No incidents match the current filters."
 msgstr ""
@@ -3543,10 +3230,12 @@ msgid_plural "usernames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/views/tabs/incidents.php:942
-#: includes/Notifications/Channels/EmailChannel.php:77
-msgid "Target"
-msgstr ""
+#: admin/views/tabs/incidents.php:889
+#: admin/views/tabs/overview.php:324
+msgid "IP"
+msgid_plural "IPs"
+msgstr[0] ""
+msgstr[1] ""
 
 #: admin/views/tabs/incidents.php:959
 msgid "Investigate"
@@ -3566,7 +3255,6 @@ msgstr ""
 
 #. translators: 1: current page, 2: total pages, 3: total rows.
 #: admin/views/tabs/incidents.php:1013
-#, php-format
 msgid "Page %1$d of %2$d · %3$d incidents"
 msgstr ""
 
@@ -3594,15 +3282,11 @@ msgstr ""
 msgid "Your site is fully defended."
 msgstr ""
 
-#. translators: %d: number of additional login attempts vs previous 24 hours.
 #: admin/views/tabs/overview.php:69
-#, php-format
 msgid "%d more than the previous 24 hours"
 msgstr ""
 
-#. translators: %d: number of fewer login attempts vs previous 24 hours.
 #: admin/views/tabs/overview.php:71
-#, php-format
 msgid "%d fewer than the previous 24 hours"
 msgstr ""
 
@@ -3632,13 +3316,11 @@ msgstr ""
 
 #. translators: %s: relative time string like "4 minutes ago".
 #: admin/views/tabs/overview.php:105
-#, php-format
 msgid "System last checked %s. All core defenses are operational and no active incidents require attention."
 msgstr ""
 
 #. translators: %s: relative time string like "4 minutes ago".
 #: admin/views/tabs/overview.php:113
-#, php-format
 msgid "System last checked %s. Review active incidents below."
 msgstr ""
 
@@ -3670,7 +3352,6 @@ msgstr ""
 
 #. translators: 1: active toggles, 2: total toggles
 #: admin/views/tabs/overview.php:187
-#, php-format
 msgid "%1$d of %2$d toggles"
 msgstr ""
 
@@ -3692,7 +3373,6 @@ msgstr ""
 
 #. translators: %d: number of users with a flagged password or email.
 #: admin/views/tabs/overview.php:231
-#, php-format
 msgid "%d account flagged"
 msgid_plural "%d accounts flagged"
 msgstr[0] ""
@@ -3706,26 +3386,13 @@ msgstr ""
 msgid "Password and email leaks"
 msgstr ""
 
-#. translators: %d: number of flagged accounts, shown as a pill on the Overview Breach Check card.
-#. translators: %d: number of flagged accounts from Breach Check, shown as a pill next to the section title.
-#. translators: %d: total number of accounts with a flagged password or email.
-#: admin/views/tabs/overview.php:249
-#: admin/views/tabs/settings.php:328
-#: admin/views/widget-dashboard.php:176
-#, php-format
-msgid "%d flagged"
-msgid_plural "%d flagged"
-msgstr[0] ""
-msgstr[1] ""
-
 #: admin/views/tabs/overview.php:284
-#: admin/views/tabs/settings.php:130
+#: admin/views/tabs/settings.php:140
 msgid "Protection modules"
 msgstr ""
 
 #. translators: 1: active module count, 2: total module count.
 #: admin/views/tabs/overview.php:289
-#, php-format
 msgid "%1$d of %2$d active"
 msgstr ""
 
@@ -3751,9 +3418,7 @@ msgstr ""
 msgid "24h ago"
 msgstr ""
 
-#. translators: %d: number of blocked failed attempts
 #: admin/views/tabs/overview.php:356
-#, php-format
 msgid "%d fail blocked"
 msgid_plural "%d fails blocked"
 msgstr[0] ""
@@ -3805,22 +3470,21 @@ msgstr ""
 
 #. translators: %s: login slug.
 #: admin/views/tabs/protection.php:52
-#, php-format
 msgid "Slug: /%s"
 msgstr ""
 
 #: admin/views/tabs/protection.php:54
 #: admin/views/tabs/protection.php:91
 #: admin/views/tabs/protection.php:137
-#: admin/views/tabs/settings.php:197
-#: admin/views/tabs/settings.php:218
+#: admin/views/tabs/settings.php:207
 #: admin/views/tabs/settings.php:228
 #: admin/views/tabs/settings.php:238
 #: admin/views/tabs/settings.php:248
-#: admin/views/tabs/settings.php:264
+#: admin/views/tabs/settings.php:258
 #: admin/views/tabs/settings.php:274
 #: admin/views/tabs/settings.php:284
 #: admin/views/tabs/settings.php:294
+#: admin/views/tabs/settings.php:304
 msgid "Disabled"
 msgstr ""
 
@@ -3831,7 +3495,6 @@ msgstr ""
 
 #. translators: 1: locked IP count, 2: allowed retries, 3: lockout duration in minutes.
 #: admin/views/tabs/protection.php:81
-#, php-format
 msgid "%1$d IPs locked out · %2$d retries / %3$d min lockout"
 msgstr ""
 
@@ -3843,7 +3506,6 @@ msgstr ""
 
 #. translators: 1: active toggle count, 2: total toggle count.
 #: admin/views/tabs/protection.php:111
-#, php-format
 msgid "%1$d / %2$d active"
 msgstr ""
 
@@ -3857,65 +3519,62 @@ msgstr ""
 
 #. translators: %s: comma-separated list of active cache plugin names.
 #: admin/views/tabs/protection.php:169
-#, php-format
 msgid "%s is active. Make sure to exclude your login URL from page caching to prevent lockout issues."
 msgstr ""
 
-#: admin/views/tabs/settings.php:129
+#: admin/views/tabs/settings.php:139
 msgid "SETTINGS"
 msgstr ""
 
-#: admin/views/tabs/settings.php:131
+#: admin/views/tabs/settings.php:141
 msgid "Eight surfaces, one click each. Enable what applies, skip what doesn't. Most sites run well with 5 of 8 active."
 msgstr ""
 
-#: admin/views/tabs/settings.php:145
+#: admin/views/tabs/settings.php:155
 msgid "SECURITY SCORE"
 msgstr ""
 
-#: admin/views/tabs/settings.php:197
+#: admin/views/tabs/settings.php:207
 msgid "Protected"
 msgstr ""
 
-#: admin/views/tabs/settings.php:205
+#: admin/views/tabs/settings.php:215
 msgid "Quick security wins. Each toggle hardens one attack surface."
 msgstr ""
 
-#. translators: 1: active count, 2: total count
-#: admin/views/tabs/settings.php:208
-#, php-format
+#: admin/views/tabs/settings.php:218
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: admin/views/tabs/settings.php:236
+#: admin/views/tabs/settings.php:246
 msgid "Block clickjacking, MIME sniffing, and credential exfiltration on the login page."
 msgstr ""
 
-#: admin/views/tabs/settings.php:246
+#: admin/views/tabs/settings.php:256
 msgid "Detect passwords and emails that appear in public data breach corpora."
 msgstr ""
 
-#: admin/views/tabs/settings.php:272
+#: admin/views/tabs/settings.php:282
 msgid "Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS endpoint."
 msgstr ""
 
-#: admin/views/tabs/settings.php:282
+#: admin/views/tabs/settings.php:292
 msgid "Require a second code after password. Biggest single lift to your score."
 msgstr ""
 
-#: admin/views/tabs/settings.php:292
+#: admin/views/tabs/settings.php:302
 msgid "Email alerts on incidents, lockouts, and configuration changes."
 msgstr ""
 
-#: admin/views/tabs/settings.php:375
+#: admin/views/tabs/settings.php:385
 msgid "Unsaved changes"
 msgstr ""
 
-#: admin/views/tabs/settings.php:377
+#: admin/views/tabs/settings.php:387
 msgid "Discard"
 msgstr ""
 
-#: admin/views/tabs/settings.php:378
+#: admin/views/tabs/settings.php:388
 msgid "Save all changes"
 msgstr ""
 
@@ -3942,6 +3601,12 @@ msgstr ""
 
 #: admin/views/two-factor-recovery-confirm.php:63
 msgid "A 2FA reset was requested for the account below. Authorizing this action will remove every 2FA credential, revoke every trusted device, and destroy every active session of that user."
+msgstr ""
+
+#: admin/views/two-factor-recovery-confirm.php:66
+#: admin/views/tabs/activity.php:447
+#: admin/views/tabs/activity.php:479
+msgid "User"
 msgstr ""
 
 #: admin/views/two-factor-recovery-confirm.php:69
@@ -3994,14 +3659,23 @@ msgstr ""
 msgid "If the account exists and 2FA is enabled, a site administrator has been emailed. The link expires in one hour."
 msgstr ""
 
+#: admin/views/two-factor-verify.php:49
+#: admin/views/profile/two-factor.php:189
+#: admin/views/sections/two-factor-settings.php:110
+msgid "Email verification code"
+msgstr ""
+
 #: admin/views/two-factor-verify.php:50
 #: admin/views/two-factor-verify.php:176
 msgid "Backup code"
 msgstr ""
 
-#. translators: %s: site name
+#: admin/views/two-factor-verify.php:51
+#: admin/views/profile/two-factor.php:179
+msgid "Authenticator verification code"
+msgstr ""
+
 #: admin/views/two-factor-verify.php:61
-#, php-format
 msgid "Verify Your Identity — %s"
 msgstr ""
 
@@ -4031,7 +3705,6 @@ msgstr ""
 
 #. translators: %d: trust duration in days
 #: admin/views/two-factor-verify.php:144
-#, php-format
 msgid "Trust this device for %d days"
 msgstr ""
 
@@ -4041,6 +3714,11 @@ msgstr ""
 
 #: admin/views/two-factor-verify.php:174
 msgid "Authenticator app"
+msgstr ""
+
+#: admin/views/two-factor-verify.php:175
+#: admin/views/sidebar/settings.php:56
+msgid "Email code"
 msgstr ""
 
 #: admin/views/two-factor-verify.php:192
@@ -4055,23 +3733,101 @@ msgstr ""
 msgid "Back to login"
 msgstr ""
 
+#: admin/views/widget-dashboard.php:143
+#: admin/views/widget-dashboard.php:158
+#: admin/views/sections/login-headers.php:143
+#: admin/views/tabs/overview.php:173
+#: admin/views/tabs/overview.php:181
+#: admin/views/tabs/overview.php:197
+#: admin/views/tabs/overview.php:205
+#: admin/views/tabs/overview.php:213
+#: admin/views/tabs/overview.php:221
+#: admin/views/tabs/overview.php:254
+msgid "Off"
+msgstr ""
+
 #: admin/views/widget-dashboard.php:144
 msgid "All on"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:157
+#: admin/views/profile/two-factor.php:39
+#: admin/views/tabs/overview.php:173
+#: admin/views/tabs/overview.php:181
+#: admin/views/tabs/overview.php:197
+#: admin/views/tabs/overview.php:205
+#: admin/views/tabs/overview.php:213
+#: admin/views/tabs/overview.php:221
+#: admin/views/tabs/overview.php:252
+#: admin/views/tabs/protection.php:51
+#: admin/views/tabs/protection.php:70
+#: admin/views/tabs/protection.php:135
+#: admin/views/tabs/settings.php:228
+#: admin/views/tabs/settings.php:238
+#: admin/views/tabs/settings.php:248
+#: admin/views/tabs/settings.php:258
+#: admin/views/tabs/settings.php:274
+#: admin/views/tabs/settings.php:284
+#: admin/views/tabs/settings.php:294
+#: admin/views/tabs/settings.php:304
+msgid "Active"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:162
+#: admin/views/widget-dashboard.php:196
+#: admin/views/sidebar/overview.php:26
+#: admin/views/sidebar/settings.php:29
+#: admin/views/tabs/overview.php:178
+msgid "Brute Force"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:163
+#: admin/views/sidebar/overview.php:27
+#: admin/views/sidebar/settings.php:24
+#: admin/views/tabs/overview.php:186
+#: admin/views/tabs/protection.php:105
+#: admin/views/tabs/settings.php:214
+msgid "Hardening"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:164
+#: admin/views/widget-dashboard.php:198
+#: admin/views/sidebar/overview.php:28
+#: admin/views/tabs/overview.php:194
+msgid "Detection"
 msgstr ""
 
 #: admin/views/widget-dashboard.php:165
 msgid "Headers"
 msgstr ""
 
-#. translators: %s: short relative time like "4m ago".
+#. translators: %d: total number of accounts with a flagged password or email.
+#: admin/views/widget-dashboard.php:176
+#: admin/views/tabs/overview.php:249
+#: admin/views/tabs/settings.php:338
+msgid "%d flagged"
+msgid_plural "%d flagged"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/widget-dashboard.php:199
+#: admin/views/sections/activity-settings.php:30
+#: admin/views/sidebar/settings.php:48
+#: admin/views/tabs/overview.php:202
+#: admin/views/tabs/settings.php:271
+msgid "Activity Log"
+msgstr ""
+
+#: admin/views/widget-dashboard.php:233
+#: admin/views/sections/hide-login.php:38
+msgid "PROTECTED"
+msgstr ""
+
 #: admin/views/widget-dashboard.php:238
-#, php-format
 msgid "Last event %s"
 msgstr ""
 
-#. translators: %d: number of attacks blocked in the last 7 days.
 #: admin/views/widget-dashboard.php:246
-#, php-format
 msgid "%d attacks blocked in the last 7 days"
 msgstr ""
 
@@ -4087,9 +3843,7 @@ msgstr ""
 msgid "— flat"
 msgstr ""
 
-#. translators: %d: percent difference vs previous 7-day window.
 #: admin/views/widget-dashboard.php:261
-#, php-format
 msgid "%d%% vs prev"
 msgstr ""
 
@@ -4103,31 +3857,27 @@ msgstr ""
 
 #. translators: 1: absolute percent difference, 2: "fewer" or "more" word.
 #: admin/views/widget-dashboard.php:273
-#, php-format
 msgid "Trend: %1$d%% %2$s attacks than previous week"
 msgstr ""
 
-#. translators: %d: attack count on the peak day of the current 7-day window.
 #: admin/views/widget-dashboard.php:292
-#, php-format
 msgid "Peak this week: %d"
 msgstr ""
 
-#. translators: %d: attacks blocked today so far.
 #: admin/views/widget-dashboard.php:298
-#, php-format
 msgid "Today: %d"
 msgstr ""
 
-#. translators: %s: module name (e.g. 2FA, Hide Login).
+#: admin/views/widget-dashboard.php:309
+#: admin/views/tabs/activity.php:462
+msgid "Today"
+msgstr ""
+
 #: admin/views/widget-dashboard.php:341
-#, php-format
 msgid "Quick win: enable %s"
 msgstr ""
 
-#. translators: %d: security score points gained by enabling this module.
 #: admin/views/widget-dashboard.php:343
-#, php-format
 msgid "Closes the biggest remaining gap. +%d points to your security score."
 msgstr ""
 
@@ -4153,14 +3903,191 @@ msgstr ""
 
 #. translators: %s: missing column name
 #: includes/ActivityLog/ActivityLog.php:443
-#, php-format
 msgid "Missing canonical column in HMAC payload: %s"
 msgstr ""
 
 #. translators: %d: count of dead webhook events
 #: includes/ActivityLog/WebhookDispatcher.php:374
-#, php-format
 msgid "%d webhook event(s) marked dead after retries. Check the queue stats in Activity -> Webhook."
+msgstr ""
+
+#: includes/Hardening/Honeypot.php:52
+msgid "Leave this field empty"
+msgstr ""
+
+#: includes/Hardening/Honeypot.php:116
+msgid "Authentication failed."
+msgstr ""
+
+#: includes/Hardening/UsernameBlacklist.php:238
+#: includes/Hardening/UsernameBlacklist.php:258
+#: includes/Hardening/UsernameBlacklist.php:282
+msgid "This username is reserved and cannot be used."
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:204
+#: includes/Lockout/LockoutPage.php:247
+msgid "IP blacklisted"
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:204
+#: includes/Lockout/LockoutPage.php:250
+msgid "Too many failed attempts"
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:248
+msgid "Your IP has been blacklisted. Please contact the administrator of this site."
+msgstr ""
+
+#: includes/Lockout/LockoutPage.php:251
+msgid "You are blocked for 20 minutes. Please come back later."
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:67
+msgid "This is a test notification from Login Armor."
+msgstr ""
+
+#. translators: %s: site name
+#: includes/Notifications/Channels/EmailChannel.php:70
+msgid "Login Armor detected a security incident on %s."
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:74
+#: admin/views/tabs/incidents.php:788
+msgid "Pattern"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:75
+#: admin/views/tabs/incidents.php:803
+msgid "Severity"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:76
+#: admin/views/tabs/events.php:232
+#: admin/views/tabs/incidents.php:376
+#: admin/views/tabs/incidents.php:905
+#: admin/views/tabs/overview.php:439
+msgid "Source IP"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:77
+#: admin/views/tabs/incidents.php:942
+msgid "Target"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:78
+msgid "Failed attempts"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:79
+#: admin/views/tabs/events.php:180
+#: admin/views/tabs/incidents.php:361
+#: admin/views/tabs/incidents.php:763
+msgid "Unique IPs"
+msgstr ""
+
+#: includes/Notifications/Channels/EmailChannel.php:83
+msgid "View details:"
+msgstr ""
+
+#. translators: %s: site name
+#: includes/TwoFactor/BackupCodes.php:120
+msgid "Login Armor Backup Codes — %s"
+msgstr ""
+
+#: includes/TwoFactor/BackupCodes.php:131
+msgid "Each code can only be used once."
+msgstr ""
+
+#: includes/TwoFactor/BackupCodes.php:132
+msgid "Keep these codes in a safe place."
+msgstr ""
+
+#. translators: %s: date
+#: includes/TwoFactor/BackupCodes.php:135
+msgid "Generated: %s"
+msgstr ""
+
+#. translators: %s: site name
+#: includes/TwoFactor/EmailOTP.php:70
+msgid "[%s] Your login verification code"
+msgstr ""
+
+#. translators: 1: display name, 2: verification code, 3: minutes
+#: includes/TwoFactor/EmailOTP.php:76
+msgid ""
+"Hello %1$s,\n"
+"\n"
+"Your verification code is: %2$s\n"
+"\n"
+"This code is valid for %3$d minutes.\n"
+"\n"
+"If you did not request this code, you can safely ignore this email."
+msgstr ""
+
+#. translators: %s: site name
+#: includes/TwoFactor/Recovery.php:216
+msgid "[%s] 2FA reset request"
+msgstr ""
+
+#. translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5: confirmation URL
+#: includes/TwoFactor/Recovery.php:221
+msgid ""
+"A two-factor reset was requested for user %1$s (%2$s).\n"
+"\n"
+"IP: %3$s\n"
+"User-Agent: %4$s\n"
+"\n"
+"If you authorize this reset, click the link below. It expires in 1 hour and can only be used once.\n"
+"\n"
+"%5$s\n"
+"\n"
+"If you did not expect this request, ignore this email - no action will be taken."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:286
+msgid "2FA recovery is disabled on this site."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:289
+msgid "You must be logged in as an administrator to authorize a 2FA reset."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:294
+msgid "This 2FA reset link is invalid or has expired."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:298
+msgid "Target user no longer exists."
+msgstr ""
+
+#: includes/TwoFactor/Recovery.php:307
+msgid "This reset link has already been used."
+msgstr ""
+
+#: includes/TwoFactor/TrustedDevices.php:165
+msgid "Unknown device"
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:504
+msgid "Too many failed verification attempts. Please try again in 15 minutes."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:512
+msgid "Too many failed verification attempts from your network. Please try again later."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:780
+msgid "Invalid verification code. Please try again."
+msgstr ""
+
+#. translators: %s: deadline date
+#: includes/TwoFactor/TwoFactor.php:815
+msgid "Two-factor authentication will be required for your account before %s."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:819
+msgid "Set up now"
 msgstr ""
 
 #: includes/class-breach-check.php:472
@@ -4169,7 +4096,6 @@ msgstr ""
 
 #. translators: %s: formatted number of appearances of the current password in public breach corpora.
 #: includes/class-breach-check.php:477
-#, php-format
 msgid "The password you are currently using appears in a public data breach corpus (seen %s time). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
 msgid_plural "The password you are currently using appears in a public data breach corpus (seen %s times). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
 msgstr[0] ""
@@ -4185,7 +4111,6 @@ msgstr ""
 
 #. translators: %d: number of data breaches in which the user's email address appears.
 #: includes/class-breach-check.php:498
-#, php-format
 msgid "Your email address appears in %d publicly disclosed data breach. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
 msgid_plural "Your email address appears in %d publicly disclosed data breaches. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
 msgstr[0] ""
@@ -4303,7 +4228,7 @@ msgstr ""
 msgid "The login information is incorrect."
 msgstr ""
 
-#: includes/class-hardening.php:882
+#: includes/class-hardening.php:889
 msgid "REST API access restricted to authenticated users."
 msgstr ""
 
@@ -4315,83 +4240,69 @@ msgstr ""
 msgid "Forbidden"
 msgstr ""
 
-#: includes/class-hide-login.php:501
+#: includes/class-hide-login.php:693
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-hide-login.php:528
+#: includes/class-hide-login.php:720
 msgid "This slug cannot be used. Try Regenerate for a safe random slug."
 msgstr ""
 
-#: includes/class-hide-login.php:594
+#: includes/class-hide-login.php:859
 msgid "Method 1 — WP-CLI (recommended)"
 msgstr ""
 
-#: includes/class-hide-login.php:595
+#: includes/class-hide-login.php:860
 msgid "Run from your server shell. A fresh slug is generated on the next admin page load."
 msgstr ""
 
-#: includes/class-hide-login.php:599
+#: includes/class-hide-login.php:864
 msgid "Method 2 — Database (phpMyAdmin, Adminer)"
 msgstr ""
 
 #. translators: %s: database table prefix.
-#: includes/class-hide-login.php:602
-#, php-format
+#: includes/class-hide-login.php:867
 msgid "Run this SQL query. Replace %s with your own prefix if different."
 msgstr ""
 
-#: includes/class-hide-login.php:611
+#: includes/class-hide-login.php:876
 msgid "Method 3 — FTP last resort"
 msgstr ""
 
-#: includes/class-hide-login.php:612
+#: includes/class-hide-login.php:877
 msgid "Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load."
 msgstr ""
 
-#. translators: %s: site name.
-#: includes/class-hide-login.php:630
-#, php-format
+#: includes/class-hide-login.php:895
 msgid "[%s] LoginArmor: your login URL was regenerated"
 msgstr ""
 
-#. translators: %s: site name.
-#: includes/class-hide-login.php:632
-#, php-format
+#: includes/class-hide-login.php:897
 msgid "[%s] LoginArmor: your login URL"
 msgstr ""
 
-#: includes/class-hide-login.php:636
+#: includes/class-hide-login.php:901
 msgid "Your LoginArmor login URL was just regenerated."
 msgstr ""
 
-#: includes/class-hide-login.php:637
+#: includes/class-hide-login.php:902
 msgid "Here is your current LoginArmor login URL."
 msgstr ""
 
-#: includes/class-hide-login.php:639
+#: includes/class-hide-login.php:904
 msgid "Login URL:"
 msgstr ""
 
-#: includes/class-hide-login.php:642
+#: includes/class-hide-login.php:907
 msgid "Bookmark this URL now. If you lose it, use one of these recovery methods:"
 msgstr ""
 
-#: includes/class-hide-login.php:652
+#: includes/class-hide-login.php:917
 msgid "-- LoginArmor"
-msgstr ""
-
-#: includes/class-hide-login.php:871
-msgid "Page not found."
-msgstr ""
-
-#: includes/class-hide-login.php:872
-msgid "Not Found"
 msgstr ""
 
 #. translators: %d: Number of minutes remaining in lockout period.
 #: includes/class-limit-login.php:113
-#, php-format
 msgid "<strong>Error:</strong> Too many failed login attempts. Please try again in %d minutes."
 msgstr ""
 
@@ -4401,19 +4312,16 @@ msgstr ""
 
 #. translators: %d: Number of login attempts remaining before lockout.
 #: includes/class-limit-login.php:236
-#, php-format
 msgid "<strong>%d attempt(s) remaining</strong> before your IP is temporarily locked."
 msgstr ""
 
 #. translators: %s: Site name.
 #: includes/class-limit-login.php:321
-#, php-format
 msgid "[%s] LoginArmor: Multiple lockouts detected"
 msgstr ""
 
 #. translators: 1: IP address, 2: Lockout count, 3: Site name.
 #: includes/class-limit-login.php:327
-#, php-format
 msgid ""
 "The IP address %1$s has been locked out %2$d times on %3$s.\n"
 "\n"
@@ -4445,13 +4353,18 @@ msgstr ""
 msgid "LoginArmor hourly"
 msgstr ""
 
+#: includes/class-login-armor.php:637
+#: admin/views/page.php:26
+#: admin/views/tabs/protection.php:37
+msgid "Settings"
+msgstr ""
+
 #: includes/class-overview.php:70
 msgid "No login attempts in the last 24 hours."
 msgstr ""
 
 #. translators: 1: event count, 2: IP count.
 #: includes/class-overview.php:77
-#, php-format
 msgid "%1$d login attempt from %2$d IP"
 msgid_plural "%1$d login attempts from %2$d IPs"
 msgstr[0] ""
@@ -4459,7 +4372,6 @@ msgstr[1] ""
 
 #. translators: %d: number of active incidents.
 #: includes/class-overview.php:90
-#, php-format
 msgid "%d active incident requires attention"
 msgid_plural "%d active incidents require attention"
 msgstr[0] ""
@@ -4529,13 +4441,83 @@ msgstr ""
 msgid "Set up notifications"
 msgstr ""
 
+#: includes/class-overview.php:473
+#: admin/views/widget-dashboard.php:68
+#: admin/views/tabs/activity.php:142
+#: admin/views/tabs/events.php:78
+#: admin/views/tabs/incidents.php:112
+msgid "%ds ago"
+msgstr ""
+
+#: includes/class-overview.php:477
+#: admin/views/widget-dashboard.php:71
+#: admin/views/tabs/activity.php:146
+#: admin/views/tabs/events.php:82
+#: admin/views/tabs/incidents.php:116
+msgid "%dm ago"
+msgstr ""
+
+#: includes/class-overview.php:481
+#: admin/views/widget-dashboard.php:74
+#: admin/views/tabs/activity.php:150
+#: admin/views/tabs/events.php:86
+#: admin/views/tabs/incidents.php:120
+msgid "%dh ago"
+msgstr ""
+
+#: includes/class-overview.php:484
+#: admin/views/widget-dashboard.php:77
+#: admin/views/widget-dashboard.php:306
+#: admin/views/tabs/activity.php:154
+#: admin/views/tabs/events.php:90
+#: admin/views/tabs/incidents.php:124
+msgid "%dd ago"
+msgstr ""
+
+#: includes/class-security-score.php:74
+#: admin/views/widget-dashboard.php:186
+#: admin/views/widget-dashboard.php:194
+#: admin/views/sidebar/overview.php:30
+#: admin/views/tabs/overview.php:210
+msgid "2FA"
+msgstr ""
+
+#: includes/class-security-score.php:75
+#: admin/views/widget-dashboard.php:161
+#: admin/views/widget-dashboard.php:195
+#: admin/views/sections/hide-login.php:36
+#: admin/views/sidebar/overview.php:25
+#: admin/views/sidebar/settings.php:19
+#: admin/views/tabs/overview.php:170
+#: admin/views/tabs/protection.php:49
+#: admin/views/tabs/settings.php:202
+msgid "Hide Login"
+msgstr ""
+
+#: includes/class-security-score.php:76
+#: admin/views/widget-dashboard.php:167
+#: admin/views/widget-dashboard.php:200
+#: admin/views/sections/breach-check.php:37
+#: admin/views/sidebar/overview.php:32
+#: admin/views/sidebar/settings.php:74
+#: admin/views/tabs/overview.php:226
+#: admin/views/tabs/settings.php:255
+msgid "Breach Check"
+msgstr ""
+
+#: includes/class-security-score.php:77
+#: admin/views/widget-dashboard.php:197
+#: admin/views/sidebar/overview.php:31
+#: admin/views/tabs/overview.php:218
+msgid "Login Headers"
+msgstr ""
+
 #: includes/class-security-score.php:114
 msgid "Your defenses are solid."
 msgstr ""
 
 #. translators: 1: active module count, 2: total modules.
 #: includes/class-security-score.php:117
-#, php-format
 msgid "%1$d of %2$d modules active. Fine-tune details below."
 msgstr ""
 
@@ -4545,13 +4527,11 @@ msgstr ""
 
 #. translators: 1: active count, 2: total, 3: first module name, 4: second module name, 5: target score.
 #: includes/class-security-score.php:134
-#, php-format
 msgid "%1$d of %2$d modules are active. Enabling %3$s and %4$s would raise your score to %5$d."
 msgstr ""
 
 #. translators: 1: active count, 2: total, 3: first module name, 4: target score.
 #: includes/class-security-score.php:143
-#, php-format
 msgid "%1$d of %2$d modules are active. Enabling %3$s would raise your score to %4$d."
 msgstr ""
 
@@ -4561,169 +4541,10 @@ msgstr ""
 
 #. translators: %s: module name.
 #: includes/class-security-score.php:154
-#, php-format
 msgid "Good — %s is your next quick win."
 msgstr ""
 
 #. translators: %s: module name.
 #: includes/class-security-score.php:164
-#, php-format
 msgid "Enable %s →"
-msgstr ""
-
-#: includes/Hardening/Honeypot.php:52
-msgid "Leave this field empty"
-msgstr ""
-
-#: includes/Hardening/Honeypot.php:116
-msgid "Authentication failed."
-msgstr ""
-
-#: includes/Hardening/UsernameBlacklist.php:238
-#: includes/Hardening/UsernameBlacklist.php:258
-#: includes/Hardening/UsernameBlacklist.php:282
-msgid "This username is reserved and cannot be used."
-msgstr ""
-
-#: includes/Lockout/LockoutPage.php:203
-#: includes/Lockout/LockoutPage.php:246
-msgid "IP blacklisted"
-msgstr ""
-
-#: includes/Lockout/LockoutPage.php:203
-#: includes/Lockout/LockoutPage.php:249
-msgid "Too many failed attempts"
-msgstr ""
-
-#: includes/Lockout/LockoutPage.php:247
-msgid "Your IP has been blacklisted. Please contact the administrator of this site."
-msgstr ""
-
-#: includes/Lockout/LockoutPage.php:250
-msgid "You are blocked for 20 minutes. Please come back later."
-msgstr ""
-
-#: includes/Notifications/Channels/EmailChannel.php:67
-msgid "This is a test notification from Login Armor."
-msgstr ""
-
-#. translators: %s: site name
-#: includes/Notifications/Channels/EmailChannel.php:70
-#, php-format
-msgid "Login Armor detected a security incident on %s."
-msgstr ""
-
-#: includes/Notifications/Channels/EmailChannel.php:78
-msgid "Failed attempts"
-msgstr ""
-
-#: includes/Notifications/Channels/EmailChannel.php:83
-msgid "View details:"
-msgstr ""
-
-#. translators: %s: site name
-#: includes/TwoFactor/BackupCodes.php:120
-#, php-format
-msgid "Login Armor Backup Codes — %s"
-msgstr ""
-
-#: includes/TwoFactor/BackupCodes.php:131
-msgid "Each code can only be used once."
-msgstr ""
-
-#: includes/TwoFactor/BackupCodes.php:132
-msgid "Keep these codes in a safe place."
-msgstr ""
-
-#. translators: %s: date
-#: includes/TwoFactor/BackupCodes.php:135
-#, php-format
-msgid "Generated: %s"
-msgstr ""
-
-#. translators: %s: site name
-#: includes/TwoFactor/EmailOTP.php:70
-#, php-format
-msgid "[%s] Your login verification code"
-msgstr ""
-
-#. translators: 1: display name, 2: verification code, 3: minutes
-#: includes/TwoFactor/EmailOTP.php:76
-#, php-format
-msgid ""
-"Hello %1$s,\n"
-"\n"
-"Your verification code is: %2$s\n"
-"\n"
-"This code is valid for %3$d minutes.\n"
-"\n"
-"If you did not request this code, you can safely ignore this email."
-msgstr ""
-
-#. translators: %s: site name
-#: includes/TwoFactor/Recovery.php:216
-#, php-format
-msgid "[%s] 2FA reset request"
-msgstr ""
-
-#. translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5: confirmation URL
-#: includes/TwoFactor/Recovery.php:221
-#, php-format
-msgid ""
-"A two-factor reset was requested for user %1$s (%2$s).\n"
-"\n"
-"IP: %3$s\n"
-"User-Agent: %4$s\n"
-"\n"
-"If you authorize this reset, click the link below. It expires in 1 hour and can only be used once.\n"
-"\n"
-"%5$s\n"
-"\n"
-"If you did not expect this request, ignore this email - no action will be taken."
-msgstr ""
-
-#: includes/TwoFactor/Recovery.php:286
-msgid "2FA recovery is disabled on this site."
-msgstr ""
-
-#: includes/TwoFactor/Recovery.php:289
-msgid "You must be logged in as an administrator to authorize a 2FA reset."
-msgstr ""
-
-#: includes/TwoFactor/Recovery.php:294
-msgid "This 2FA reset link is invalid or has expired."
-msgstr ""
-
-#: includes/TwoFactor/Recovery.php:298
-msgid "Target user no longer exists."
-msgstr ""
-
-#: includes/TwoFactor/Recovery.php:307
-msgid "This reset link has already been used."
-msgstr ""
-
-#: includes/TwoFactor/TrustedDevices.php:165
-msgid "Unknown device"
-msgstr ""
-
-#: includes/TwoFactor/TwoFactor.php:504
-msgid "Too many failed verification attempts. Please try again in 15 minutes."
-msgstr ""
-
-#: includes/TwoFactor/TwoFactor.php:512
-msgid "Too many failed verification attempts from your network. Please try again later."
-msgstr ""
-
-#: includes/TwoFactor/TwoFactor.php:780
-msgid "Invalid verification code. Please try again."
-msgstr ""
-
-#. translators: %s: deadline date
-#: includes/TwoFactor/TwoFactor.php:815
-#, php-format
-msgid "Two-factor authentication will be required for your account before %s."
-msgstr ""
-
-#: includes/TwoFactor/TwoFactor.php:819
-msgid "Set up now"
 msgstr ""

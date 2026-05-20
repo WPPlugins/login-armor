@@ -555,8 +555,15 @@ class Hardening {
 
 	/**
 	 * Redirect numeric ?author= queries to the home page.
+	 *
+	 * Skipped in wp-admin for logged-in users with `edit_posts` so that the
+	 * core author filter on edit.php (Posts/Pages list "All / Mine / <author>")
+	 * keeps working. The frontend enumeration vector remains blocked.
 	 */
 	public function block_author_query(): void {
+		if ( is_admin() && current_user_can( 'edit_posts' ) ) {
+			return;
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public GET parameter.
 		if ( isset( $_GET['author'] ) && absint( wp_unslash( $_GET['author'] ) ) > 0 ) {
 			wp_safe_redirect( home_url(), 301 );
