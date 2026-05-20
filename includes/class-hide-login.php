@@ -498,34 +498,49 @@ class HideLogin {
 	/**
 	 * Replace wp-login.php in site_url().
 	 *
-	 * @param string      $url     The complete site URL.
-	 * @param string      $path    Path relative to the site URL.
-	 * @param string|null $scheme  URL scheme.
-	 * @param int|null    $blog_id Blog ID, or null for the current blog.
+	 * Parameters intentionally untyped: WP core does not enforce types on
+	 * filter callback arguments, and third-party plugins (e.g. WP Fastest
+	 * Cache) routinely call get_site_url() with $blog_id as a string. A
+	 * strict ?int signature here would fatal the caller.
+	 *
+	 * @param mixed $url     The complete site URL.
+	 * @param mixed $path    Path relative to the site URL.
+	 * @param mixed $scheme  URL scheme.
+	 * @param mixed $blog_id Blog ID, or null for the current blog.
 	 * @return string
 	 */
-	public function filter_site_url( string $url, string $path, ?string $scheme, ?int $blog_id ): string {
-		return $this->rewrite_login_url( $url );
+	public function filter_site_url( $url, $path, $scheme, $blog_id ): string {
+		return $this->rewrite_login_url( (string) $url );
 	}
 
 	/**
 	 * Replace wp-login.php in network_site_url().
 	 *
-	 * @param string      $url    The complete network site URL.
-	 * @param string      $path   Path relative to the network site URL.
-	 * @param string|null $scheme URL scheme.
+	 * Parameters untyped for the same reason as filter_site_url() above.
+	 *
+	 * @param mixed $url    The complete network site URL.
+	 * @param mixed $path   Path relative to the network site URL.
+	 * @param mixed $scheme URL scheme.
 	 * @return string
 	 */
-	public function filter_network_site_url( string $url, string $path, ?string $scheme ): string {
-		return $this->rewrite_login_url( $url );
+	public function filter_network_site_url( $url, $path, $scheme ): string {
+		return $this->rewrite_login_url( (string) $url );
 	}
 
 	/**
 	 * Rewrite any redirect targeting wp-login.php to use the custom slug.
 	 *
 	 * Skips redirects to wordpress.com/wp-login.php (Jetpack SSO).
+	 *
+	 * Parameters untyped: $status may legitimately be passed as a string by
+	 * third-party redirect helpers.
+	 *
+	 * @param mixed $location Redirect target URL.
+	 * @param mixed $status   HTTP status code.
+	 * @return string
 	 */
-	public function filter_wp_redirect( string $location, int $status ): string {
+	public function filter_wp_redirect( $location, $status ): string {
+		$location = (string) $location;
 		if ( false !== strpos( $location, 'https://wordpress.com/wp-login.php' ) ) {
 			return $location;
 		}
@@ -535,17 +550,25 @@ class HideLogin {
 	/**
 	 * Filter the login URL.
 	 *
-	 * Conditioned on $force_reauth: when false, return the URL as-is.
+	 * Conditioned on $force_reauth: when falsy, return the URL as-is.
 	 * On 404 pages, return '#' to avoid leaking the login URL in source.
+	 *
+	 * Parameters untyped: WP core may pass $force_reauth as int 0/1 on some
+	 * code paths, and third-party plugins routinely pass strings.
+	 *
+	 * @param mixed $login_url     Default login URL.
+	 * @param mixed $redirect      Redirect target after login.
+	 * @param mixed $force_reauth  Whether to force reauthentication.
+	 * @return string
 	 */
-	public function filter_login_url( string $login_url, string $redirect, bool $force_reauth ): string {
+	public function filter_login_url( $login_url, $redirect, $force_reauth ): string {
 		if ( is_404() ) {
 			return '#';
 		}
-		if ( false === $force_reauth ) {
-			return $login_url;
+		if ( empty( $force_reauth ) ) {
+			return (string) $login_url;
 		}
-		return $this->rewrite_login_url( $login_url );
+		return $this->rewrite_login_url( (string) $login_url );
 	}
 
 	/**

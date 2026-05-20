@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.14
+Stable tag: 2.1.15
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,14 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.15 =
+
+Bug fix release. Resolves a fatal `TypeError` triggered when third-party plugins (such as WP Fastest Cache) call WordPress core URL builders (`get_site_url`, `wp_redirect`, etc.) with argument types that do not match the strict signatures previously declared by Login Armor's filter and action callbacks. WordPress core does not validate runtime types on filter callback arguments — so any caller passing a string `$blog_id` (which is allowed) would crash the admin page on Login Armor's `?int $blog_id` callback. Reported by a user after installing WP Fastest Cache on 2026-05-20.
+
+* Fix - `HideLogin::filter_site_url()` no longer enforces `?int $blog_id`: all four parameters are now untyped, matching the convention used by WordPress core itself for filter callbacks. The strict `string` return type is preserved. This is the exact signature that crashed when WP Fastest Cache called `get_site_url('1', ...)` from its "Clear Specific Pages" UI.
+* Fix - Same defensive relaxation applied to six other core WP filter/action callbacks of the same class: `HideLogin::filter_network_site_url`, `HideLogin::filter_wp_redirect` (was `int $status`), `HideLogin::filter_login_url` (was `bool $force_reauth`, falsy check switched from `false ===` to `empty()` for consistent handling of `0`, `'0'`, `''`, `null`), `LimitLogin::gate_allow_password_reset` (was `bool $allow, int $user_id`), `LimitLogin::gate_xmlrpc_enabled` (was `bool $enabled`), `ActivityLog UserLogger::on_user_deleted` (was `?int $reassign`).
+* Internal - Return types remain strictly typed across all touched callbacks: Login Armor still satisfies the contract WordPress expects from filter returns (e.g. `site_url` returns a string). Only inbound parameters are relaxed. Strictly neutral on canonical WP calls.
+
 = 2.1.14 =
 
 Bug fix release. Fixes the `prevent_author_enum` hardening toggle which was over-broad: it blocked the legitimate `?author=N` filter in the WordPress admin Posts/Pages list ("All / Mine / <author>" links) in addition to the intended public enumeration vector. Reported by `jeantelli` on the WP.org support forum on 2026-05-19.
@@ -382,6 +390,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.15 =
+Bug fix. Resolves a fatal TypeError when third-party plugins (e.g. WP Fastest Cache) call WordPress URL builders with off-contract argument types. Strict type hints on 7 filter/action callbacks across HideLogin, LimitLogin and UserLogger relaxed to match WordPress core's own convention. Strictly neutral on canonical WP calls.
 
 = 2.1.14 =
 Bug fix. The prevent_author_enum hardening toggle no longer blocks the legitimate ?author=N filter in wp-admin Posts/Pages lists ("All / Mine / <author>" links). Public enumeration block unchanged. Three-line fix.

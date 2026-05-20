@@ -47,7 +47,7 @@ class UserLogger extends ActivityLogger {
 		);
 	}
 
-	public function on_user_deleted( int $user_id, ?int $reassign, \WP_User $user ): void {
+	public function on_user_deleted( int $user_id, $reassign, \WP_User $user ): void {
 		$this->log(
 			'user_deleted',
 			'user',

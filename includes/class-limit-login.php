@@ -763,17 +763,21 @@ class LimitLogin {
 	 * form was submitted from a free IP but the reset link is being clicked
 	 * from a now-locked one.
 	 *
-	 * @param bool $allow  Whether reset is allowed (WP default true).
-	 * @param int  $user_id User ID about to reset.
+	 * Parameters untyped: WP core does not enforce types on filter
+	 * callback arguments, and third-party plugins may pass $allow as 0/1
+	 * or $user_id as a string.
+	 *
+	 * @param mixed $allow   Whether reset is allowed (WP default true).
+	 * @param mixed $user_id User ID about to reset.
 	 * @return bool
 	 */
-	public function gate_allow_password_reset( bool $allow, int $user_id ): bool {
+	public function gate_allow_password_reset( $allow, $user_id ): bool {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			do_action( 'login_armor_ip_blocked', $ip, '' );
 			return false;
 		}
-		return $allow;
+		return (bool) $allow;
 	}
 
 	/**
@@ -849,16 +853,18 @@ class LimitLogin {
 	 * credential-stuffing amplifier. All XML-RPC methods are blocked for this IP.
 	 * Legitimate Jetpack / app traffic from non-locked IPs is unaffected.
 	 *
-	 * @param bool $enabled Whether XML-RPC is enabled (WP default true).
+	 * Parameter untyped for the same reason as gate_allow_password_reset().
+	 *
+	 * @param mixed $enabled Whether XML-RPC is enabled (WP default true).
 	 * @return bool
 	 */
-	public function gate_xmlrpc_enabled( bool $enabled ): bool {
+	public function gate_xmlrpc_enabled( $enabled ): bool {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			do_action( 'login_armor_ip_blocked', $ip, '' );
 			return false;
 		}
-		return $enabled;
+		return (bool) $enabled;
 	}
 
 	/**
