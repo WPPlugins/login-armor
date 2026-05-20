@@ -850,12 +850,29 @@ class Hardening {
 
 		// Allowlist public routes by namespace prefix on the parsed REST path,
 		// so a payload like `?oembed=trick` cannot bypass the gate.
-		$rest_prefix = trailingslashit( rest_get_url_prefix() ); // 'wp-json/'.
-		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
-		$pos         = strpos( $path, $rest_prefix );
-		if ( false !== $pos ) {
-			$route = ltrim( substr( $path, $pos + strlen( $rest_prefix ) ), '/' );
+		//
+		// Plain-permalinks support (V2.1.16): when permalink_structure is empty,
+		// WordPress routes REST requests via `?rest_route=/<ns>/<route>` instead
+		// of the `/wp-json/<ns>/<route>` rewrite. The old single-source detection
+		// missed those entirely, so legitimate oEmbed/CF7/Site-Health calls
+		// always returned 403. Resolve $route from both sources, with rest_route
+		// taking precedence when present.
+		$route = '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing inspection, not form processing.
+		if ( isset( $_GET['rest_route'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- same rationale.
+			$route = ltrim( sanitize_text_field( wp_unslash( (string) $_GET['rest_route'] ) ), '/' );
+		} else {
+			$rest_prefix = trailingslashit( rest_get_url_prefix() ); // 'wp-json/'.
+			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+			$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
+			$pos         = strpos( $path, $rest_prefix );
+			if ( false !== $pos ) {
+				$route = ltrim( substr( $path, $pos + strlen( $rest_prefix ) ), '/' );
+			}
+		}
+
+		if ( '' !== $route ) {
 			/**
 			 * Filter the list of REST API namespaces allowed for unauthenticated access.
 			 *

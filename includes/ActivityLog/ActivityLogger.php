@@ -52,33 +52,61 @@ abstract class ActivityLogger {
 	 * Brief NULL window between INSERT and UPDATE is closed by the
 	 * repair_chain cron (Task B6). Spec §3.1.
 	 *
-	 * @param string $action      Action slug (e.g. 'post_updated', 'user_deleted').
-	 * @param string $object_type Object type (e.g. 'post', 'user', 'media').
-	 * @param int    $object_id   Object ID (post ID, user ID, etc.). 0 if n/a.
-	 * @param string $object_name Human-readable name (post title, plugin name, etc.).
-	 * @param string $description Human-readable summary of what happened.
+	 * @since 2.1.0
+	 * @since 2.1.16 Added `$explicit_user_id` parameter. Loggers can now
+	 *               attribute an entry to a specific user even when the
+	 *               request runs in an anonymous context (2FA verification
+	 *               before auth cookies are set, self-registration on the
+	 *               frontend, password reset via Lost Password flow…).
+	 *               When null (default), the historical guard on
+	 *               `wp_get_current_user()->exists()` still applies, so
+	 *               WP-Cron and other system contexts keep being filtered
+	 *               out unless a logger explicitly opts in.
+	 *
+	 * @param string   $action           Action slug (e.g. 'post_updated', 'user_deleted').
+	 * @param string   $object_type      Object type (e.g. 'post', 'user', 'media').
+	 * @param int      $object_id        Object ID (post ID, user ID, etc.). 0 if n/a.
+	 * @param string   $object_name      Human-readable name (post title, plugin name, etc.).
+	 * @param string   $description      Human-readable summary of what happened.
+	 * @param int|null $explicit_user_id Force attribution to this user id regardless of
+	 *                                   the current authentication state. Null = use the
+	 *                                   logged-in user, drop the entry if none.
 	 */
 	protected function log(
 		string $action,
 		string $object_type,
 		int $object_id = 0,
 		string $object_name = '',
-		string $description = ''
+		string $description = '',
+		?int $explicit_user_id = null
 	): void {
 		global $wpdb;
 
-		$current_user = wp_get_current_user();
-		if ( ! $current_user->exists() ) {
-			return;
+		if ( null !== $explicit_user_id && $explicit_user_id > 0 ) {
+			$user = get_userdata( $explicit_user_id );
+			if ( ! $user ) {
+				return;
+			}
+			$user_id    = $user->ID;
+			$user_login = $user->user_login;
+			$roles      = $user->roles;
+			$user_role  = ! empty( $roles ) ? reset( $roles ) : '';
+		} else {
+			$current_user = wp_get_current_user();
+			if ( ! $current_user->exists() ) {
+				return;
+			}
+			$user_id    = $current_user->ID;
+			$user_login = $current_user->user_login;
+			$roles      = $current_user->roles;
+			$user_role  = ! empty( $roles ) ? reset( $roles ) : '';
 		}
 
-		$roles     = $current_user->roles;
-		$user_role = ! empty( $roles ) ? reset( $roles ) : '';
-		$table     = $wpdb->prefix . 'login_armor_activity';
+		$table = $wpdb->prefix . 'login_armor_activity';
 
 		$row_data = [
-			'user_id'     => $current_user->ID,
-			'user_login'  => $current_user->user_login,
+			'user_id'     => $user_id,
+			'user_login'  => $user_login,
 			'user_role'   => $user_role,
 			'action'      => $action,
 			'object_type' => $object_type,

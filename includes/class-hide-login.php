@@ -780,6 +780,12 @@ class HideLogin {
 	 * so that callers (2FA redirect, email notifications, etc.) always
 	 * point to a routable URL even if an admin toggled the module off
 	 * without clearing the stored slug.
+	 *
+	 * Honours plain permalinks (no `permalink_structure`) by emitting the
+	 * `?<slug>` query-string form expected by intercept_request(). Without
+	 * this branch, all callers (2FA redirect, admin emails) point to a
+	 * non-routable `/slug/` URL that produces a 404 on plain-permalinks
+	 * installs. Mirrors new_login_url() so both helpers stay consistent.
 	 */
 	public static function get_login_url(): string {
 		$slug    = (string) get_option( self::OPTION_SLUG, '' );
@@ -787,7 +793,10 @@ class HideLogin {
 		if ( '' === $slug || ! $enabled ) {
 			return wp_login_url();
 		}
-		return self::build_login_url( '/' . $slug . '/' );
+		if ( get_option( 'permalink_structure' ) ) {
+			return self::build_login_url( '/' . $slug . '/' );
+		}
+		return self::build_login_url( '/' ) . '?' . $slug;
 	}
 
 	/**

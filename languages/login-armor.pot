@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.1.14\n"
+"Project-Id-Version: Login Armor 2.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3915,7 +3915,7 @@ msgstr ""
 msgid "Leave this field empty"
 msgstr ""
 
-#: includes/Hardening/Honeypot.php:116
+#: includes/Hardening/Honeypot.php:210
 msgid "Authentication failed."
 msgstr ""
 
@@ -4228,7 +4228,7 @@ msgstr ""
 msgid "The login information is incorrect."
 msgstr ""
 
-#: includes/class-hardening.php:889
+#: includes/class-hardening.php:906
 msgid "REST API access restricted to authenticated users."
 msgstr ""
 
@@ -4240,64 +4240,64 @@ msgstr ""
 msgid "Forbidden"
 msgstr ""
 
-#: includes/class-hide-login.php:693
+#: includes/class-hide-login.php:716
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-hide-login.php:720
+#: includes/class-hide-login.php:743
 msgid "This slug cannot be used. Try Regenerate for a safe random slug."
 msgstr ""
 
-#: includes/class-hide-login.php:859
+#: includes/class-hide-login.php:891
 msgid "Method 1 — WP-CLI (recommended)"
 msgstr ""
 
-#: includes/class-hide-login.php:860
+#: includes/class-hide-login.php:892
 msgid "Run from your server shell. A fresh slug is generated on the next admin page load."
 msgstr ""
 
-#: includes/class-hide-login.php:864
+#: includes/class-hide-login.php:896
 msgid "Method 2 — Database (phpMyAdmin, Adminer)"
 msgstr ""
 
 #. translators: %s: database table prefix.
-#: includes/class-hide-login.php:867
+#: includes/class-hide-login.php:899
 msgid "Run this SQL query. Replace %s with your own prefix if different."
 msgstr ""
 
-#: includes/class-hide-login.php:876
+#: includes/class-hide-login.php:908
 msgid "Method 3 — FTP last resort"
 msgstr ""
 
-#: includes/class-hide-login.php:877
+#: includes/class-hide-login.php:909
 msgid "Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load."
 msgstr ""
 
-#: includes/class-hide-login.php:895
+#: includes/class-hide-login.php:927
 msgid "[%s] LoginArmor: your login URL was regenerated"
 msgstr ""
 
-#: includes/class-hide-login.php:897
+#: includes/class-hide-login.php:929
 msgid "[%s] LoginArmor: your login URL"
 msgstr ""
 
-#: includes/class-hide-login.php:901
+#: includes/class-hide-login.php:933
 msgid "Your LoginArmor login URL was just regenerated."
 msgstr ""
 
-#: includes/class-hide-login.php:902
+#: includes/class-hide-login.php:934
 msgid "Here is your current LoginArmor login URL."
 msgstr ""
 
-#: includes/class-hide-login.php:904
+#: includes/class-hide-login.php:936
 msgid "Login URL:"
 msgstr ""
 
-#: includes/class-hide-login.php:907
+#: includes/class-hide-login.php:939
 msgid "Bookmark this URL now. If you lose it, use one of these recovery methods:"
 msgstr ""
 
-#: includes/class-hide-login.php:917
+#: includes/class-hide-login.php:949
 msgid "-- LoginArmor"
 msgstr ""
 
@@ -4333,11 +4333,11 @@ msgstr ""
 msgid "<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled."
 msgstr ""
 
-#: includes/class-limit-login.php:814
+#: includes/class-limit-login.php:818
 msgid "<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity."
 msgstr ""
 
-#: includes/class-limit-login.php:913
+#: includes/class-limit-login.php:919
 msgid "Access to this endpoint is temporarily restricted due to suspicious activity from your IP."
 msgstr ""
 

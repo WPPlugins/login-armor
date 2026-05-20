@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.15
+Stable tag: 2.1.16
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,16 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.16 =
+
+Bug fix release addressing four issues raised by an external security review of V2.1.15 (anti-gravity audit, 2026-05-20). Two compatibility fixes for sites running plain permalinks, one audit-trail coverage gap on activity-log events that fire outside an authenticated session (2FA verification, frontend self-registration, password reset via Lost Password), and one coverage gap on third-party login forms.
+
+* Fix - `HideLogin::get_login_url()` now branches on `permalink_structure`, returning `https://example.com/?<slug>` on plain permalinks instead of the always-rewritten `/<slug>/` form. Without this, 2FA redirects and admin-email login links produced a hard 404 on plain-permalinks installs. Mirrors the existing logic in `new_login_url()` so both helpers stay consistent.
+* Fix - `Hardening::require_rest_authentication()` (restrict_rest_api toggle) now also inspects the `?rest_route=` query parameter — the routing form WordPress uses for REST requests when permalinks are plain. Previously the public-namespace allowlist (oEmbed, Contact Form 7, Site Health) only matched the `/wp-json/...` rewrite, so every legitimate anonymous REST call was rejected with `rest_forbidden` (HTTP 403) on plain permalinks. The `wp-json/` path detection is preserved for normal permalink installs.
+* Fix - `ActivityLog\ActivityLogger::log()` accepts a new optional `?int $explicit_user_id` parameter. Specific loggers (TwoFactor, User) now use it to attribute an entry to a known target user even when the request runs in an anonymous context — fixing the silent drop of `2fa_verified`, `2fa_failed`, `2fa_backup_used`, `2fa_device_trusted`, `2fa_device_revoked` events (fire before `wp_set_auth_cookie()` during the verification flow) and `user_created` / `user_email_changed` / `user_password_changed` events triggered by frontend self-registration (WooCommerce my-account, native `?action=register`, MemberPress, etc.) or by the Lost Password reset flow. The default guard on `wp_get_current_user()->exists()` still applies when no explicit attribution is provided, so WP-Cron and other system contexts keep being filtered out.
+* Fix - `Hardening\Honeypot` now also injects the honeypot field on WooCommerce native forms (`woocommerce_login_form`, `woocommerce_register_form`, `woocommerce_lostpassword_form`) and emits a small inline script on `wp_footer` that auto-injects the field into any frontend `<form>` matching the login/register/lost-password heuristic. Closes the coverage gap on third-party login forms (Elementor Pro Login, Divi Login Module, MemberPress, custom forms posting to `wp-login.php`). Pure-REST/AJAX login flows that build their request body in JS are not covered by this fallback — those still have to opt in via the existing `caught()` API.
+* Internal - Documented inline rationale on every modified call site so future maintenance keeps the "why" alongside the "what".
+
 = 2.1.15 =
 
 Bug fix release. Resolves a fatal `TypeError` triggered when third-party plugins (such as WP Fastest Cache) call WordPress core URL builders (`get_site_url`, `wp_redirect`, etc.) with argument types that do not match the strict signatures previously declared by Login Armor's filter and action callbacks. WordPress core does not validate runtime types on filter callback arguments — so any caller passing a string `$blog_id` (which is allowed) would crash the admin page on Login Armor's `?int $blog_id` callback. Reported by a user after installing WP Fastest Cache on 2026-05-20.
@@ -390,6 +400,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.16 =
+Bug fix release from an external audit. Fixes plain-permalinks compat (Hide Login URL, REST API allowlist), restores activity-log coverage for 2FA, frontend registration and password reset, and extends Honeypot to WooCommerce + frontend login forms. Recommended for all installs.
 
 = 2.1.15 =
 Bug fix. Resolves a fatal TypeError when third-party plugins (e.g. WP Fastest Cache) call WordPress URL builders with off-contract argument types. Strict type hints on 7 filter/action callbacks across HideLogin, LimitLogin and UserLogger relaxed to match WordPress core's own convention. Strictly neutral on canonical WP calls.

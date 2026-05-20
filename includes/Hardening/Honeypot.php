@@ -79,6 +79,20 @@ class Honeypot {
 	/**
 	 * Wire up all hooks. Called from class-hardening.php only when the
 	 * `login_honeypot` toggle is on.
+	 *
+	 * Frontend coverage strategy (V2.1.16):
+	 *  - Native WP forms (login/register/lostpassword) get the field via
+	 *    the matching `*_form` action.
+	 *  - WooCommerce forms (account login, register, lost-password) get it
+	 *    via the dedicated `woocommerce_*_form` actions.
+	 *  - Third-party forms (Elementor Pro Login, Divi Login, MemberPress,
+	 *    custom login forms posting to wp-login.php, etc.) are covered by
+	 *    a small inline script printed in wp_footer that scans every
+	 *    <form> on the page and clones the honeypot wrapper into any form
+	 *    that looks like a login/register/lost-password form. Limitation:
+	 *    pure-REST/AJAX login flows that build the request body in JS are
+	 *    not covered — those have to use the `caught()` check directly or
+	 *    extend the hook list themselves.
 	 */
 	public static function register(): void {
 		add_action( 'login_form', [ self::class, 'inject_field' ] );
@@ -86,6 +100,86 @@ class Honeypot {
 		add_action( 'lostpassword_form', [ self::class, 'inject_field' ] );
 		add_filter( 'authenticate', [ self::class, 'maybe_block' ], 5, 3 );
 		add_action( 'login_enqueue_scripts', [ self::class, 'inject_inline_css' ] );
+
+		// WooCommerce native forms.
+		add_action( 'woocommerce_login_form', [ self::class, 'inject_field' ] );
+		add_action( 'woocommerce_register_form', [ self::class, 'inject_field' ] );
+		add_action( 'woocommerce_lostpassword_form', [ self::class, 'inject_field' ] );
+
+		// Generic frontend fallback for third-party login forms.
+		add_action( 'wp_footer', [ self::class, 'inject_frontend_script' ], 99 );
+	}
+
+	/**
+	 * Print a small inline script in wp_footer that injects the honeypot
+	 * field into any frontend login/register/lost-password form not already
+	 * covered by a dedicated hook.
+	 *
+	 * Heuristic: form has at least one of
+	 *  - input[name="log"], input[name="pwd"]               (wp-login.php)
+	 *  - input[name="username"], input[name="password"]     (WC, custom)
+	 *  - input[name="user_login"], input[name="user_pass"]  (registration)
+	 *  - action attribute containing `wp-login.php` or `my-account`
+	 *
+	 * The injected wrapper carries the same inline style as inject_field()
+	 * so it stays visually hidden regardless of theme CSS.
+	 *
+	 * @since 2.1.16
+	 */
+	public static function inject_frontend_script(): void {
+		// Skip admin and feeds — saves a few bytes on every page render.
+		if ( is_admin() || is_feed() ) {
+			return;
+		}
+
+		$hp_name = self::field_name();
+
+		// Build the wrapper HTML once on the server so we keep one source of
+		// truth (inject_field()) and the JS only has to clone it. The wrapper
+		// already runs esc_attr() / esc_html__() internally, and we re-encode
+		// via wp_json_encode() for the JS string literal — double-safe.
+		ob_start();
+		self::inject_field();
+		$wrapper_html = (string) ob_get_clean();
+
+		?>
+<script id="login-armor-honeypot-frontend">
+(function () {
+	var hpName  = <?php echo wp_json_encode( $hp_name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode() returns a JSON literal safe for inline JS. ?>;
+	var wrapper = <?php echo wp_json_encode( $wrapper_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode() returns a JSON literal; $wrapper_html itself is built from esc_attr()/esc_html__() inside inject_field(). ?>;
+
+	function inject() {
+		var forms = document.querySelectorAll( 'form' );
+		for ( var i = 0; i < forms.length; i++ ) {
+			var form = forms[ i ];
+			if ( form.querySelector( 'input[name="' + hpName + '"]' ) ) {
+				continue;
+			}
+			var hasLoginInput =
+				form.querySelector( 'input[name="log"], input[name="pwd"], input[name="username"], input[name="password"], input[name="user_login"], input[name="user_pass"]' );
+			var action = ( form.getAttribute( 'action' ) || '' ).toLowerCase();
+			var actionMatch =
+				action.indexOf( 'wp-login.php' ) !== -1 ||
+				action.indexOf( 'my-account' ) !== -1;
+			if ( ! hasLoginInput && ! actionMatch ) {
+				continue;
+			}
+			var tmp = document.createElement( 'div' );
+			tmp.innerHTML = wrapper;
+			while ( tmp.firstChild ) {
+				form.appendChild( tmp.firstChild );
+			}
+		}
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', inject );
+	} else {
+		inject();
+	}
+})();
+</script>
+		<?php
 	}
 
 	/**

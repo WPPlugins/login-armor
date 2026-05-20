@@ -62,7 +62,8 @@ class TwoFactorLogger extends ActivityLogger {
 			'user',
 			$user_id,
 			$user->user_login,
-			sprintf( '2FA enabled with %s.', $method_label )
+			sprintf( '2FA enabled with %s.', $method_label ),
+			$user_id
 		);
 	}
 
@@ -81,12 +82,17 @@ class TwoFactorLogger extends ActivityLogger {
 			'user',
 			$user_id,
 			$user->user_login,
-			'2FA disabled.'
+			'2FA disabled.',
+			$user_id
 		);
 	}
 
 	/**
 	 * Successful 2FA verification at login.
+	 *
+	 * Fires from TwoFactor::complete_login() before wp_set_auth_cookie(), so
+	 * the explicit attribution is required: wp_get_current_user() still
+	 * returns the anonymous user at this point.
 	 *
 	 * @param int    $user_id WordPress user ID.
 	 * @param string $method  Method used.
@@ -107,12 +113,15 @@ class TwoFactorLogger extends ActivityLogger {
 			'user',
 			$user_id,
 			$user->user_login,
-			sprintf( '2FA verified via %s.', $method_label )
+			sprintf( '2FA verified via %s.', $method_label ),
+			$user_id
 		);
 	}
 
 	/**
 	 * Failed 2FA verification.
+	 *
+	 * Same anonymous-context caveat as on_verified() — explicit user attribution.
 	 *
 	 * @param int    $user_id  WordPress user ID.
 	 * @param string $method   Method attempted.
@@ -128,12 +137,15 @@ class TwoFactorLogger extends ActivityLogger {
 			'user',
 			$user_id,
 			$user->user_login,
-			sprintf( '2FA verification failed (attempt %d).', $failures )
+			sprintf( '2FA verification failed (attempt %d).', $failures ),
+			$user_id
 		);
 	}
 
 	/**
 	 * Backup code used.
+	 *
+	 * Same anonymous-context caveat as on_verified() — explicit user attribution.
 	 *
 	 * @param int $user_id   WordPress user ID.
 	 * @param int $remaining Number of remaining codes.
@@ -148,11 +160,15 @@ class TwoFactorLogger extends ActivityLogger {
 			'user',
 			$user_id,
 			$user->user_login,
-			sprintf( 'Backup code used. %d remaining.', $remaining )
+			sprintf( 'Backup code used. %d remaining.', $remaining ),
+			$user_id
 		);
 	}
 
 	/**
+	 * Trusted device granted. Fires during the 2FA verification flow, before
+	 * the auth cookie is set — explicit user attribution required.
+	 *
 	 * @param int                                                                             $user_id WP user id.
 	 * @param array{id:string,label:string,ip_at_grant:string,granted_at:int,expires_at:int}  $device  Device metadata.
 	 */
@@ -171,7 +187,8 @@ class TwoFactorLogger extends ActivityLogger {
 				'Trusted device granted: %1$s (expires %2$s).',
 				$device['label'] ?? 'Unknown',
 				wp_date( 'Y-m-d', (int) ( $device['expires_at'] ?? time() ) )
-			)
+			),
+			$user_id
 		);
 	}
 
@@ -185,6 +202,10 @@ class TwoFactorLogger extends ActivityLogger {
 		if ( ! $user ) {
 			return;
 		}
+		// 'auto' = expiry/cleanup cron; 'admin' = back-office; 'user' = self-revoke
+		// in profile. Only the 'user' source carries a logged-in session at this
+		// point, so attribute explicitly to the device owner in all cases — the
+		// log answers "whose device" first, "who revoked" via the description.
 		$this->log(
 			'2fa_device_revoked',
 			'user',
@@ -195,7 +216,8 @@ class TwoFactorLogger extends ActivityLogger {
 				'Trusted device revoked: %1$s (by %2$s).',
 				$device['label'] ?? 'Unknown',
 				$source
-			)
+			),
+			$user_id
 		);
 	}
 
@@ -211,6 +233,8 @@ class TwoFactorLogger extends ActivityLogger {
 		if ( ! $user || ! $admin ) {
 			return;
 		}
+		// The admin is logged in when authorizing recovery — keep default
+		// attribution (logged-in user = admin) so the log shows who acted.
 		$this->log(
 			'2fa_reset_via_recovery',
 			'user',
