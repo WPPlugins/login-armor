@@ -893,18 +893,18 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 					<article class="<?php echo esc_attr( implode( ' ', $la_classes ) ); ?>">
 						<div class="la-incident__top">
 							<div class="la-incident__top-left">
-								<?php if ( ! $la_is_resolved && ! $la_is_ignored ) : ?>
-									<input type="checkbox" class="la-incident-check" value="<?php echo esc_attr( (string) $la_inc->id ); ?>"
-										aria-label="<?php esc_attr_e( 'Select this incident for bulk actions', 'login-armor' ); ?>" />
-								<?php endif; ?>
+								<input type="checkbox" class="la-incident-check" value="<?php echo esc_attr( (string) $la_inc->id ); ?>"
+									aria-label="<?php esc_attr_e( 'Select this incident for bulk actions', 'login-armor' ); ?>" />
 								<span class="la-pill la-pill--<?php echo esc_attr( $la_sev_class ); ?>"><?php echo esc_html( $la_sev_label ); ?></span>
 								<h4 class="la-mono"><?php echo esc_html( $la_pattern_label ); ?></h4>
-								<span class="<?php echo esc_attr( $la_vector_pill_cls ); ?>" title="<?php esc_attr_e( 'Attack entry point', 'login-armor' ); ?>">
-									<?php
-									/* translators: %s: attack vector name, e.g. XML-RPC. */
-									echo esc_html( sprintf( __( 'via %s', 'login-armor' ), $la_vector_label ) );
-									?>
-								</span>
+								<?php if ( 'login_form' !== $la_vector ) : ?>
+									<span class="<?php echo esc_attr( $la_vector_pill_cls ); ?>" title="<?php esc_attr_e( 'Attack entry point — bypasses the hidden login URL', 'login-armor' ); ?>">
+										<?php
+										/* translators: %s: attack vector name, e.g. XML-RPC. */
+										echo esc_html( sprintf( __( 'via %s', 'login-armor' ), $la_vector_label ) );
+										?>
+									</span>
+								<?php endif; ?>
 							</div>
 							<span class="<?php echo esc_attr( $la_status_pill_cls ); ?>"><?php echo esc_html( $la_status_pill_label ); ?></span>
 						</div>

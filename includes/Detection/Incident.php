@@ -227,9 +227,10 @@ class Incident {
 	/**
 	 * Set a new status on many incidents at once.
 	 *
-	 * Only `active` incidents are touched so a bulk action never silently
-	 * flips already-resolved/ignored rows back. IDs are cast to int and
-	 * de-duplicated; an empty list is a no-op.
+	 * Applies to every selected incident regardless of its current status, so
+	 * a "Select all → Mark resolved/Ignore" works on resolved/ignored rows too
+	 * (e.g. bulk-ignoring a pile of already-resolved incidents to declutter).
+	 * IDs are cast to int and de-duplicated; an empty list is a no-op.
 	 *
 	 * @param int[]  $ids    Incident IDs.
 	 * @param string $status One of STATUS_RESOLVED or STATUS_IGNORED.
@@ -247,12 +248,12 @@ class Incident {
 		}
 
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		$params       = array_merge( array( $status, self::STATUS_ACTIVE ), $ids );
+		$params       = array_merge( array( $status ), $ids );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $placeholders is a fixed list of %d tokens; every value is bound via the $params array passed to prepare().
 		$result = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$wpdb->prefix}login_armor_incidents SET status = %s WHERE status = %s AND id IN ({$placeholders})",
+				"UPDATE {$wpdb->prefix}login_armor_incidents SET status = %s WHERE id IN ({$placeholders})",
 				$params
 			)
 		);

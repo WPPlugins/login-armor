@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.17
+Stable tag: 2.1.18
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,13 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.18 =
+
+Patch release fixing two UX issues in the 2.1.17 incident dashboard.
+
+* Fix - Incident checkboxes now render on **every** incident card, not only active ones — so "Select all" and bulk resolve/ignore work even when your list is entirely resolved or ignored. `Incident::bulk_set_status()` now applies to every selected incident regardless of its current status (e.g. bulk-ignoring a pile of already-resolved incidents to declutter).
+* Fix - The attack-vector pill is shown only for vectors that **bypass Hide Login** (XML-RPC, REST). Incidents recorded through the normal login form no longer display a "via login form" label, and legacy incidents created before 2.1.17 (which default to `login_form`) stay unlabelled instead of being mislabelled.
+
 = 2.1.17 =
 
 Feature release for the Detection dashboard, driven by real-world XML-RPC brute-force triage. Surfaces the attack entry point on every incident and lets you clear incidents in bulk instead of one at a time.
@@ -408,6 +415,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.18 =
+Patch. Fixes "Select all" / bulk actions when incidents are all resolved (checkboxes now on every card) and only labels the attack vector for XML-RPC/REST (no more misleading "via login form"). Recommended for 2.1.17 users.
 
 = 2.1.17 =
 Feature release. Incidents now show the attack vector (XML-RPC / REST / login form) — spot which attempts bypass your hidden login URL — plus bulk mark-resolved/ignore. Adds a vector column to the incidents table (auto migration). Recommended for all installs.

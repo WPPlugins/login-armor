@@ -3234,15 +3234,15 @@ msgstr ""
 msgid "login form"
 msgstr ""
 
-#: admin/views/tabs/incidents.php:898
+#: admin/views/tabs/incidents.php:897
 msgid "Select this incident for bulk actions"
 msgstr ""
 
-#: admin/views/tabs/incidents.php:902
-msgid "Attack entry point"
+#: admin/views/tabs/incidents.php:901
+msgid "Attack entry point — bypasses the hidden login URL"
 msgstr ""
 
-#: admin/views/tabs/incidents.php:905
+#: admin/views/tabs/incidents.php:904
 msgid "via %s"
 msgstr ""
 
