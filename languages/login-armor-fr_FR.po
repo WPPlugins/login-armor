@@ -4605,29 +4605,26 @@ msgstr ""
 "%4$s"
 
 #: includes/class-limit-login.php:748
-#, fuzzy
 msgid ""
 "<strong>Error:</strong> Too many failed attempts from your IP. Password "
 "recovery is temporarily disabled."
-msgstr ""
+msgstr "<strong>Erreur :</strong> Trop de tentatives échouées depuis votre IP. La récupération du mot de passé est temporairement désactivée."
 "<strong>Erreur :</strong> trop de tentatives depuis votre IP. La "
 "réinitialisation du mot de passe est temporairement désactivée."
 
 #: includes/class-limit-login.php:806
-#, fuzzy
 msgid ""
 "<strong>Error:</strong> Registration is temporarily disabled for your IP due"
 " to suspicious activity."
-msgstr ""
+msgstr "<strong>Erreur :</strong> L’inscription est temporairement désactivée pour votre IP en raison d’une activité suspecte."
 "<strong>Erreur :</strong> les inscriptions sont temporairement désactivées "
 "pour votre IP en raison d'activité suspecte."
 
 #: includes/class-limit-login.php:905
-#, fuzzy
 msgid ""
 "Access to this endpoint is temporarily restricted due to suspicious activity"
 " from your IP."
-msgstr ""
+msgstr "L’accès à ce point de terminaison est temporairement restreint en raison d’une activité suspecte depuis votre IP."
 "L'accès à ce point d'entrée est temporairement restreint en raison "
 "d'activité suspecte depuis votre IP."
 
@@ -5625,3 +5622,57 @@ msgstr "Verrouillage"
 
 msgid "Data breach"
 msgstr "Fuite de données"
+
+# === LoginArmor 2.1.20 additions ===
+
+msgid "KEYS CHANGED"
+msgstr "CLÉS MODIFIÉES"
+
+msgid "Re-basing…"
+msgstr "Rebasage…"
+
+msgid "Re-baseline failed."
+msgstr "Échec du rebasage."
+
+msgid "Chain re-based: %s rows re-signed under the current key."
+msgstr "Chaîne rebasée : %s lignes signées à nouveau avec la clé actuelle."
+
+msgid "Security keys changed (migration?). Re-baseline the chain to restore integrity."
+msgstr "Clés de sécurité modifiées (migration ?). Rebasez la chaîne pour rétablir l’intégrité."
+
+msgid "Security keys changed since the last baseline"
+msgstr "Clés de sécurité modifiées depuis la dernière référence"
+
+msgid "Security keys changed — not tampering."
+msgstr "Clés de sécurité modifiées — aucune falsification."
+
+msgid "The activity log is signed with your site security keys (wp_salt). Those keys changed since the chain was last sealed — typically after a site migration, a restored backup, or a manual wp-config.php key change. Rows recorded before the change can no longer be verified, but they have not been altered. Re-baseline the chain to trust the current log and restore the integrity guarantee going forward."
+msgstr "Le journal d’activité est signé avec les clés de sécurité de votre site (wp_salt). Ces clés ont changé depuis le dernier scellement de la chaîne — généralement après une migration du site, une restauration de sauvegarde ou une modification manuelle des clés dans wp-config.php. Les lignes enregistrées avant ce changement ne peuvent plus être vérifiées, mais elles n’ont pas été altérées. Rebasez la chaîne pour faire confiance au journal actuel et rétablir la garantie d’intégrité pour la suite."
+
+msgid "Re-sign every activity row under the current security key and trust the log as it stands now? Only do this after a key change you expected."
+msgstr "Signer à nouveau chaque ligne d’activité avec la clé de sécurité actuelle et faire confiance au journal tel quel ? À ne faire qu’après un changement de clé que vous attendiez."
+
+msgid "Re-baseline chain"
+msgstr "Rebaser la chaîne"
+
+msgid "Hide Login is on, but XML-RPC is still open."
+msgstr "Hide Login est actif, mais XML-RPC reste ouvert."
+
+msgid "Disable XML-RPC →"
+msgstr "Désactiver XML-RPC →"
+
+msgid "Your login URL is hidden, yet %d attack in the last 30 days reached your site through xmlrpc.php — a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app)."
+msgid_plural "Your login URL is hidden, yet %d attacks in the last 30 days reached your site through xmlrpc.php — a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app)."
+msgstr[0] "Votre URL de connexion est masquée, pourtant %d attaque au cours des 30 derniers jours a atteint votre site via xmlrpc.php — un point d'entrée de connexion distinct qui contourne Hide Login. Désactivez XML-RPC pour le fermer (ne le gardez actif que si vous utilisez Jetpack ou l'application mobile WordPress)."
+msgstr[1] "Votre URL de connexion est masquée, pourtant %d attaques au cours des 30 derniers jours ont atteint votre site via xmlrpc.php — un point d'entrée de connexion distinct qui contourne Hide Login. Désactivez XML-RPC pour le fermer (ne le gardez actif que si vous utilisez Jetpack ou l'application mobile WordPress)."
+
+# === LoginArmor 2.1.21 additions (proper nouns, FR = EN) ===
+
+msgid "Jetpack (WordPress.com)"
+msgstr "Jetpack (WordPress.com)"
+
+msgid "WordPress.com"
+msgstr "WordPress.com"
+
+msgid "WordPress"
+msgstr "WordPress"

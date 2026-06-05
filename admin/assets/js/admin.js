@@ -82,7 +82,16 @@
 			if (/python-requests\/[\d.]+/.test(ua))         { return LIVE_L10N.uaPython        || 'python-requests'; }
 			if (/Go-http-client\/[\d.]+/.test(ua))          { return LIVE_L10N.uaGo            || 'Go http-client'; }
 			if (/bot|spider|crawler/i.test(ua))             { return LIVE_L10N.uaBot           || 'Bot / crawler'; }
-			return ua.substring(0, 30);
+			if (/jetpack/i.test(ua))                        { return LIVE_L10N.uaJetpack       || 'Jetpack (WordPress.com)'; }
+			if (/wordpress\.com/i.test(ua))                 { return LIVE_L10N.uaWpcom         || 'WordPress.com'; }
+			if (/WordPress\/[\d.]+/.test(ua))               { return LIVE_L10N.uaWordpress     || 'WordPress'; }
+			// Generic fallback: trim to a word boundary, drop a dangling "(" and
+			// trailing punctuation, append an ellipsis — never a cut-off token.
+			if (ua.length <= 30) { return ua; }
+			var uaShort = ua.substring(0, 30);
+			var uaSp = uaShort.lastIndexOf(' ');
+			if (uaSp >= 12) { uaShort = uaShort.substring(0, uaSp); }
+			return uaShort.replace(/[ \t(;,/-]+$/, '') + '…';
 		}
 
 		function renderEvents(events) {
@@ -1987,8 +1996,16 @@
 				pill.className = 'la-status-pill la-status-pill--on';
 				pill.textContent = INTEGRITY_L10N.pillIntact || 'INTACT';
 			}
+		} else if (data.status === 'broken' && data.salt_changed) {
+			// V2.1.20 — benign security-key rotation, not tampering. Amber state.
+			panel.classList.remove('la-integrity--intact', 'la-integrity--never', 'la-integrity--broken');
+			panel.classList.add('la-integrity--keys');
+			if (pill) {
+				pill.className = 'la-status-pill la-status-pill--warn';
+				pill.textContent = INTEGRITY_L10N.pillKeysChanged || 'KEYS CHANGED';
+			}
 		} else if (data.status === 'broken') {
-			panel.classList.remove('la-integrity--intact', 'la-integrity--never');
+			panel.classList.remove('la-integrity--intact', 'la-integrity--never', 'la-integrity--keys');
 			panel.classList.add('la-integrity--broken');
 			if (pill) {
 				pill.className = 'la-status-pill la-status-pill--danger';
@@ -2017,6 +2034,11 @@
 					if (data.status === 'intact') {
 						var msg = (INTEGRITY_L10N.intactToast || 'Chain intact: %s rows signed.').replace('%s', integrityFmtNumber(data.total || 0));
 						toast(msg, 'success');
+					} else if (data.status === 'broken' && data.salt_changed) {
+						// Benign key rotation (migration / restored backup). Amber, not red.
+						toast(INTEGRITY_L10N.keysChangedToast || 'Security keys changed (migration?). Re-baseline the chain to restore integrity.', 'info');
+						// Reload to expose the Re-baseline button (PHP-rendered).
+						setTimeout(function () { window.location.reload(); }, 1500);
 					} else if (data.status === 'broken') {
 						var firstBreak = (data.broken && data.broken[0] && data.broken[0].id) ? data.broken[0].id : 0;
 						var bmsg = (INTEGRITY_L10N.brokenToast || 'Chain BROKEN at row %d.').replace('%d', String(firstBreak));
@@ -2063,6 +2085,50 @@
 					repair.classList.remove('is-loading');
 					repair.textContent = origRepair;
 				});
+		}
+
+		// V2.1.20 — Re-baseline the chain after a benign security-key rotation.
+		var reset = e.target.closest('[data-la-action="activity-reset-chain"]');
+		if (reset) {
+			e.preventDefault();
+			var doReset = function () {
+				reset.disabled = true;
+				reset.classList.add('is-loading');
+				var origReset = reset.textContent;
+				reset.textContent = INTEGRITY_L10N.resetting || 'Re-basing…';
+				postAction('login_armor_activity_reset_chain', {})
+					.then(function (resp) {
+						if (resp && resp.success && resp.data) {
+							var n = (typeof resp.data.rows_resigned !== 'undefined') ? resp.data.rows_resigned : (resp.data.total || 0);
+							var msg = (INTEGRITY_L10N.resetToast || 'Chain re-based: %s rows re-signed under the current key.').replace('%s', integrityFmtNumber(n));
+							toast(msg, 'success');
+							setTimeout(function () { window.location.reload(); }, 900);
+						} else {
+							toast((resp && resp.data && resp.data.message) || INTEGRITY_L10N.resetFail || 'Re-baseline failed.', 'error');
+							reset.disabled = false;
+							reset.classList.remove('is-loading');
+							reset.textContent = origReset;
+						}
+					})
+					.catch(function (err) {
+						toast(String(err && err.message ? err.message : err), 'error');
+						reset.disabled = false;
+						reset.classList.remove('is-loading');
+						reset.textContent = origReset;
+					});
+			};
+			var confirmBody = reset.getAttribute('data-la-confirm') || '';
+			if (window.LA && typeof window.LA.confirm === 'function') {
+				window.LA.confirm({
+					title: INTEGRITY_L10N.pillKeysChanged || 'Re-baseline chain',
+					body: confirmBody,
+					variant: 'primary',
+					confirmLabel: (window.loginArmor && window.loginArmor.confirmI18n && window.loginArmor.confirmI18n.confirm) || 'Confirm',
+					cancelLabel: (window.loginArmor && window.loginArmor.confirmI18n && window.loginArmor.confirmI18n.cancel) || 'Cancel'
+				}).then(function (ok) { if (ok) { doReset(); } });
+			} else if (!confirmBody || window.confirm(confirmBody)) {
+				doReset();
+			}
 		}
 	});
 

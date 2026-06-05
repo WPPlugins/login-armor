@@ -38,6 +38,16 @@ class ActivityLog {
 	public const OPTION_CHAIN_START_ID = 'login_armor_activity_chain_start_id';
 
 	/**
+	 * @var string Option key for the chain secret fingerprint (V2.1.20).
+	 *
+	 * Stores a one-way fingerprint of wp_salt('auth') so verify_chain() can tell
+	 * a genuine tamper apart from a benign security-key rotation (site migration,
+	 * restored backup, manual wp-config.php key change). NEVER stores the salt
+	 * itself — only an HMAC of a fixed label keyed by the salt.
+	 */
+	public const OPTION_CHAIN_SALT_FP = 'login_armor_activity_chain_salt_fp';
+
+	/**
 	 * Canonical column order for HMAC payload — FROZEN FOREVER.
 	 *
 	 * NEVER reorder, remove, or append entries. Adding a new schema column in
@@ -377,6 +387,48 @@ class ActivityLog {
 	}
 
 	/**
+	 * Compute a one-way fingerprint of the current chain secret (V2.1.20).
+	 *
+	 * Used to detect a security-key rotation between two verifies. We HMAC a
+	 * fixed label with the secret rather than storing the secret (or even a raw
+	 * hash of it) so the option never leaks anything that could help reconstruct
+	 * wp_salt('auth'). Truncated to 32 hex chars — collision risk is irrelevant
+	 * for a "did this change?" equality test.
+	 *
+	 * @return string 32-char hex fingerprint.
+	 */
+	public static function salt_fingerprint(): string {
+		return substr( hash_hmac( 'sha256', 'login_armor_chain_salt_fp', self::get_chain_secret() ), 0, 32 );
+	}
+
+	/**
+	 * Persist the current chain-secret fingerprint as the trusted baseline.
+	 *
+	 * Called on first chain init, on the 2.1.20 upgrade (to baseline existing
+	 * installs), and after reset_chain(). Autoload off — read only at verify time.
+	 */
+	public static function store_salt_fingerprint(): void {
+		update_option( self::OPTION_CHAIN_SALT_FP, self::salt_fingerprint(), false );
+	}
+
+	/**
+	 * Has the chain secret (wp_salt('auth')) changed since the last baseline?
+	 *
+	 * Returns false when no baseline has been stored yet (pre-2.1.20 installs
+	 * before the upgrade runs) — we cannot assert a change we never recorded,
+	 * so the caller falls back to the historical "tampered" semantics.
+	 *
+	 * @return bool True when a baseline exists and no longer matches.
+	 */
+	public static function salt_changed(): bool {
+		$stored = (string) get_option( self::OPTION_CHAIN_SALT_FP, '' );
+		if ( '' === $stored ) {
+			return false;
+		}
+		return ! hash_equals( $stored, self::salt_fingerprint() );
+	}
+
+	/**
 	 * Coverage stats for the HMAC chain.
 	 *
 	 * Returns the count of rows IN the chain (id >= chain_start_id) and the
@@ -493,7 +545,7 @@ class ActivityLog {
 		$to             = $to ?? $latest_id;
 
 		if ( $to < $from ) {
-			return [ 'status' => 'intact', 'total' => 0, 'broken' => [], 'orphans' => 0, 'verified_at' => gmdate( 'Y-m-d H:i:s' ) ];
+			return [ 'status' => 'intact', 'total' => 0, 'broken' => [], 'orphans' => 0, 'salt_changed' => false, 'verified_at' => gmdate( 'Y-m-d H:i:s' ) ];
 		}
 
 		$broken     = [];
@@ -571,11 +623,17 @@ class ActivityLog {
 		$status = empty( $broken ) ? 'intact' : 'broken';
 
 		return [
-			'status'      => $status,
-			'total'       => $to - $from + 1,
-			'broken'      => $broken,
-			'orphans'     => $orphans,
-			'verified_at' => gmdate( 'Y-m-d H:i:s' ),
+			'status'       => $status,
+			'total'        => $to - $from + 1,
+			'broken'       => $broken,
+			'orphans'      => $orphans,
+			// V2.1.20 — when the chain breaks AND the security keys rotated since
+			// the last baseline, the breakage is explained by the key change
+			// (migration / restored backup), not by tampering. The UI uses this
+			// to show an amber "keys changed" advisory + a one-click re-baseline
+			// instead of a red "TAMPERED" alarm.
+			'salt_changed' => 'broken' === $status ? self::salt_changed() : false,
+			'verified_at'  => gmdate( 'Y-m-d H:i:s' ),
 		];
 	}
 
@@ -649,6 +707,100 @@ class ActivityLog {
 		}
 
 		return $repaired;
+	}
+
+	/**
+	 * Re-baseline the integrity chain under the current security key (V2.1.20).
+	 *
+	 * Intended remedy after a benign key rotation (site migration, restored
+	 * backup, manual wp-config.php change) leaves pre-rotation rows unverifiable.
+	 * It asserts "I trust the activity table as it stands now" and re-signs every
+	 * row from MIN(id) upward under the current wp_salt('auth'), chaining each
+	 * row to its predecessor exactly as ActivityLogger::log() does. The whole
+	 * visible history becomes verifiable + intact again, with no row deleted.
+	 *
+	 * It then records the new salt fingerprint as the trusted baseline and moves
+	 * chain_start_id to the first row so coverage spans the entire table.
+	 *
+	 * Security note: re-baselining trusts the current DB state. Run it only after
+	 * a key change you performed/expected — never to silence an unexplained
+	 * TAMPERED result, which is the exact signal this would erase.
+	 *
+	 * @since 2.1.20
+	 * @return array{rows:int,chain_start_id:int}
+	 */
+	public static function reset_chain(): array {
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_activity';
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is $wpdb->prefix + hard-coded suffix; no user input.
+		$min_id = (int) $wpdb->get_var( "SELECT MIN(id) FROM {$table}" );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is $wpdb->prefix + hard-coded suffix; no user input.
+		$max_id = (int) $wpdb->get_var( "SELECT MAX(id) FROM {$table}" );
+
+		if ( $min_id <= 0 ) {
+			// Empty table — just baseline the fingerprint and the start id.
+			self::store_salt_fingerprint();
+			update_option( self::OPTION_CHAIN_START_ID, 1, false );
+			return [ 'rows' => 0, 'chain_start_id' => 1 ];
+		}
+
+		$secret     = self::get_chain_secret();
+		$prev_hash  = self::CHAIN_GENESIS_HASH;
+		$batch_size = 1000;
+		$offset     = $min_id;
+		$rows_done  = 0;
+
+		while ( $offset <= $max_id ) {
+			$batch_end = min( $offset + $batch_size - 1, $max_id );
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is $wpdb->prefix + hard-coded suffix; values bound via prepare().
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE id BETWEEN %d AND %d ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is $wpdb->prefix + hard-coded suffix; values bound via prepare().
+				$offset,
+				$batch_end
+			) );
+
+			foreach ( $rows as $row ) {
+				$row_data = [
+					'user_id'     => (int) $row->user_id,
+					'user_login'  => (string) $row->user_login,
+					'user_role'   => (string) $row->user_role,
+					'action'      => (string) $row->action,
+					'object_type' => (string) $row->object_type,
+					'object_id'   => (int) $row->object_id,
+					'object_name' => (string) $row->object_name,
+					'description' => (string) $row->description,
+					'ip'          => (string) $row->ip,
+					'log_time'    => (string) $row->log_time,
+				];
+				$canonical = self::canonical_payload( $row_data );
+				if ( false === $canonical ) {
+					// Encoding failure (extremely unlikely on scalar columns) —
+					// advance prev to keep the chain linear and skip the re-sign.
+					$prev_hash = (string) $row->row_hash;
+					continue;
+				}
+				$row_hash = hash_hmac( 'sha256', $prev_hash . $canonical, $secret );
+
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->update(
+					$table,
+					[ 'prev_hash' => $prev_hash, 'row_hash' => $row_hash ],
+					[ 'id' => (int) $row->id ],
+					[ '%s', '%s' ],
+					[ '%d' ]
+				);
+				$prev_hash = $row_hash;
+				$rows_done++;
+			}
+
+			$offset = $batch_end + 1;
+		}
+
+		update_option( self::OPTION_CHAIN_START_ID, $min_id, false );
+		self::store_salt_fingerprint();
+
+		return [ 'rows' => $rows_done, 'chain_start_id' => $min_id ];
 	}
 
 	/**

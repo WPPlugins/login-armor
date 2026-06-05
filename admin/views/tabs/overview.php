@@ -143,6 +143,43 @@ if ( 'attack' === $la_threat ) {
 </section>
 
 <?php
+// V2.1.20 — Hide Login ↔ XML-RPC advisory. Surfaces only when Hide Login is on,
+// XML-RPC is still open, AND an xmlrpc-vectored attack has actually been seen.
+$la_xmlrpc_advisory = \LoginArmor\Overview::get_xmlrpc_advisory();
+if ( null !== $la_xmlrpc_advisory ) :
+	?>
+	<div class="la-advisory la-advisory--xmlrpc" role="alert">
+		<div class="la-advisory__icon">
+			<?php \LoginArmor\Icons::render( 'alert-triangle', '', 18, 2.2 ); ?>
+		</div>
+		<div class="la-advisory__txt">
+			<b><?php esc_html_e( 'Hide Login is on, but XML-RPC is still open.', 'login-armor' ); ?></b>
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %d: number of XML-RPC attack incidents in the last 30 days. */
+						_n(
+							'Your login URL is hidden, yet %d attack in the last 30 days reached your site through xmlrpc.php — a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app).',
+							'Your login URL is hidden, yet %d attacks in the last 30 days reached your site through xmlrpc.php — a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app).',
+							$la_xmlrpc_advisory['count'],
+							'login-armor'
+						),
+						$la_xmlrpc_advisory['count']
+					)
+				);
+				?>
+			</p>
+		</div>
+		<div class="la-advisory__actions">
+			<a class="la-advisory__cta" href="<?php echo esc_url( $la_xmlrpc_advisory['settings_url'] ); ?>">
+				<?php esc_html_e( 'Disable XML-RPC →', 'login-armor' ); ?>
+			</a>
+		</div>
+	</div>
+	<?php
+endif;
+
 $la_spark  = array_values( (array) ( $la_data['sparkline'] ?? array() ) );
 while ( count( $la_spark ) < 24 ) { $la_spark[] = 0; }
 $la_spark = array_slice( $la_spark, -24 );
@@ -410,7 +447,22 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 		if ( preg_match( '#python-requests/[\d.]+#', $ua ) )                               { return __( 'python-requests', 'login-armor' ); }
 		if ( preg_match( '#Go-http-client/[\d.]+#', $ua ) )                                { return __( 'Go http-client', 'login-armor' ); }
 		if ( preg_match( '#bot|spider|crawler#i', $ua ) )                                  { return __( 'Bot / crawler', 'login-armor' ); }
-		return mb_substr( $ua, 0, 30 );
+		// WordPress.com / Jetpack service clients (frequently spoofed in xmlrpc and login floods).
+		if ( false !== stripos( $ua, 'jetpack' ) )                                         { return __( 'Jetpack (WordPress.com)', 'login-armor' ); }
+		if ( false !== stripos( $ua, 'wordpress.com' ) )                                   { return __( 'WordPress.com', 'login-armor' ); }
+		if ( preg_match( '#WordPress/[\d.]+#', $ua ) )                                      { return __( 'WordPress', 'login-armor' ); }
+		// Generic fallback: trim to a word boundary, drop a dangling "(" and
+		// trailing punctuation, append an ellipsis — never show a cut-off token
+		// like "Jetpack by WordPress.com (Jetp".
+		if ( mb_strlen( $ua ) <= 30 ) {
+			return $ua;
+		}
+		$la_ua_short = mb_substr( $ua, 0, 30 );
+		$la_ua_sp    = mb_strrpos( $la_ua_short, ' ' );
+		if ( false !== $la_ua_sp && $la_ua_sp >= 12 ) {
+			$la_ua_short = mb_substr( $la_ua_short, 0, $la_ua_sp );
+		}
+		return rtrim( $la_ua_short, " \t(;,/-" ) . '…';
 	}
 }
 ?>

@@ -345,7 +345,7 @@ class Commands extends \WP_CLI_Command {
 	 * ## OPTIONS
 	 *
 	 * <action>
-	 * : Action to perform: list | verify-chain.
+	 * : Action to perform: list | verify-chain | reset-chain.
 	 *
 	 * [--limit=<limit>]
 	 * : (list) Number of entries to show. Default: 20.
@@ -367,6 +367,9 @@ class Commands extends \WP_CLI_Command {
 	 *
 	 * [--verbose]
 	 * : (verify-chain) Print progress and detailed counters.
+	 *
+	 * [--yes]
+	 * : (reset-chain) Skip the confirmation prompt.
 	 *
 	 * [--format=<format>]
 	 * : Output format. Default: table.
@@ -397,6 +400,9 @@ class Commands extends \WP_CLI_Command {
 	 *     # Repair orphans first, then verify
 	 *     wp login-armor activity verify-chain --repair-orphans --verbose
 	 *
+	 *     # Re-baseline the chain after a migration / security-key change
+	 *     wp login-armor activity reset-chain --yes
+	 *
 	 * Exit codes (verify-chain):
 	 * - 0: chain intact
 	 * - 1: chain broken (one or more rows fail HMAC check)
@@ -411,7 +417,8 @@ class Commands extends \WP_CLI_Command {
 		match ( $action ) {
 			'list'         => $this->do_activity_list( $assoc_args ),
 			'verify-chain' => $this->do_activity_verify_chain( $assoc_args ),
-			default        => \WP_CLI::error( "Unknown activity action '{$action}'. Use 'list' or 'verify-chain'." ),
+			'reset-chain'  => $this->do_activity_reset_chain( $assoc_args ),
+			default        => \WP_CLI::error( "Unknown activity action '{$action}'. Use 'list', 'verify-chain', or 'reset-chain'." ),
 		};
 	}
 
@@ -510,6 +517,8 @@ class Commands extends \WP_CLI_Command {
 		}
 		$result = \LoginArmor\ActivityLog\ActivityLog::verify_chain( $from, $to );
 
+		$salt_changed = ! empty( $result['salt_changed'] );
+
 		if ( 'json' === $format ) {
 			$payload = [
 				'status'           => $result['status'],
@@ -518,12 +527,17 @@ class Commands extends \WP_CLI_Command {
 				'first_break'      => ! empty( $result['broken'] ) ? $result['broken'][0]['id'] : null,
 				'orphans_repaired' => $orphans_repaired,
 				'orphans_present'  => $result['orphans'],
+				'salt_changed'     => $salt_changed,
 				'verified_at'      => $result['verified_at'],
 			];
 			\WP_CLI::log( wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		} else {
 			\WP_CLI::log( '' );
 			\WP_CLI::log( 'Chain status: ' . strtoupper( $result['status'] ) );
+			if ( $salt_changed ) {
+				\WP_CLI::log( '' );
+				\WP_CLI::warning( 'Security keys changed since the last baseline (site migration, restored backup, or manual wp-config.php change). The pre-change rows can no longer be verified. Run `wp login-armor activity reset-chain` to re-baseline once you trust the current data.' );
+			}
 			if ( ! empty( $result['broken'] ) ) {
 				$rows = array_map(
 					static function ( $b ) {
@@ -550,6 +564,41 @@ class Commands extends \WP_CLI_Command {
 		if ( 'broken' === $result['status'] ) {
 			\WP_CLI::halt( 1 );
 		}
+	}
+
+	/**
+	 * Re-baseline the activity-log HMAC chain under the current security key.
+	 *
+	 * Remedy for a benign key rotation (site migration, restored backup, manual
+	 * wp-config.php change) that leaves pre-rotation rows unverifiable. Re-signs
+	 * every row under the current wp_salt('auth') and records the new baseline.
+	 *
+	 * @param array<string,string> $assoc_args Named arguments (expects --yes).
+	 */
+	private function do_activity_reset_chain( array $assoc_args ): void {
+		require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+
+		if ( ! \LoginArmor\ActivityLog\ActivityLog::is_enabled() ) {
+			\WP_CLI::error( 'Activity Log module is disabled. Enable it in Settings first.' );
+		}
+
+		\WP_CLI::confirm(
+			'This re-signs every activity row under the current security key and trusts the table as it stands now. Only do this after a key change you expected. Continue?',
+			$assoc_args
+		);
+
+		$result = \LoginArmor\ActivityLog\ActivityLog::reset_chain();
+
+		// Re-verify and refresh the cached panel state so the admin UI updates.
+		$verify = \LoginArmor\ActivityLog\ActivityLog::verify_chain();
+		set_transient( 'login_armor_chain_verify_last', $verify, 7 * DAY_IN_SECONDS );
+
+		\WP_CLI::success( sprintf(
+			'%d row(s) re-signed. Chain re-based at row %d. New status: %s.',
+			$result['rows'],
+			$result['chain_start_id'],
+			strtoupper( $verify['status'] )
+		) );
 	}
 
 	/**

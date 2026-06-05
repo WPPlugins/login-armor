@@ -538,6 +538,60 @@ class Overview {
 	}
 
 	/**
+	 * Hide-Login ↔ XML-RPC misconfiguration advisory (V2.1.20).
+	 *
+	 * Hide Login moves /wp-login.php to a private URL, but xmlrpc.php is a
+	 * second, parallel authentication endpoint that Hide Login does NOT cover.
+	 * A site owner who hid their login often believes brute force can no longer
+	 * reach them — yet a distributed xmlrpc attack (system.multicall) walks
+	 * straight past it. This is exactly how cours-ndrc.fr was hit in 2026-05.
+	 *
+	 * Returns advisory data only when all three hold, so it never nags a
+	 * correctly configured site and only fires on real, observed evidence:
+	 *   1. Hide Login is enabled (the false sense of security exists), AND
+	 *   2. the `disable_xmlrpc` hardening toggle is OFF (xmlrpc still open), AND
+	 *   3. at least one incident was recorded with vector = xmlrpc in the
+	 *      last 30 days (an attacker is actually using the bypass).
+	 *
+	 * @since 2.1.20
+	 * @return array{count:int,settings_url:string}|null
+	 */
+	public static function get_xmlrpc_advisory(): ?array {
+		if ( ! class_exists( '\LoginArmor\HideLogin' ) || ! HideLogin::is_enabled() ) {
+			return null;
+		}
+
+		$hardening = class_exists( '\LoginArmor\Hardening' ) ? Hardening::get_settings() : array();
+		if ( ! empty( $hardening['disable_xmlrpc'] ) ) {
+			return null; // xmlrpc already blocked — nothing to advise.
+		}
+
+		global $wpdb;
+		$since = gmdate( 'Y-m-d H:i:s', current_time( 'timestamp', true ) - ( 30 * DAY_IN_SECONDS ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, dashboard advisory; freshness matters.
+		$count = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents WHERE vector = %s AND last_seen_at >= %s",
+				'xmlrpc',
+				$since
+			)
+		);
+
+		if ( $count < 1 ) {
+			return null;
+		}
+
+		return array(
+			'count'        => $count,
+			'settings_url' => add_query_arg(
+				array( 'page' => 'login-armor', 'tab' => 'settings' ),
+				admin_url( 'admin.php' )
+			) . '#hardening',
+		);
+	}
+
+	/**
 	 * Count of failed login attempts in the last 24h (status != 'success').
 	 * Used by the overview chart footer to show "N fails blocked".
 	 */

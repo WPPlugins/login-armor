@@ -295,12 +295,20 @@ $la_integrity_total   = is_array( $la_integrity ) ? (int) ( $la_integrity['total
 $la_integrity_when    = is_array( $la_integrity ) ? (string) ( $la_integrity['verified_at'] ?? '' ) : '';
 $la_integrity_broken  = is_array( $la_integrity ) ? (array) ( $la_integrity['broken'] ?? [] ) : [];
 $la_integrity_orphans = is_array( $la_integrity ) ? (int) ( $la_integrity['orphans'] ?? 0 ) : 0;
+$la_integrity_salt    = is_array( $la_integrity ) && ! empty( $la_integrity['salt_changed'] );
 
-$la_status_class = match ( $la_integrity_status ) {
-	'intact' => 'la-integrity--intact',
-	'broken' => 'la-integrity--broken',
-	default  => 'la-integrity--never',
-};
+// V2.1.20 — a broken chain whose security key rotated since the last baseline
+// is a benign key change (migration / restored backup), not tampering. Promote
+// it to a distinct amber "keys changed" state with a one-click re-baseline.
+$la_integrity_keys_changed = ( 'broken' === $la_integrity_status && $la_integrity_salt );
+
+$la_status_class = $la_integrity_keys_changed
+	? 'la-integrity--keys'
+	: match ( $la_integrity_status ) {
+		'intact' => 'la-integrity--intact',
+		'broken' => 'la-integrity--broken',
+		default  => 'la-integrity--never',
+	};
 
 $la_integrity_when_relative = '';
 $la_integrity_when_full     = '';
@@ -319,6 +327,8 @@ if ( '' !== $la_integrity_when ) {
 	<span class="la-integrity-bar__title"><?php esc_html_e( 'Activity Log Integrity', 'login-armor' ); ?></span>
 	<?php if ( 'intact' === $la_integrity_status ) : ?>
 		<span class="la-status-pill la-status-pill--on"><?php esc_html_e( 'INTACT', 'login-armor' ); ?></span>
+	<?php elseif ( $la_integrity_keys_changed ) : ?>
+		<span class="la-status-pill la-status-pill--warn"><?php esc_html_e( 'KEYS CHANGED', 'login-armor' ); ?></span>
 	<?php elseif ( 'broken' === $la_integrity_status ) : ?>
 		<span class="la-status-pill la-status-pill--danger"><?php esc_html_e( 'TAMPERED', 'login-armor' ); ?></span>
 	<?php else : ?>
@@ -350,6 +360,8 @@ if ( '' !== $la_integrity_when ) {
 				</span>
 				<?php
 			endif;
+		elseif ( $la_integrity_keys_changed ) :
+			esc_html_e( 'Security keys changed since the last baseline', 'login-armor' );
 		elseif ( 'broken' === $la_integrity_status ) :
 			$first_break = isset( $la_integrity_broken[0]['id'] ) ? (int) $la_integrity_broken[0]['id'] : 0;
 			echo esc_html(
@@ -403,9 +415,22 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 </div>
 <?php endif; ?>
 
-<?php if ( 'broken' === $la_integrity_status || $la_integrity_orphans > 0 ) : ?>
+<?php if ( $la_integrity_keys_changed ) : ?>
+<div class="la-integrity-alert la-integrity-alert--keys">
+	<p>
+		<strong><?php esc_html_e( 'Security keys changed — not tampering.', 'login-armor' ); ?></strong>
+		<?php esc_html_e( 'The activity log is signed with your site security keys (wp_salt). Those keys changed since the chain was last sealed — typically after a site migration, a restored backup, or a manual wp-config.php key change. Rows recorded before the change can no longer be verified, but they have not been altered. Re-baseline the chain to trust the current log and restore the integrity guarantee going forward.', 'login-armor' ); ?>
+	</p>
+	<button type="button" class="la-btn la-btn--primary la-btn--small" data-la-action="activity-reset-chain"
+		data-la-confirm="<?php esc_attr_e( 'Re-sign every activity row under the current security key and trust the log as it stands now? Only do this after a key change you expected.', 'login-armor' ); ?>">
+		<?php esc_html_e( 'Re-baseline chain', 'login-armor' ); ?>
+	</button>
+</div>
+<?php endif; ?>
+
+<?php if ( ( 'broken' === $la_integrity_status && ! $la_integrity_keys_changed ) || $la_integrity_orphans > 0 ) : ?>
 <div class="la-integrity-alert">
-	<?php if ( 'broken' === $la_integrity_status ) : ?>
+	<?php if ( 'broken' === $la_integrity_status && ! $la_integrity_keys_changed ) : ?>
 		<p>
 			<strong><?php esc_html_e( 'Tampering detected.', 'login-armor' ); ?></strong>
 			<?php

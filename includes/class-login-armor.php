@@ -235,6 +235,21 @@ class LoginArmor {
 			self::create_tables();
 		}
 
+		// V2.1.20: baseline the activity-chain security-key fingerprint on
+		// existing installs that already have an initialized chain but no
+		// fingerprint yet. From this point on, a wp_salt('auth') rotation
+		// (migration / restored backup / manual key change) is recognised as a
+		// benign key change rather than a "TAMPERED" alarm. We baseline the
+		// CURRENT key, so only FUTURE rotations are flagged — exactly right,
+		// since we cannot retroactively know whether the present key is original.
+		if ( version_compare( $stored, '2.1.20', '<' ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+			if ( '' === (string) get_option( \LoginArmor\ActivityLog\ActivityLog::OPTION_CHAIN_SALT_FP, '' )
+				&& \LoginArmor\ActivityLog\ActivityLog::get_chain_start_id() > 0 ) {
+				\LoginArmor\ActivityLog\ActivityLog::store_salt_fingerprint();
+			}
+		}
+
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
 	}
 
@@ -312,6 +327,11 @@ class LoginArmor {
 		// OPTION_CHAIN_START_ID stays autoloaded (read on every logger INSERT
 		// via get_chain_start_id() — autoload locality matters here).
 		update_option( \LoginArmor\ActivityLog\ActivityLog::OPTION_CHAIN_START_ID, $new_id );
+
+		// V2.1.20 — record the current security-key fingerprint as the trusted
+		// baseline so a later key rotation (migration / restored backup) is
+		// recognised as such instead of surfacing a red "TAMPERED" alarm.
+		\LoginArmor\ActivityLog\ActivityLog::store_salt_fingerprint();
 
 		// One-shot sentinels — autoload=false (read once during the lifetime
 		// of the install via the early-return guards above; alloptions weight

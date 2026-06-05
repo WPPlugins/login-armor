@@ -4189,6 +4189,58 @@ body.login-armor-page #la-root {
 }
 .la-action-banner__skip:hover { color: var(--la-slate-900); background: rgba(15,23,42,0.04); }
 
+/* V2.1.20 — security advisory banner (Hide Login ↔ XML-RPC). Red-toned to
+   read as an actionable warning, not a neutral tip like .la-action-banner. */
+.la-advisory {
+	margin-top: 16px;
+	background: #fff7f7;
+	border: 1px solid #fecaca;
+	border-left: 3px solid #DC2626;
+	border-radius: var(--la-r-card-md);
+	padding: 14px 18px;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	font-size: 13px;
+}
+.la-advisory__icon {
+	width: 36px; height: 36px;
+	border-radius: var(--la-r-card-sm);
+	background: #fee2e2;
+	color: #b91c1c;
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+}
+.la-advisory__txt { flex: 1; }
+.la-advisory__txt b { font-weight: 600; color: #7f1d1d; }
+.la-advisory__txt p { margin: 2px 0 0; color: var(--la-slate-600); font-size: 12px; line-height: 1.5; }
+.la-advisory__actions { display: flex; gap: 8px; align-items: center; }
+#la-root .la-advisory__cta {
+	background: #DC2626;
+	color: #fff;
+	border: none;
+	padding: 8px 14px;
+	border-radius: var(--la-r-btn-lg);
+	font-size: 12px;
+	font-weight: 600;
+	transition: background-color 0.15s, transform 0.15s;
+	text-decoration: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+#la-root .la-advisory__cta:hover {
+	background: #b91c1c;
+	transform: translateY(-1px);
+	color: #fff;
+}
+@media (max-width: 720px) {
+	.la-advisory { flex-direction: column; align-items: stretch; text-align: left; }
+}
+
 @media (max-width: 720px) {
 	.la-evt-head,
 	.la-live-events__row { grid-template-columns: 60px 50px 1fr 80px; }
@@ -7217,4 +7269,19 @@ body.login-armor-page #la-root {
 	background: #fef2f2;
 	color: #b91c1c;
 	border: 1.5px solid #fecaca;
+}
+
+/* V2.1.20 — amber "keys changed" state (benign security-key rotation). */
+#la-root .la-status-pill--warn {
+	background: #fffbeb;
+	color: #b45309;
+	border: 1.5px solid #fde68a;
+}
+#la-root .la-integrity-bar.la-integrity--keys { border-left: 3px solid #f59e0b; background: #fffdf5; }
+#la-root .la-integrity--keys .la-integrity-bar__icon { color: #f59e0b; }
+#la-root .la-integrity-alert.la-integrity-alert--keys {
+	background: #fffbeb;
+	border: 1px solid #fde68a;
+	border-left: 3px solid #f59e0b;
+	color: #78350f;
 }

@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.19
+Stable tag: 2.1.21
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,20 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.21 =
+
+Patch — cleaner user-agent labels in the Events and live dashboard tables.
+
+* Fix - Service and unknown user-agents were truncated at 30 characters mid-token, leaving a dangling open parenthesis (e.g. "Jetpack by WordPress.com (Jetp"). Jetpack / WordPress.com clients now show a clean "Jetpack (WordPress.com)" / "WordPress.com" label, and any other long user-agent is trimmed at a word boundary with an ellipsis — no more cut-off strings.
+
+= 2.1.20 =
+
+Migration-aware integrity, an XML-RPC blind-spot warning, and a complete French translation.
+
+* Feature - **Security-key-aware Activity Log integrity.** After a site migration, a restored backup, or a manual `wp-config.php` key change, the security keys (`wp_salt`) that sign the activity log change — which previously surfaced as a red **"TAMPERED"** alarm even though nothing was altered. The plugin now recognises a key rotation and shows an amber **"KEYS CHANGED — not tampering"** advisory instead, with a one-click **"Re-baseline chain"** button (and a `wp login-armor activity reset-chain` CLI command) that re-signs the log under the current key and restores the integrity guarantee. No log row is ever deleted.
+* Feature - **Hide Login ↔ XML-RPC blind-spot warning.** Hiding your login URL does not protect `xmlrpc.php`, a second authentication endpoint brute-force bots use to walk straight past Hide Login. When Hide Login is on, XML-RPC is still open, **and** an XML-RPC-vectored attack has actually been recorded in the last 30 days, the dashboard now shows an actionable warning with a one-click link to disable XML-RPC.
+* Improvement - Completed the French (fr_FR) translation across the whole plugin (settings, notifications, sidebars, hardening, 2FA, rare error and confirmation strings), not only the previously translated visible tabs. Validated against the official Polyglots FR glossary.
+
 = 2.1.19 =
 
 Clarity, internationalization and a Detection-dashboard bug fix.
@@ -425,6 +439,12 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.21 =
+Cosmetic patch: cleaner user-agent labels in the Events table — Jetpack/WordPress.com clients are recognised, and long agents are trimmed at a word boundary with an ellipsis instead of a chopped-off string with a dangling parenthesis.
+
+= 2.1.20 =
+Migration-friendly integrity: a security-key change now shows an amber "Keys changed" advisory with one-click chain re-baseline instead of a false "TAMPERED" alarm. Adds an XML-RPC blind-spot warning when Hide Login is on but XML-RPC stays open. Completes the French translation.
 
 = 2.1.19 =
 Clearer attack-type labels + descriptions on incidents, French translation of the visible admin tabs, translatable toast notifications, and a fix for the Activity Log integrity badge staying "UNVERIFIED" after a successful verify. Recommended for all installs.

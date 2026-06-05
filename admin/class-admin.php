@@ -117,6 +117,7 @@ class Admin {
 		// V2.1.1 B10 — Activity Log integrity + Webhook AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_activity_verify_chain', [ $this, 'ajax_activity_verify_chain' ] );
 		add_action( 'wp_ajax_login_armor_activity_repair_chain', [ $this, 'ajax_activity_repair_chain' ] );
+		add_action( 'wp_ajax_login_armor_activity_reset_chain', [ $this, 'ajax_activity_reset_chain' ] );
 		add_action( 'wp_ajax_login_armor_webhook_test', [ $this, 'ajax_webhook_test' ] );
 		add_action( 'wp_ajax_login_armor_webhook_regenerate_secret', [ $this, 'ajax_webhook_regenerate_secret' ] );
 		add_action( 'wp_ajax_login_armor_webhook_save', [ $this, 'ajax_webhook_save' ] );
@@ -330,6 +331,9 @@ class Admin {
 					'uaPython'        => __( 'python-requests', 'login-armor' ),
 					'uaGo'            => __( 'Go http-client', 'login-armor' ),
 					'uaBot'           => __( 'Bot / crawler', 'login-armor' ),
+					'uaJetpack'       => __( 'Jetpack (WordPress.com)', 'login-armor' ),
+					'uaWpcom'         => __( 'WordPress.com', 'login-armor' ),
+					'uaWordpress'     => __( 'WordPress', 'login-armor' ),
 				],
 				'limitSummary'   => [
 					/* translators: 1: retries allowed, 2: lockout minutes, 3: max lockouts in window, 4: window hours, 5: extended ban hours, 6: reset window hours. <strong> tags must be preserved around numbers. */
@@ -379,6 +383,12 @@ class Admin {
 					'metaWhen'    => __( 'verified %s', 'login-armor' ),
 					'pillIntact'  => __( 'INTACT', 'login-armor' ),
 					'pillBroken'  => __( 'BROKEN', 'login-armor' ),
+					'pillKeysChanged' => __( 'KEYS CHANGED', 'login-armor' ),
+					'resetting'   => __( 'Re-basing…', 'login-armor' ),
+					'resetFail'   => __( 'Re-baseline failed.', 'login-armor' ),
+					/* translators: %s: number of rows re-signed. */
+					'resetToast'  => __( 'Chain re-based: %s rows re-signed under the current key.', 'login-armor' ),
+					'keysChangedToast' => __( 'Security keys changed (migration?). Re-baseline the chain to restore integrity.', 'login-armor' ),
 					'justNow'     => __( 'just now', 'login-armor' ),
 				],
 				'strings'        => self::get_admin_js_strings(),
@@ -2317,6 +2327,25 @@ class Admin {
 
 		$repaired = \LoginArmor\ActivityLog\ActivityLog::repair_chain();
 		wp_send_json_success( [ 'repaired' => $repaired ] );
+	}
+
+	/**
+	 * V2.1.20 — AJAX: re-baseline the activity-log hash chain.
+	 *
+	 * Remedy offered when verify reports `salt_changed` (a benign security-key
+	 * rotation from a migration / restored backup left pre-change rows
+	 * unverifiable). Re-signs every row under the current key, records the new
+	 * baseline, re-verifies, and caches the fresh panel state. Returns the new
+	 * verify result so the Integrity panel flips to INTACT without a reload.
+	 */
+	public function ajax_activity_reset_chain(): void {
+		$this->guard_admin_action();
+
+		$reset  = \LoginArmor\ActivityLog\ActivityLog::reset_chain();
+		$result = \LoginArmor\ActivityLog\ActivityLog::verify_chain();
+		set_transient( 'login_armor_chain_verify_last', $result, 7 * DAY_IN_SECONDS );
+
+		wp_send_json_success( array_merge( $result, [ 'rows_resigned' => (int) $reset['rows'] ] ) );
 	}
 
 	/**

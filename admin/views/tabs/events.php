@@ -120,7 +120,22 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 		if ( preg_match( '#python-requests/[\d.]+#', $ua ) )                               { return __( 'python-requests', 'login-armor' ); }
 		if ( preg_match( '#Go-http-client/[\d.]+#', $ua ) )                                { return __( 'Go http-client', 'login-armor' ); }
 		if ( preg_match( '#bot|spider|crawler#i', $ua ) )                                  { return __( 'Bot / crawler', 'login-armor' ); }
-		return mb_substr( $ua, 0, 30 );
+		// WordPress.com / Jetpack service clients (frequently spoofed in xmlrpc and login floods).
+		if ( false !== stripos( $ua, 'jetpack' ) )                                         { return __( 'Jetpack (WordPress.com)', 'login-armor' ); }
+		if ( false !== stripos( $ua, 'wordpress.com' ) )                                   { return __( 'WordPress.com', 'login-armor' ); }
+		if ( preg_match( '#WordPress/[\d.]+#', $ua ) )                                      { return __( 'WordPress', 'login-armor' ); }
+		// Generic fallback: trim to a word boundary, drop a dangling "(" and
+		// trailing punctuation, append an ellipsis — never show a cut-off token
+		// like "Jetpack by WordPress.com (Jetp".
+		if ( mb_strlen( $ua ) <= 30 ) {
+			return $ua;
+		}
+		$la_ua_short = mb_substr( $ua, 0, 30 );
+		$la_ua_sp    = mb_strrpos( $la_ua_short, ' ' );
+		if ( false !== $la_ua_sp && $la_ua_sp >= 12 ) {
+			$la_ua_short = mb_substr( $la_ua_short, 0, $la_ua_sp );
+		}
+		return rtrim( $la_ua_short, " \t(;,/-" ) . '…';
 	}
 }
 ?>
