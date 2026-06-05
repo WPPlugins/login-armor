@@ -61,7 +61,7 @@ msgstr "Je comprends"
 
 #: admin/class-admin.php:254
 msgid "7 recommended defaults active."
-msgstr "7 valeurs recommandées par défaut actives."
+msgstr "7 valeurs recommandées par défaut activés."
 
 #: admin/class-admin.php:255 admin/views/sections/hardening.php:119
 msgid "Enables the 7 most common security toggles at once."
@@ -70,7 +70,7 @@ msgstr ""
 
 #: admin/class-admin.php:256
 msgid "All 7 recommended defaults are already active."
-msgstr "Les 7 valeurs recommandées par défaut sont déjà toutes actives."
+msgstr "Les 7 valeurs recommandées par défaut sont déjà toutes activés."
 
 #: admin/class-admin.php:259 admin/views/sidebar/events.php:24
 #: admin/views/tabs/events.php:246 admin/views/tabs/incidents.php:550
@@ -101,7 +101,7 @@ msgstr "Verrouillé"
 
 #: admin/class-admin.php:264
 msgid "Auth denied — wrong password"
-msgstr "Accès refusé : mot de passe incorrect"
+msgstr "Accès refusé : mot de passé incorrect"
 
 #: admin/class-admin.php:265
 msgid "No events recorded yet."
@@ -248,7 +248,7 @@ msgstr "Bloquer le sous-réseau"
 
 #: admin/class-admin.php:319
 msgid "Remove from blocklist?"
-msgstr "Retirer de la liste de blocage ?"
+msgstr "Retirer de la liste de blocage ?"
 
 #: admin/class-admin.php:321
 msgid ""
@@ -450,7 +450,7 @@ msgstr ""
 
 #: admin/class-admin.php:424
 msgid "Disable Breach Check?"
-msgstr "Désactiver la détection de fuites ?"
+msgstr "Désactiver la détection de fuites ?"
 
 #: admin/class-admin.php:425
 msgid ""
@@ -489,7 +489,7 @@ msgstr "L’enregistrement a échoué."
 
 #: admin/class-admin.php:437
 msgid "Scanned %1$d administrator emails, %2$d flagged."
-msgstr "Scan : %1$d e-mails d’administration vérifiés, %2$d signalés."
+msgstr "Scan : %1$d e-mails d’administration vérifiés, %2$d signalés."
 
 #: admin/class-admin.php:441
 msgid "Network error."
@@ -629,7 +629,7 @@ msgstr "Activité"
 
 #: admin/views/page.php:49
 msgid "Login Armor — go to Overview"
-msgstr "Login Armor : aller à la Vue d’ensemble"
+msgstr "Login Armor : aller à la Vue d’ensemble"
 
 #: admin/views/page.php:62
 msgid "Hide · Block · Watch"
@@ -641,7 +641,7 @@ msgstr "Sections de Login Armor"
 
 #: admin/views/profile/two-factor.php:37
 msgid "Login Armor — Two-Factor Authentication"
-msgstr "Login Armor : Authentification à deux facteurs"
+msgstr "Login Armor : Authentification à deux facteurs"
 
 #: admin/views/profile/two-factor.php:41 admin/views/tabs/overview.php:211
 msgid "Not configured"
@@ -933,7 +933,7 @@ msgstr "Ce que le module vérifie, et quand"
 
 #: admin/views/sections/breach-check.php:117
 msgid "Email addresses:"
-msgstr "Adresses e-mail :"
+msgstr "Adresses e-mail :"
 
 #: admin/views/sections/breach-check.php:118
 msgid ""
@@ -946,7 +946,7 @@ msgstr ""
 
 #: admin/views/sections/breach-check.php:121
 msgid "Passwords:"
-msgstr "Mots de passe :"
+msgstr "Mots de passé :"
 
 #: admin/views/sections/breach-check.php:122
 msgid ""
@@ -968,7 +968,7 @@ msgstr ""
 
 #: admin/views/sections/breach-check.php:131
 msgid "Password check"
-msgstr "Vérification des mots de passe"
+msgstr "Vérification des mots de passé"
 
 #: admin/views/sections/breach-check.php:133
 msgid ""
@@ -1011,7 +1011,7 @@ msgstr ""
 
 #: admin/views/sections/breach-check.php:175
 msgid "Force password reset for flagged users"
-msgstr "Forcer la réinitialisation du mot de passe pour les comptes signalés"
+msgstr "Forcer la réinitialisation du mot de passé pour les comptes signalés"
 
 #: admin/views/sections/breach-check.php:177
 msgid ""
@@ -1041,7 +1041,7 @@ msgstr "État actuel"
 
 #: admin/views/sections/breach-check.php:201
 msgid "users with a flagged password"
-msgstr "comptes avec un mot de passe signalé"
+msgstr "comptes avec un mot de passé signalé"
 
 #: admin/views/sections/breach-check.php:205
 msgid "users with a flagged email"
@@ -1049,7 +1049,7 @@ msgstr "comptes avec un e-mail signalé"
 
 #: admin/views/sections/breach-check.php:215
 msgid "Accounts with a password flagged as breached"
-msgstr "Comptes avec un mot de passe signalé comme fuité"
+msgstr "Comptes avec un mot de passé signalé comme fuité"
 
 #. translators: %s: localized date when the account was flagged.
 #: admin/views/sections/breach-check.php:229
@@ -2045,7 +2045,7 @@ msgstr "connexion réussie."
 
 #: admin/views/sidebar/events.php:25
 msgid "wrong username or password."
-msgstr "identifiant ou mot de passe incorrect."
+msgstr "identifiant ou mot de passé incorrect."
 
 #: admin/views/sidebar/events.php:26
 msgid "Auth blocked after too many failures."
@@ -2194,7 +2194,7 @@ msgstr "options de sécurité en un clic."
 
 #: admin/views/sidebar/overview.php:28
 msgid "identifies attack patterns automatically."
-msgstr "identifie automatiquement les motifs d’attaque."
+msgstr "identifié automatiquement les motifs d’attaque."
 
 #: admin/views/sidebar/overview.php:29
 msgid "tracks admin actions across users, posts, plugins, and options."
@@ -2472,7 +2472,7 @@ msgstr ""
 
 #: admin/views/sidebar/sponsored-ads.php:18
 msgid "Sponsored: WPFormation"
-msgstr "Sponsorisé : WPFormation"
+msgstr "Sponsorisé : WPFormation"
 
 #: admin/views/sidebar/sponsored-ads.php:20
 msgid "Sponsored"
@@ -2484,7 +2484,7 @@ msgstr "Pub"
 
 #: admin/views/sidebar/sponsored-ads.php:28
 msgid "OGEEAT — Generative Engine Optimization"
-msgstr "OGEEAT : Generative Engine Optimization"
+msgstr "OGEEAT : Generative Engine Optimization"
 
 #: admin/views/sidebar/sponsored-ads.php:35
 msgid "Free plugin"
@@ -2539,7 +2539,7 @@ msgstr "Service pour éditeurs et éditrices"
 
 #: admin/views/sidebar/sponsored-ads.php:103
 msgid "Crash-Test — A published review worth citing"
-msgstr "Crash-Test : Un test publié qui mérite d’être cité"
+msgstr "Crash-Test : Un test publié qui mérite d’être cité"
 
 #: admin/views/sidebar/sponsored-ads.php:104
 msgid ""
@@ -2898,7 +2898,7 @@ msgstr "Quand"
 #: admin/views/tabs/events.php:243 admin/views/tabs/incidents.php:557
 #: admin/views/tabs/overview.php:460
 msgid "Wrong password"
-msgstr "Mot de passe incorrect"
+msgstr "Mot de passé incorrect"
 
 #: admin/views/tabs/events.php:252 admin/views/tabs/overview.php:179
 msgid "Rate-limited"
@@ -3122,15 +3122,15 @@ msgstr ""
 
 #: admin/views/tabs/incidents.php:279
 msgid "Reset password"
-msgstr "Réinitialiser le mot de passe"
+msgstr "Réinitialiser le mot de passé"
 
 #: admin/views/tabs/incidents.php:281
 msgid "Force \"%s\" to pick a new password."
-msgstr "Forcer « %s » à choisir un nouveau mot de passe."
+msgstr "Forcer « %s » à choisir un nouveau mot de passé."
 
 #: admin/views/tabs/incidents.php:284
 msgid "Reset password →"
-msgstr "Réinitialiser le mot de passe →"
+msgstr "Réinitialiser le mot de passé →"
 
 #: admin/views/tabs/incidents.php:293
 msgid "Biggest single lift against credential attacks."
@@ -3300,8 +3300,8 @@ msgstr "Agents utilisateurs observés"
 #: admin/views/tabs/incidents.php:617
 msgid "%d UA"
 msgid_plural "%d UAs"
-msgstr[0] "%d agent utilisateur"
-msgstr[1] "%d agents utilisateurs"
+msgstr[0] "%d UA"
+msgstr[1] "%d UA"
 
 #: admin/views/tabs/incidents.php:636
 msgid "BOT"
@@ -3405,7 +3405,7 @@ msgstr "Page %1$d sur %2$d · %3$d incidents"
 
 #: admin/views/tabs/overview.php:36
 msgid "just now"
-msgstr "à l'instant"
+msgstr "à l’instant"
 
 #: admin/views/tabs/overview.php:46
 msgid "All core defenses operational"
@@ -3413,7 +3413,7 @@ msgstr "Toutes les défenses principales sont opérationnelles"
 
 #: admin/views/tabs/overview.php:47
 msgid "Elevated threat — review incidents"
-msgstr "Menace élevée : examinez les incidents"
+msgstr "Menace élevée : examinez les incidents"
 
 #: admin/views/tabs/overview.php:48
 msgid "Active attack in progress"
@@ -3425,7 +3425,7 @@ msgstr "Attaque active en cours."
 
 #: admin/views/tabs/overview.php:55
 msgid "Elevated threat — review incidents."
-msgstr "Menace élevée : examinez les incidents."
+msgstr "Menace élevée : examinez les incidents."
 
 #: admin/views/tabs/overview.php:57
 msgid "Your site is fully defended."
@@ -3543,7 +3543,7 @@ msgstr "Aucun compte signalé"
 
 #: admin/views/tabs/overview.php:236
 msgid "Password and email leaks"
-msgstr "Fuites de mots de passe et d'e-mails"
+msgstr "Fuites de mots de passé et d’e-mails"
 
 #: admin/views/tabs/overview.php:284 admin/views/tabs/settings.php:104
 msgid "Protection modules"
@@ -3604,7 +3604,7 @@ msgstr "Pause"
 
 #: admin/views/tabs/overview.php:447
 msgid "No events recorded yet — your site is quiet."
-msgstr "Aucun évènement enregistré pour l’instant : votre site est calme."
+msgstr "Aucun évènement enregistré pour l’instant : votre site est calme."
 
 #: admin/views/tabs/overview.php:495
 msgid "One quick win: enable Two-Factor Auth."
@@ -3867,7 +3867,7 @@ msgstr "Code de vérification de l’application d’authentification"
 
 #: admin/views/two-factor-verify.php:61
 msgid "Verify Your Identity — %s"
-msgstr "Vérifier votre identité : %s"
+msgstr "Vérifier votre identité : %s"
 
 #: admin/views/two-factor-verify.php:81
 msgid "Verify your identity"
@@ -4049,7 +4049,7 @@ msgstr "Configurer"
 
 #: admin/views/widget-dashboard.php:358
 msgid "All defenses active."
-msgstr "Toutes les défenses actives."
+msgstr "Toutes les défenses activés."
 
 #: admin/views/widget-dashboard.php:359
 msgid "Keep Login Armor up to date."
@@ -4142,7 +4142,7 @@ msgstr "Voir les détails :"
 #. translators: %s: site name
 #: includes/TwoFactor/BackupCodes.php:120
 msgid "Login Armor Backup Codes — %s"
-msgstr "Codes de secours Login Armor : %s"
+msgstr "Codes de secours Login Armor : %s"
 
 #: includes/TwoFactor/BackupCodes.php:131
 msgid "Each code can only be used once."
@@ -4269,7 +4269,7 @@ msgstr "Configurer maintenant"
 
 #: includes/class-breach-check.php:472
 msgid "Login Armor — password breach notice"
-msgstr "Login Armor : avis de fuite de mot de passe"
+msgstr "Login Armor : avis de fuite de mot de passé"
 
 #. translators: %s: formatted number of appearances of the current password in
 #. public breach corpora.
@@ -4306,7 +4306,7 @@ msgstr ""
 
 #: includes/class-breach-check.php:494
 msgid "Login Armor — email breach notice"
-msgstr "Login Armor : avis de fuite d’e-mail"
+msgstr "Login Armor : avis de fuite d’e-mail"
 
 #. translators: %d: number of data breaches in which the user's email address
 #. appears.
@@ -4330,7 +4330,7 @@ msgstr[1] ""
 
 #: includes/class-breach-check.php:508
 msgid "Breach sources:"
-msgstr "Sources des fuites :"
+msgstr "Sources des fuites :"
 
 #: includes/class-hardening.php:165
 msgid "Disable XML-RPC"
@@ -4370,7 +4370,7 @@ msgstr "Message d’erreur générique pour empêcher l’énumération des comp
 
 #: includes/class-hardening.php:185
 msgid "Disable application passwords"
-msgstr "Désactiver les mots de passe d’application"
+msgstr "Désactiver les mots de passé d’application"
 
 #: includes/class-hardening.php:186
 msgid "Remove REST API app password feature."
@@ -4393,7 +4393,7 @@ msgstr "Empêcher l’énumération des auteurs et autrices"
 
 #: includes/class-hardening.php:196
 msgid "Block ?author=N requests that reveal usernames."
-msgstr "Bloque les requêtes ?author=N qui révèlent les identifiants."
+msgstr "Bloque les requêtes ?author=N qui révèlent les identifiants."
 
 #: includes/class-hardening.php:200
 msgid "Obfuscate author slugs"
@@ -4488,7 +4488,7 @@ msgstr ""
 
 #: includes/class-hide-login.php:594
 msgid "Method 1 — WP-CLI (recommended)"
-msgstr "Méthode 1 : WP-CLI (recommandée)"
+msgstr "Méthode 1 : WP-CLI (recommandée)"
 
 #: includes/class-hide-login.php:595
 msgid ""
@@ -4500,7 +4500,7 @@ msgstr ""
 
 #: includes/class-hide-login.php:599
 msgid "Method 2 — Database (phpMyAdmin, Adminer)"
-msgstr "Méthode 2 : Base de données (phpMyAdmin, Adminer)"
+msgstr "Méthode 2 : Base de données (phpMyAdmin, Adminer)"
 
 #. translators: %s: database table prefix.
 #: includes/class-hide-login.php:602
@@ -4511,7 +4511,7 @@ msgstr ""
 
 #: includes/class-hide-login.php:611
 msgid "Method 3 — FTP last resort"
-msgstr "Méthode 3 : FTP en dernier recours"
+msgstr "Méthode 3 : FTP en dernier recours"
 
 #: includes/class-hide-login.php:612
 msgid ""
@@ -4705,7 +4705,7 @@ msgstr "Configurer Hide Login"
 
 #: includes/class-overview.php:267
 msgid "Detect leaked passwords automatically"
-msgstr "Détecter automatiquement les mots de passe fuités"
+msgstr "Détecter automatiquement les mots de passé fuités"
 
 #: includes/class-overview.php:268
 msgid ""
@@ -4724,7 +4724,7 @@ msgstr "Configurer la détection de fuites"
 
 #: includes/class-overview.php:278
 msgid "Get notified when something happens"
-msgstr "Soyez notifié·e lorsqu’il se passe quelque chose"
+msgstr "Soyez notifié·e lorsqu’il se passé quelque chose"
 
 #: includes/class-overview.php:279
 msgid ""
@@ -4829,7 +4829,7 @@ msgstr "Bien, mais l’authentification à deux facteurs comblerait l’écart."
 #. translators: %s: module name.
 #: includes/class-security-score.php:154
 msgid "Good — %s is your next quick win."
-msgstr "Bien : %s est votre prochain gain rapide."
+msgstr "Bien : %s est votre prochain gain rapide."
 
 #. translators: %s: module name.
 #: includes/class-security-score.php:164
@@ -4838,7 +4838,7 @@ msgstr "Activer %s →"
 
 #: admin/class-admin.php:387
 msgid "Reset all detection statistics?"
-msgstr "Réinitialiser toutes les statistiques de détection ?"
+msgstr "Réinitialiser toutes les statistiques de détection ?"
 
 #: admin/class-admin.php:388
 msgid ""
@@ -4856,7 +4856,7 @@ msgstr "Tout réinitialiser"
 
 #: admin/class-admin.php:406
 msgid "Reset the entire admin activity log?"
-msgstr "Réinitialiser tout le journal d'activité ?"
+msgstr "Réinitialiser tout le journal d’activité ?"
 
 #: admin/class-admin.php:407
 msgid ""
@@ -4894,7 +4894,7 @@ msgstr ""
 
 #: admin/views/sections/activity-settings.php:128
 msgid "Reset activity log"
-msgstr "Réinitialiser le journal d'activité"
+msgstr "Réinitialiser le journal d’activité"
 
 #: admin/views/sections/activity-settings.php:129
 msgid ""
@@ -4907,7 +4907,7 @@ msgstr ""
 
 #: admin/views/sections/activity-settings.php:132
 msgid "Reset all activity entries"
-msgstr "Réinitialiser toutes les entrées d'activité"
+msgstr "Réinitialiser toutes les entrées d’activité"
 
 #: admin/views/sections/detection-logs.php:148
 msgid "Reset all statistics"
@@ -4987,7 +4987,7 @@ msgstr "Clé copiée dans le presse-papiers."
 
 #: admin/class-admin.php:307
 msgid "Copy failed; select and copy manually."
-msgstr "Copie échouée ; sélectionnez et copiez manuellement."
+msgstr "Copie échouée ; sélectionnez et copiez manuellement."
 
 #: admin/class-admin.php:308
 msgid ""
@@ -5007,7 +5007,7 @@ msgstr "Régénération échouée."
 
 #: admin/class-admin.php:312
 msgid "Test event delivered: %s"
-msgstr "Événement test livré : %s"
+msgstr "Événement test livré : %s"
 
 #: admin/class-admin.php:313
 msgid "Test failed."
@@ -5023,12 +5023,12 @@ msgstr "Échec de construction de la charge de test."
 
 #: admin/class-admin.php:2221
 msgid "Webhook URL must be a valid HTTPS URL."
-msgstr "L'URL du webhook doit être une URL HTTPS valide."
+msgstr "L’URL du webhook doit être une URL HTTPS valide."
 
 #: admin/views/sections/activity-webhook.php:30
 #: admin/views/tabs/settings.php:265
 msgid "Activity Webhook Forwarding"
-msgstr "Transfert webhook du journal d'activité"
+msgstr "Transfert webhook du journal d’activité"
 
 #: admin/views/sections/activity-webhook.php:38
 #: admin/views/tabs/settings.php:266
@@ -5092,7 +5092,7 @@ msgstr "Chaîne intacte"
 #. translators: 1: row count, 2: ISO 8601 timestamp
 #: admin/views/tabs/activity.php:309
 msgid "%1$s rows : last verified %2$s"
-msgstr "%1$s lignes : dernière vérification %2$s"
+msgstr "%1$s lignes : dernière vérification %2$s"
 
 #: admin/views/tabs/activity.php:318
 msgid "Chain BROKEN"
@@ -5109,11 +5109,11 @@ msgstr "Chaîne non vérifiée"
 
 #: admin/views/tabs/activity.php:334
 msgid "Run verify to populate the integrity status."
-msgstr "Lancez une vérification pour afficher l'état d'intégrité."
+msgstr "Lancez une vérification pour afficher l’état d’intégrité."
 
 #: admin/views/tabs/activity.php:340
 msgid "Verify integrity now"
-msgstr "Vérifier l'intégrité maintenant"
+msgstr "Vérifier l’intégrité maintenant"
 
 #. translators: %d: orphan count
 #: admin/views/tabs/activity.php:348
@@ -5123,7 +5123,7 @@ msgstr "Réparer %d orphelin(s)"
 #. translators: %s: missing column name
 #: includes/ActivityLog/ActivityLog.php:408
 msgid "Missing canonical column in HMAC payload: %s"
-msgstr "Colonne canonique manquante dans la charge HMAC : %s"
+msgstr "Colonne canonique manquante dans la charge HMAC : %s"
 
 #. translators: %d: count of dead webhook events
 #: includes/ActivityLog/WebhookDispatcher.php:374
@@ -5192,7 +5192,7 @@ msgid "Repair failed."
 msgstr "Échec de la réparation."
 
 msgid "Chain intact: %s rows signed."
-msgstr "Chaîne intacte : %s lignes signées."
+msgstr "Chaîne intacte : %s lignes signées."
 
 msgid "Chain BROKEN at row %d. See panel for details."
 msgstr "Chaîne FALSIFIÉE à la ligne %d. Voir le panneau pour les détails."
@@ -5201,7 +5201,7 @@ msgid "Repaired %d orphan(s)."
 msgstr "%d ligne(s) orpheline(s) réparée(s)."
 
 msgid "Activity Log Integrity"
-msgstr "Intégrité du journal d'activité"
+msgstr "Intégrité du journal d’activité"
 
 msgid "Verify now"
 msgstr "Vérifier maintenant"
@@ -5234,7 +5234,7 @@ msgstr ""
 "n'importe quel SIEM, ou tout récepteur HTTPS personnalisé."
 
 msgid "No verification has been run yet."
-msgstr "Aucune vérification n'a encore été effectuée."
+msgstr "Aucune vérification n’a encore été effectuée."
 
 msgid "Tampering detected."
 msgstr "Falsification détectée."
@@ -5261,15 +5261,15 @@ msgstr ""
 "signalée ici."
 
 msgid "Queue stats over the last 7 days."
-msgstr "Statistiques de file d'attente sur les 7 derniers jours."
+msgstr "Statistiques de file d’attente sur les 7 derniers jours."
 
 # 2.1.7 — Email 2FA pre-activation modal
 msgid "No email address found on your account."
-msgstr "Aucune adresse e-mail n'est associée à votre compte."
+msgstr "Aucune adresse e-mail n’est associée à votre compte."
 
 #. translators: %s: site name
 msgid "[%s] Login Armor — Email delivery test"
-msgstr "[%s] Login Armor : test de réception"
+msgstr "[%s] Login Armor : test de réception"
 
 #. translators: 1: display name, 2: site name
 msgid ""
@@ -5306,7 +5306,7 @@ msgstr ""
 "spam) avant de continuer."
 
 msgid "Before enabling Email two-factor authentication"
-msgstr "Avant d'activer la double authentification par e-mail"
+msgstr "Avant d’activer la double authentification par e-mail"
 
 msgid ""
 "If your hosting does not deliver emails, you will be locked out of your "
@@ -5316,10 +5316,10 @@ msgstr ""
 "votre site."
 
 msgid "Test email delivery"
-msgstr "Tester l'envoi d'e-mails"
+msgstr "Tester l’envoi d’e-mails"
 
 msgid "A test message will be sent to:"
-msgstr "Un message de test sera envoyé à :"
+msgstr "Un message de test sera envoyé à :"
 
 msgid "Send test email"
 msgstr "Envoyer un e-mail de test"
@@ -5427,3 +5427,201 @@ msgstr[1] ""
 "Votre adresse e-mail apparaît dans %d fuites de données publiques. Les mots "
 "de passe que vous auriez pu réutiliser ailleurs sont peut-être exposés : "
 "assurez-vous d'utiliser un mot de passe unique sur ce site."
+
+msgid "Action failed."
+msgstr "Action échouée."
+
+msgid "Missing nonce, reload the page."
+msgstr "Nonce manquant, rechargez la page."
+
+msgid "All changes saved."
+msgstr "Toutes les modifications ont été enregistrées."
+
+msgid "Saved"
+msgstr "Enregistré"
+
+msgid "Copied."
+msgstr "Copié."
+
+msgid "Copy failed."
+msgstr "Échec de la copie."
+
+msgid "Could not detect IP."
+msgstr "Impossible de détecter l’IP."
+
+msgid "Could not skip advice."
+msgstr "Impossible d’ignorer le conseil."
+
+msgid "Activity logging enabled."
+msgstr "Journalisation d’activité activée."
+
+msgid "Activity logging disabled."
+msgstr "Journalisation d’activité désactivée."
+
+msgid "Brute force protection enabled."
+msgstr "Protection force brute activée."
+
+msgid "Brute force protection disabled."
+msgstr "Protection force brute désactivée."
+
+msgid "Detection & logs enabled."
+msgstr "Détection et journaux activés."
+
+msgid "Detection & logs disabled."
+msgstr "Détection et journaux désactivés."
+
+msgid "Hardening settings saved."
+msgstr "Réglages de durcissement enregistrés."
+
+msgid "Hide Login enabled."
+msgstr "Hide Login activé."
+
+msgid "Hide Login disabled."
+msgstr "Hide Login désactivé."
+
+msgid "Hide Login settings saved."
+msgstr "Réglages Hide Login enregistrés."
+
+msgid "Login headers enabled."
+msgstr "En-têtes de connexion activés."
+
+msgid "Login headers disabled."
+msgstr "En-têtes de connexion désactivés."
+
+msgid "Login headers saved."
+msgstr "En-têtes de connexion enregistrés."
+
+msgid "Notifications enabled — defaulting to Email. Configure channel below."
+msgstr "Notifications activées — Email par défaut. Configurez le canal ci-dessous."
+
+msgid "Notifications disabled."
+msgstr "Notifications désactivées."
+
+msgid "Test notification sent."
+msgstr "Notification de test envoyée."
+
+msgid "Two-factor authentication enabled."
+msgstr "Authentification à deux facteurs activée."
+
+msgid "Two-factor authentication disabled."
+msgstr "Authentification à deux facteurs désactivée."
+
+msgid "Enable failed."
+msgstr "Échec de l’activation."
+
+msgid "Disable failed."
+msgstr "Échec de la désactivation."
+
+msgid "Email failed."
+msgstr "Échec de l’envoi de l’email."
+
+msgid "Purge failed."
+msgstr "Échec de la purge."
+
+msgid "Regenerated. New URL emailed to admin."
+msgstr "Régénéré. Nouvelle URL envoyée par email à l’administrateur."
+
+msgid "Reset failed."
+msgstr "Échec de la réinitialisation."
+
+msgid "Reset to defaults. New URL emailed to admin."
+msgstr "Réinitialisé aux valeurs par défaut. Nouvelle URL envoyée par email à l’administrateur."
+
+msgid "Recommended values applied."
+msgstr "Valeurs recommandées appliquées."
+
+msgid "Defaults restored."
+msgstr "Valeurs par défaut restaurées."
+
+msgid "Incident resolved."
+msgstr "Incident résolu."
+
+msgid "Incident ignored."
+msgstr "Incident ignoré."
+
+msgid "INITIALIZED"
+msgstr "INITIALISÉ"
+
+msgid "USED"
+msgstr "UTILISÉ"
+
+msgid "TRUSTED"
+msgstr "APPROUVÉ"
+
+msgid "REVOKED"
+msgstr "RÉVOQUÉ"
+
+msgid "RECOVERY"
+msgstr "RÉCUPÉRATION"
+
+msgid "REQUESTED"
+msgstr "DEMANDÉ"
+
+msgid "RESET"
+msgstr "RÉINITIALISÉ"
+
+msgid "REGISTERED"
+msgstr "INSCRIT"
+
+msgid "LOCKED"
+msgstr "VERROUILLÉ"
+
+msgid "UNLOCKED"
+msgstr "DÉVERROUILLÉ"
+
+msgid "PURGED"
+msgstr "PURGÉ"
+
+msgid "Reserved-username probe"
+msgstr "Sondage de noms réservés"
+
+msgid "Bot caught (honeypot)"
+msgstr "Bot piégé (honeypot)"
+
+msgid "Many password guesses against a single account."
+msgstr "De nombreux essais de mot de passé sur un même compte."
+
+msgid "Leaked username/password pairs replayed in bulk."
+msgstr "Paires identifiant/mot de passé fuitées, rejouées en masse."
+
+msgid "Probing to discover which usernames exist."
+msgstr "Sondage pour découvrir les identifiants existants."
+
+msgid "The same attack spread across many IPs to slip under per-IP lockout."
+msgstr "La même attaque répartie sur de nombreuses IP pour passer sous le verrouillage par IP."
+
+msgid "Suspicious activity right after a successful login."
+msgstr "Activité suspecte juste après une connexion réussie."
+
+msgid "Login attempts on default/reserved accounts (admin, administrator…)."
+msgstr "Tentatives de connexion sur des comptes par défaut ou réservés (admin, administrator…)."
+
+msgid "An automated bot filled the hidden honeypot field."
+msgstr "Un bot automatisé a rempli le champ honeypot caché."
+
+msgid "A two-factor recovery or bypass was requested."
+msgstr "Une récupération ou un contournement de la double authentification a été demandé."
+
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+msgid "selected"
+msgstr "sélectionné(s)"
+
+msgid "login form"
+msgstr "formulaire de connexion"
+
+msgid "Select this incident for bulk actions"
+msgstr "Sélectionner cet incident pour les actions groupées"
+
+msgid "Attack entry point — bypasses the hidden login URL"
+msgstr "Point d’entrée de l’attaque — contourne l’URL de connexion cachée"
+
+msgid "via %s"
+msgstr "via %s"
+
+msgid "Lockout"
+msgstr "Verrouillage"
+
+msgid "Data breach"
+msgstr "Fuite de données"

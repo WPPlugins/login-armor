@@ -22,6 +22,46 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use LoginArmor\Icons;
 
+if ( ! function_exists( 'login_armor_incident_pattern_label' ) ) {
+	/**
+	 * Human, translatable label for an incident attack pattern (the raw value
+	 * is a snake_case constant like `reserved_username_probe`).
+	 */
+	function login_armor_incident_pattern_label( string $pattern ): string {
+		switch ( $pattern ) {
+			case 'brute_force':             return __( 'Brute force', 'login-armor' );
+			case 'credential_stuffing':     return __( 'Credential stuffing', 'login-armor' );
+			case 'enumeration':             return __( 'Username enumeration', 'login-armor' );
+			case 'distributed':             return __( 'Distributed attack', 'login-armor' );
+			case 'post_compromise':         return __( 'Post-compromise activity', 'login-armor' );
+			case 'reserved_username_probe': return __( 'Reserved-username probe', 'login-armor' );
+			case 'bot_honeypot_caught':     return __( 'Bot caught (honeypot)', 'login-armor' );
+			case '2fa_recovery_requested':  return __( '2FA recovery requested', 'login-armor' );
+			default:                        return ucwords( str_replace( '_', ' ', $pattern ) );
+		}
+	}
+}
+
+if ( ! function_exists( 'login_armor_incident_pattern_desc' ) ) {
+	/**
+	 * One-line, translatable explanation of what an attack pattern means,
+	 * shown under the incident title so the type is self-explanatory.
+	 */
+	function login_armor_incident_pattern_desc( string $pattern ): string {
+		switch ( $pattern ) {
+			case 'brute_force':             return __( 'Many password guesses against a single account.', 'login-armor' );
+			case 'credential_stuffing':     return __( 'Leaked username/password pairs replayed in bulk.', 'login-armor' );
+			case 'enumeration':             return __( 'Probing to discover which usernames exist.', 'login-armor' );
+			case 'distributed':             return __( 'The same attack spread across many IPs to slip under per-IP lockout.', 'login-armor' );
+			case 'post_compromise':         return __( 'Suspicious activity right after a successful login.', 'login-armor' );
+			case 'reserved_username_probe': return __( 'Login attempts on default/reserved accounts (admin, administrator…).', 'login-armor' );
+			case 'bot_honeypot_caught':     return __( 'An automated bot filled the hidden honeypot field.', 'login-armor' );
+			case '2fa_recovery_requested':  return __( 'A two-factor recovery or bypass was requested.', 'login-armor' );
+			default:                        return '';
+		}
+	}
+}
+
 // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filter routing on GET.
 $la_incident_id = isset( $_GET['incident'] ) ? (int) $_GET['incident'] : 0;
 $la_status      = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
@@ -267,7 +307,7 @@ if ( $la_incident_id > 0 ) :
 	$la_hero_status = ( 'resolved' === $la_drill->status ) ? 'resolved' : 'open';
 	$la_sev_class   = $la_sev_class_fn( (int) $la_drill->severity );
 	$la_sev_label   = $la_sev_label_fn( (int) $la_drill->severity );
-	$la_short_title = strtoupper( str_replace( '_', ' ', (string) $la_drill->pattern ) );
+	$la_short_title = login_armor_incident_pattern_label( (string) $la_drill->pattern );
 
 	// --- Suggested actions — computed from pattern + current module state.
 	$la_actions       = array();
@@ -877,7 +917,8 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 						admin_url( 'admin.php' )
 					);
 
-					$la_pattern_label = str_replace( '_', ' ', $la_inc->pattern );
+					$la_pattern_label = login_armor_incident_pattern_label( $la_inc->pattern );
+					$la_pattern_desc  = login_armor_incident_pattern_desc( $la_inc->pattern );
 
 					// Attack entry point. xmlrpc/rest bypass Hide Login entirely, so
 					// they are highlighted; login_form is the expected (masked) path.
@@ -908,6 +949,10 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 							</div>
 							<span class="<?php echo esc_attr( $la_status_pill_cls ); ?>"><?php echo esc_html( $la_status_pill_label ); ?></span>
 						</div>
+
+						<?php if ( '' !== $la_pattern_desc ) : ?>
+							<p class="la-incident__desc"><?php echo esc_html( $la_pattern_desc ); ?></p>
+						<?php endif; ?>
 
 						<div class="la-incident__meta">
 							<span><b><?php echo esc_html( number_format_i18n( $la_inc->events_count ) ); ?></b> <?php esc_html_e( 'attempts', 'login-armor' ); ?></span>

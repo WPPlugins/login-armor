@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.18
+Stable tag: 2.1.19
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,16 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.19 =
+
+Clarity, internationalization and a Detection-dashboard bug fix.
+
+* Improvement - Incident attack patterns now show a clear, translatable label **and a one-line description** of what the attack is (e.g. "Distributed attack — the same attack spread across many IPs to slip under per-IP lockout") instead of a raw `RESERVED_USERNAME_PROBE`-style constant.
+* Improvement - Activity Log action verbs that previously rendered as raw English (e.g. `INITIALIZED`, `USED`, `TRUSTED`, `REVOKED`, `RESET`) are now mapped to translatable labels.
+* Improvement - Admin toast notifications (e.g. "All changes saved.") are now translatable via the site locale instead of being hard-coded English.
+* Improvement - Completed the French (fr_FR) translation of the visible admin tabs (Incidents, Activity, Settings, Overview). Validated against the official Polyglots FR glossary (zero terminology/typography violations).
+* Fix - The Activity Log integrity badge stayed on "UNVERIFIED" after a successful "Verify now", even though the chain was intact — a legacy CSS selector pointed the in-place update at the wrong element. The badge now flips to INTACT/TAMPERED correctly without a page reload.
+
 = 2.1.18 =
 
 Patch release fixing two UX issues in the 2.1.17 incident dashboard.
@@ -415,6 +425,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.19 =
+Clearer attack-type labels + descriptions on incidents, French translation of the visible admin tabs, translatable toast notifications, and a fix for the Activity Log integrity badge staying "UNVERIFIED" after a successful verify. Recommended for all installs.
 
 = 2.1.18 =
 Patch. Fixes "Select all" / bulk actions when incidents are all resolved (checkboxes now on every card) and only labels the attack vector for XML-RPC/REST (no more misleading "via login form"). Recommended for 2.1.17 users.

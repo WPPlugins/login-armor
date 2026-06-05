@@ -4564,6 +4564,12 @@ body.login-armor-page #la-root {
 	text-transform: uppercase;
 	color: var(--la-slate-900);
 }
+.la-incident__desc {
+	margin: 0 0 10px;
+	font-size: 12.5px;
+	line-height: 1.45;
+	color: var(--la-slate-600);
+}
 .la-incident__meta {
 	display: flex;
 	gap: 18px;

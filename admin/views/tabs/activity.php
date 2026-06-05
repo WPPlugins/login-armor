@@ -192,6 +192,18 @@ if ( ! function_exists( 'login_armor_action_label' ) ) {
 			case 'ENFORCED':    return __( 'ENFORCED', 'login-armor' );
 			case 'VERIFIED':    return __( 'VERIFIED', 'login-armor' );
 			case 'FAILED':      return __( 'FAILED', 'login-armor' );
+			case 'INITIALIZED': return __( 'INITIALIZED', 'login-armor' );
+			case 'USED':        return __( 'USED', 'login-armor' );
+			case 'TRUSTED':     return __( 'TRUSTED', 'login-armor' );
+			case 'REVOKED':     return __( 'REVOKED', 'login-armor' );
+			case 'RECOVERY':    return __( 'RECOVERY', 'login-armor' );
+			case 'REQUESTED':   return __( 'REQUESTED', 'login-armor' );
+			case 'RESET':       return __( 'RESET', 'login-armor' );
+			case 'BLOCKED':     return __( 'BLOCKED', 'login-armor' );
+			case 'REGISTERED':  return __( 'REGISTERED', 'login-armor' );
+			case 'LOCKED':      return __( 'LOCKED', 'login-armor' );
+			case 'UNLOCKED':    return __( 'UNLOCKED', 'login-armor' );
+			case 'PURGED':      return __( 'PURGED', 'login-armor' );
 			default:            return $verb_upper;
 		}
 	}

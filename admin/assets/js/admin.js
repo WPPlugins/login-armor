@@ -243,6 +243,11 @@
 	}
 
 	function toast(message, kind) {
+		// Translate known (English) toast messages via the PHP-localized map so
+		// they honour the site locale. Unknown/dynamic messages pass through.
+		if (window.loginArmor && window.loginArmor.toasts && window.loginArmor.toasts[message]) {
+			message = window.loginArmor.toasts[message];
+		}
 		const zone = ensureToastZone();
 		const el = document.createElement('div');
 		el.className = 'la-toast la-toast--' + (kind || 'success');
@@ -1958,7 +1963,10 @@
 	function integrityPatchPanel(panel, data) {
 		if (!panel || !data) { return; }
 		var metaLine = panel.querySelector('[data-la-integrity-meta]');
-		var pill     = panel.querySelector('.la-card-title .la-status-pill');
+		// Pill lives directly inside the integrity bar (.la-integrity-bar), not
+		// under a .la-card-title wrapper (legacy selector left the pill stuck on
+		// "UNVERIFIED" even after a successful verify).
+		var pill     = panel.querySelector('.la-status-pill');
 
 		var rows = integrityFmtNumber(data.total || 0);
 		var when = INTEGRITY_L10N.justNow || 'just now';
