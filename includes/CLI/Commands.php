@@ -248,10 +248,13 @@ class Commands extends \WP_CLI_Command {
 	 * ## OPTIONS
 	 *
 	 * <action>
-	 * : Action to perform: list or resolve.
+	 * : Action to perform: list, resolve, bulk-resolve, or bulk-ignore.
 	 *
 	 * [<id>]
 	 * : Incident ID (required for resolve).
+	 *
+	 * [--ids=<ids>]
+	 * : Comma-separated incident IDs (for bulk-resolve / bulk-ignore).
 	 *
 	 * [--status=<status>]
 	 * : Filter by status (for list). Default: all.
@@ -278,6 +281,8 @@ class Commands extends \WP_CLI_Command {
 	 *     wp login-armor incidents list
 	 *     wp login-armor incidents list --status=active --format=json
 	 *     wp login-armor incidents resolve 42
+	 *     wp login-armor incidents bulk-resolve --ids=12,13,14
+	 *     wp login-armor incidents bulk-ignore --ids=20,21
 	 *
 	 * @param array<int,string>    $args       Positional arguments.
 	 * @param array<string,string> $assoc_args Named arguments.
@@ -286,9 +291,11 @@ class Commands extends \WP_CLI_Command {
 		$action = $args[0] ?? '';
 
 		match ( $action ) {
-			'list'    => $this->do_incidents_list( $assoc_args ),
-			'resolve' => $this->do_incidents_resolve( $args[1] ?? '' ),
-			default   => \WP_CLI::error( "Unknown incidents action '{$action}'. Use 'list' or 'resolve'." ),
+			'list'         => $this->do_incidents_list( $assoc_args ),
+			'resolve'      => $this->do_incidents_resolve( $args[1] ?? '' ),
+			'bulk-resolve' => $this->do_incidents_bulk( 'resolve', $assoc_args ),
+			'bulk-ignore'  => $this->do_incidents_bulk( 'ignore', $assoc_args ),
+			default        => \WP_CLI::error( "Unknown incidents action '{$action}'. Use 'list', 'resolve', 'bulk-resolve', or 'bulk-ignore'." ),
 		};
 	}
 
@@ -874,7 +881,7 @@ class Commands extends \WP_CLI_Command {
 			$values[] = $assoc_args['pattern'];
 		}
 
-		$sql = "SELECT id, pattern, severity, status, ip, target_username, events_count, unique_ips, started_at, last_seen_at FROM {$wpdb->prefix}login_armor_incidents";
+		$sql = "SELECT id, pattern, vector, severity, status, ip, target_username, events_count, unique_ips, started_at, last_seen_at FROM {$wpdb->prefix}login_armor_incidents";
 
 		if ( ! empty( $where ) ) {
 			$sql .= ' WHERE ' . implode( ' AND ', $where );
@@ -895,7 +902,7 @@ class Commands extends \WP_CLI_Command {
 			return;
 		}
 
-		$default_fields = [ 'id', 'pattern', 'severity', 'status', 'ip', 'target_username', 'events_count', 'unique_ips', 'started_at', 'last_seen_at' ];
+		$default_fields = [ 'id', 'pattern', 'vector', 'severity', 'status', 'ip', 'target_username', 'events_count', 'unique_ips', 'started_at', 'last_seen_at' ];
 		$formatter      = new \WP_CLI\Formatter( $assoc_args, $default_fields );
 		$formatter->display_items( $rows );
 	}
@@ -939,6 +946,28 @@ class Commands extends \WP_CLI_Command {
 		);
 
 		\WP_CLI::success( sprintf( 'Incident #%d marked as resolved.', $id ) );
+	}
+
+	/**
+	 * Bulk-resolve or bulk-ignore incidents from a comma-separated --ids list.
+	 * Only active incidents are affected.
+	 *
+	 * @param string                $op         'resolve' or 'ignore'.
+	 * @param array<string,string>  $assoc_args Named arguments (expects --ids).
+	 */
+	private function do_incidents_bulk( string $op, array $assoc_args ): void {
+		$ids_raw = isset( $assoc_args['ids'] ) ? (string) $assoc_args['ids'] : '';
+		$ids     = array_values( array_filter( array_map( 'intval', explode( ',', $ids_raw ) ), static fn( $id ) => $id > 0 ) );
+
+		if ( empty( $ids ) ) {
+			\WP_CLI::error( 'Please provide incident IDs via --ids=1,2,3.' );
+		}
+
+		$updated = 'resolve' === $op
+			? \LoginArmor\Detection\Incident::bulk_resolve( $ids )
+			: \LoginArmor\Detection\Incident::bulk_ignore( $ids );
+
+		\WP_CLI::success( sprintf( '%d incident(s) marked as %s.', $updated, 'resolve' === $op ? 'resolved' : 'ignored' ) );
 	}
 
 	/**

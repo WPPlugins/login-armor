@@ -228,6 +228,13 @@ class LoginArmor {
 			self::create_tables();
 		}
 
+		// V2.1.17: add the `vector` column to login_armor_incidents (attack entry
+		// point: login_form / xmlrpc / rest). create_tables() is dbDelta-idempotent
+		// so re-running it just issues the ALTER ADD COLUMN on existing installs.
+		if ( version_compare( $stored, '2.1.17', '<' ) ) {
+			self::create_tables();
+		}
+
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
 	}
 
@@ -452,6 +459,7 @@ class LoginArmor {
 			unique_ips int UNSIGNED NOT NULL DEFAULT 0,
 			unique_usernames int UNSIGNED NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'active',
+			vector varchar(20) NOT NULL DEFAULT 'login_form',
 			PRIMARY KEY  (id),
 			KEY pattern (pattern),
 			KEY last_seen_at (last_seen_at),

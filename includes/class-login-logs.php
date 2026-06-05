@@ -134,14 +134,40 @@ class LoginLogs {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time audit log write.
 		$wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s' ] );
 
+		// Attach the request vector AFTER the insert: the login_armor_logs table
+		// has no `vector` column (we don't widen the high-volume log table), but
+		// downstream consumers — chiefly the Detection Classifier — read it off
+		// the hook payload to stamp the incident with where the attack came from.
+		$data['vector'] = self::detect_request_vector();
+
 		/**
 		 * Fires after a login event has been recorded in the activity log.
 		 *
 		 * @param string              $status  Log status: success, failed, or locked.
-		 * @param array<string,mixed> $data    The log row data that was inserted.
+		 * @param array<string,mixed> $data    The log row data, plus a 'vector' key
+		 *                                     ('login_form'|'xmlrpc'|'rest') not stored in the table.
 		 * @param int                 $log_id  Auto-increment ID of the new log row.
 		 */
 		do_action( 'login_armor_log_recorded', $status, $data, (int) $wpdb->insert_id );
+	}
+
+	/**
+	 * Detect the entry point of the current authentication request.
+	 *
+	 * Hide Login only masks wp-login.php; XML-RPC and the REST API are separate
+	 * endpoints that still reach `wp_authenticate`, so labelling the vector lets
+	 * the Detection engine surface "these attacks bypass your hidden login URL".
+	 *
+	 * @return string One of Incident::VECTOR_* values.
+	 */
+	private static function detect_request_vector(): string {
+		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
+			return 'xmlrpc';
+		}
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return 'rest';
+		}
+		return 'login_form';
 	}
 
 	/**

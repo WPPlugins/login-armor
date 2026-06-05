@@ -39,6 +39,7 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_skip_advice', [ $this, 'ajax_skip_advice' ] );
 		add_action( 'wp_ajax_login_armor_incident_resolve', [ $this, 'ajax_incident_resolve' ] );
 		add_action( 'wp_ajax_login_armor_incident_ignore', [ $this, 'ajax_incident_ignore' ] );
+		add_action( 'wp_ajax_login_armor_incidents_bulk', [ $this, 'ajax_incidents_bulk' ] );
 		add_action( 'wp_ajax_login_armor_subnet_block', [ $this, 'ajax_subnet_block' ] );
 		add_action( 'wp_ajax_login_armor_subnet_unblock', [ $this, 'ajax_subnet_unblock' ] );
 		add_action( 'wp_ajax_login_armor_ip_unblock_v2', [ $this, 'ajax_ip_unblock_v2' ] );
@@ -716,6 +717,43 @@ class Admin {
 			wp_send_json_error( array( 'message' => 'db_error' ), 500 );
 		}
 		wp_send_json_success( array( 'id' => $id, 'status' => 'ignored' ) );
+	}
+
+	/**
+	 * AJAX: bulk-resolve or bulk-ignore a set of incidents in one round-trip.
+	 *
+	 * Expects POST `ids` (array of ints or comma-separated string) and
+	 * `op` ('resolve'|'ignore'). Only active incidents are affected.
+	 */
+	public function ajax_incidents_bulk(): void {
+		$this->guard_admin_action();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+		if ( ! in_array( $op, array( 'resolve', 'ignore' ), true ) ) {
+			wp_send_json_error( array( 'message' => 'invalid_op' ), 400 );
+		}
+
+		// IDs arrive as a comma-separated string (the admin JS sends ids.join(',')).
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$raw = isset( $_POST['ids'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['ids'] ) ) : '';
+		$ids = array_values( array_filter( array_map( 'intval', explode( ',', $raw ) ), static fn( $id ) => $id > 0 ) );
+
+		if ( empty( $ids ) ) {
+			wp_send_json_error( array( 'message' => 'no_ids' ), 400 );
+		}
+
+		$updated = 'resolve' === $op
+			? \LoginArmor\Detection\Incident::bulk_resolve( $ids )
+			: \LoginArmor\Detection\Incident::bulk_ignore( $ids );
+
+		wp_send_json_success(
+			array(
+				'op'      => $op,
+				'updated' => $updated,
+				'status'  => 'resolve' === $op ? 'resolved' : 'ignored',
+			)
+		);
 	}
 
 	/**

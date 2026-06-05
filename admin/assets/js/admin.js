@@ -307,7 +307,73 @@
 		});
 	}
 
+	// --- Incident bulk selection + bulk resolve/ignore (2.1.17) ---
+	function laBulkChecks() {
+		return Array.prototype.slice.call(document.querySelectorAll('.la-incident-check'));
+	}
+	function laBulkSelectedIds() {
+		return laBulkChecks()
+			.filter(function (c) { return c.checked; })
+			.map(function (c) { return parseInt(c.value, 10) || 0; })
+			.filter(function (id) { return id > 0; });
+	}
+	function laBulkSync() {
+		var checks = laBulkChecks();
+		var selected = checks.filter(function (c) { return c.checked; });
+		var countEl = document.querySelector('[data-la-bulk-count]');
+		if (countEl) { countEl.textContent = String(selected.length); }
+		Array.prototype.forEach.call(document.querySelectorAll('[data-la-bulk-op]'), function (b) {
+			b.disabled = selected.length === 0;
+		});
+		var all = document.querySelector('[data-la-bulk-all]');
+		if (all) {
+			all.checked = checks.length > 0 && selected.length === checks.length;
+			all.indeterminate = selected.length > 0 && selected.length < checks.length;
+		}
+	}
+	document.addEventListener('change', function (e) {
+		if (e.target.matches && e.target.matches('[data-la-bulk-all]')) {
+			var on = e.target.checked;
+			laBulkChecks().forEach(function (c) { c.checked = on; });
+			laBulkSync();
+			return;
+		}
+		if (e.target.classList && e.target.classList.contains('la-incident-check')) {
+			laBulkSync();
+		}
+	});
+
 	document.addEventListener('click', function (e) {
+		const bulkBtn = e.target.closest('[data-la-bulk-op]');
+		if (bulkBtn) {
+			const op = bulkBtn.getAttribute('data-la-bulk-op');
+			const ids = laBulkSelectedIds();
+			if (!ids.length) { return; }
+			LA.confirm({
+				title: op === 'resolve' ? 'Resolve incidents' : 'Ignore incidents',
+				body: 'Apply to ' + ids.length + ' selected incident(s)?',
+				variant: op === 'resolve' ? 'primary' : 'danger',
+				confirmLabel: 'Confirm',
+				cancelLabel: 'Cancel'
+			}).then(function (ok) {
+				if (!ok) { return; }
+				Array.prototype.forEach.call(document.querySelectorAll('[data-la-bulk-op]'), function (b) { b.disabled = true; });
+				postAction('login_armor_incidents_bulk', { op: op, ids: ids.join(',') }).then(function (json) {
+					if (json && json.success) {
+						toast((json.data && json.data.updated ? json.data.updated : ids.length) + ' incident(s) ' + (op === 'resolve' ? 'resolved' : 'ignored') + '.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						toast('Action failed.', 'error');
+						laBulkSync();
+					}
+				}).catch(function () {
+					toast('Network error.', 'error');
+					laBulkSync();
+				});
+			});
+			return;
+		}
+
 		const btn = e.target.closest('[data-la-action]');
 		if (!btn) { return; }
 		const action = btn.getAttribute('data-la-action');

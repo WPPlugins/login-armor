@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.16
+Stable tag: 2.1.17
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,14 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.17 =
+
+Feature release for the Detection dashboard, driven by real-world XML-RPC brute-force triage. Surfaces the attack entry point on every incident and lets you clear incidents in bulk instead of one at a time.
+
+* Feature - Incidents now record and display the **attack vector** — the entry point each event came in on: XML-RPC, REST API, or the login form. A new `vector` column is added to the incidents table (one-shot dbDelta migration) and the Classifier stamps it from `XMLRPC_REQUEST` / `REST_REQUEST` at log time. Each incident card shows a "via XML-RPC" pill, highlighted when the vector bypasses Hide Login (XML-RPC / REST). Also exposed in `wp login-armor incidents list`. This makes it obvious when brute-force attempts reach your account through `xmlrpc.php` even though your login URL is hidden — close it with the `disable_xmlrpc` hardening toggle.
+* Feature - **Bulk incident actions**: tick several incidents (with a "Select all" toggle) and mark them resolved or ignored in one click, instead of acting on each card individually. New `login_armor_incidents_bulk` AJAX endpoint and `wp login-armor incidents bulk-resolve --ids=…` / `bulk-ignore --ids=…` WP-CLI commands. Bulk actions only affect incidents that are still active.
+* Internal - `Incident::bulk_set_status()` updates only `active` rows in a single prepared statement; the per-card and bulk paths share the same status whitelist.
+
 = 2.1.16 =
 
 Bug fix release addressing four issues raised by an external security review of V2.1.15 (anti-gravity audit, 2026-05-20). Two compatibility fixes for sites running plain permalinks, one audit-trail coverage gap on activity-log events that fire outside an authenticated session (2FA verification, frontend self-registration, password reset via Lost Password), and one coverage gap on third-party login forms.
@@ -400,6 +408,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.17 =
+Feature release. Incidents now show the attack vector (XML-RPC / REST / login form) — spot which attempts bypass your hidden login URL — plus bulk mark-resolved/ignore. Adds a vector column to the incidents table (auto migration). Recommended for all installs.
 
 = 2.1.16 =
 Bug fix release from an external audit. Fixes plain-permalinks compat (Hide Login URL, REST API allowlist), restores activity-log coverage for 2FA, frontend registration and password reset, and extends Honeypot to WooCommerce + frontend login forms. Recommended for all installs.

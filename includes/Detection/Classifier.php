@@ -51,6 +51,15 @@ class Classifier {
 	public const THRESHOLD_POST_COMPROMISE = 3;
 
 	/**
+	 * Entry point of the event currently being classified — request-scoped so
+	 * upsert_incident() can stamp the incident without threading it through
+	 * every rule signature. Reset on each on_log_recorded() call.
+	 *
+	 * @var string One of Incident::VECTOR_* values.
+	 */
+	private string $current_vector = Incident::VECTOR_LOGIN_FORM;
+
+	/**
 	 * Constructor. Subscribes to the log recording hook.
 	 */
 	public function __construct() {
@@ -72,6 +81,9 @@ class Classifier {
 		unset( $log_id );
 		$ip       = isset( $data['ip'] ) ? (string) $data['ip'] : '';
 		$username = isset( $data['username'] ) ? (string) $data['username'] : '';
+		// Where this attempt came in (login_form / xmlrpc / rest). Stamped onto
+		// any incident this event creates or updates via upsert_incident().
+		$this->current_vector = isset( $data['vector'] ) ? (string) $data['vector'] : Incident::VECTOR_LOGIN_FORM;
 		if ( '' === $ip ) {
 			return;
 		}
@@ -345,6 +357,7 @@ class Classifier {
 			$existing->unique_ips       = max( $existing->unique_ips, $metrics['distinct_ips_on_username'], 1 );
 			$existing->unique_usernames = max( $existing->unique_usernames, $metrics['ip_unique_usernames'], 1 );
 			$existing->severity         = max( $existing->severity, $severity );
+			$existing->vector           = $this->current_vector;
 			$existing->update();
 			/**
 			 * Fires after an incident has been created or updated.
@@ -368,6 +381,7 @@ class Classifier {
 		$incident->unique_ips       = max( $metrics['distinct_ips_on_username'], 1 );
 		$incident->unique_usernames = max( $metrics['ip_unique_usernames'], 1 );
 		$incident->status           = Incident::STATUS_ACTIVE;
+		$incident->vector           = $this->current_vector;
 		$incident->insert();
 
 		do_action( 'login_armor_incident_created', $incident, true );

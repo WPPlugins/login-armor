@@ -4600,6 +4600,37 @@ body.login-armor-page #la-root {
 	flex-wrap: wrap;
 }
 
+/* Incident bulk actions bar + per-card selection checkbox (2.1.17). */
+.la-bulk-bar {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 10px 14px;
+	margin-bottom: 12px;
+	background: #f8fafc;
+	border: 1px solid var(--la-slate-200);
+	border-radius: var(--la-r-card-md);
+	font-size: 13px;
+	color: var(--la-slate-700);
+}
+.la-bulk-bar__all {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	font-weight: 600;
+}
+.la-bulk-bar__count b { color: var(--la-slate-900); }
+.la-bulk-bar__spacer { flex: 1 1 auto; }
+.la-bulk-bar .la-ghost-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.la-incident-check {
+	width: 16px;
+	height: 16px;
+	cursor: pointer;
+	accent-color: #4f46e5;
+	flex: 0 0 auto;
+}
+
 .la-empty-hint {
 	padding: 40px 16px;
 	text-align: center;

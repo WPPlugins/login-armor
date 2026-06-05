@@ -828,6 +828,16 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 		<?php if ( empty( $la_rows ) ) : ?>
 			<div class="la-empty-hint"><?php esc_html_e( 'No incidents match the current filters.', 'login-armor' ); ?></div>
 		<?php else : ?>
+			<div class="la-bulk-bar" data-la-bulk-bar>
+				<label class="la-bulk-bar__all">
+					<input type="checkbox" data-la-bulk-all />
+					<?php esc_html_e( 'Select all', 'login-armor' ); ?>
+				</label>
+				<span class="la-bulk-bar__count"><b data-la-bulk-count>0</b> <?php esc_html_e( 'selected', 'login-armor' ); ?></span>
+				<span class="la-bulk-bar__spacer"></span>
+				<button type="button" class="la-ghost-btn" data-la-bulk-op="resolve" disabled><?php esc_html_e( 'Mark resolved', 'login-armor' ); ?></button>
+				<button type="button" class="la-ghost-btn" data-la-bulk-op="ignore" disabled><?php esc_html_e( 'Ignore', 'login-armor' ); ?></button>
+			</div>
 			<div class="la-incidents-list">
 				<?php
 				foreach ( $la_rows as $la_inc ) :
@@ -868,12 +878,33 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 					);
 
 					$la_pattern_label = str_replace( '_', ' ', $la_inc->pattern );
+
+					// Attack entry point. xmlrpc/rest bypass Hide Login entirely, so
+					// they are highlighted; login_form is the expected (masked) path.
+					$la_vector        = isset( $la_inc->vector ) ? (string) $la_inc->vector : 'login_form';
+					$la_vector_labels = array(
+						'xmlrpc'     => 'XML-RPC',
+						'rest'       => 'REST API',
+						'login_form' => __( 'login form', 'login-armor' ),
+					);
+					$la_vector_label    = isset( $la_vector_labels[ $la_vector ] ) ? $la_vector_labels[ $la_vector ] : $la_vector;
+					$la_vector_pill_cls = ( 'login_form' === $la_vector ) ? 'la-pill la-pill--neutral' : 'la-pill la-pill--warn';
 					?>
 					<article class="<?php echo esc_attr( implode( ' ', $la_classes ) ); ?>">
 						<div class="la-incident__top">
 							<div class="la-incident__top-left">
+								<?php if ( ! $la_is_resolved && ! $la_is_ignored ) : ?>
+									<input type="checkbox" class="la-incident-check" value="<?php echo esc_attr( (string) $la_inc->id ); ?>"
+										aria-label="<?php esc_attr_e( 'Select this incident for bulk actions', 'login-armor' ); ?>" />
+								<?php endif; ?>
 								<span class="la-pill la-pill--<?php echo esc_attr( $la_sev_class ); ?>"><?php echo esc_html( $la_sev_label ); ?></span>
 								<h4 class="la-mono"><?php echo esc_html( $la_pattern_label ); ?></h4>
+								<span class="<?php echo esc_attr( $la_vector_pill_cls ); ?>" title="<?php esc_attr_e( 'Attack entry point', 'login-armor' ); ?>">
+									<?php
+									/* translators: %s: attack vector name, e.g. XML-RPC. */
+									echo esc_html( sprintf( __( 'via %s', 'login-armor' ), $la_vector_label ) );
+									?>
+								</span>
 							</div>
 							<span class="<?php echo esc_attr( $la_status_pill_cls ); ?>"><?php echo esc_html( $la_status_pill_label ); ?></span>
 						</div>

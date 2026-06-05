@@ -38,6 +38,12 @@ class Incident {
 	public const STATUS_RESOLVED = 'resolved';
 	public const STATUS_IGNORED  = 'ignored';
 
+	// Entry point the events were observed on. 'login_form' is the historical
+	// default (wp-login.php / hidden slug); 'xmlrpc' and 'rest' bypass Hide Login.
+	public const VECTOR_LOGIN_FORM = 'login_form';
+	public const VECTOR_XMLRPC     = 'xmlrpc';
+	public const VECTOR_REST       = 'rest';
+
 	public int    $id               = 0;
 	public string $pattern          = '';
 	public int    $severity         = self::SEVERITY_LOW;
@@ -50,6 +56,7 @@ class Incident {
 	public int    $unique_ips       = 0;
 	public int    $unique_usernames = 0;
 	public string $status           = self::STATUS_ACTIVE;
+	public string $vector           = self::VECTOR_LOGIN_FORM;
 
 	/**
 	 * Get the incidents table name.
@@ -78,8 +85,9 @@ class Incident {
 			'unique_ips'       => $this->unique_ips,
 			'unique_usernames' => $this->unique_usernames,
 			'status'           => $this->status,
+			'vector'           => $this->vector,
 		);
-		$formats = array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s' );
+		$formats = array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, incident creation.
 		$ok = $wpdb->insert( self::table(), $data, $formats );
@@ -162,8 +170,9 @@ class Incident {
 			'unique_usernames' => $this->unique_usernames,
 			'severity'         => $this->severity,
 			'status'           => $this->status,
+			'vector'           => $this->vector,
 		);
-		$formats = array( '%s', '%d', '%d', '%d', '%d', '%s' );
+		$formats = array( '%s', '%d', '%d', '%d', '%d', '%s', '%s' );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, incident update.
 		$ok = $wpdb->update( self::table(), $data, array( 'id' => $this->id ), $formats, array( '%d' ) );
@@ -213,6 +222,61 @@ class Incident {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, admin action.
 		return false !== $wpdb->update( self::table(), array( 'status' => self::STATUS_IGNORED ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+	}
+
+	/**
+	 * Set a new status on many incidents at once.
+	 *
+	 * Only `active` incidents are touched so a bulk action never silently
+	 * flips already-resolved/ignored rows back. IDs are cast to int and
+	 * de-duplicated; an empty list is a no-op.
+	 *
+	 * @param int[]  $ids    Incident IDs.
+	 * @param string $status One of STATUS_RESOLVED or STATUS_IGNORED.
+	 * @return int Number of rows updated.
+	 */
+	public static function bulk_set_status( array $ids, string $status ): int {
+		global $wpdb;
+
+		if ( ! in_array( $status, array( self::STATUS_RESOLVED, self::STATUS_IGNORED ), true ) ) {
+			return 0;
+		}
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( $id ) => $id > 0 ) ) );
+		if ( empty( $ids ) ) {
+			return 0;
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$params       = array_merge( array( $status, self::STATUS_ACTIVE ), $ids );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $placeholders is a fixed list of %d tokens; every value is bound via the $params array passed to prepare().
+		$result = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}login_armor_incidents SET status = %s WHERE status = %s AND id IN ({$placeholders})",
+				$params
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		return false === $result ? 0 : (int) $result;
+	}
+
+	/**
+	 * Bulk mark incidents as resolved. Returns rows updated.
+	 *
+	 * @param int[] $ids Incident IDs.
+	 */
+	public static function bulk_resolve( array $ids ): int {
+		return self::bulk_set_status( $ids, self::STATUS_RESOLVED );
+	}
+
+	/**
+	 * Bulk mark incidents as ignored. Returns rows updated.
+	 *
+	 * @param int[] $ids Incident IDs.
+	 */
+	public static function bulk_ignore( array $ids ): int {
+		return self::bulk_set_status( $ids, self::STATUS_IGNORED );
 	}
 
 	/**
@@ -408,6 +472,8 @@ class Incident {
 		$i->unique_ips       = (int) $row->unique_ips;
 		$i->unique_usernames = (int) $row->unique_usernames;
 		$i->status           = (string) $row->status;
+		// `vector` column added in 2.1.17 — tolerate rows from a not-yet-migrated schema.
+		$i->vector           = isset( $row->vector ) ? (string) $row->vector : self::VECTOR_LOGIN_FORM;
 		return $i;
 	}
 }
