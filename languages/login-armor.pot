@@ -4816,7 +4816,7 @@ msgstr ""
 msgid "%dd ago"
 msgstr ""
 
-#: includes/class-security-score.php:74
+#: includes/class-security-score.php:111
 #: admin/views/widget-dashboard.php:186
 #: admin/views/widget-dashboard.php:194
 #: admin/views/sidebar/overview.php:30
@@ -4824,7 +4824,7 @@ msgstr ""
 msgid "2FA"
 msgstr ""
 
-#: includes/class-security-score.php:75
+#: includes/class-security-score.php:112
 #: admin/views/widget-dashboard.php:161
 #: admin/views/widget-dashboard.php:195
 #: admin/views/sections/hide-login.php:36
@@ -4836,7 +4836,7 @@ msgstr ""
 msgid "Hide Login"
 msgstr ""
 
-#: includes/class-security-score.php:76
+#: includes/class-security-score.php:113
 #: admin/views/widget-dashboard.php:167
 #: admin/views/widget-dashboard.php:200
 #: admin/views/sections/breach-check.php:37
@@ -4847,46 +4847,46 @@ msgstr ""
 msgid "Breach Check"
 msgstr ""
 
-#: includes/class-security-score.php:77
+#: includes/class-security-score.php:114
 #: admin/views/widget-dashboard.php:197
 #: admin/views/sidebar/overview.php:31
 #: admin/views/tabs/overview.php:255
 msgid "Login Headers"
 msgstr ""
 
-#: includes/class-security-score.php:114
+#: includes/class-security-score.php:140
 msgid "Your defenses are solid."
 msgstr ""
 
 #. translators: 1: active module count, 2: total modules.
-#: includes/class-security-score.php:117
+#: includes/class-security-score.php:143
 msgid "%1$d of %2$d modules active. Fine-tune details below."
 msgstr ""
 
-#: includes/class-security-score.php:122
+#: includes/class-security-score.php:148
 msgid "Review settings"
 msgstr ""
 
 #. translators: 1: active count, 2: total, 3: first module name, 4: second module name, 5: target score.
-#: includes/class-security-score.php:134
+#: includes/class-security-score.php:160
 msgid "%1$d of %2$d modules are active. Enabling %3$s and %4$s would raise your score to %5$d."
 msgstr ""
 
 #. translators: 1: active count, 2: total, 3: first module name, 4: target score.
-#: includes/class-security-score.php:143
+#: includes/class-security-score.php:169
 msgid "%1$d of %2$d modules are active. Enabling %3$s would raise your score to %4$d."
 msgstr ""
 
-#: includes/class-security-score.php:151
+#: includes/class-security-score.php:177
 msgid "Good, but Two-Factor would close the gap."
 msgstr ""
 
 #. translators: %s: module name.
-#: includes/class-security-score.php:154
+#: includes/class-security-score.php:180
 msgid "Good — %s is your next quick win."
 msgstr ""
 
 #. translators: %s: module name.
-#: includes/class-security-score.php:164
+#: includes/class-security-score.php:190
 msgid "Enable %s →"
 msgstr ""

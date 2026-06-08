@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.21
+Stable tag: 2.1.22
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,12 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.22 =
+
+Patch — the security score now counts the modules that are on by default.
+
+* Fix - The Security Score header could read low (for example "4 of 8 modules active", score 44) on installs where Brute Force Protection and Detection had never been toggled, even though both are on by default and were actively protecting the site. The score now reads each module's real enabled-state through a single source of truth shared with the dashboard module pills, so the header text, the score number and the module list always agree. Scoring and display only — no change to what the modules actually do.
+
 = 2.1.21 =
 
 Patch — cleaner user-agent labels in the Events and live dashboard tables.
@@ -439,6 +445,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.22 =
+Fixes a Security Score that under-counted active modules: Brute Force and Detection (on by default) are now scored correctly, so the header, the score number and the module list agree. Display and scoring only — recommended for all installs.
 
 = 2.1.21 =
 Cosmetic patch: cleaner user-agent labels in the Events table — Jetpack/WordPress.com clients are recognised, and long agents are trimmed at a word boundary with an ellipsis instead of a chopped-off string with a dangling parenthesis.

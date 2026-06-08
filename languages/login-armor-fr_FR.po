@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.1.1\n"
+"Project-Id-Version: Login Armor 2.1.22\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
 "PO-Revision-Date: 2026-04-29 09:00:00+0000\n"

@@ -11,6 +11,42 @@ defined( 'ABSPATH' ) || exit;
 
 final class SecurityScore {
 
+	/**
+	 * Canonical enabled-state for every scored core module.
+	 *
+	 * Single source of truth so the score can never disagree with the
+	 * admin UI pills again. Each entry MUST use the SAME predicate the
+	 * runtime / views use for that module.
+	 *
+	 * Audit: the score card once read "4 of 8 modules active" (score 44)
+	 * while 6 modules were actually running, because compute()/next_action()
+	 * read a bare get_option() (default false) on Brute Force and Detection
+	 * — both default-true modules — whereas the runtime (class-limit-login,
+	 * Detection/Classifier) and the overview/settings pills read
+	 * get_option( …, true ). The two default-true options below are the fix.
+	 *
+	 * @return array<string,bool> Option name → whether the module is active.
+	 */
+	private static function module_states(): array {
+		return array(
+			'login_armor_hide_enabled'          => class_exists( '\LoginArmor\HideLogin' )
+				? \LoginArmor\HideLogin::is_enabled()
+				: (bool) get_option( 'login_armor_hide_enabled', false ),
+			// Default-true: brute force protection runs unless explicitly disabled.
+			'login_armor_limit_enabled'         => (bool) get_option( 'login_armor_limit_enabled', true ),
+			// Default-true: detection engine runs unless explicitly disabled.
+			'login_armor_detection_enabled'     => (bool) get_option( 'login_armor_detection_enabled', true ),
+			'login_armor_activity_enabled'      => (bool) get_option( 'login_armor_activity_enabled', false ),
+			'login_armor_2fa_enabled'           => (bool) get_option( 'login_armor_2fa_enabled', false ),
+			'login_armor_login_headers_enabled' => class_exists( '\LoginArmor\LoginHeaders' )
+				? \LoginArmor\LoginHeaders::is_enabled()
+				: (bool) get_option( 'login_armor_login_headers_enabled', false ),
+			'login_armor_breach_check_enabled'  => class_exists( '\LoginArmor\BreachCheck' )
+				? \LoginArmor\BreachCheck::is_enabled()
+				: (bool) get_option( 'login_armor_breach_check_enabled', false ),
+		);
+	}
+
 	/** Weighted score computation. Totals to 100. */
 	public static function compute(): int {
 		$score = 0;
@@ -30,8 +66,9 @@ final class SecurityScore {
 			'login_armor_login_headers_enabled'  => 10,
 			'login_armor_breach_check_enabled'   => 10,
 		);
+		$states = self::module_states();
 		foreach ( $weights as $option => $points ) {
-			if ( get_option( $option ) ) {
+			if ( ! empty( $states[ $option ] ) ) {
 				$score += $points;
 			}
 		}
@@ -77,21 +114,10 @@ final class SecurityScore {
 			array( 'name' => __( 'Login Headers', 'login-armor' ),  'opt' => 'login_armor_login_headers_enabled', 'points' => 10, 'anchor' => '#login-headers' ),
 		);
 
-		$active_count  = 0;
+		// Shared source of truth — same predicates as compute() and the UI pills.
+		$states        = self::module_states();
 		$total_modules = 8; // 7 core + hardening as 1.
-		foreach ( array(
-			'login_armor_hide_enabled',
-			'login_armor_limit_enabled',
-			'login_armor_detection_enabled',
-			'login_armor_activity_enabled',
-			'login_armor_2fa_enabled',
-			'login_armor_login_headers_enabled',
-			'login_armor_breach_check_enabled',
-		) as $o ) {
-			if ( get_option( $o ) ) {
-				++$active_count;
-			}
-		}
+		$active_count  = count( array_filter( $states ) );
 
 		// Hardening counts if any toggle is on.
 		$hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
@@ -104,7 +130,7 @@ final class SecurityScore {
 		// Gather missing high-impact modules in priority order.
 		$missing = array();
 		foreach ( $modules as $m ) {
-			if ( ! get_option( $m['opt'] ) ) {
+			if ( empty( $states[ $m['opt'] ] ) ) {
 				$missing[] = $m;
 			}
 		}
