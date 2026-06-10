@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.22
+Stable tag: 2.1.23
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -226,6 +226,14 @@ No API key or account is required. The endpoint is free and public.
 
 == Changelog ==
 
+= 2.1.23 =
+
+Patch — fixes for the two-factor login screen, reported by a user.
+
+* Fix - The "use a different method" links on the 2FA login screen now actually switch method instead of re-showing the same one. Switching to Email sends a fresh code.
+* Fix - When a verification session expires or you enter too many wrong codes, the login page now explains why instead of bouncing you back with no message.
+* Fix - The "Set up Authenticator App" button on your profile now shows an error if setup cannot start (for example a mail or security-plugin problem) instead of appearing to do nothing.
+
 = 2.1.22 =
 
 Patch — the security score now counts the modules that are on by default.
@@ -445,6 +453,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.23 =
+Fixes the two-factor login screen: the "use a different method" links now work (and email a fresh code when switching to Email), expired or locked sessions explain themselves instead of bouncing silently, and the authenticator-setup button reports errors. Recommended for everyone using 2FA.
 
 = 2.1.22 =
 Fixes a Security Score that under-counted active modules: Brute Force and Detection (on by default) are now scored correctly, so the header, the score number and the module list agree. Display and scoring only — recommended for all installs.

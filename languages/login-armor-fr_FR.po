@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.1.22\n"
+"Project-Id-Version: Login Armor 2.1.23\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
 "PO-Revision-Date: 2026-04-29 09:00:00+0000\n"
@@ -5676,3 +5676,11 @@ msgstr "WordPress.com"
 
 msgid "WordPress"
 msgstr "WordPress"
+
+#: includes/TwoFactor/TwoFactor.php:697
+msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again."
+msgstr "Trop de codes de vérification incorrects. Par sécurité, la vérification est bloquée pendant quelques minutes : patientez, puis reconnectez-vous."
+
+#: includes/TwoFactor/TwoFactor.php:698
+msgid "Your verification session expired or could not be found. Please sign in again to receive a new code."
+msgstr "Votre session de vérification a expiré ou est introuvable. Reconnectez-vous pour recevoir un nouveau code."

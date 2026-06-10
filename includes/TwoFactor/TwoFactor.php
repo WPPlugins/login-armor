@@ -123,6 +123,31 @@ class TwoFactor {
 	}
 
 	/**
+	 * Whether a given method can legitimately be offered to this user on the
+	 * verification screen. Mirrors the eligibility logic in
+	 * admin/views/two-factor-verify.php so the "Use a different method" links
+	 * and the screen the user lands on never disagree.
+	 *
+	 * @param int    $user_id WordPress user ID.
+	 * @param string $method  Method slug: 'totp', 'email', 'backup'.
+	 * @return bool
+	 */
+	public static function is_method_available_for_user( int $user_id, string $method ): bool {
+		switch ( $method ) {
+			case 'totp':
+				return self::is_method_enabled( 'totp' )
+					&& '' !== (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
+			case 'email':
+				return self::is_method_enabled( 'email' );
+			case 'backup':
+				require_once __DIR__ . '/BackupCodes.php';
+				return self::is_method_enabled( 'backup' ) && BackupCodes::remaining( $user_id ) > 0;
+			default:
+				return false;
+		}
+	}
+
+	/**
 	 * Check if a user's role requires 2FA.
 	 *
 	 * @param int $user_id WordPress user ID.
@@ -455,6 +480,11 @@ class TwoFactor {
 		// Handle verification form submission.
 		add_action( 'login_init', [ $this, 'handle_verification_submit' ] );
 
+		// Surface why the user landed back on the login page after a 2FA bounce
+		// (lockout, or an expired/lost verification session) instead of dropping
+		// them on a bare login form with no explanation.
+		add_filter( 'login_message', [ $this, 'maybe_show_2fa_notice' ] );
+
 		// Grace period banner in admin.
 		add_action( 'admin_notices', [ $this, 'grace_period_notice' ] );
 
@@ -583,12 +613,12 @@ class TwoFactor {
 		}
 
 		require_once __DIR__ . '/PendingCookie.php';
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- resolve_pending_token() is a back-compat wrapper; cookie is signed, transient lookup validates the token.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.NonceVerification.Missing -- resolve_pending_token() is a back-compat wrapper; cookie is signed, transient lookup validates the token.
 		$token      = self::resolve_pending_token( PendingCookie::read(), $_GET, $_POST );
 		$token_data = '' === $token ? false : self::get_token( $token );
 
 		if ( false === $token_data ) {
-			wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}
 
@@ -597,8 +627,35 @@ class TwoFactor {
 			return;
 		}
 
-		$user   = get_userdata( $token_data['user_id'] );
-		$method = self::get_user_method( $token_data['user_id'] );
+		$user_id = $token_data['user_id'];
+		$user    = get_userdata( $user_id );
+
+		// Honour an explicit "Use a different method" switch. The links in the
+		// template carry ?method=<slug>; before 2.1.23 this param was ignored
+		// and every link re-rendered the same screen. Only accept a method the
+		// user can actually use (same rules as the template), else fall back to
+		// the stored method.
+		$stored_method = self::get_user_method( $user_id );
+		$method        = $stored_method;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Method switch is gated by the validated pending cookie above; no state change beyond mailing the user their own code.
+		$requested = isset( $_GET['method'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['method'] ) ) : '';
+		if ( '' !== $requested && $requested !== $stored_method && self::is_method_available_for_user( $user_id, $requested ) ) {
+			$method = $requested;
+
+			// Switching TO email needs a code in the user's inbox — the initial
+			// intercept only mailed one when email was the stored method. Skip
+			// when a code is already pending so a refresh of the email screen
+			// inside the resend cooldown isn't mistaken for a delivery failure.
+			if ( 'email' === $method ) {
+				require_once __DIR__ . '/EmailOTP.php';
+				if ( ! EmailOTP::has_pending_code( $user_id ) ) {
+					$switch_send_failed        = ( false === EmailOTP::send_code( $user_id ) );
+					$token_data['resent']      = ! $switch_send_failed;
+					$token_data['send_failed'] = $switch_send_failed;
+					set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
+				}
+			}
+		}
 
 		$la_2fa_token        = $token;
 		$la_2fa_user         = $user;
@@ -621,6 +678,35 @@ class TwoFactor {
 	}
 
 	/**
+	 * Prepend an explanatory notice on the login page when the user was bounced
+	 * back from the 2FA flow. Reads the `login_armor_error` query arg set by the
+	 * verification handlers. Without this, every bounce (lockout, expired or lost
+	 * verification session) dumped the user on a bare login form with no clue.
+	 *
+	 * @param string $message Existing login_message HTML.
+	 * @return string
+	 */
+	public function maybe_show_2fa_notice( string $message ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display of a status code in a redirect target; no state change.
+		$code = isset( $_GET['login_armor_error'] ) ? sanitize_key( wp_unslash( $_GET['login_armor_error'] ) ) : '';
+		if ( '' === $code ) {
+			return $message;
+		}
+
+		$text = match ( $code ) {
+			'2fa_lockout' => __( 'Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again.', 'login-armor' ),
+			'2fa_expired' => __( 'Your verification session expired or could not be found. Please sign in again to receive a new code.', 'login-armor' ),
+			default       => '',
+		};
+
+		if ( '' === $text ) {
+			return $message;
+		}
+
+		return $message . '<div id="login_error" class="notice notice-error">' . esc_html( $text ) . '</div>';
+	}
+
+	/**
 	 * Handle 2FA verification form submission.
 	 */
 	public function handle_verification_submit(): void {
@@ -635,7 +721,7 @@ class TwoFactor {
 
 		// Verify nonce.
 		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_verify' ) ) {
-			wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}
 
@@ -644,7 +730,7 @@ class TwoFactor {
 		$token_data = '' === $token ? false : self::get_token( $token );
 
 		if ( false === $token_data ) {
-			wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}
 

@@ -244,6 +244,25 @@
 						la2faData.method = 'totp';
 						showStep(0);
 						wizardEl.hidden = false;
+					} else {
+						// Surface the server error (e.g. the TOTP secret could not
+						// be encrypted, an expired nonce, or a security plugin
+						// blocking admin-ajax) instead of leaving the button dead
+						// and the user staring at a wizard that never opens.
+						var msg = (json && json.data && json.data.message) || la2faStrings.networkError;
+						if (window.LA && window.LA.toast) {
+							window.LA.toast(msg, 'error');
+						} else {
+							window.alert(msg);
+						}
+					}
+				})
+				.catch(function () {
+					btn.disabled = false;
+					if (window.LA && window.LA.toast) {
+						window.LA.toast(la2faStrings.networkError, 'error');
+					} else {
+						window.alert(la2faStrings.networkError);
 					}
 				});
 		});

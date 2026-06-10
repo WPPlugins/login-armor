@@ -114,6 +114,20 @@ class EmailOTP {
 	}
 
 	/**
+	 * Whether an unconsumed, unexpired OTP code is currently pending for a user.
+	 *
+	 * Lets callers (e.g. a method switch on the verification screen) decide
+	 * whether a fresh code needs to be mailed, so a page refresh inside the
+	 * resend cooldown is not mistaken for a delivery failure.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return bool
+	 */
+	public static function has_pending_code( int $user_id ): bool {
+		return false !== get_transient( 'login_armor_email_otp_' . $user_id );
+	}
+
+	/**
 	 * Check if the resend cooldown is active for a user.
 	 *
 	 * @param int $user_id WordPress user ID.

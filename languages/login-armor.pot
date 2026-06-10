@@ -4411,24 +4411,32 @@ msgstr ""
 msgid "Unknown device"
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:504
+#: includes/TwoFactor/TwoFactor.php:534
 msgid "Too many failed verification attempts. Please try again in 15 minutes."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:512
+#: includes/TwoFactor/TwoFactor.php:542
 msgid "Too many failed verification attempts from your network. Please try again later."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:780
+#: includes/TwoFactor/TwoFactor.php:697
+msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:698
+msgid "Your verification session expired or could not be found. Please sign in again to receive a new code."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:866
 msgid "Invalid verification code. Please try again."
 msgstr ""
 
 #. translators: %s: deadline date
-#: includes/TwoFactor/TwoFactor.php:815
+#: includes/TwoFactor/TwoFactor.php:901
 msgid "Two-factor authentication will be required for your account before %s."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:819
+#: includes/TwoFactor/TwoFactor.php:905
 msgid "Set up now"
 msgstr ""
 
