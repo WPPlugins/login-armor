@@ -105,13 +105,15 @@ class TOTP {
 	/**
 	 * Encrypt a TOTP secret for storage in user meta.
 	 *
-	 * Uses AES-256-CBC with WordPress AUTH_KEY as the encryption key.
+	 * Uses AES-256-CBC keyed on AUTH_KEY when it is defined (the normal case),
+	 * falling back to wp_salt('auth') when the host's wp-config.php does not
+	 * define AUTH_KEY. See encryption_key() for why the fallback exists.
 	 *
 	 * @param string $secret Plain Base32 secret.
 	 * @return string Base64-encoded encrypted string (iv:ciphertext).
 	 */
 	public static function encrypt_secret( string $secret ): string {
-		$key    = hash( 'sha256', AUTH_KEY, true );
+		$key    = self::encryption_key();
 		$iv     = random_bytes( 16 );
 		$cipher = openssl_encrypt( $secret, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv );
 
@@ -137,7 +139,7 @@ class TOTP {
 			return false;
 		}
 
-		$key    = hash( 'sha256', AUTH_KEY, true );
+		$key    = self::encryption_key();
 		$iv     = substr( $data, 0, 16 );
 		$cipher = substr( $data, 16 );
 
@@ -147,6 +149,26 @@ class TOTP {
 	}
 
 	// ── Private ─────────────────────────────────────────────────────
+
+	/**
+	 * Derive the 32-byte AES key used to encrypt/decrypt the TOTP secret.
+	 *
+	 * Prefers WordPress AUTH_KEY (the original keying material, so secrets
+	 * stored by earlier versions still decrypt unchanged). Some hosts ship a
+	 * wp-config.php that never defines AUTH_KEY — there, referencing the bare
+	 * constant raised "Uncaught Error: Undefined constant ...AUTH_KEY" and the
+	 * whole setup AJAX returned HTTP 500 ("network error" in the UI). In that
+	 * case fall back to wp_salt('auth'), which WordPress always resolves (it
+	 * persists a generated salt when the constant is absent) and which the rest
+	 * of this plugin already uses for its HMAC keys. Reported on locationcantin.fr
+	 * (Infomaniak) 2026-06-11.
+	 *
+	 * @return string Raw 32-byte key.
+	 */
+	private static function encryption_key(): string {
+		$material = ( defined( 'AUTH_KEY' ) && '' !== AUTH_KEY ) ? AUTH_KEY : wp_salt( 'auth' );
+		return hash( 'sha256', $material, true );
+	}
 
 	/**
 	 * Compute a single TOTP code for a given time counter.

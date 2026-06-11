@@ -16,8 +16,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Harden the verification screen: clickjacking + MIME sniff + referrer leak protection.
+// Harden the verification screen. nocache_headers() emits no-store, which also
+// disables Chrome's back/forward cache (bfcache) — without it the browser could
+// restore this form from cache and resubmit a stale nonce, bouncing the user
+// back to login with "session expired" (locationcantin.fr, 2026-06-11). Plus
+// clickjacking + MIME sniff + referrer-leak protection.
 if ( ! headers_sent() ) {
+	nocache_headers();
 	header( 'X-Frame-Options: DENY' );
 	header( 'X-Content-Type-Options: nosniff' );
 	header( 'Referrer-Policy: same-origin' );

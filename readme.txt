@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.23
+Stable tag: 2.1.25
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -225,6 +225,19 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.1.25 =
+
+Patch — fixes email two-factor verification being rejected in some browsers.
+
+* Fix - Verifying the email (or backup) code could bounce you straight back to the login page with "Your verification session expired", even right after the code arrived — seen in Chrome (including Incognito) while Firefox worked. The verification form is now sent uncached and its submission is authenticated by the signed, same-site verification cookie, so a browser re-using a cached form no longer breaks login. Security is unchanged: the verification cookie is HMAC-signed, HttpOnly and SameSite=Strict.
+* Fix - After entering a wrong code, the screen now keeps the method you were using (for example Email) instead of switching you back to the authenticator app.
+
+= 2.1.24 =
+
+Patch — fixes a fatal error during authenticator-app setup on some hosts.
+
+* Fix - On hosts whose configuration does not define the WordPress AUTH_KEY security key (seen on some Infomaniak installs), the "Set up Authenticator App" button failed with a server error (shown as "network error"). Two-factor secret encryption no longer depends on that specific key being present and now works on those hosts too. Sites that already have the key are unaffected and existing authenticator setups keep working.
 
 = 2.1.23 =
 
@@ -453,6 +466,12 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.25 =
+Fixes email/backup two-factor verification being rejected ("session expired") in some browsers, notably Chrome and Chrome Incognito, while Firefox worked. The verification form is now uncached and authenticated by the signed same-site verification cookie. Strongly recommended if Email two-factor is enabled. Security is unchanged.
+
+= 2.1.24 =
+Fixes a fatal error (HTTP 500 / "network error") during authenticator-app (TOTP) setup on hosts whose wp-config.php does not define AUTH_KEY, such as some Infomaniak installs. Recommended if Two-Factor is enabled. Existing setups are unaffected.
 
 = 2.1.23 =
 Fixes the two-factor login screen: the "use a different method" links now work (and email a fresh code when switching to Email), expired or locked sessions explain themselves instead of bouncing silently, and the authenticator-setup button reports errors. Recommended for everyone using 2FA.

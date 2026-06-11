@@ -719,17 +719,34 @@ class TwoFactor {
 			return;
 		}
 
-		// Verify nonce.
-		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_verify' ) ) {
+		// Resolve the pending verification session FIRST. The signed cookie is the
+		// primary authenticator for this POST: it is HMAC-signed (wp_salt('auth')),
+		// HttpOnly and SameSite=Strict, so it cannot be forged or replayed from
+		// another origin — it already provides CSRF protection at least as strong
+		// as a nonce.
+		require_once __DIR__ . '/PendingCookie.php';
+		$signed_cookie = PendingCookie::read();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.NonceVerification.Missing -- resolve_pending_token() is a back-compat wrapper; cookie is signed, transient lookup validates the token; the _wpnonce is verified just below.
+		$token      = self::resolve_pending_token( $signed_cookie, $_GET, $_POST );
+		$token_data = '' === $token ? false : self::get_token( $token );
+
+		if ( false === $token_data ) {
+			// No valid pending session at all → genuinely expired or lost.
 			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}
 
-		require_once __DIR__ . '/PendingCookie.php';
-		$token      = self::resolve_pending_token( PendingCookie::read(), $_GET, $_POST );
-		$token_data = '' === $token ? false : self::get_token( $token );
-
-		if ( false === $token_data ) {
+		// Defence-in-depth nonce check — deliberately NOT the sole gate. The nonce
+		// is embedded in login HTML that browsers (notably Chrome via bfcache) and
+		// proxies can cache and resubmit stale, which bounced legitimate users —
+		// who DO hold a valid signed pending cookie — back to the login page with
+		// "session expired". Enforce the nonce only when the request is NOT backed
+		// by a signed pending cookie (the legacy GET/POST token fallback path); a
+		// valid signed cookie already authenticates the request. Reported on
+		// locationcantin.fr, Chrome-incognito only, e-mail OTP, 2026-06-11.
+		$nonce_ok = isset( $_POST['_wpnonce'] )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_verify' );
+		if ( ! $nonce_ok && null === $signed_cookie ) {
 			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}
@@ -860,9 +877,12 @@ class TwoFactor {
 		$user = get_userdata( $user_id );
 
 		// Get a fresh token (failures were incremented, the token is updated).
+		// Keep the user on the method they just attempted (not the stored default),
+		// so a TOTP user who switched to e-mail and mistyped the code doesn't get
+		// silently snapped back to the authenticator screen.
 		$la_2fa_token    = $token;
 		$la_2fa_user     = $user;
-		$la_2fa_method   = self::get_user_method( $user_id );
+		$la_2fa_method   = self::is_method_available_for_user( $user_id, $method ) ? $method : self::get_user_method( $user_id );
 		$la_2fa_error    = __( 'Invalid verification code. Please try again.', 'login-armor' );
 		$la_2fa_failures = $failures;
 		$la_2fa_resent   = false;
