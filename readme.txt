@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.25
+Stable tag: 2.1.26
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -225,6 +225,12 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.1.26 =
+
+Patch — makes email/backup two-factor verification work even when the browser does not send the verification cookie.
+
+* Fix - On some browsers the two-factor verification cookie was not sent back when submitting the emailed code, which bounced the user to the login page with "Your verification session expired" — even though the code and the session were valid (reproduced only on the reporter's Chrome; the same flow worked in Firefox and in automated Chrome against the same site). The verification screen now also carries the session token in the submitted form, so verification succeeds whether or not the cookie comes back. Security is unchanged: the token is validated server-side, the cookie stays the preferred channel, it travels in the form body (not the URL, so it is not logged or leaked via the referrer), and a nonce is still required whenever the signed cookie is absent.
 
 = 2.1.25 =
 
@@ -466,6 +472,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.1.26 =
+Fixes email/backup 2FA bouncing to "session expired" on browsers that don't return the verification cookie on submit (some Chrome setups; Firefox worked). The form now also carries the session token, so login works regardless. Recommended if Email 2FA is enabled. Security unchanged.
 
 = 2.1.25 =
 Fixes email/backup two-factor verification being rejected ("session expired") in some browsers, notably Chrome and Chrome Incognito, while Firefox worked. The verification form is now uncached and authenticated by the signed same-site verification cookie. Strongly recommended if Email two-factor is enabled. Security is unchanged.

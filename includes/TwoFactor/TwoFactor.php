@@ -719,34 +719,66 @@ class TwoFactor {
 			return;
 		}
 
-		// Resolve the pending verification session FIRST. The signed cookie is the
-		// primary authenticator for this POST: it is HMAC-signed (wp_salt('auth')),
-		// HttpOnly and SameSite=Strict, so it cannot be forged or replayed from
-		// another origin — it already provides CSRF protection at least as strong
-		// as a nonce.
+		// Resolve the pending verification session. The signed la_2fa_pending
+		// cookie is the preferred authenticator (HMAC-signed, HttpOnly,
+		// SameSite=Strict — unforgeable and not replayable cross-origin). But it
+		// must NOT be the only way in: some browsers/environments fail to send (or
+		// send a stale) la_2fa_pending on the verify POST, which dumped legitimate
+		// users back on the login page with "session expired". Reported on
+		// locationcantin.fr: the e-mail-OTP flow worked in Firefox and in scripted
+		// Chrome against the same server, yet bounced on the reporter's Chrome —
+		// i.e. the cookie was unusable at submit time. So we try, in order, the
+		// signed cookie, the token echoed in the POST body (hidden form field) and
+		// the legacy GET token, and use the FIRST one that resolves to a live
+		// pending transient. The transient lookup is what authenticates the token
+		// (it only exists for a token minted by intercept_login).
 		require_once __DIR__ . '/PendingCookie.php';
 		$signed_cookie = PendingCookie::read();
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.NonceVerification.Missing -- resolve_pending_token() is a back-compat wrapper; cookie is signed, transient lookup validates the token; the _wpnonce is verified just below.
-		$token      = self::resolve_pending_token( $signed_cookie, $_GET, $_POST );
-		$token_data = '' === $token ? false : self::get_token( $token );
+
+		$candidates = [];
+		if ( null !== $signed_cookie ) {
+			$candidates[] = [ 'token' => $signed_cookie['token'], 'from_cookie' => true ];
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Lookup key only, validated by get_token() below; nonce is enforced for this non-cookie source before any state change.
+		$post_token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['token'] ) ) : '';
+		if ( preg_match( '/^[a-f0-9]{64}$/', $post_token ) ) {
+			$candidates[] = [ 'token' => $post_token, 'from_cookie' => false ];
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Lookup key only, validated by get_token() below; nonce is enforced for this non-cookie source before any state change.
+		$get_token = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['token'] ) ) : '';
+		if ( preg_match( '/^[a-f0-9]{64}$/', $get_token ) ) {
+			$candidates[] = [ 'token' => $get_token, 'from_cookie' => false ];
+		}
+
+		$token       = '';
+		$token_data  = false;
+		$from_cookie = false;
+		foreach ( $candidates as $candidate ) {
+			$data = self::get_token( $candidate['token'] );
+			if ( is_array( $data ) ) {
+				$token       = $candidate['token'];
+				$token_data  = $data;
+				$from_cookie = $candidate['from_cookie'];
+				break;
+			}
+		}
 
 		if ( false === $token_data ) {
-			// No valid pending session at all → genuinely expired or lost.
+			// No source resolved to a live pending session → genuinely expired or lost.
 			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}
 
-		// Defence-in-depth nonce check — deliberately NOT the sole gate. The nonce
-		// is embedded in login HTML that browsers (notably Chrome via bfcache) and
-		// proxies can cache and resubmit stale, which bounced legitimate users —
-		// who DO hold a valid signed pending cookie — back to the login page with
-		// "session expired". Enforce the nonce only when the request is NOT backed
-		// by a signed pending cookie (the legacy GET/POST token fallback path); a
-		// valid signed cookie already authenticates the request. Reported on
-		// locationcantin.fr, Chrome-incognito only, e-mail OTP, 2026-06-11.
+		// CSRF protection. When the session came from the signed SameSite=Strict
+		// cookie, that cookie already authenticates the request, so the nonce is
+		// only defence-in-depth (the nonce lives in cacheable login HTML that
+		// Chrome's bfcache could resubmit stale — making it the sole gate bounced
+		// legitimate users). But when the session was resolved from the POST/GET
+		// token instead (no usable signed cookie), the nonce is the CSRF guard and
+		// IS required.
 		$nonce_ok = isset( $_POST['_wpnonce'] )
 			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_verify' );
-		if ( ! $nonce_ok && null === $signed_cookie ) {
+		if ( ! $from_cookie && ! $nonce_ok ) {
 			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
 		}

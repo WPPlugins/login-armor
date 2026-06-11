@@ -108,6 +108,21 @@ $la_2fa_input_label = match ( $la_2fa_method ) {
 			<form method="post" class="la-2fa-form" id="la-2fa-form">
 				<?php wp_nonce_field( 'login_armor_2fa_verify' ); ?>
 				<input type="hidden" name="method" value="<?php echo esc_attr( $la_2fa_method ); ?>" id="la-2fa-method">
+				<?php
+				/*
+				 * Echo the pending token in a hidden POST field as a fallback for the
+				 * signed la_2fa_pending cookie. Some browsers/environments fail to send
+				 * that cookie on the verify POST (reported on locationcantin.fr: the flow
+				 * worked in Firefox and in scripted Chrome, yet bounced to "session
+				 * expired" on the reporter's Chrome — i.e. the cookie was unusable at
+				 * submit time). The handler resolves the session from the cookie first
+				 * and only falls back to this field; the token is validated by the
+				 * transient lookup and, when it is NOT backed by the signed cookie, a
+				 * valid nonce is required. Unlike the pre-2.1.0 URL token this lives in
+				 * the POST body, so it does not leak via Referer, history or access logs.
+				 */
+				?>
+				<input type="hidden" name="token" value="<?php echo esc_attr( $la_2fa_token ); ?>">
 
 				<?php if ( 'backup' === $la_2fa_method ) : ?>
 					<input
