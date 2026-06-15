@@ -122,6 +122,13 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_webhook_regenerate_secret', [ $this, 'ajax_webhook_regenerate_secret' ] );
 		add_action( 'wp_ajax_login_armor_webhook_save', [ $this, 'ajax_webhook_save' ] );
 
+		// AI layer — WP7 native AI Client analysis (on-demand, read-only).
+		add_action( 'wp_ajax_login_armor_ai_explain_incident', [ $this, 'ajax_ai_explain_incident' ] );
+		add_action( 'wp_ajax_login_armor_ai_posture', [ $this, 'ajax_ai_posture' ] );
+		add_action( 'wp_ajax_login_armor_ai_approve', [ $this, 'ajax_ai_approve' ] );
+		add_action( 'wp_ajax_login_armor_ai_revoke', [ $this, 'ajax_ai_revoke' ] );
+		add_action( 'wp_ajax_login_armor_ai_save_settings', [ $this, 'ajax_ai_save_settings' ] );
+
 		// Lot 8d — WP Dashboard widget.
 		add_action( 'wp_dashboard_setup', [ $this, 'register_dashboard_widget' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_widget_css' ] );
@@ -244,6 +251,39 @@ class Admin {
 			$js_version,
 			true
 		);
+
+		// AI layer assets — loaded only when a panel can actually appear (native
+		// connector usable or pending approval). Zero JS/CSS on sites without a
+		// WordPress 7 AI connector — the whole layer stays invisible there.
+		if ( \LoginArmor\AI\Client::is_available() || \LoginArmor\AI\Client::needs_approval() ) {
+			$ai_css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/ai.css';
+			$ai_js_path  = LOGIN_ARMOR_DIR . 'admin/assets/js/ai.js';
+			$ai_css_ver  = file_exists( $ai_css_path ) ? substr( md5_file( $ai_css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+			$ai_js_ver   = file_exists( $ai_js_path ) ? substr( md5_file( $ai_js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+			wp_enqueue_style(
+				'login-armor-ai',
+				LOGIN_ARMOR_URL . 'admin/assets/css/ai.css',
+				[ 'login-armor-admin' ],
+				$ai_css_ver
+			);
+			wp_enqueue_script(
+				'login-armor-ai',
+				LOGIN_ARMOR_URL . 'admin/assets/js/ai.js',
+				[ 'login-armor-admin' ],
+				$ai_js_ver,
+				true
+			);
+			wp_localize_script(
+				'login-armor-ai',
+				'loginArmorAI',
+				[
+					'analysing' => __( 'Analysing…', 'login-armor' ),
+					'failed'    => __( 'AI analysis failed.', 'login-armor' ),
+					'network'   => __( 'Network error.', 'login-armor' ),
+					'saved'     => __( 'Saved.', 'login-armor' ),
+				]
+			);
+		}
 
 		wp_localize_script(
 			'login-armor-admin',
@@ -738,6 +778,100 @@ class Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
 		}
+	}
+
+	/**
+	 * AJAX: generate a plain-language AI explanation for one incident.
+	 *
+	 * On-demand only (the admin clicked "Explain with AI"); strictly minimised
+	 * data leaves the site (see IncidentExplainer). The returned HTML is already
+	 * escaped by Client::format_markdown().
+	 */
+	public function ajax_ai_explain_incident(): void {
+		$this->guard_admin_action();
+
+		if ( ! \LoginArmor\AI\Client::is_available() ) {
+			wp_send_json_error( array( 'message' => __( 'The AI layer is not available.', 'login-armor' ) ), 400 );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$id = isset( $_POST['id'] ) ? (int) $_POST['id'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$force = ! empty( $_POST['force'] );
+		if ( $id <= 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid incident ID.', 'login-armor' ) ), 400 );
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/AI/IncidentExplainer.php';
+		$incident = \LoginArmor\Detection\Incident::find_by_id( $id );
+		if ( null === $incident ) {
+			wp_send_json_error( array( 'message' => __( 'Incident not found.', 'login-armor' ) ), 404 );
+		}
+
+		$result = \LoginArmor\AI\IncidentExplainer::explain( $incident, $force );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		wp_send_json_success( array( 'html' => $result ) );
+	}
+
+	/**
+	 * AJAX: generate a prioritised AI hardening plan (config × 30-day threat).
+	 *
+	 * PII-free by construction (see PostureAdvisor). Returned HTML is escaped.
+	 */
+	public function ajax_ai_posture(): void {
+		$this->guard_admin_action();
+
+		if ( ! \LoginArmor\AI\Client::is_available() ) {
+			wp_send_json_error( array( 'message' => __( 'The AI layer is not available.', 'login-armor' ) ), 400 );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$force = ! empty( $_POST['force'] );
+
+		require_once LOGIN_ARMOR_DIR . 'includes/AI/PostureAdvisor.php';
+		$result = \LoginArmor\AI\PostureAdvisor::analyze( $force );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		wp_send_json_success( array( 'html' => $result ) );
+	}
+
+	/**
+	 * AJAX: grant the WordPress 7 connector approval so LoginArmor may use the
+	 * site's configured AI connector.
+	 */
+	public function ajax_ai_approve(): void {
+		$this->guard_admin_action();
+		\LoginArmor\AI\Client::grant_approval();
+		wp_send_json_success( array( 'approved' => true ) );
+	}
+
+	/**
+	 * AJAX: revoke the WordPress 7 connector approval.
+	 */
+	public function ajax_ai_revoke(): void {
+		$this->guard_admin_action();
+		\LoginArmor\AI\Client::revoke_approval();
+		wp_send_json_success( array( 'approved' => false ) );
+	}
+
+	/**
+	 * AJAX: save the AI Assistant settings (enable + deep-analysis cursor) in one
+	 * round-trip, through the standard Settings "Save" bar. Deep mode sends real
+	 * IPs to the site's own connector, so it must be an explicit, confirmed save
+	 * rather than an instant on-change toggle.
+	 */
+	public function ajax_ai_save_settings(): void {
+		$this->guard_admin_action();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$enabled = isset( $_POST['ai_enabled'] ) && '1' === $_POST['ai_enabled'];
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$deep = isset( $_POST['ai_deep'] ) && '1' === $_POST['ai_deep'];
+		update_option( \LoginArmor\AI\Client::OPTION_ENABLED, $enabled, false );
+		update_option( \LoginArmor\AI\Client::OPTION_DEEP, $deep, false );
+		wp_send_json_success( array( 'enabled' => $enabled, 'deep' => $deep ) );
 	}
 
 	/**

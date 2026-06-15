@@ -4,12 +4,12 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.1.26
+Stable tag: 2.2.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Eight security modules in one lightweight plugin: hide login, brute force lockout, 2FA, audit log, hardening. No bloat, no upsells, GPL.
+Eight security modules plus an AI security briefing: hide login, brute force, 2FA, audit log, hardening, breach check. No bloat, no upsells, GPL.
 
 == Description ==
 
@@ -45,6 +45,14 @@ Stop juggling Wordfence's bloat, Solid Security's upsells, and Limit Login Attem
 
 **8. Breach Check** - Detect users logging in with a password that appears in public data breach corpora, using privacy-preserving k-anonymity lookups against Have I Been Pwned. Only the first 5 hex characters of a SHA-1 prefix leave the server, the password and full hash never travel. Optional opt-in email lookup against XposedOrNot. Fail-soft: a HIBP outage never blocks login.
 
+= New in 2.2.0: AI Security Briefing (optional) =
+
+A new, strictly optional analysis layer built on the **WordPress 7 native AI Client**. From the Overview, one click turns the last thirty days of real activity into a plain-language **security briefing**: a verdict on your site, the IP picture (which sources attack you, which are not blocked yet), and a short list of prioritised actions. On an incident, "Explain with AI" does the same for a single attack.
+
+* **Privacy-first.** Minimised mode is the default: only anonymised signals leave your site, never an IP address or username in clear. Deep mode (real IPs and event details) is an explicit, never-automatic opt-in.
+* **No API key, no lock-in.** Login Armor stores no key and calls no service of its own. It uses the AI connector you configured in your own WordPress, so the choice of provider and the cost stay yours.
+* **Useful with or without AI.** The briefing always leads with a deterministic facts snapshot - login activity, legitimate sign-ins, incidents, 2FA, hardening, admin changes, and site health (PHP, MySQL, WordPress, pending updates). Without an AI connector, those facts are still shown; only the written verdict needs AI.
+
 = Plus =
 
 * **Notifications** by email, Slack, Discord, or generic webhook with built-in SSRF-safe URL validation, severity threshold and rate limiting.
@@ -62,52 +70,61 @@ GPL forever. PHP 8.1+. WordPress 6.8+. Zero dependencies.
 
 ---
 
-**Huit couches de securite. Un seul plugin leger. Zero compromis.**
+**Huit couches de sécurité. Une seule extension légère. Zéro compromis.**
 
-Login Armor est une stack complete de securite WordPress concue pour les agences, les freelances et les pros qui livrent des sites prets a passer un audit. Pas de version premium, pas de tableau de bord marketing integre, pas de telemetrie. Chaque module tourne en local, embarque des reglages par defaut securises, et reste discret.
+Login Armor est une stack complète de sécurité WordPress conçue pour les agences, les freelances et les pros qui livrent des sites prêts à passer un audit. Pas de version premium, pas de tableau de bord marketing intégré, pas de télémétrie. Chaque module tourne en local, embarque des réglages par défaut sécurisés, et reste discret.
 
-Fini de jongler entre la lourdeur de Wordfence, les fenetres d'upsell de Solid Security et les angles morts de Limit Login Attempts. Login Armor regroupe huit modules independants en moins d'un mega-octet, avec la rigueur d'un plugin entreprise et la licence d'un logiciel libre.
+Fini de jongler entre la lourdeur de Wordfence, les fenêtres d'upsell de Solid Security et les angles morts de Limit Login Attempts. Login Armor regroupe huit modules indépendants en moins d'un méga-octet, avec la rigueur d'une extension entreprise et la licence d'un logiciel libre.
 
 = Pourquoi Login Armor =
 
-* **Aucun upsell, jamais.** Pas de niveau "premium", pas de boutons "Pro" grises dans votre admin. Tout est en GPL.
-* **Aucun service externe a activer.** Pas de cle API, pas de tableau distant, pas de telemetrie tierce. Les deux integrations optionnelles (Have I Been Pwned pour la detection de fuites, Slack ou Discord ou webhook pour les notifications) ne se declenchent que si vous les activez explicitement.
-* **Concu pour etre invisible.** ZIP de moins d'un mega, modules charges a la demande, requetes indexees. L'empreinte sur un flux de connexion normal reste sous 2 ms.
-* **Compatible multisite, natif PHP 8.1.** Activation reseau possible sur une flotte, configuration par site, pilotage depuis la ligne de commande via une suite WP-CLI complete.
-* **Reglages par defaut prets pour la production.** Chaque bascule arrive avec la valeur qu'un admin experimente choisirait. Sans configuration, vous avez deja 80 % de la protection.
+* **Aucun upsell, jamais.** Pas de niveau « premium », pas de boutons « Pro » grisés dans votre admin. Tout est en GPL.
+* **Aucun service externe à activer.** Pas de clé API, pas de tableau distant, pas de télémétrie tierce. Les intégrations optionnelles (Have I Been Pwned pour la détection de fuites, Slack, Discord ou webhook pour les notifications, et le client IA natif de WordPress 7 pour le briefing de sécurité) ne se déclenchent que si vous les activez explicitement.
+* **Conçu pour être invisible.** ZIP de moins d'un méga, modules chargés à la demande, requêtes indexées. L'empreinte sur un flux de connexion normal reste sous 2 ms.
+* **Compatible multisite, natif PHP 8.1.** Activation réseau possible sur une flotte, configuration par site, pilotage depuis la ligne de commande via une suite WP-CLI complète.
+* **Réglages par défaut prêts pour la production.** Chaque bascule arrive avec la valeur qu'un admin expérimenté choisirait. Sans configuration, vous avez déjà 80 % de la protection.
 
-= Huit modules independants =
+= Huit modules indépendants =
 
-**1. Masquer la connexion** : remplace `wp-login.php` par une URL personnalisee. Toute tentative sur l'ancienne URL renvoie une 404 du theme, sans reveler la presence de WordPress. Compatible multisite, articles proteges par mot de passe, reverse proxies, et flux de recuperation de mot de passe. La modale de pre-activation vous laisse choisir ou generer le slug avant d'activer le module, et vous l'envoie par e-mail pour eviter tout verrouillage.
+**1. Masquer la connexion** : remplace `wp-login.php` par une URL personnalisée. Toute tentative sur l'ancienne URL renvoie une 404 du thème, sans révéler la présence de WordPress. Compatible multisite, articles protégés par mot de passe, reverse proxies, et flux de récupération de mot de passe. La modale de pré-activation vous laisse choisir ou générer le slug avant d'activer le module, et vous l'envoie par e-mail pour éviter tout verrouillage.
 
-**2. Protection contre la force brute** : verrouillages en cascade apres plusieurs echecs. Les attaquants verrouilles voient une page 429 brandee avec un compte a rebours en direct. Les verrouillages repetes montent a un bannissement de 24 h. Les pages lostpassword, register, XML-RPC et l'endpoint REST users sont egalement bloques pour les IPs verrouillees, pour empecher le pivot. Blocage de sous-reseaux pour les attaques distribuees. Support de X-Forwarded-For pour les sites derriere Cloudflare ou un load balancer.
+**2. Protection contre la force brute** : verrouillages en cascade après plusieurs échecs. Les attaquants verrouillés voient une page 429 brandée avec un compte à rebours en direct. Les verrouillages répétés montent à un bannissement de 24 h. Les pages lostpassword, register, XML-RPC et l'endpoint REST users sont également bloqués pour les IPs verrouillées, pour empêcher le pivot. Blocage de sous-réseaux pour les attaques distribuées. Support de X-Forwarded-For pour les sites derrière Cloudflare ou un load balancer.
 
-**3. Renforcement** : treize bascules en un clic, regroupees en reduction de surface, durcissement des identifiants et filtrage des requetes. Desactivation de XML-RPC, de l'editeur de fichiers theme/extension, de l'exposition de la version WordPress (y compris le `?ver=` sur les assets, meme les modules ES de WP 6.5+), des mots de passe applicatifs, de l'enumeration des auteurs. Blocage des identifiants reserves avec detection des homoglyphes Unicode. Pot de miel invisible sur le formulaire de connexion. Blocage de l'execution PHP dans `wp-content/uploads/` et desactivation du listing de repertoires via des regles `.htaccess` ecrites en mode atomique.
+**3. Renforcement** : treize bascules en un clic, regroupées en réduction de surface, durcissement des identifiants et filtrage des requêtes. Désactivation de XML-RPC, de l'éditeur de fichiers thème/extension, de l'exposition de la version WordPress (y compris le `?ver=` sur les assets, même les modules ES de WP 6.5+), des mots de passe applicatifs, de l'énumération des auteurs. Blocage des identifiants réservés avec détection des homoglyphes Unicode. Pot de miel invisible sur le formulaire de connexion. Blocage de l'exécution PHP dans `wp-content/uploads/` et désactivation du listing de répertoires via des règles `.htaccess` écrites en mode atomique.
 
-**4. Authentification a deux facteurs** : 2FA prete pour la production avec trois methodes : TOTP via n'importe quelle application authenticator (Google Authenticator, Authy, 1Password, Bitwarden), codes a usage unique par e-mail, codes de secours imprimables. Appareils de confiance memorises pendant trente jours, vous ne validez qu'une fois par navigateur. Une procedure de recuperation laisse l'utilisateur reinitialiser son second facteur par e-mail en cas de perte, sans ouvrir de ticket. Application par role, periode de grace configurable, et deconnexion qui ferme proprement les sessions actives.
+**4. Authentification à deux facteurs** : 2FA prête pour la production avec trois méthodes : TOTP via n'importe quelle application authenticator (Google Authenticator, Authy, 1Password, Bitwarden), codes à usage unique par e-mail, codes de secours imprimables. Appareils de confiance mémorisés pendant trente jours, vous ne validez qu'une fois par navigateur. Une procédure de récupération laisse l'utilisateur réinitialiser son second facteur par e-mail en cas de perte, sans ouvrir de ticket. Application par rôle, période de grâce configurable, et déconnexion qui ferme proprement les sessions actives.
 
-**5. Detection et incidents** : un moteur en temps reel regroupe les evenements bruts en six patterns d'attaque : force brute, credential stuffing, scan distribue, activite post-compromission, cascade de verrouillages et abus protocolaires. Chaque incident dispose d'une vue detaillee : chronologie, IPs sources, comptes cibles, severite, empreinte user-agent et actions de resolution en un clic (reinitialisation de mot de passe, blocage de sous-reseau, marquage resolu).
+**5. Détection et incidents** : un moteur en temps réel regroupe les événements bruts en six patterns d'attaque : force brute, credential stuffing, scan distribué, activité post-compromission, cascade de verrouillages et abus protocolaires. Chaque incident dispose d'une vue détaillée : chronologie, IPs sources, comptes cibles, sévérité, empreinte user-agent et actions de résolution en un clic (réinitialisation de mot de passe, blocage de sous-réseau, marquage résolu).
 
-**6. Journal d'activite** : piste d'audit conforme des actions admin : installations d'extensions, modifications de reglages, changements de role, creations d'utilisateurs, publications de contenu, changements de theme, evenements 2FA. Filtrage, recherche et export CSV avec retention configurable. Sept domaines de loggers, activables independamment.
+**6. Journal d'activité** : piste d'audit conforme des actions admin : installations d'extensions, modifications de réglages, changements de rôle, créations d'utilisateurs, publications de contenu, changements de thème, événements 2FA. Filtrage, recherche et export CSV avec rétention configurable. Sept domaines de loggers, activables indépendamment.
 
-**7. En-tetes de securite de la page de connexion** : Content-Security-Policy, X-Frame-Options, Permissions-Policy, Referrer-Policy et X-Content-Type-Options sur `wp-login.php` et la page de verrouillage. Deux presets (standard et strict) avec une option de CSP report-uri.
+**7. En-têtes de sécurité de la page de connexion** : Content-Security-Policy, X-Frame-Options, Permissions-Policy, Referrer-Policy et X-Content-Type-Options sur `wp-login.php` et la page de verrouillage. Deux préréglages (standard et strict) avec une option de CSP report-uri.
 
-**8. Detection de fuites** : repere les utilisateurs qui se connectent avec un mot de passe present dans des fuites publiques, via des recherches preservant la vie privee (k-anonymat) sur Have I Been Pwned. Seuls les 5 premiers caracteres hexa d'un prefixe SHA-1 quittent votre serveur ; le mot de passe et le hachage complet ne sortent jamais. Verification e-mail optionnelle (opt-in, desactivee par defaut) via XposedOrNot. Fail-soft : une coupure de HIBP ne bloque jamais la connexion.
+**8. Détection de fuites** : repère les utilisateurs qui se connectent avec un mot de passe présent dans des fuites publiques, via des recherches préservant la vie privée (k-anonymat) sur Have I Been Pwned. Seuls les 5 premiers caractères hexa d'un préfixe SHA-1 quittent votre serveur ; le mot de passe et le hachage complet ne sortent jamais. Vérification e-mail optionnelle (opt-in, désactivée par défaut) via XposedOrNot. Fail-soft : une coupure de HIBP ne bloque jamais la connexion.
+
+= Nouveauté 2.2.0 : Briefing de sécurité IA (optionnel) =
+
+Une nouvelle couche d'analyse, strictement optionnelle, bâtie sur le **client IA natif de WordPress 7**. Depuis la vue d'ensemble, un clic transforme les trente derniers jours d'activité réelle en un **briefing de sécurité** en langage clair : un verdict sur votre site, le panorama des adresses IP (lesquelles vous attaquent, lesquelles ne sont pas encore bloquées) et une courte liste d'actions prioritaires. Sur un incident, « Expliquer avec l'IA » fait de même pour une attaque précise.
+
+* **La confidentialité d'abord.** Le mode minimisé est celui par défaut : seuls des signaux anonymisés quittent votre site, jamais une adresse IP ni un identifiant en clair. Le mode approfondi (IP réelles et détails d'événements) est un choix explicite, jamais activé à votre place.
+* **Aucune clé API, aucun verrouillage.** Login Armor ne stocke aucune clé et n'appelle aucun service propre. Il s'appuie sur le connecteur IA que vous avez configuré dans votre propre WordPress : le choix du fournisseur et le coût restent les vôtres.
+* **Utile avec ou sans IA.** Le briefing s'ouvre toujours sur un instantané de faits déterministes : activité de connexion, connexions légitimes, incidents, 2FA, renforcement, changements admin et santé du site (PHP, MySQL, WordPress, mises à jour en attente). Sans connecteur IA, ces faits restent affichés ; seul le verdict rédigé nécessite l'IA.
 
 = En plus =
 
-* **Notifications** par e-mail, Slack, Discord ou webhook generique, avec validation d'URL anti-SSRF integree, seuil de severite et rate limiting.
-* **Suite WP-CLI** complete : `wp login-armor reset-slug`, `unblock`, `whitelist`, `incidents resolve`, `purge-logs`, `2fa reset`, `2fa devices`, `hardening blacklist`. Operations scriptees et recuperation d'urgence depuis la ligne de commande.
-* **Widget Tableau de bord** : statut de protection en un coup d'oeil depuis n'importe quelle page admin, avec sparkline 14 jours et six metriques cles.
+* **Notifications** par e-mail, Slack, Discord ou webhook générique, avec validation d'URL anti-SSRF intégrée, seuil de sévérité et rate limiting.
+* **Suite WP-CLI** complète : `wp login-armor reset-slug`, `unblock`, `whitelist`, `incidents resolve`, `purge-logs`, `2fa reset`, `2fa devices`, `hardening blacklist`. Opérations scriptées et récupération d'urgence depuis la ligne de commande.
+* **Widget Tableau de bord** : statut de protection en un coup d'œil depuis n'importe quelle page admin, avec sparkline 14 jours et six métriques clés.
 
-= Concu par =
+= Conçu par =
 
-Login Armor est concu et maintenu par [WPFormation](https://wpformation.com/login-armor/), une agence WordPress francaise obsedee par les sites propres, rapides et audit-ready. On utilise ce plugin sur chaque site qu'on livre.
+Login Armor est conçu et maintenu par [WPFormation](https://wpformation.com/login-armor/), une agence WordPress française obsédée par les sites propres, rapides et prêts pour l'audit. On utilise cette extension sur chaque site qu'on livre.
 
-* [Presentation et roadmap du plugin](https://wpformation.com/login-armor/)
-* [Guides securite WordPress](https://wpformation.com/securite-wordpress/) sur WPFormation
+* [Présentation et fonctionnement de Login Armor](https://wpformation.com/login-armor/)
+* [Guides de sécurité WordPress](https://wpformation.com/securite-wordpress/) sur WPFormation
+* [Veille des vulnérabilités WordPress](https://wpformation.com/outils/veille-securite/) : l'outil de veille sécurité de WPFormation
 
-GPL pour toujours. PHP 8.1+. WordPress 6.8+. Zero dependance.
+GPL pour toujours. PHP 8.1+. WordPress 6.8+. Zéro dépendance.
 
 == Installation ==
 
@@ -186,6 +203,14 @@ Support forum: [wordpress.org/support/plugin/login-armor/](https://wordpress.org
 
 == External Services ==
 
+= AI Security Briefing (optional) =
+
+The AI Security Briefing and the "Explain with AI" incident analysis are powered by the **WordPress 7 native AI Client** (`wp_ai_client_prompt()`). When the administrator clicks the analysis button, LoginArmor asks WordPress to send a prompt to the **AI connector that the administrator configured in their own WordPress** (for example OpenAI, Anthropic or Google, depending on the connector). LoginArmor itself stores no API key and contacts no endpoint directly: the request, the provider and the cost are owned by the site's own AI connector.
+
+Data sent: a text prompt describing the security situation. In **minimised mode (the default)**, only anonymised, non-identifying signals are included (counts, categories, severities, role buckets) - no IP address and no username in clear. In **deep mode** (an explicit, off-by-default opt-in), the prompt additionally includes real IP addresses and event details so the analysis can name specific sources. No data is ever sent unless the administrator clicks the analysis button.
+
+This feature is inactive unless WordPress 7 (or the AI Building Blocks feature plugin) is present with a configured, approved AI connector. The applicable terms and privacy policy are those of the AI provider the administrator chose for their connector; please refer to that provider's documentation.
+
 = Webhook Notifications (optional) =
 
 When explicitly enabled and configured by the administrator in LoginArmor > Settings > Notifications, the plugin sends incident data to third-party services via webhooks.
@@ -225,6 +250,15 @@ No API key or account is required. The endpoint is free and public.
 * **XposedOrNot** - [xposedornot.com](https://xposedornot.com/) | [Privacy Policy](https://xposedornot.com/privacy.html)
 
 == Changelog ==
+
+= 2.2.0 =
+
+Feature release - the new AI Security Briefing.
+
+* New - **AI Security Briefing** on the Overview. One click turns the last 30 days of real activity into a plain-language verdict on your site, the picture of which IPs attack you (and which are not blocked yet), and a short list of prioritised actions. Built on the WordPress 7 native AI Client: it uses the AI connector you configured in your own WordPress, stores no API key, runs only when you click, and is cached.
+* New - The briefing always leads with a **deterministic facts snapshot**: login activity, legitimate sign-ins by role, incidents, 2FA, hardening, security score, admin changes (content, plugins, themes, users), and site health (PHP, MySQL, WordPress, table prefix, pending updates, HTTPS). Those facts show with or without AI - with no connector you still get the facts plus an invitation to enable the assistant.
+* New - **"Explain with AI"** on an incident, for a plain-language analysis of a single attack.
+* Privacy - Minimised mode is the default: only anonymised signals leave your site, never an IP address or username in clear. Deep mode (real IPs and event details) is an explicit opt-in, confirmed through the Settings save bar and never enabled for you. This external-service call is disclosed under External Services above.
 
 = 2.1.26 =
 
@@ -472,6 +506,9 @@ Pre-release security audit:
 * Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+New feature: the AI Security Briefing turns your last 30 days of real activity into a plain-language verdict, an IP picture and prioritised actions, on top of a deterministic facts snapshot (login, incidents, 2FA, hardening, admin changes, site health). Optional and privacy-first: built on the WordPress 7 native AI Client, it uses your own AI connector, stores no API key, runs only on click, and defaults to anonymised signals (no IP or username in clear). Works with or without AI.
 
 = 2.1.26 =
 Fixes email/backup 2FA bouncing to "session expired" on browsers that don't return the verification cookie on submit (some Chrome setups; Firefox worked). The form now also carries the session token, so login works regardless. Recommended if Email 2FA is enabled. Security unchanged.

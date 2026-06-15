@@ -61,6 +61,13 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/class-limit-login.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-login-logs.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-overview.php';
+
+		// AI facade (WP7 native AI Client). Static class, no side effects on
+		// require; the interpretive layer stays invisible when no native connector
+		// exists. The analyzers (IncidentExplainer / PostureAdvisor) are loaded on
+		// demand inside the admin AJAX handlers — never on the front-end path.
+		require_once LOGIN_ARMOR_DIR . 'includes/AI/Client.php';
+
 		require_once LOGIN_ARMOR_DIR . 'includes/Detection/Incident.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Detection/Classifier.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Hardening/UsernameBlacklist.php';

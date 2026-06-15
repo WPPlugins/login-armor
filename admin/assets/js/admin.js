@@ -1393,6 +1393,18 @@
 				}));
 			}
 
+			// Save AI Assistant settings if the form exists. Both toggles ride the
+			// sticky Save bar; deep mode (real IPs out) needs an explicit save.
+			var aiForm = document.querySelector('[data-la-ai-settings-form]');
+			if (aiForm) {
+				var aiEnabled = aiForm.querySelector('[name="ai_enabled"]');
+				var aiDeep    = aiForm.querySelector('[name="ai_deep"]');
+				promises.push(postAction('login_armor_ai_save_settings', {
+					ai_enabled: aiEnabled && aiEnabled.checked ? '1' : '0',
+					ai_deep:    aiDeep && aiDeep.checked ? '1' : '0'
+				}));
+			}
+
 			// Save Two-Factor Authentication settings if the form exists.
 			// The PHP handler treats unsent checkboxes as unchecked, so every
 			// checkbox in this form must be forwarded as "1" or "0" explicitly —
@@ -1826,7 +1838,8 @@
 			'[data-la-2fa-settings-form] input, [data-la-2fa-settings-form] select, ' +
 			'[data-la-login-headers-form] input, ' +
 			'[data-la-breach-check-form] input, ' +
-			'[data-la-notifications-form] input, [data-la-notifications-form] select'
+			'[data-la-notifications-form] input, [data-la-notifications-form] select, ' +
+			'[data-la-ai-settings-form] input'
 		);
 		settingsInputs.forEach(function(input) {
 			input.addEventListener('change', showBar);

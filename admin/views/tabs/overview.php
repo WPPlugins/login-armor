@@ -410,6 +410,14 @@ $la_total_h   = (int) array_sum( $la_spark );
 </div>
 
 <?php
+// AI security briefing, placed right under the protection modules. Renders
+// nothing when no native AI connector is available.
+$la_ai_incident_id = 0;
+$la_ai_context     = 'posture';
+include LOGIN_ARMOR_DIR . 'admin/views/sections/ai-panel.php';
+?>
+
+<?php
 $la_events   = (array) ( $la_data['recent_events'] ?? array() );
 $la_advice   = $la_data['next_advice'] ?? null;
 

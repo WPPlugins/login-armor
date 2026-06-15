@@ -491,6 +491,14 @@ if ( $la_incident_id > 0 ) :
 		</div>
 	</section>
 
+	<?php
+	// On-demand AI threat analysis for this incident (renders nothing when no
+	// native AI connector is available).
+	$la_ai_context     = 'incident';
+	$la_ai_incident_id = (int) $la_drill->id;
+	include LOGIN_ARMOR_DIR . 'admin/views/sections/ai-panel.php';
+	?>
+
 	<?php if ( isset( $la_pedagogy[ $la_drill->pattern ] ) ) :
 		$la_ped = $la_pedagogy[ $la_drill->pattern ]; ?>
 		<div class="la-inc-explainer">

@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.1.23\n"
+"Project-Id-Version: Login Armor 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
 "PO-Revision-Date: 2026-04-29 09:00:00+0000\n"
@@ -5679,8 +5679,254 @@ msgstr "WordPress"
 
 #: includes/TwoFactor/TwoFactor.php:697
 msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again."
-msgstr "Trop de codes de vérification incorrects. Par sécurité, la vérification est bloquée pendant quelques minutes : patientez, puis reconnectez-vous."
+msgstr "Trop de codes de vérification incorrects. Par sécurité, la vérification est bloquée pendant quelques minutes : patientez, puis reconnectez-vous."
 
 #: includes/TwoFactor/TwoFactor.php:698
 msgid "Your verification session expired or could not be found. Please sign in again to receive a new code."
 msgstr "Votre session de vérification a expiré ou est introuvable. Reconnectez-vous pour recevoir un nouveau code."
+
+msgid "AI threat analysis"
+msgstr "Analyse IA de la menace"
+
+msgid "Get a plain-language explanation of this incident and what to do about it."
+msgstr "Obtenez une explication claire de cet incident et des actions à mener."
+
+msgid "Explain with AI"
+msgstr "Expliquer avec l’IA"
+
+msgid "AI security briefing"
+msgstr "Briefing de sécurité IA"
+
+msgid "A verdict on your site, the IP picture, and prioritised actions from the last 30 days of real activity."
+msgstr "Un verdict sur votre site, le panorama des adresses IP et des actions priorisées d’après les 30 derniers jours d’activité réelle."
+
+msgid "Analyse my security"
+msgstr "Analyser ma sécurité"
+
+msgid "Login activity"
+msgstr "Activité de connexion"
+
+msgid "Failures: %1$d · Successes: %2$d (7 days)."
+msgstr "Échecs : %1$d · Réussites : %2$d (7 jours)."
+
+msgid "Last attempt %s ago."
+msgstr "Dernière tentative il y a %s."
+
+msgid "Incidents (30 days)"
+msgstr "Incidents (30 jours)"
+
+msgid "Total: %1$d · Critical: %2$d."
+msgstr "Total : %1$d · Critiques : %2$d."
+
+msgid "None."
+msgstr "Aucun."
+
+msgid "Your admin IP"
+msgstr "Votre IP d’administration"
+
+msgid "Not whitelisted — risk of locking yourself out."
+msgstr "Pas en liste blanche — risque de vous bloquer vous-même."
+
+msgid "Two-factor authentication"
+msgstr "Authentification à deux facteurs"
+
+msgid "Enabled."
+msgstr "Activée."
+
+msgid "Disabled."
+msgstr "Désactivée."
+
+msgid "%1$d of %2$d active."
+msgstr "%1$d sur %2$d actifs."
+
+msgid "Security score"
+msgstr "Score de sécurité"
+
+msgid "%d / 100"
+msgstr "%d / 100"
+
+msgid "Environment"
+msgstr "Environnement"
+
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "%d theme to update"
+msgid_plural "%d themes to update"
+msgstr[0] "%d thème à mettre à jour"
+msgstr[1] "%d thèmes à mettre à jour"
+
+msgid "Legitimate sign-ins"
+msgstr "Connexions légitimes"
+
+msgid "Admins: %1$d · Authors: %2$d · Others: %3$d — %4$d sign-ins (30 days)."
+msgstr "Admins : %1$d · Auteurs : %2$d · Autres : %3$d — %4$d connexions (30 jours)."
+
+msgid "Admin changes"
+msgstr "Changements admin"
+
+msgid "Admin changes (30 days)"
+msgstr "Changements admin (30 jours)"
+
+msgid "No content or plugin changes."
+msgstr "Aucun changement de contenu ou d’extension."
+
+msgid "Activity log disabled — enable it to track content and plugin changes."
+msgstr "Journal d’activité désactivé — activez-le pour suivre les changements de contenu et d’extensions."
+
+msgid "core auto-updates off"
+msgstr "MAJ auto du cœur désactivées"
+
+msgid "default database prefix"
+msgstr "préfixe de base de données par défaut"
+
+msgid "%d plugin to update"
+msgid_plural "%d plugins to update"
+msgstr[0] "%d extension à mettre à jour"
+msgstr[1] "%d extensions à mettre à jour"
+
+msgid "HTTPS not in use"
+msgstr "HTTPS non utilisé"
+
+msgid "debug exposed in production"
+msgstr "debug exposé en production"
+
+msgid "To harden"
+msgstr "À renforcer"
+
+msgid "Enable the AI assistant in settings to get a personalised briefing and prioritised advice on top of these facts."
+msgstr "Activez l’assistant IA dans les réglages pour un briefing personnalisé et des conseils priorisés en plus de ces faits."
+
+msgid "Enable AI in settings"
+msgstr "Activer l’IA dans les réglages"
+
+msgid "Personalised AI advice needs WordPress 7 with a configured AI connector. The facts above are always available, with or without AI."
+msgstr "Les conseils IA personnalisés nécessitent WordPress 7 avec un connecteur IA configuré. Les faits ci-dessus restent toujours disponibles, avec ou sans IA."
+
+msgid "AI"
+msgstr "IA"
+
+msgid "WordPress needs your permission for LoginArmor to use the AI connector you configured."
+msgstr "WordPress requiert votre autorisation pour que LoginArmor utilise le connecteur IA que vous avez configuré."
+
+msgid "Authorise LoginArmor"
+msgstr "Autoriser LoginArmor"
+
+msgid "Sent to the AI connector configured in your WordPress — no IP address or username in clear, only anonymised signals."
+msgstr "Envoyé au connecteur IA configuré dans votre WordPress — aucune adresse IP ni identifiant en clair, uniquement des signaux anonymisés."
+
+msgid "Deep analysis is ON — real IP addresses and event details are sent to the AI connector configured in your WordPress."
+msgstr "L’analyse approfondie est ACTIVE — de vraies adresses IP et des détails d’événements sont envoyés au connecteur IA configuré dans votre WordPress."
+
+msgid "Force a fresh analysis (ignore the cache)"
+msgstr "Forcer une nouvelle analyse (ignorer le cache)"
+
+msgid "This analysis is cached for about 3 hours — use Regenerate for a fresh run."
+msgstr "Cette analyse est mise en cache environ 3 heures — utilisez Régénérer pour une analyse fraîche."
+
+msgid "AI Assistant"
+msgstr "Assistant IA"
+
+msgid "OFF"
+msgstr "INACTIF"
+
+msgid "NEEDS WP 7"
+msgstr "REQUIERT WP 7"
+
+msgid "On-demand AI analysis through your own WordPress 7 connector — explains incidents and advises on hardening. The plugin works fully without it."
+msgstr "Analyse IA à la demande via votre propre connecteur WordPress 7 — explique les incidents et conseille le durcissement. L’extension fonctionne pleinement sans cela."
+
+msgid "AI features require WordPress 7 (or the AI Building Blocks feature plugin) with a configured AI connector. They stay hidden until then."
+msgstr "Les fonctions IA requièrent WordPress 7 (ou l’extension AI Building Blocks) avec un connecteur IA configuré. Elles restent masquées jusque-là."
+
+msgid "No usable AI connector"
+msgstr "Aucun connecteur IA utilisable"
+
+msgid "WordPress 7 is detected, but no connector can generate text yet. Configure one to unlock the AI analysis."
+msgstr "WordPress 7 est détecté, mais aucun connecteur ne peut encore générer de texte. Configurez-en un pour débloquer l’analyse IA."
+
+msgid "Manage AI connectors"
+msgstr "Gérer les connecteurs IA"
+
+msgid "Authorisation required"
+msgstr "Autorisation requise"
+
+msgid "A connector is configured but LoginArmor is not yet allowed to use it."
+msgstr "Un connecteur est configuré, mais LoginArmor n’est pas encore autorisé à l’utiliser."
+
+msgid "Enable AI analysis"
+msgstr "Activer l’analyse IA"
+
+msgid "Show the AI panels and allow on-demand analysis."
+msgstr "Affiche les panneaux IA et autorisé l’analyse à la demande."
+
+msgid "Deep analysis"
+msgstr "Analyse approfondie"
+
+msgid "Send real IP addresses and events to your connector for named, IP-level recommendations. Off = anonymised signals only."
+msgstr "Envoie les adresses IP et événements réels à votre connecteur pour des recommandations nominatives par IP. Désactivé = signaux anonymisés uniquement."
+
+msgid "Deep mode is on: concrete IP addresses and event details leave your site for your own AI connector. Use it only if your connector and provider agreement are acceptable for that data."
+msgstr "Le mode approfondi est actif : des adresses IP concrètes et des détails d’événements quittent votre site vers votre propre connecteur IA. Ne l’utilisez que si votre connecteur et votre contrat fournisseur sont acceptables pour ces données."
+
+msgid "%d AI call in the last 30 days."
+msgid_plural "%d AI calls in the last 30 days."
+msgstr[0] "%d appel IA sur les 30 derniers jours."
+msgstr[1] "%d appels IA sur les 30 derniers jours."
+
+msgid "Manage connectors"
+msgstr "Gérer les connecteurs"
+
+msgid "Privacy: analysis is opt-in per click. Nothing is sent to WPFormation — the request goes directly to your own AI connector. In default (minimised) mode, no IP address or username is ever sent in clear."
+msgstr "Confidentialité : l’analyse est volontaire, à chaque clic. Rien n’est envoyé à WPFormation — la requête va directement à votre propre connecteur IA. En mode par défaut (minimisé), aucune adresse IP ni identifiant n’est jamais envoyé en clair."
+
+msgid "Optional AI analysis via your WordPress 7 connector — explains incidents and advises on hardening."
+msgstr "Analyse IA optionnelle via votre connecteur WordPress 7 — explique les incidents et conseille le durcissement."
+
+msgid "Available"
+msgstr "Disponible"
+
+msgid "Needs WP 7"
+msgstr "Requiert WP 7"
+
+msgid "Analysing…"
+msgstr "Analyse en cours…"
+
+msgid "AI analysis failed."
+msgstr "L’analyse IA a échoué."
+
+msgid "Saved."
+msgstr "Enregistré."
+
+msgid "The AI response was empty. Try again."
+msgstr "La réponse de l’IA était vide. Réessayez."
+
+msgid "No plugins detected."
+msgstr "Aucune extension détectée."
+
+msgid "Incident not found."
+msgstr "Incident introuvable."
+
+msgid "The AI layer is disabled."
+msgstr "La couche IA est désactivée."
+
+msgid "No native AI connector available. Switch to WordPress 7 and configure an AI connector."
+msgstr "Aucun connecteur IA natif disponible. Passez à WordPress 7 et configurez un connecteur IA."
+
+msgid "No native AI connector. Switch to WordPress 7 and configure an AI connector."
+msgstr "Aucun connecteur IA natif. Passez à WordPress 7 et configurez un connecteur IA."
+
+msgid "No AI connector supports text generation. Configure one under Settings → AI Connectors."
+msgstr "Aucun connecteur IA ne prend en charge la génération de texte. Configurez-en un dans Réglages → AI Connectors."
+
+msgid "Your AI connector must authorise LoginArmor. Click \"Authorise LoginArmor\" in the settings."
+msgstr "Votre connecteur IA doit autoriser LoginArmor. Cliquez sur « Autoriser LoginArmor » dans les réglages."
+
+msgid "The AI layer is not available."
+msgstr "La couche IA n’est pas disponible."
+
+msgid "Invalid incident ID."
+msgstr "Identifiant d’incident invalide."

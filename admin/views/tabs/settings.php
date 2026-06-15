@@ -194,6 +194,11 @@ $la_breach_flagged_counts  = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginA
 $la_breach_flagged_users   = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::get_flagged_users( 20 ) : array( 'password' => array(), 'email' => array() );
 $la_notif_on     = 'disabled' !== (string) get_option( 'login_armor_notif_channel', 'disabled' );
 
+// AI Assistant section state (WP7 native AI Client).
+$la_ai_native_ok = \LoginArmor\AI\Client::is_available();
+$la_ai_state     = $la_ai_native_ok ? 'on' : 'off';
+$la_ai_pill      = $la_ai_native_ok ? __( 'Available', 'login-armor' ) : __( 'Needs WP 7', 'login-armor' );
+
 $la_sections = array(
 	array(
 		'id'     => 'hide-login',
@@ -303,6 +308,16 @@ $la_sections = array(
 		'state'  => $la_notif_on ? 'on' : 'off',
 		'pill'   => $la_notif_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'notifications-disable',
+	),
+	array(
+		'id'     => 'ai-assistant',
+		'file'   => 'ai.php',
+		'icon'   => 'shield',
+		'label'  => __( 'AI Assistant', 'login-armor' ),
+		'desc'   => __( 'Optional AI analysis via your WordPress 7 connector — explains incidents and advises on hardening.', 'login-armor' ),
+		'state'  => $la_ai_state,
+		'pill'   => $la_ai_pill,
+		'disable_action' => '',
 	),
 );
 ?>
