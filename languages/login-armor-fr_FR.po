@@ -101,7 +101,7 @@ msgstr "Verrouillé"
 
 #: admin/class-admin.php:264
 msgid "Auth denied — wrong password"
-msgstr "Accès refusé : mot de passé incorrect"
+msgstr "Accès refusé : mot de passe incorrect"
 
 #: admin/class-admin.php:265
 msgid "No events recorded yet."
@@ -946,7 +946,7 @@ msgstr ""
 
 #: admin/views/sections/breach-check.php:121
 msgid "Passwords:"
-msgstr "Mots de passé :"
+msgstr "Mots de passe :"
 
 #: admin/views/sections/breach-check.php:122
 msgid ""
@@ -968,7 +968,7 @@ msgstr ""
 
 #: admin/views/sections/breach-check.php:131
 msgid "Password check"
-msgstr "Vérification des mots de passé"
+msgstr "Vérification des mots de passe"
 
 #: admin/views/sections/breach-check.php:133
 msgid ""
@@ -1011,7 +1011,7 @@ msgstr ""
 
 #: admin/views/sections/breach-check.php:175
 msgid "Force password reset for flagged users"
-msgstr "Forcer la réinitialisation du mot de passé pour les comptes signalés"
+msgstr "Forcer la réinitialisation du mot de passe pour les comptes signalés"
 
 #: admin/views/sections/breach-check.php:177
 msgid ""
@@ -1041,7 +1041,7 @@ msgstr "État actuel"
 
 #: admin/views/sections/breach-check.php:201
 msgid "users with a flagged password"
-msgstr "comptes avec un mot de passé signalé"
+msgstr "comptes avec un mot de passe signalé"
 
 #: admin/views/sections/breach-check.php:205
 msgid "users with a flagged email"
@@ -1049,7 +1049,7 @@ msgstr "comptes avec un e-mail signalé"
 
 #: admin/views/sections/breach-check.php:215
 msgid "Accounts with a password flagged as breached"
-msgstr "Comptes avec un mot de passé signalé comme fuité"
+msgstr "Comptes avec un mot de passe signalé comme fuité"
 
 #. translators: %s: localized date when the account was flagged.
 #: admin/views/sections/breach-check.php:229
@@ -2045,7 +2045,7 @@ msgstr "connexion réussie."
 
 #: admin/views/sidebar/events.php:25
 msgid "wrong username or password."
-msgstr "identifiant ou mot de passé incorrect."
+msgstr "identifiant ou mot de passe incorrect."
 
 #: admin/views/sidebar/events.php:26
 msgid "Auth blocked after too many failures."
@@ -2898,7 +2898,7 @@ msgstr "Quand"
 #: admin/views/tabs/events.php:243 admin/views/tabs/incidents.php:557
 #: admin/views/tabs/overview.php:460
 msgid "Wrong password"
-msgstr "Mot de passé incorrect"
+msgstr "Mot de passe incorrect"
 
 #: admin/views/tabs/events.php:252 admin/views/tabs/overview.php:179
 msgid "Rate-limited"
@@ -3122,15 +3122,15 @@ msgstr ""
 
 #: admin/views/tabs/incidents.php:279
 msgid "Reset password"
-msgstr "Réinitialiser le mot de passé"
+msgstr "Réinitialiser le mot de passe"
 
 #: admin/views/tabs/incidents.php:281
 msgid "Force \"%s\" to pick a new password."
-msgstr "Forcer « %s » à choisir un nouveau mot de passé."
+msgstr "Forcer « %s » à choisir un nouveau mot de passe."
 
 #: admin/views/tabs/incidents.php:284
 msgid "Reset password →"
-msgstr "Réinitialiser le mot de passé →"
+msgstr "Réinitialiser le mot de passe →"
 
 #: admin/views/tabs/incidents.php:293
 msgid "Biggest single lift against credential attacks."
@@ -3543,7 +3543,7 @@ msgstr "Aucun compte signalé"
 
 #: admin/views/tabs/overview.php:236
 msgid "Password and email leaks"
-msgstr "Fuites de mots de passé et d’e-mails"
+msgstr "Fuites de mots de passe et d’e-mails"
 
 #: admin/views/tabs/overview.php:284 admin/views/tabs/settings.php:104
 msgid "Protection modules"
@@ -4269,7 +4269,7 @@ msgstr "Configurer maintenant"
 
 #: includes/class-breach-check.php:472
 msgid "Login Armor — password breach notice"
-msgstr "Login Armor : avis de fuite de mot de passé"
+msgstr "Login Armor : avis de fuite de mot de passe"
 
 #. translators: %s: formatted number of appearances of the current password in
 #. public breach corpora.
@@ -4370,7 +4370,7 @@ msgstr "Message d’erreur générique pour empêcher l’énumération des comp
 
 #: includes/class-hardening.php:185
 msgid "Disable application passwords"
-msgstr "Désactiver les mots de passé d’application"
+msgstr "Désactiver les mots de passe d’application"
 
 #: includes/class-hardening.php:186
 msgid "Remove REST API app password feature."
@@ -4608,7 +4608,7 @@ msgstr ""
 msgid ""
 "<strong>Error:</strong> Too many failed attempts from your IP. Password "
 "recovery is temporarily disabled."
-msgstr "<strong>Erreur :</strong> Trop de tentatives échouées depuis votre IP. La récupération du mot de passé est temporairement désactivée."
+msgstr "<strong>Erreur :</strong> Trop de tentatives échouées depuis votre IP. La récupération du mot de passe est temporairement désactivée."
 "<strong>Erreur :</strong> trop de tentatives depuis votre IP. La "
 "réinitialisation du mot de passe est temporairement désactivée."
 
@@ -4702,7 +4702,7 @@ msgstr "Configurer Hide Login"
 
 #: includes/class-overview.php:267
 msgid "Detect leaked passwords automatically"
-msgstr "Détecter automatiquement les mots de passé fuités"
+msgstr "Détecter automatiquement les mots de passe fuités"
 
 #: includes/class-overview.php:268
 msgid ""
@@ -4721,7 +4721,7 @@ msgstr "Configurer la détection de fuites"
 
 #: includes/class-overview.php:278
 msgid "Get notified when something happens"
-msgstr "Soyez notifié·e lorsqu’il se passé quelque chose"
+msgstr "Soyez notifié·e lorsqu’il se passe quelque chose"
 
 #: includes/class-overview.php:279
 msgid ""
@@ -4789,6 +4789,18 @@ msgstr "En-têtes de connexion"
 #: includes/class-security-score.php:114
 msgid "Your defenses are solid."
 msgstr "Vos défenses sont solides."
+
+msgid "Observability — IP Geolocation, Notifications, the AI assistant — is not scored."
+msgstr "L’observabilité — Géolocalisation IP, Notifications, Assistant IA — n’est pas notée."
+
+msgid "%1$d of %2$d scored protections are active. Fine-tune details below."
+msgstr "%1$d des %2$d protections notées sont actives. Affinez les détails ci-dessous."
+
+msgid "%1$d of %2$d scored protections are active. Enabling %3$s and %4$s would raise your score to %5$d."
+msgstr "%1$d des %2$d protections notées sont actives. Activer %3$s et %4$s porterait votre score à %5$d."
+
+msgid "%1$d of %2$d scored protections are active. Enabling %3$s would raise your score to %4$d."
+msgstr "%1$d des %2$d protections notées sont actives. Activer %3$s porterait votre score à %4$d."
 
 #. translators: 1: active module count, 2: total modules.
 #: includes/class-security-score.php:117
@@ -5576,10 +5588,10 @@ msgid "Bot caught (honeypot)"
 msgstr "Bot piégé (honeypot)"
 
 msgid "Many password guesses against a single account."
-msgstr "De nombreux essais de mot de passé sur un même compte."
+msgstr "De nombreux essais de mot de passe sur un même compte."
 
 msgid "Leaked username/password pairs replayed in bulk."
-msgstr "Paires identifiant/mot de passé fuitées, rejouées en masse."
+msgstr "Paires identifiant/mot de passe fuitées, rejouées en masse."
 
 msgid "Probing to discover which usernames exist."
 msgstr "Sondage pour découvrir les identifiants existants."
@@ -5930,3 +5942,819 @@ msgstr "La couche IA n’est pas disponible."
 
 msgid "Invalid incident ID."
 msgstr "Identifiant d’incident invalide."
+
+msgid "After <strong>%1$d</strong> failed attempts, the IP is locked for <strong>%2$d minutes</strong>. After <strong>%3$d</strong> lockouts within <strong>%4$d hours</strong>, the ban extends to <strong>%5$d hours</strong>. Failed attempts reset after <strong>%6$d hours</strong> of inactivity."
+msgstr "Après <strong>%1$d</strong> tentatives échouées, l’IP est bloquée pendant <strong>%2$d minutes</strong>. Après <strong>%3$d</strong> blocages en <strong>%4$d heures</strong>, le bannissement s’étend à <strong>%5$d heures</strong>. Le compteur de tentatives se réinitialise après <strong>%6$d heures</strong> d’inactivité."
+
+msgid "Pick the secret URL for your login page. Visitors will not be able to discover it."
+msgstr "Choisissez l’URL secrète de votre page de connexion. Les visiteurs ne pourront pas la découvrir."
+
+msgid "Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value."
+msgstr "Régénérer le secret du webhook ? Votre récepteur devra être reconfiguré avec la nouvelle valeur."
+
+msgid "Block the /24 subnet containing %s. All IPs in that range will be denied immediately."
+msgstr "Bloquer le sous-réseau /24 contenant %s. Toutes les IP de cette plage seront refusées immédiatement."
+
+msgid "The /24 subnet containing %s will be removed from the manual blocklist. Previously blocked IPs in that range can attempt logins again."
+msgstr "Le sous-réseau /24 contenant %s sera retiré de la liste de blocage manuelle. Les IP précédemment bloquées de cette plage pourront de nouveau tenter de se connecter."
+
+msgid "IP %s will be removed from the blocklist and can attempt logins again immediately."
+msgstr "L’IP %s sera retirée de la liste de blocage et pourra de nouveau tenter de se connecter immédiatement."
+
+msgid "Your current URL will stop working immediately. Bookmark the new one before closing this tab."
+msgstr "Votre URL actuelle cessera de fonctionner immédiatement. Enregistrez la nouvelle dans vos favoris avant de fermer cet onglet."
+
+msgid "/wp-login.php will become reachable again at its default location. Your slug is kept so you can re-enable later with one click."
+msgstr "/wp-login.php redeviendra accessible à son emplacement par défaut. Votre identifiant d’URL est conservé pour réactiver plus tard en un clic."
+
+msgid "Delete all logs and incidents older than %s days? This cannot be undone."
+msgstr "Supprimer tous les journaux et incidents de plus de %s jours ? Cette action est irréversible."
+
+msgid "This deletes every login event, every brute-force counter, every active and resolved incident. All currently locked-out IPs are immediately released. This cannot be undone."
+msgstr "Cela supprime chaque évènement de connexion, chaque compteur de force brute, chaque incident actif et résolu. Toutes les IP actuellement bloquées sont immédiatement libérées. Cette action est irréversible."
+
+msgid "Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone."
+msgstr "Supprime chaque journal d’action d’administration (modifications d’utilisateurs, changements d’extensions, mises à jour de réglages, etc.) de plus de %s jours. Les évènements de connexion et les incidents ne sont pas affectés : ils ont leur propre rétention dans Détection et journaux. Cette action est irréversible."
+
+msgid "This deletes every admin-action row, regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs. This cannot be undone."
+msgstr "Cela supprime chaque ligne d’action d’administration, quel que soit son âge. Les évènements de connexion et les incidents ne sont pas affectés : ils ont leur propre réinitialisation dans Détection et journaux. Cette action est irréversible."
+
+msgid "Incidents will no longer trigger alerts. Your channel settings (webhook URL, severity, rate limit) are preserved and restored when you re-enable."
+msgstr "Les incidents ne déclencheront plus d’alertes. Vos réglages de canal (URL du webhook, sévérité, limite de débit) sont conservés et restaurés à la réactivation."
+
+msgid "The login form will no longer be protected against clickjacking and credential theft via injected scripts."
+msgstr "Le formulaire de connexion ne sera plus protégé contre le détournement de clic et le vol d’identifiants via des scripts injectés."
+
+msgid "New logins and profile updates will no longer be checked against public breach corpora. Existing flags on user accounts are kept — they clear automatically when the user changes their password."
+msgstr "Les nouvelles connexions et mises à jour de profil ne seront plus vérifiées dans les corpus de fuites publics. Les signalements existants sur les comptes sont conservés : ils disparaissent automatiquement lorsque l’utilisateur change son mot de passe."
+
+msgid "Disable password policy?"
+msgstr "Désactiver la politique de mot de passe ?"
+
+msgid "New and changed passwords will no longer be checked against your rules. Your configured rules are preserved and restored when you re-enable."
+msgstr "Les mots de passe nouveaux ou modifiés ne seront plus vérifiés selon vos règles. Les règles configurées sont conservées et restaurées à la réactivation."
+
+msgid "Password policy enabled."
+msgstr "Politique de mot de passe activée."
+
+msgid "Password policy disabled."
+msgstr "Politique de mot de passe désactivée."
+
+msgid "Could not enable the password policy."
+msgstr "Impossible d’activer la politique de mot de passe."
+
+msgid "Could not disable the password policy."
+msgstr "Impossible de désactiver la politique de mot de passe."
+
+msgid "Disable session management?"
+msgstr "Désactiver la gestion des sessions ?"
+
+msgid "Idle timeout, maximum session lifetime, and single-session enforcement will stop applying. Your settings are preserved and restored when you re-enable."
+msgstr "Le délai d’inactivité, la durée de vie maximale des sessions et la session unique cesseront de s’appliquer. Vos réglages sont conservés et restaurés à la réactivation."
+
+msgid "Session management enabled."
+msgstr "Gestion des sessions activée."
+
+msgid "Session management disabled."
+msgstr "Gestion des sessions désactivée."
+
+msgid "Could not enable session management."
+msgstr "Impossible d’activer la gestion des sessions."
+
+msgid "Could not disable session management."
+msgstr "Impossible de désactiver la gestion des sessions."
+
+msgid "Other devices have been signed out."
+msgstr "Les autres appareils ont été déconnectés."
+
+msgid "Could not sign out other devices."
+msgstr "Impossible de déconnecter les autres appareils."
+
+msgid "Disable IP geolocation?"
+msgstr "Désactiver la géolocalisation IP ?"
+
+msgid "Attacking IPs will no longer show a country. No further lookups will be sent to the geolocation service."
+msgstr "Les IP d’attaque n’afficheront plus de pays. Aucune nouvelle recherche ne sera envoyée au service de géolocalisation."
+
+msgid "IP geolocation enabled."
+msgstr "Géolocalisation IP activée."
+
+msgid "IP geolocation disabled."
+msgstr "Géolocalisation IP désactivée."
+
+msgid "Could not enable IP geolocation."
+msgstr "Impossible d’activer la géolocalisation IP."
+
+msgid "Could not disable IP geolocation."
+msgstr "Impossible de désactiver la géolocalisation IP."
+
+msgid "Login Armor Hide Login may conflict with %s. Please deactivate one of them to avoid unexpected behavior."
+msgstr "La connexion masquée de Login Armor peut entrer en conflit avec %s. Veuillez en désactiver une pour éviter tout comportement inattendu."
+
+msgid "Login Armor could not write to %s. Verify the file permissions, then re-toggle the affected hardening rule."
+msgstr "Login Armor n’a pas pu écrire dans %s. Vérifiez les permissions du fichier, puis réactivez la règle de durcissement concernée."
+
+msgid "Unable to send the verification code email. Check your site email configuration, then try again."
+msgstr "Impossible d’envoyer l’e-mail du code de vérification. Vérifiez la configuration e-mail de votre site, puis réessayez."
+
+msgid "The test email could not be sent. Configure WP Mail SMTP (or contact your host) before enabling Email 2FA, otherwise you will be locked out."
+msgstr "L’e-mail de test n’a pas pu être envoyé. Configurez WP Mail SMTP (ou contactez votre hébergeur) avant d’activer la 2FA par e-mail, sinon vous serez verrouillé dehors."
+
+msgid "Test email sent. Check your inbox (and spam folder) before continuing."
+msgstr "E-mail de test envoyé. Vérifiez votre boîte de réception (et le dossier spam) avant de continuer."
+
+msgid "If your hosting does not deliver emails, you will be locked out of your site."
+msgstr "Si votre hébergement ne délivre pas les e-mails, vous serez verrouillé hors de votre site."
+
+msgid "Open a DIFFERENT browser (for example Firefox if you are on Chrome) or a private/incognito window, and stay logged in as administrator there. Tabs of the same browser share cookies, so they are not a real safety net: if you log out to test 2FA, every tab disconnects at once. A different browser keeps a separate session you can use to disable 2FA if email delivery fails."
+msgstr "Ouvrez un navigateur DIFFÉRENT (par exemple Firefox si vous êtes sur Chrome) ou une fenêtre privée, et restez-y connecté en tant qu’administrateur. Les onglets d’un même navigateur partagent les cookies : ce n’est donc pas un vrai filet de sécurité, car si vous vous déconnectez pour tester la 2FA, tous les onglets se déconnectent d’un coup. Un navigateur différent conserve une session distincte que vous pourrez utiliser pour désactiver la 2FA si la délivrabilité des e-mails échoue."
+
+msgid "I have a different browser (or a private/incognito window) logged in as administrator."
+msgstr "J’ai un autre navigateur (ou une fenêtre privée) connecté en tant qu’administrateur."
+
+msgid "Login Armor — another security plugin is active"
+msgstr "Login Armor : une autre extension de sécurité est active"
+
+msgid "We detected: %s. Running two security plugins that both protect the login can cause conflicts (double lockouts, hidden-login clashes, header duplication). Enable each protection in only one plugin to avoid locking yourself out."
+msgstr "Nous avons détecté : %s. Faire tourner deux extensions de sécurité qui protègent toutes deux la connexion peut provoquer des conflits (doubles blocages, conflits de connexion masquée, duplication d’en-têtes). N’activez chaque protection que dans une seule extension pour éviter de vous verrouiller dehors."
+
+msgid "Protect your account with a second factor. Choose your preferred method:"
+msgstr "Protégez votre compte avec un second facteur. Choisissez votre méthode préférée :"
+
+msgid "Admin actions are not being recorded. You will have no audit trail of site changes."
+msgstr "Les actions d’administration ne sont pas enregistrées. Vous n’aurez aucune traçabilité des modifications du site."
+
+msgid "When enabled, key admin actions (user creation, plugin activation, settings changes, etc.) are recorded with the author, timestamp, and context."
+msgstr "Une fois activé, les actions d’administration clés (création d’utilisateur, activation d’extension, changements de réglages, etc.) sont enregistrées avec l’auteur, l’horodatage et le contexte."
+
+msgid "Delete every admin-action row regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs."
+msgstr "Supprime chaque ligne d’action d’administration, quel que soit son âge. Les évènements de connexion et les incidents ne sont pas affectés : ils ont leur propre réinitialisation dans Détection et journaux."
+
+msgid "Push every admin action (user creation, plugin install, config change, login, etc.) to an external service in real time. Useful for off-site backup of the audit log (so an attacker who tampers with the database cannot also erase their tracks), instant alerts on sensitive events, or centralizing logs from multiple sites. Compatible with Slack, Discord, Datadog, Splunk, any SIEM, or any custom HTTPS receiver."
+msgstr "Transmet chaque action d’administration (création d’utilisateur, installation d’extension, changement de configuration, connexion, etc.) à un service externe en temps réel. Utile pour une sauvegarde hors site du journal d’audit (afin qu’un attaquant qui altère la base de données ne puisse pas aussi effacer ses traces), des alertes instantanées sur les évènements sensibles, ou la centralisation des journaux de plusieurs sites. Compatible avec Slack, Discord, Datadog, Splunk, tout SIEM, ou tout récepteur HTTPS personnalisé."
+
+msgid "Configure this secret on your receiver to verify HMAC-SHA256 signatures via the X-LoginArmor-Signature header."
+msgstr "Configurez ce secret sur votre récepteur pour vérifier les signatures HMAC-SHA256 via l’en-tête X-LoginArmor-Signature."
+
+msgid "Passwords and email addresses are checked against public data breach corpora on login and profile update."
+msgstr "Les mots de passe et adresses e-mail sont vérifiés dans les corpus de fuites de données publics à la connexion et à la mise à jour du profil."
+
+msgid "Detect if your users are logging in with a password or email that appears in public data leaks."
+msgstr "Détectez si vos utilisateurs se connectent avec un mot de passe ou un e-mail présent dans des fuites de données publiques."
+
+msgid "The first cause of account takeover today is credential reuse — users logging in with a password that already leaked somewhere else. This module detects that condition passively, without blocking anyone."
+msgstr "La première cause de piratage de compte aujourd’hui est la réutilisation d’identifiants : des utilisateurs se connectant avec un mot de passe déjà fuité ailleurs. Ce module détecte cette situation de façon passive, sans bloquer personne."
+
+msgid "When a user logs in, Login Armor checks the password against the public Have I Been Pwned corpus using a privacy-preserving range lookup — only the first 5 characters of a one-way hash ever leave your server. If a match is found, the user gets a friendly warning on their profile page inviting them to change their password. Admins see the count of flagged users on the overview."
+msgstr "Quand un utilisateur se connecte, Login Armor vérifie le mot de passe dans le corpus public Have I Been Pwned via une recherche par plage respectueuse de la vie privée : seuls les 5 premiers caractères d’une empreinte à sens unique quittent votre serveur. En cas de correspondance, l’utilisateur reçoit un avertissement bienveillant sur sa page de profil l’invitant à changer son mot de passe. Les administrateurs voient le nombre d’utilisateurs signalés sur la vue d’ensemble."
+
+msgid "The API is free and keyless. Your users' passwords and emails never leave the server in readable form."
+msgstr "L’API est gratuite et sans clé. Les mots de passe et e-mails de vos utilisateurs ne quittent jamais le serveur sous forme lisible."
+
+msgid "every administrator account is tested against the public breach list the moment you enable the email check. The counters below update straight away."
+msgstr "chaque compte administrateur est testé dans la liste de fuites publique dès que vous activez la vérification des e-mails. Les compteurs ci-dessous se mettent à jour aussitôt."
+
+msgid "existing passwords cannot be tested in bulk. WordPress only keeps a one-way fingerprint of each password, which by design cannot be reversed into the original text. Each password is therefore tested the next time its user logs in, while WordPress briefly handles the plaintext to authenticate them. No login is ever blocked. A flagged user just sees a friendly heads-up on their profile page, inviting them to change the password."
+msgstr "les mots de passe existants ne peuvent pas être testés en masse. WordPress ne conserve qu’une empreinte à sens unique de chaque mot de passe, qui par conception ne peut pas être inversée en texte d’origine. Chaque mot de passe est donc testé à la prochaine connexion de son utilisateur, pendant que WordPress manipule brièvement le texte en clair pour l’authentifier. Aucune connexion n’est jamais bloquée. Un utilisateur signalé voit simplement un avertissement bienveillant sur sa page de profil, l’invitant à changer le mot de passe."
+
+msgid "On each successful login, check the password against the Have I Been Pwned corpus via its k-anonymity range API. Only the first 5 characters of a SHA-1 hash of the password leave your server — the password itself is never transmitted, not even in hashed form."
+msgstr "À chaque connexion réussie, vérifie le mot de passe dans le corpus Have I Been Pwned via son API par plage à k-anonymat. Seuls les 5 premiers caractères d’une empreinte SHA-1 du mot de passe quittent votre serveur : le mot de passe lui-même n’est jamais transmis, même sous forme hachée."
+
+msgid "When a new user is created or an email is changed, check the address against the XposedOrNot public breach list. The API returns the names of the breaches that contain the address, so users can know which passwords they may have reused."
+msgstr "Lorsqu’un nouvel utilisateur est créé ou qu’un e-mail est modifié, vérifie l’adresse dans la liste de fuites publique XposedOrNot. L’API renvoie les noms des fuites contenant l’adresse, afin que les utilisateurs sachent quels mots de passe ils ont pu réutiliser."
+
+msgid "When on, a user whose password has been flagged as breached is automatically redirected to their profile page on every admin screen until they change the password. The user is not locked out — they can still access their account, they are just nagged until the issue is resolved. Off by default; turn on if you want zero-tolerance enforcement."
+msgstr "Une fois activé, un utilisateur dont le mot de passe a été signalé comme compromis est automatiquement redirigé vers sa page de profil sur chaque écran d’administration jusqu’à ce qu’il change son mot de passe. L’utilisateur n’est pas verrouillé dehors : il peut toujours accéder à son compte, il est simplement relancé jusqu’à résolution. Désactivé par défaut ; activez-le pour une application sans tolérance."
+
+msgid "Redirect flagged users to their profile until they change their password"
+msgstr "Rediriger les utilisateurs signalés vers leur profil jusqu’à ce qu’ils changent leur mot de passe"
+
+msgid "An account stays flagged until its owner changes the password or email. The counters update as users log in or update their profile. No background scan runs on your site."
+msgstr "Un compte reste signalé jusqu’à ce que son propriétaire change le mot de passe ou l’e-mail. Les compteurs se mettent à jour à mesure que les utilisateurs se connectent ou modifient leur profil. Aucun scan en arrière-plan ne tourne sur votre site."
+
+msgid "When enabled, all login attempts are recorded and analyzed by the incident detection engine. This powers the Overview dashboard, Events tab, and Incidents tab."
+msgstr "Une fois activé, toutes les tentatives de connexion sont enregistrées et analysées par le moteur de détection d’incidents. Cela alimente le tableau de bord Vue d’ensemble, l’onglet Évènements et l’onglet Incidents."
+
+msgid "Logs older than the retention period will be automatically deleted every night at 3:00 AM (server time)."
+msgstr "Les journaux plus anciens que la période de rétention seront automatiquement supprimés chaque nuit à 3 h 00 (heure du serveur)."
+
+msgid "Delete every event, brute-force counter, and incident regardless of age. All currently locked-out IPs are released. Use this for a fresh start, e.g. after a large attack wave or before a client demo."
+msgstr "Supprime chaque évènement, compteur de force brute et incident, quel que soit son âge. Toutes les IP actuellement bloquées sont libérées. Utilisez cette option pour repartir de zéro, par exemple après une grande vague d’attaques ou avant une démonstration client."
+
+msgid "IP Geolocation"
+msgstr "Géolocalisation IP"
+
+msgid "Attacking and login IPs are shown with their country of origin."
+msgstr "Les IP d’attaque et de connexion sont affichées avec leur pays d’origine."
+
+msgid "Show the country of origin next to the IP addresses in your incidents and events."
+msgstr "Affichez le pays d’origine à côté des adresses IP dans vos incidents et évènements."
+
+msgid "When enabled, the IP addresses Login Armor already shows you (failed logins, lockouts, incidents) are resolved to a country flag, so you can tell at a glance where attacks come from. Lookups happen only when you open an admin screen that lists IPs, and each result is cached for 30 days — there is no impact on your visitors or on the login page."
+msgstr "Une fois activée, les adresses IP que Login Armor vous montre déjà (connexions échouées, blocages, incidents) sont résolues en drapeau de pays, pour voir d’un coup d’œil d’où viennent les attaques. Les recherches n’ont lieu que lorsque vous ouvrez un écran d’administration listant des IP, et chaque résultat est mis en cache 30 jours : aucun impact sur vos visiteurs ni sur la page de connexion."
+
+msgid "External service:"
+msgstr "Service externe :"
+
+msgid "this feature sends the IP address being displayed to the keyless public geolocation API ipwho.is, which returns the country. No API key or account is required. Private and reserved IP ranges are never sent. Developers can replace the source with an offline database via the login_armor_geoip_lookup filter to make zero external calls. See the External Services section of the plugin readme."
+msgstr "cette fonctionnalité envoie l’adresse IP affichée à l’API publique de géolocalisation sans clé ipwho.is, qui renvoie le pays. Aucune clé d’API ni compte n’est requis. Les plages d’IP privées et réservées ne sont jamais envoyées. Les développeurs peuvent remplacer la source par une base de données hors ligne via le filtre login_armor_geoip_lookup pour n’effectuer aucun appel externe. Voir la section Services externes du fichier readme de l’extension."
+
+msgid "Enable IP Geolocation"
+msgstr "Activer la géolocalisation IP"
+
+msgid "Geolocation is active. Country flags appear next to IP addresses on the Incidents and Events tabs. Results are cached for 30 days."
+msgstr "La géolocalisation est active. Les drapeaux de pays apparaissent à côté des adresses IP dans les onglets Incidents et Évènements. Les résultats sont mis en cache 30 jours."
+
+msgid "displayed IPs are sent to the keyless public API ipwho.is to obtain a country. Private/reserved ranges are never sent. Disclosed in the plugin readme under External Services."
+msgstr "les IP affichées sont envoyées à l’API publique sans clé ipwho.is pour obtenir un pays. Les plages privées/réservées ne sont jamais envoyées. Divulgué dans le readme de l’extension, section Services externes."
+
+msgid "These users will continue to log in normally — the blacklist applies only to new login attempts and registrations."
+msgstr "Ces utilisateurs continueront à se connecter normalement : la liste noire ne s’applique qu’aux nouvelles tentatives de connexion et aux inscriptions."
+
+msgid "Move your login page to a secret URL. Your /wp-login.php is currently reachable."
+msgstr "Déplacez votre page de connexion vers une URL secrète. Votre /wp-login.php est actuellement accessible."
+
+msgid "Bots and attackers can find /wp-login.php. Enabling Hide Login is strongly recommended."
+msgstr "Les bots et les attaquants peuvent trouver /wp-login.php. L’activation de la connexion masquée est fortement recommandée."
+
+msgid "When you enable Hide Login, your login page will move to a secret URL. Direct access to /wp-login.php and /wp-admin will return a 404."
+msgstr "Lorsque vous activez la connexion masquée, votre page de connexion se déplace vers une URL secrète. L’accès direct à /wp-login.php et /wp-admin renverra une 404."
+
+msgid "Bookmark this URL the moment you enable the feature. You can change the slug anytime from the settings."
+msgstr "Enregistrez cette URL dans vos favoris dès que vous activez la fonctionnalité. Vous pouvez changer l’identifiant d’URL à tout moment depuis les réglages."
+
+msgid "Edit the slug below to choose your own, or use Regenerate for a random one. Allowed: a-z, 0-9, hyphens."
+msgstr "Modifiez l’identifiant d’URL ci-dessous pour choisir le vôtre, ou utilisez Régénérer pour en obtenir un aléatoire. Autorisé : a-z, 0-9, traits d’union."
+
+msgid "All other paths — /wp-login.php, /wp-admin — return a 404 to scanners and bots."
+msgstr "Tous les autres chemins (/wp-login.php, /wp-admin) renvoient une 404 aux scanners et aux bots."
+
+msgid "All other paths — /wp-login.php, /wp-admin — redirect to your custom URL."
+msgstr "Tous les autres chemins (/wp-login.php, /wp-admin) redirigent vers votre URL personnalisée."
+
+msgid "What happens when someone tries to access /wp-login.php or /wp-admin directly."
+msgstr "Ce qui se passe quand quelqu’un tente d’accéder directement à /wp-login.php ou /wp-admin."
+
+msgid "Brute force protection is currently disabled. Enable it to rate-limit login attempts."
+msgstr "La protection contre la force brute est actuellement désactivée. Activez-la pour limiter le débit des tentatives de connexion."
+
+msgid "When enabled, IPs that fail to log in too many times are temporarily locked out. This is your primary defense against password guessing attacks."
+msgstr "Une fois activée, les IP qui échouent trop souvent à se connecter sont temporairement bloquées. C’est votre défense principale contre les attaques par devinette de mot de passe."
+
+msgid "How to detect the visitor IP address. Choose based on your server setup."
+msgstr "Comment détecter l’adresse IP du visiteur. Choisissez selon la configuration de votre serveur."
+
+msgid "Wrong setting? Brute force protection may be bypassed. If unsure, keep \"Direct connection\"."
+msgstr "Mauvais réglage ? La protection contre la force brute peut être contournée. En cas de doute, conservez « Connexion directe »."
+
+msgid "These IPs will never be locked out. One per line. Localhost (127.0.0.1, ::1) is always safe."
+msgstr "Ces IP ne seront jamais bloquées. Une par ligne. L’hôte local (127.0.0.1, ::1) est toujours sûr."
+
+msgid "Get notified when an IP triggers repeated lockouts. Set to 0 to disable."
+msgstr "Soyez notifié lorsqu’une IP déclenche des blocages répétés. Réglez sur 0 pour désactiver."
+
+msgid "Security headers scoped to the login request — nothing else on the site is affected."
+msgstr "En-têtes de sécurité limités à la requête de connexion : rien d’autre sur le site n’est affecté."
+
+msgid "Send HTTP headers that block clickjacking, MIME sniffing, and credential exfiltration on the login page."
+msgstr "Envoie des en-têtes HTTP qui bloquent le détournement de clic, le reniflage MIME et l’exfiltration d’identifiants sur la page de connexion."
+
+msgid "Your login page can be framed, its referrer leaks, and MIME sniffing is permitted. Enable for a single-click hardening of the most targeted page."
+msgstr "Votre page de connexion peut être intégrée dans un cadre, son référent fuite et le reniflage MIME est permis. Activez pour un durcissement en un clic de la page la plus ciblée."
+
+msgid "When enabled, LoginArmor adds a curated set of security headers only on wp-login.php and your Hide Login slug. Nothing is applied to front-end pages or the WP admin — so the risk of breaking your theme or admin scripts is zero."
+msgstr "Une fois activé, LoginArmor ajoute un ensemble soigné d’en-têtes de sécurité uniquement sur wp-login.php et votre identifiant de connexion masquée. Rien n’est appliqué aux pages publiques ni à l’administration WP : le risque de casser votre thème ou les scripts d’administration est donc nul."
+
+msgid "Standard keeps WordPress core login scripts working. Strict tightens the CSP for hardened deployments — may break login themes that inject third-party assets."
+msgstr "Standard maintient le fonctionnement des scripts de connexion du cœur de WordPress. Strict resserre la CSP pour les déploiements durcis : peut casser les thèmes de connexion qui injectent des ressources tierces."
+
+msgid "frame-ancestors none + form-action self + MIME + Referrer + Permissions-Policy. Safe for 99% of sites."
+msgstr "frame-ancestors none + form-action self + MIME + Referrer + Permissions-Policy. Sûr pour 99 % des sites."
+
+msgid "Standard + default-src self, full CSP lockdown. Test before enabling on sites with custom login themes."
+msgstr "Standard + default-src self, verrouillage CSP complet. À tester avant activation sur les sites avec thèmes de connexion personnalisés."
+
+msgid "Pin TLS for the login surface. The browser will refuse to connect over plain HTTP for the configured duration. Only emitted on HTTPS requests."
+msgstr "Épingle le TLS pour la surface de connexion. Le navigateur refusera de se connecter en HTTP simple pendant la durée configurée. Émis uniquement sur les requêtes HTTPS."
+
+msgid "Do not emit HSTS. Pick this if the site is still being migrated to HTTPS."
+msgstr "Ne pas émettre HSTS. Choisissez cette option si le site est encore en cours de migration vers HTTPS."
+
+msgid "max-age=15552000. Safe default — six-month TLS commitment, no subdomain impact."
+msgstr "max-age=15552000. Valeur sûre par défaut : engagement TLS de six mois, sans impact sur les sous-domaines."
+
+msgid "max-age=31536000; includeSubDomains. Verify every subdomain serves valid HTTPS first — recovery is hard."
+msgstr "max-age=31536000 ; includeSubDomains. Vérifiez d’abord que chaque sous-domaine sert un HTTPS valide : le retour en arrière est difficile."
+
+msgid "HTTPS endpoint to receive CSP violation reports. Useful for monitoring attempted injections. Leave blank to skip."
+msgstr "Point de terminaison HTTPS pour recevoir les rapports de violation CSP. Utile pour surveiller les tentatives d’injection. Laissez vide pour ignorer."
+
+msgid "Apply baseline headers site-wide"
+msgstr "Appliquer les en-têtes de base à tout le site"
+
+msgid "Also emit the non-CSP security headers (X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options: SAMEORIGIN, and HSTS if configured) on every front-end page, not just the login. The Content-Security-Policy is intentionally NOT applied site-wide, because a strict CSP commonly breaks themes and page builders."
+msgstr "Émet aussi les en-têtes de sécurité non-CSP (X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options : SAMEORIGIN, et HSTS si configuré) sur chaque page publique, pas seulement sur la connexion. La Content-Security-Policy n’est volontairement PAS appliquée à tout le site, car une CSP stricte casse souvent les thèmes et les constructeurs de page."
+
+msgid "Send baseline security headers on the whole front-end"
+msgstr "Envoyer les en-têtes de sécurité de base sur tout le site public"
+
+msgid "Live preview of what LoginArmor will emit. Update settings to see the output change."
+msgstr "Aperçu en direct de ce que LoginArmor émettra. Modifiez les réglages pour voir le résultat changer."
+
+msgid "Brute force attacks, lockouts, and detected incidents trigger no alert. You only find out when you open the dashboard."
+msgstr "Les attaques par force brute, les blocages et les incidents détectés ne déclenchent aucune alerte. Vous ne le découvrez qu’en ouvrant le tableau de bord."
+
+msgid "When enabled, LoginArmor sends an alert to the channel of your choice — email, Slack, Discord, or a generic JSON webhook — as soon as an incident crosses your severity threshold."
+msgstr "Une fois activé, LoginArmor envoie une alerte sur le canal de votre choix (e-mail, Slack, Discord ou un webhook JSON générique) dès qu’un incident franchit votre seuil de sévérité."
+
+msgid "Password Policy"
+msgstr "Politique de mot de passe"
+
+msgid "New and changed passwords must meet your rules before they are accepted."
+msgstr "Les mots de passe nouveaux ou modifiés doivent respecter vos règles avant d’être acceptés."
+
+msgid "Require strong, unique passwords at registration, profile update, and password reset."
+msgstr "Imposez des mots de passe forts et uniques à l’inscription, à la mise à jour du profil et à la réinitialisation du mot de passe."
+
+msgid "Password policy is disabled"
+msgstr "La politique de mot de passe est désactivée"
+
+msgid "WordPress accepts any password by default — including ones already exposed in public breaches. A policy stops weak and reused passwords at the door."
+msgstr "Par défaut, WordPress accepte n’importe quel mot de passe, y compris ceux déjà exposés dans des fuites publiques. Une politique arrête les mots de passe faibles et réutilisés dès l’entrée."
+
+msgid "When enabled, Login Armor validates every password as it is set — at registration, on the profile screen, and during a lost-password reset. You choose the minimum length and character requirements, and can reject passwords found in public data breaches using the same privacy-preserving Have I Been Pwned lookup as Breach Check."
+msgstr "Une fois activée, Login Armor valide chaque mot de passe au moment où il est défini : à l’inscription, sur l’écran de profil et lors d’une réinitialisation de mot de passe oublié. Vous choisissez la longueur minimale et les exigences de caractères, et pouvez rejeter les mots de passe présents dans des fuites publiques grâce à la même recherche Have I Been Pwned respectueuse de la vie privée que la Vérification de fuites."
+
+msgid "Enable Password Policy"
+msgstr "Activer la politique de mot de passe"
+
+msgid "Minimum length"
+msgstr "Longueur minimale"
+
+msgid "Reject any password shorter than this many characters. NIST recommends at least 12."
+msgstr "Rejette tout mot de passe plus court que ce nombre de caractères. Le NIST recommande au moins 12."
+
+msgid "Character requirements"
+msgstr "Exigences de caractères"
+
+msgid "Require a mix of character classes. Each enabled rule must be satisfied by the password."
+msgstr "Exigez un mélange de classés de caractères. Chaque règle activée doit être respectée par le mot de passe."
+
+msgid "At least one lowercase letter"
+msgstr "Au moins une lettre minuscule"
+
+msgid "At least one uppercase letter"
+msgstr "Au moins une lettre majuscule"
+
+msgid "At least one number"
+msgstr "Au moins un chiffre"
+
+msgid "At least one symbol"
+msgstr "Au moins un symbole"
+
+msgid "Must not contain the username"
+msgstr "Ne doit pas contenir l’identifiant"
+
+msgid "Block compromised passwords"
+msgstr "Bloquer les mots de passe compromis"
+
+msgid "Reject passwords that appear in the public Have I Been Pwned corpus. Only the first 5 characters of a one-way hash ever leave your server. If the service is unreachable, the password is allowed (fail-soft) so a reset is never blocked by a third-party outage."
+msgstr "Rejette les mots de passe présents dans le corpus public Have I Been Pwned. Seuls les 5 premiers caractères d’une empreinte à sens unique quittent votre serveur. Si le service est indisponible, le mot de passe est accepté (tolérance aux pannes) afin qu’une réinitialisation ne soit jamais bloquée par une panne tierce."
+
+msgid "Reject passwords found in public data breaches"
+msgstr "Rejeter les mots de passe trouvés dans des fuites de données publiques"
+
+msgid "Password expiration"
+msgstr "Expiration du mot de passe"
+
+msgid "Nag users to change their password after this many days. Set to 0 to never expire. Users are redirected to their profile until they change it — they are never locked out. Existing accounts are measured from their next login, never retro-expired."
+msgstr "Invite les utilisateurs à changer leur mot de passe après ce nombre de jours. Réglez sur 0 pour ne jamais expirer. Les utilisateurs sont redirigés vers leur profil jusqu’à ce qu’ils le changent : ils ne sont jamais bloqués. Les comptes existants sont mesurés à partir de leur prochaine connexion, jamais expirés rétroactivement."
+
+msgid "days (0 = never)"
+msgstr "jours (0 = jamais)"
+
+msgid "Session Management"
+msgstr "Gestion des sessions"
+
+msgid "Idle accounts are logged out and session lifetime is capped."
+msgstr "Les comptes inactifs sont déconnectés et la durée de vie des sessions est plafonnée."
+
+msgid "Log out idle accounts, cap how long a login lasts, and limit logins to one device."
+msgstr "Déconnectez les comptes inactifs, plafonnez la durée d’une connexion et limitez les connexions à un seul appareil."
+
+msgid "Session management is disabled"
+msgstr "La gestion des sessions est désactivée"
+
+msgid "By default a WordPress login stays valid for up to 14 days on any number of devices, even if the computer is left unattended. Session management closes that window."
+msgstr "Par défaut, une connexion WordPress reste valide jusqu’à 14 jours sur un nombre illimité d’appareils, même si l’ordinateur est laissé sans surveillance. La gestion des sessions referme cette fenêtre."
+
+msgid "When enabled, you can automatically log out accounts that have been idle for a set time, cap the maximum lifetime of any login, and optionally restrict each account to a single active device — logging in elsewhere ends the previous session."
+msgstr "Une fois activée, vous pouvez déconnecter automatiquement les comptes inactifs depuis un certain temps, plafonner la durée de vie maximale de toute connexion et, en option, limiter chaque compte à un seul appareil actif : se connecter ailleurs met fin à la session précédente."
+
+msgid "Enable Session Management"
+msgstr "Activer la gestion des sessions"
+
+msgid "Idle timeout"
+msgstr "Délai d’inactivité"
+
+msgid "Log an account out after this many minutes of inactivity. Inactivity is measured on real page loads — background heartbeat traffic does not keep a session alive. Set to 0 to disable."
+msgstr "Déconnecte un compte après ce nombre de minutes d’inactivité. L’inactivité est mesurée sur les vrais chargements de page : le trafic de fond (heartbeat) ne maintient pas une session active. Réglez sur 0 pour désactiver."
+
+msgid "minutes (0 = off)"
+msgstr "minutes (0 = désactivé)"
+
+msgid "Maximum session lifetime"
+msgstr "Durée de vie maximale de la session"
+
+msgid "Cap how long any login cookie stays valid, regardless of \"remember me\". WordPress allows up to 14 days by default. Set to 0 to leave the WordPress default unchanged."
+msgstr "Plafonne la durée de validité d’un cookie de connexion, indépendamment de « se souvenir de moi ». WordPress autorisé jusqu’à 14 jours par défaut. Réglez sur 0 pour conserver la valeur par défaut de WordPress."
+
+msgid "hours (0 = WordPress default)"
+msgstr "heures (0 = valeur par défaut de WordPress)"
+
+msgid "Single active session"
+msgstr "Session active unique"
+
+msgid "Restrict each account to one device at a time. Logging in from a new device ends every other session for that account. Useful for shared admin accounts and to limit credential sharing."
+msgstr "Limite chaque compte à un seul appareil à la fois. Une connexion depuis un nouvel appareil met fin à toutes les autres sessions de ce compte. Utile pour les comptes d’administration partagés et pour limiter le partage d’identifiants."
+
+msgid "Allow only one active session per account"
+msgstr "N’autoriser qu’une seule session active par compte"
+
+msgid "Your active sessions"
+msgstr "Vos sessions activés"
+
+msgid "Your account currently has %d active session."
+msgstr "Votre compte a actuellement %d session active."
+
+msgid "Sign out all other devices"
+msgstr "Déconnecter tous les autres appareils"
+
+msgid "Accounts are protected by passwords only. Compromised credentials allow immediate access."
+msgstr "Les comptes ne sont protégés que par des mots de passe. Des identifiants compromis permettent un accès immédiat."
+
+msgid "When enabled, users can set up an authenticator app (TOTP), email verification codes, or backup codes as a second factor. You can enforce 2FA for specific roles."
+msgstr "Une fois activé, les utilisateurs peuvent configurer une application d’authentification (TOTP), des codes de vérification par e-mail ou des codes de secours comme second facteur. Vous pouvez imposer la 2FA pour des rôles spécifiques."
+
+msgid "How long users in enforced roles have to set up 2FA after it becomes required."
+msgstr "Le délai dont disposent les utilisateurs des rôles concernés pour configurer la 2FA une fois qu’elle devient obligatoire."
+
+msgid "Let users trust their browser for N days after a successful 2FA verification. Disable for strict compliance (every login requires a second factor)."
+msgstr "Permet aux utilisateurs de faire confiance à leur navigateur pendant N jours après une vérification 2FA réussie. Désactivez pour une conformité stricte (chaque connexion exige un second facteur)."
+
+msgid "Allow users who have lost every 2FA method to request a reset. The request is emailed to the first site administrator, who must authorize it. Disable for strict compliance."
+msgstr "Permet aux utilisateurs ayant perdu toutes leurs méthodes 2FA de demander une réinitialisation. La demande est envoyée par e-mail au premier administrateur du site, qui doit l’autoriser. Désactivez pour une conformité stricte."
+
+msgid "Every login attempt is recorded with its outcome, IP address, and timestamp."
+msgstr "Chaque tentative de connexion est enregistrée avec son résultat, son adresse IP et son horodatage."
+
+msgid "Use the filters to narrow results by status, IP, or username. The export button downloads matching events as CSV."
+msgstr "Utilisez les filtres pour affiner les résultats par état, IP ou identifiant. Le bouton d’export télécharge les évènements correspondants au format CSV."
+
+msgid "Log retention and auto-purge settings can be configured in Settings > Detection & Logs."
+msgstr "Les réglages de rétention des journaux et de purge automatique se configurent dans Réglages > Détection et journaux."
+
+msgid "Login Armor automatically groups suspicious login attempts into incidents using pattern detection."
+msgstr "Login Armor regroupe automatiquement les tentatives de connexion suspectes en incidents grâce à la détection de motifs."
+
+msgid "Click any incident row to see the full timeline, correlated events, and user agents involved."
+msgstr "Cliquez sur une ligne d’incident pour voir la chronologie complète, les évènements corrélés et les agents utilisateurs impliqués."
+
+msgid "Total number of login attempts blocked by brute force protection or IP lockouts."
+msgstr "Nombre total de tentatives de connexion bloquées par la protection contre la force brute ou les blocages d’IP."
+
+msgid "Each card represents a security module. Click any card to jump to its settings."
+msgstr "Chaque carte représente un module de sécurité. Cliquez sur une carte pour accéder à ses réglages."
+
+msgid "detects user passwords and emails that appear in public data leaks, using privacy-preserving lookups (k-anonymity)."
+msgstr "détecte les mots de passe et e-mails des utilisateurs présents dans des fuites de données publiques, via des recherches respectueuses de la vie privée (k-anonymat)."
+
+msgid "Login activity over the past 7 days. Spikes may indicate ongoing attacks."
+msgstr "Activité de connexion sur les 7 derniers jours. Les pics peuvent indiquer des attaques en cours."
+
+msgid "Most recent login attempts in real time. Red entries are failed or locked-out attempts."
+msgstr "Tentatives de connexion les plus récentes en temps réel. Les entrées en rouge sont des tentatives échouées ou bloquées."
+
+msgid "Replaces wp-login.php with a custom secret URL. Anyone visiting the old URL gets a 404."
+msgstr "Remplace wp-login.php par une URL secrète personnalisée. Quiconque visite l’ancienne URL reçoit une 404."
+
+msgid "One-click security toggles. Each toggle hardens a specific attack surface. Per-category counts show how many toggles are enabled in each group."
+msgstr "Interrupteurs de sécurité en un clic. Chaque interrupteur durcit une surface d’attaque spécifique. Les compteurs par catégorie indiquent combien d’interrupteurs sont activés dans chaque groupe."
+
+msgid "Tracks admin actions (post edits, plugin changes, user modifications) to detect compromised accounts. Opt-in — zero overhead when disabled."
+msgstr "Suit les actions d’administration (modifications de publications, changements d’extensions, modifications d’utilisateurs) pour détecter les comptes compromis. Sur activation : aucune surcharge lorsqu’il est désactivé."
+
+msgid "works with Google Authenticator, Authy, 1Password, Bitwarden. Most secure option."
+msgstr "fonctionne avec Google Authenticator, Authy, 1Password, Bitwarden. L’option la plus sûre."
+
+msgid "6-digit code sent to user email. Good fallback but depends on email delivery."
+msgstr "code à 6 chiffres envoyé sur l’e-mail de l’utilisateur. Bonne solution de repli, mais dépend de la délivrabilité des e-mails."
+
+msgid "single-use recovery codes. Always enabled alongside the primary method."
+msgstr "codes de récupération à usage unique. Toujours activés en complément de la méthode principale."
+
+msgid "safe defaults. Blocks clickjacking and credential exfiltration without breaking WP login."
+msgstr "réglages sûrs par défaut. Bloque le détournement de clic et l’exfiltration d’identifiants sans casser la connexion WP."
+
+msgid "full CSP lockdown. Test if you use custom login themes or third-party login plugins."
+msgstr "verrouillage CSP complet. À tester si vous utilisez des thèmes de connexion personnalisés ou des extensions de connexion tierces."
+
+msgid "headers are applied only on the login page, never on the front-end or WP admin."
+msgstr "les en-têtes sont appliqués uniquement sur la page de connexion, jamais sur le site public ni sur l’administration WP."
+
+msgid "detects if a user password or email address appears in publicly disclosed data breaches."
+msgstr "détecte si un mot de passe ou une adresse e-mail d’utilisateur apparaît dans des fuites de données publiques."
+
+msgid "the password itself never leaves your server. Only the first 5 characters of a SHA-1 hash are sent to the public Have I Been Pwned API (k-anonymity lookup); your server compares the rest locally."
+msgstr "le mot de passe lui-même ne quitte jamais votre serveur. Seuls les 5 premiers caractères d’une empreinte SHA-1 sont envoyés à l’API publique Have I Been Pwned (recherche par k-anonymat) ; votre serveur compare le reste localement."
+
+msgid "flagged users get a friendly notice on their profile page. No one is locked out unless you turn on \"force password reset\"."
+msgstr "les utilisateurs signalés reçoivent un avis bienveillant sur leur page de profil. Personne n’est verrouillé dehors, sauf si vous activez « forcer la réinitialisation du mot de passe »."
+
+msgid "free. No API key, no account. Cached 24 h per password prefix so the API is not hit on every login."
+msgstr "gratuit. Aucune clé d’API, aucun compte. Mis en cache 24 h par préfixe de mot de passe pour ne pas solliciter l’API à chaque connexion."
+
+msgid "Get alerted via Slack, Discord, or a custom webhook when attacks reach a threshold. Use the Test button to verify your URL."
+msgstr "Soyez alerté via Slack, Discord ou un webhook personnalisé lorsque les attaques atteignent un seuil. Utilisez le bouton Tester pour vérifier votre URL."
+
+msgid "OGEEAT adds E-E-A-T schemas, GEO scoring and an llms.txt generator so AI engines actually understand your site."
+msgstr "OGEEAT ajoute des schémas E-E-A-T, une notation GEO et un générateur llms.txt pour que les moteurs d’IA comprennent réellement votre site."
+
+msgid "<b>For plugin, theme &amp; SaaS editors.</b> Real-world test, published article, social blast, trust badge."
+msgstr "<b>Pour les éditeurs et éditrices d’extensions, de thèmes et de SaaS.</b> Test en conditions réelles, article publié, diffusion sociale, badge de confiance."
+
+msgid "2,000–3,000-word deep dive, dedicated test site, video option. SEO-optimized to rank for years. Delivered in 5–10 business days."
+msgstr "Analyse approfondie de 2 000 à 3 000 mots, site de test dédié, option vidéo. Optimisé SEO pour se positionner pendant des années. Livré en 5 à 10 jours ouvrés."
+
+msgid "Admin actions across your site — plugin installs, user edits, option changes."
+msgstr "Actions d’administration sur tout votre site : installations d’extensions, modifications d’utilisateurs, changements d’options."
+
+msgid "Activity logging is disabled. Enable it in Settings to start tracking admin actions."
+msgstr "La journalisation d’activité est désactivée. Activez-la dans les Réglages pour commencer à suivre les actions d’administration."
+
+msgid "Track what changed and who changed it. Plugin installs, config edits, user role changes — all captured with IP and timestamp."
+msgstr "Suivez ce qui a changé et qui l’a changé. Installations d’extensions, modifications de configuration, changements de rôle d’utilisateur : tout est capturé avec l’IP et l’horodatage."
+
+msgid "Each row of the activity log is cryptographically signed and chained. Direct database edits, malicious plugins, or attackers tampering with the table break the chain and surface here."
+msgstr "Chaque ligne du journal d’activité est signée cryptographiquement et chaînée. Les modifications directes en base de données, les extensions malveillantes ou les attaquants qui altèrent la table cassent la chaîne et apparaissent ici."
+
+msgid "%1$s row before the integrity chain (id < %2$s) is not covered by Verify. These legacy rows can be modified without detection."
+msgstr "%1$s ligne antérieure à la chaîne d’intégrité (id < %2$s) n’est pas couverte par la vérification. Ces anciennes lignes peuvent être modifiées sans détection."
+
+msgid "The chain breaks at row %d. Inspect that row and the rows immediately before and after it for signs of unauthorized modification."
+msgstr "La chaîne se rompt à la ligne %d. Inspectez cette ligne et celles immédiatement avant et après pour détecter des signes de modification non autorisée."
+
+msgid "A complete audit log — successful logins, failures, session refreshes. Filter, search, export for your records."
+msgstr "Un journal d’audit complet : connexions réussies, échecs, rafraîchissements de session. Filtrez, recherchez, exportez pour vos archives."
+
+msgid "Same IP hammering one username with different passwords. Automated tools cycle through common passwords trying to guess yours."
+msgstr "La même IP martèle un identifiant avec différents mots de passe. Des outils automatisés parcourent les mots de passe courants pour deviner le vôtre."
+
+msgid "Change the targeted account's password immediately. Consider enabling Hide Login to conceal your login URL."
+msgstr "Changez immédiatement le mot de passe du compte ciblé. Envisagez d’activer la connexion masquée pour dissimuler votre URL de connexion."
+
+msgid "Same IP trying many different usernames — likely using a leaked database of email/password pairs from other breached sites."
+msgstr "La même IP essaie de nombreux identifiants différents : utilise probablement une base de données fuitée de paires e-mail/mot de passe issues d’autres sites compromis."
+
+msgid "Force a password reset for targeted users. Enable two-factor authentication when available."
+msgstr "Forcez une réinitialisation du mot de passe pour les utilisateurs ciblés. Activez l’authentification à deux facteurs lorsqu’elle est disponible."
+
+msgid "Probing for valid usernames before attempting passwords. Attackers confirm which accounts exist to target them later."
+msgstr "Sondage des identifiants valides avant de tenter des mots de passe. Les attaquants confirment quels comptes existent pour les cibler plus tard."
+
+msgid "Ensure \"Mask login errors\" and \"Prevent author enumeration\" are enabled in Hardening settings."
+msgstr "Assurez-vous que « Masquer les erreurs de connexion » et « Empêcher l’énumération des auteurs » sont activés dans les réglages de Durcissement."
+
+msgid "Multiple IPs targeting the same username — coordinated botnet or proxy network. Harder to block by IP alone."
+msgstr "Plusieurs IP ciblant le même identifiant : botnet coordonné ou réseau de proxys. Plus difficile à bloquer par IP seule."
+
+msgid "Block the subnet. Consider Cloudflare or CDN-level protection for additional filtering."
+msgstr "Bloquez le sous-réseau. Envisagez une protection au niveau de Cloudflare ou d’un CDN pour un filtrage supplémentaire."
+
+msgid "Successful login after many failures — possible compromised account. The attacker may have found valid credentials."
+msgstr "Connexion réussie après de nombreux échecs : compte possiblement compromis. L’attaquant a peut-être trouvé des identifiants valides."
+
+msgid "Immediately reset the password. Check for unauthorized changes and review recent admin activity."
+msgstr "Réinitialisez immédiatement le mot de passe. Vérifiez l’absence de modifications non autorisées et examinez l’activité d’administration récente."
+
+msgid "Focused attack on a high-privilege account (editor, admin). Attackers specifically chose this account for its permissions."
+msgstr "Attaque ciblée sur un compte à privilèges élevés (éditeur, administrateur). Les attaquants ont spécifiquement choisi ce compte pour ses permissions."
+
+msgid "Reset the password. Limit the number of admin accounts and use strong, unique passwords."
+msgstr "Réinitialisez le mot de passe. Limitez le nombre de comptes administrateur et utilisez des mots de passe forts et uniques."
+
+msgid "Login attempts using a username on the configured reserved-name blacklist. Often signals automated scanning for default accounts."
+msgstr "Tentatives de connexion utilisant un identifiant figurant sur la liste noire de noms réservés configurée. Signale souvent un scan automatisé des comptes par défaut."
+
+msgid "Keep the Username Blacklist toggle enabled; review entries to match your deployment."
+msgstr "Gardez l’interrupteur Liste noire d’identifiants activé ; revoyez les entrées pour les adapter à votre déploiement."
+
+msgid "Automated bot detected via the login honeypot trap. Banned for 24 hours on first hit."
+msgstr "Bot automatisé détecté via le piège honeypot de connexion. Banni 24 heures dès la première occurrence."
+
+msgid "No action required — the IP is already banned. Review source IPs if repeats occur."
+msgstr "Aucune action requise : l’IP est déjà bannie. Examinez les IP sources en cas de récidive."
+
+msgid "A user requested a 2FA reset via the recovery flow. Informational — not a security incident per se, but surfaces coordinated abuse when multiple requests target the same account."
+msgstr "Un utilisateur a demandé une réinitialisation 2FA via le flux de récupération. Informatif : pas un incident de sécurité en soi, mais révèle un abus coordonné lorsque plusieurs demandes visent le même compte."
+
+msgid "Review recurring requests from the same IP. Confirm the admin only authorizes legitimate resets."
+msgstr "Examinez les demandes récurrentes provenant de la même IP. Confirmez que l’administrateur n’autorisé que des réinitialisations légitimes."
+
+msgid "Matched events triggered this incident's pattern. Related events come from the same IP but are shown for context — they did not trigger the pattern."
+msgstr "Les évènements correspondants ont déclenché le motif de cet incident. Les évènements liés proviennent de la même IP mais sont affichés pour le contexte : ils n’ont pas déclenché le motif."
+
+msgid "Grouped signals — multiple failed attempts, suspicious IPs, repeated brute-force. One row per pattern, not per event."
+msgstr "Signaux regroupés : tentatives multiples en échec, IP suspectes, force brute répétée. Une ligne par motif, pas par évènement."
+
+msgid "System last checked %s. All core defenses are operational and no active incidents require attention."
+msgstr "Système vérifié pour la dernière fois %s. Toutes les défenses principales sont opérationnelles et aucun incident actif ne requiert d’attention."
+
+msgid "Biggest single lift to your security score. Takes about 2 minutes per user."
+msgstr "Le plus grand gain pour votre score de sécurité. Prend environ 2 minutes par utilisateur."
+
+msgid "%s is active. Make sure to exclude your login URL from page caching to prevent lockout issues."
+msgstr "%s est actif. Veillez à exclure votre URL de connexion de la mise en cache des pages pour éviter les problèmes de blocage."
+
+msgid "Eight surfaces, one click each. Enable what applies, skip what doesn't. Most sites run well with 5 of 8 active."
+msgstr "Huit surfaces, un clic chacune. Activez ce qui s’applique, ignorez le reste. La plupart des sites fonctionnent bien avec 5 des 8 modules actifs."
+
+msgid "Block clickjacking, MIME sniffing, and credential exfiltration on the login page."
+msgstr "Bloquez le détournement de clic, le reniflage MIME et l’exfiltration d’identifiants sur la page de connexion."
+
+msgid "Enforce strong, unique passwords and block ones found in public breaches."
+msgstr "Imposez des mots de passe forts et uniques, et bloquez ceux trouvés dans des fuites publiques."
+
+msgid "Log out idle accounts, cap session lifetime, and limit logins to one device."
+msgstr "Déconnectez les comptes inactifs, plafonnez la durée des sessions et limitez les connexions à un seul appareil."
+
+msgid "Show the country of origin next to IP addresses in incidents and events."
+msgstr "Affichez le pays d’origine à côté des adresses IP dans les incidents et les évènements."
+
+msgid "Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS endpoint."
+msgstr "Transfère chaque évènement d’activité sous forme de requête POST signée vers un SIEM, Slack ou tout point de terminaison HTTPS."
+
+msgid "Require a second code after password. Biggest single lift to your score."
+msgstr "Exigez un second code après le mot de passe. Le plus grand gain pour votre score."
+
+msgid "The target user is back to the pre-2FA state and must reconfigure it before their next sensitive action. Every active session of that user has been destroyed."
+msgstr "L’utilisateur cible est revenu à l’état antérieur à la 2FA et doit la reconfigurer avant sa prochaine action sensible. Toutes les sessions activés de cet utilisateur ont été détruites."
+
+msgid "A 2FA reset was requested for the account below. Authorizing this action will remove every 2FA credential, revoke every trusted device, and destroy every active session of that user."
+msgstr "Une réinitialisation 2FA a été demandée pour le compte ci-dessous. Autoriser cette action supprimera tous les identifiants 2FA, révoquera tous les appareils de confiance et détruira toutes les sessions activés de cet utilisateur."
+
+msgid "If you lost access to every second factor, request a reset. A site administrator will be emailed and must authorize the operation. Every request is recorded in the activity log."
+msgstr "Si vous avez perdu l’accès à tous vos seconds facteurs, demandez une réinitialisation. Un administrateur du site recevra un e-mail et devra autoriser l’opération. Chaque demande est enregistrée dans le journal d’activité."
+
+msgid "If the account exists and 2FA is enabled, a site administrator has been emailed. The link expires in one hour."
+msgstr "Si le compte existe et que la 2FA est activée, un administrateur du site a reçu un e-mail. Le lien expire dans une heure."
+
+msgid "We could not send the verification code by email. Your site may have a mail-delivery issue. Click “Resend code” below to try again, or contact the site administrator."
+msgstr "Nous n’avons pas pu envoyer le code de vérification par e-mail. Votre site rencontre peut-être un problème de délivrabilité. Cliquez sur « Renvoyer le code » ci-dessous pour réessayer, ou contactez l’administrateur du site."
+
+msgid "No attempts in the last 30 days — all quiet."
+msgstr "Aucune tentative au cours des 30 derniers jours : tout est calme."
+
+msgid "%d webhook event(s) marked dead after retries. Check the queue stats in Activity -> Webhook."
+msgstr "%d évènement(s) de webhook marqué(s) comme morts après nouvelles tentatives. Consultez les statistiques de file d’attente dans Activité -> Webhook."
+
+msgid "Your IP has been blacklisted. Please contact the administrator of this site."
+msgstr "Votre IP a été inscrite sur liste noire. Veuillez contacter l’administrateur de ce site."
+
+msgid "Too many failed verification attempts from your network. Please try again later."
+msgstr "Trop de tentatives de vérification échouées depuis votre réseau. Veuillez réessayer plus tard."
+
+msgid "The password you are currently using appears in a public data breach corpus (seen %s time). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
+msgstr "Le mot de passe que vous utilisez actuellement figure dans un corpus public de fuites de données (vu %s fois). Cela ne signifie pas que votre compte a été compromis, mais que les attaquants connaissent déjà ce mot de passe. Nous vous recommandons de le changer ci-dessous."
+
+msgid "The password you are currently using appears in a public data breach corpus. We recommend changing it below."
+msgstr "Le mot de passe que vous utilisez actuellement figure dans un corpus public de fuites de données. Nous vous recommandons de le changer ci-dessous."
+
+msgid "Your email address appears in %d publicly disclosed data breach. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
+msgstr "Votre adresse e-mail figure dans %d fuite de données publiquement divulguée. Les mots de passe que vous avez pu réutiliser ailleurs pourraient être exposés : assurez-vous que ce site utilise un mot de passe unique."
+
+msgid "Replace /author/username/ with an opaque token that cannot be reversed to a login."
+msgstr "Remplace /author/identifiant/ par un jeton opaque impossible à reconvertir en identifiant."
+
+msgid "Reject login and registration attempts for admin, root, test, and other well-known usernames."
+msgstr "Rejette les tentatives de connexion et d’inscription pour admin, root, test et d’autres identifiants bien connus."
+
+msgid "Invisible trap on login, register, and lost-password forms. Bots that auto-fill every field are banned for 24 hours."
+msgstr "Piège invisible sur les formulaires de connexion, d’inscription et de mot de passe oublié. Les bots qui remplissent automatiquement tous les champs sont bannis 24 heures."
+
+msgid "Disable pingbacks"
+msgstr "Désactiver les pingbacks"
+
+msgid "Neutralize XML-RPC pingbacks (a DDoS amplification vector) and remove the X-Pingback header, even if XML-RPC stays on for other uses."
+msgstr "Neutralise les pingbacks XML-RPC (un vecteur d’amplification DDoS) et supprime l’en-tête X-Pingback, même si XML-RPC reste actif pour d’autres usages."
+
+msgid "Alert on new administrator"
+msgstr "Alerte sur nouvel administrateur"
+
+msgid "Account monitoring"
+msgstr "Surveillance des comptes"
+
+msgid "Get alerted when an account gains administrator access."
+msgstr "Soyez alerté lorsqu’un compte obtient l’accès administrateur."
+
+msgid "characters"
+msgstr "caractères"
+
+msgid "Log an activity entry and fire a notification whenever an account is created with, or promoted to, the administrator role — a common sign of compromise."
+msgstr "Enregistre une entrée d’activité et déclenche une notification dès qu’un compte est créé avec le rôle administrateur, ou promu à ce rôle : un signe fréquent de compromission."
+
+msgid "[%s] New administrator account detected"
+msgstr "[%s] Nouveau compte administrateur détecté"
+
+msgid "The account \"%1$s\" (%2$s) was just promoted to the administrator role."
+msgstr "Le compte « %1$s » (%2$s) vient d’être promu au rôle administrateur."
+
+msgid "A new account \"%1$s\" (%2$s) was just created with the administrator role."
+msgstr "Un nouveau compte « %1$s » (%2$s) vient d’être créé avec le rôle administrateur."
+
+msgid "If this was expected, no action is needed. If not, review the account immediately — unexpected administrator accounts are a common sign of compromise."
+msgstr "Si cela était prévu, aucune action n’est nécessaire. Sinon, examinez ce compte immédiatement : un compte administrateur inattendu est un signe fréquent de compromission."
+
+msgid "Run from your server shell. A fresh slug is generated on the next admin page load."
+msgstr "À exécuter depuis le shell de votre serveur. Un nouvel identifiant d’URL est généré au prochain chargement d’une page d’administration."
+
+msgid "Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load."
+msgstr "Renommez le dossier de l’extension via FTP. WordPress la désactive automatiquement au prochain chargement de l’administration."
+
+msgid "Bookmark this URL now. If you lose it, use one of these recovery methods:"
+msgstr "Enregistrez cette URL dans vos favoris maintenant. Si vous la perdez, utilisez l’une de ces méthodes de récupération :"
+
+msgid "<strong>Error:</strong> Too many failed login attempts. Please try again in %d minutes."
+msgstr "<strong>Erreur :</strong> Trop de tentatives de connexion échouées. Veuillez réessayer dans %d minutes."
+
+msgid "<strong>Access denied.</strong> Your network has been blocked by the site administrator."
+msgstr "<strong>Accès refusé.</strong> Votre réseau a été bloqué par l’administrateur du site."
+
+msgid "<strong>%d attempt(s) remaining</strong> before your IP is temporarily locked."
+msgstr "<strong>%d tentative(s) restante(s)</strong> avant que votre IP soit temporairement bloquée."
+
+msgid "<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled."
+msgstr "<strong>Erreur :</strong> Trop de tentatives échouées depuis votre IP. La récupération de mot de passe est temporairement désactivée."
+
+msgid "<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity."
+msgstr "<strong>Erreur :</strong> L’inscription est temporairement désactivée pour votre IP en raison d’une activité suspecte."
+
+msgid "Access to this endpoint is temporarily restricted due to suspicious activity from your IP."
+msgstr "L’accès à ce point de terminaison est temporairement restreint en raison d’une activité suspecte provenant de votre IP."
+
+msgid "Stop credential-stuffing attacks even when passwords leak. LoginArmor includes TOTP apps, email codes and backup codes — no external service."
+msgstr "Arrêtez les attaques par bourrage d’identifiants même en cas de fuite de mots de passe. LoginArmor inclut les applications TOTP, les codes par e-mail et les codes de secours : aucun service externe."
+
+msgid "Move /wp-login.php to a private URL. Bots that scan for the default path get a 404 and move on."
+msgstr "Déplacez /wp-login.php vers une URL privée. Les bots qui scannent le chemin par défaut reçoivent une 404 et passent leur chemin."
+
+msgid "Quietly check each login password against the Have I Been Pwned corpus using a privacy-preserving lookup. Flagged users get a friendly warning on their profile — no one is locked out."
+msgstr "Vérifie discrètement chaque mot de passe de connexion dans le corpus Have I Been Pwned via une recherche respectueuse de la vie privée. Les utilisateurs signalés reçoivent un avertissement bienveillant sur leur profil : personne n’est verrouillé dehors."
+
+msgid "Pipe LoginArmor events to email, Slack, Discord or a custom webhook. Never miss a brute-force attempt."
+msgstr "Acheminez les évènements de LoginArmor vers l’e-mail, Slack, Discord ou un webhook personnalisé. Ne manquez jamais une tentative de force brute."
+
+msgid "Password must be at least %d character long."
+msgstr "Le mot de passe doit comporter au moins %d caractère."
+
+msgid "Password must contain at least one lowercase letter."
+msgstr "Le mot de passe doit contenir au moins une lettre minuscule."
+
+msgid "Password must contain at least one uppercase letter."
+msgstr "Le mot de passe doit contenir au moins une lettre majuscule."
+
+msgid "Password must contain at least one number."
+msgstr "Le mot de passe doit contenir au moins un chiffre."
+
+msgid "Password must contain at least one symbol."
+msgstr "Le mot de passe doit contenir au moins un symbole."
+
+msgid "Password must not contain your username."
+msgstr "Le mot de passe ne doit pas contenir votre identifiant."
+
+msgid "This password appears in public data breach records and is unsafe. Please choose a different one."
+msgstr "Ce mot de passe figure dans des fuites de données publiques et n’est pas sûr. Veuillez en choisir un autre."
+
+msgid "At least %d character"
+msgstr "Au moins %d caractère"
+
+msgid "One lowercase letter"
+msgstr "Une lettre minuscule"
+
+msgid "One uppercase letter"
+msgstr "Une lettre majuscule"
+
+msgid "One number"
+msgstr "Un chiffre"
+
+msgid "One symbol"
+msgstr "Un symbole"
+
+msgid "Not found in known data breaches"
+msgstr "Absent des fuites de données connues"
+
+msgid "%1$d of %2$d modules are active. Enabling %3$s and %4$s would raise your score to %5$d."
+msgstr "%1$d des %2$d modules sont actifs. Activer %3$s et %4$s ferait monter votre score à %5$d."
+
+msgid "%1$d of %2$d modules are active. Enabling %3$s would raise your score to %4$d."
+msgstr "%1$d des %2$d modules sont actifs. Activer %3$s ferait monter votre score à %4$d."

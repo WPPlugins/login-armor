@@ -68,6 +68,56 @@ class Classifier {
 		}
 
 		add_action( 'login_armor_log_recorded', array( $this, 'on_log_recorded' ), 10, 3 );
+
+		// A lockout is itself decisive evidence of a brute-force attack, even
+		// when the windowed failure count in the logs table sits below the
+		// brute_force threshold (the lockout counter lives in a separate
+		// table, so the two can diverge). Surface every lockout as an
+		// incident so a blocked IP is never invisible on the Incidents tab.
+		add_action( 'login_armor_lockout_triggered', array( $this, 'on_lockout' ), 10, 1 );
+	}
+
+	/**
+	 * Create or raise a brute-force incident the moment an IP is locked out.
+	 * Bypasses the windowed threshold because the lockout has already decided
+	 * the IP is hostile.
+	 *
+	 * @param string $ip The IP that was just locked out.
+	 */
+	public function on_lockout( string $ip ): void {
+		$ip = trim( (string) $ip );
+		if ( '' === $ip ) {
+			return;
+		}
+
+		global $wpdb;
+		// Most recent username this IP attempted, for targeting/severity.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, single windowed lookup.
+		$username = (string) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT username FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND username <> '' ORDER BY log_time DESC LIMIT 1",
+				$ip
+			)
+		);
+
+		$this->current_vector = Incident::VECTOR_LOGIN_FORM;
+
+		$metrics = $this->collect_metrics( $ip, $username );
+
+		// The lockout fires at `allowed_retries` failures; the logs table may
+		// show fewer rows than LimitLogin's own counter, so floor the event
+		// count at the lockout threshold for an accurate-looking incident.
+		$allowed             = (int) get_option( 'login_armor_allowed_retries', 4 );
+		$metrics['ip_total'] = max( $metrics['ip_total'], $allowed );
+		if ( '' !== $username ) {
+			$metrics['ip_same_username'] = max( $metrics['ip_same_username'], $metrics['ip_total'] );
+		}
+
+		$severity = ( '' !== $username && $this->is_targeted( $username ) )
+			? Incident::SEVERITY_HIGH
+			: Incident::SEVERITY_MEDIUM;
+
+		$this->upsert_incident( Incident::PATTERN_BRUTE_FORCE, 'ip', $ip, $ip, $username, $metrics, $severity );
 	}
 
 	/**

@@ -1227,10 +1227,12 @@
 			btn.disabled = true;
 			var hint = lhForm.querySelector('[data-la-save-hint]');
 			if (hint) { hint.textContent = ''; }
+			var sitewideEl = lhForm.querySelector('[name="login_headers_sitewide"]');
 			postAction('login_armor_save_login_headers', {
 				login_headers_mode: modeEl ? modeEl.value : 'standard',
 				login_headers_report_uri: reportEl ? reportEl.value : '',
-				login_headers_hsts: hstsEl ? hstsEl.value : 'off'
+				login_headers_hsts: hstsEl ? hstsEl.value : 'off',
+				login_headers_sitewide: (sitewideEl && sitewideEl.checked) ? '1' : ''
 			}).then(function (json) {
 				btn.disabled = false;
 				if (json && json.success) {
@@ -1303,6 +1305,161 @@
 					} else {
 						btn.disabled = false;
 						toast(s('breachCheck').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		/* ---------- Password Policy actions ---------- */
+
+		if (action === 'password-policy-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_password_policy', {}).then(function (json) {
+				if (json && json.success) {
+					toast(s('passwordPolicy').enabled || 'Password policy enabled.', 'success');
+					setTimeout(function () { window.location.reload(); }, 700);
+				} else {
+					btn.disabled = false;
+					toast(s('passwordPolicy').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'password-policy-disable') {
+			var ppOff = s('passwordPolicyOff');
+			LA.confirm({
+				title: ppOff.title,
+				body: ppOff.body,
+				variant: 'danger',
+				confirmLabel: ppOff.confirmLabel,
+				cancelLabel: ppOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_password_policy', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('passwordPolicy').disabled || 'Password policy disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast(s('passwordPolicy').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		/* ---------- Session Manager actions ---------- */
+
+		if (action === 'session-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_session', {}).then(function (json) {
+				if (json && json.success) {
+					toast(s('session').enabled || 'Session management enabled.', 'success');
+					setTimeout(function () { window.location.reload(); }, 700);
+				} else {
+					btn.disabled = false;
+					toast(s('session').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'session-disable') {
+			var seOff = s('sessionOff');
+			LA.confirm({
+				title: seOff.title,
+				body: seOff.body,
+				variant: 'danger',
+				confirmLabel: seOff.confirmLabel,
+				cancelLabel: seOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_session', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('session').disabled || 'Session management disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast(s('session').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		if (action === 'session-logout-others') {
+			btn.disabled = true;
+			postAction('login_armor_session_logout_others', {}).then(function (json) {
+				btn.disabled = false;
+				if (json && json.success) {
+					toast(s('session').loggedOut || 'Other devices have been signed out.', 'success');
+					setTimeout(function () { window.location.reload(); }, 800);
+				} else {
+					toast(s('session').logoutFailed || 'Could not sign out other devices.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		/* ---------- GeoIP actions ---------- */
+
+		if (action === 'geoip-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_geoip', {}).then(function (json) {
+				if (json && json.success) {
+					toast(s('geoip').enabled || 'IP geolocation enabled.', 'success');
+					setTimeout(function () { window.location.reload(); }, 700);
+				} else {
+					btn.disabled = false;
+					toast(s('geoip').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'geoip-disable') {
+			var giOff = s('geoipOff');
+			LA.confirm({
+				title: giOff.title,
+				body: giOff.body,
+				variant: 'danger',
+				confirmLabel: giOff.confirmLabel,
+				cancelLabel: giOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_geoip', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('geoip').disabled || 'IP geolocation disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast(s('geoip').disableFailed || 'Disable failed.', 'error');
 					}
 				}).catch(function () {
 					btn.disabled = false;
@@ -1449,10 +1606,12 @@
 				var lhModeEl   = lhFormSaveAll.querySelector('[name="login_headers_mode"]:checked');
 				var lhReportEl = lhFormSaveAll.querySelector('[name="login_headers_report_uri"]');
 				var lhHstsEl   = lhFormSaveAll.querySelector('[name="login_headers_hsts"]:checked');
+				var lhSitewideEl = lhFormSaveAll.querySelector('[name="login_headers_sitewide"]');
 				promises.push(postAction('login_armor_save_login_headers', {
 					login_headers_mode: lhModeEl ? lhModeEl.value : 'standard',
 					login_headers_report_uri: lhReportEl ? lhReportEl.value : '',
-					login_headers_hsts: lhHstsEl ? lhHstsEl.value : 'off'
+					login_headers_hsts: lhHstsEl ? lhHstsEl.value : 'off',
+					login_headers_sitewide: (lhSitewideEl && lhSitewideEl.checked) ? '1' : ''
 				}));
 			}
 
@@ -1466,6 +1625,40 @@
 					breach_check_passwords:   (bcPwd   && bcPwd.checked)   ? '1' : '',
 					breach_check_emails:      (bcEmail && bcEmail.checked) ? '1' : '',
 					breach_check_force_reset: (bcForce && bcForce.checked) ? '1' : ''
+				}));
+			}
+
+			// Save Password Policy rules if the form exists
+			var ppForm = document.querySelector('[data-la-password-policy-form]');
+			if (ppForm) {
+				var ppGet = function (name) { return ppForm.querySelector('[name="' + name + '"]'); };
+				var ppChecked = function (name) { var el = ppGet(name); return (el && el.checked) ? '1' : ''; };
+				var ppMinEl = ppGet('min_length');
+				var ppExpEl = ppGet('expiration_days');
+				promises.push(postAction('login_armor_save_password_policy', {
+					enabled:           '1',
+					min_length:        ppMinEl ? ppMinEl.value : '12',
+					require_lower:     ppChecked('require_lower'),
+					require_upper:     ppChecked('require_upper'),
+					require_number:    ppChecked('require_number'),
+					require_symbol:    ppChecked('require_symbol'),
+					forbid_username:   ppChecked('forbid_username'),
+					block_compromised: ppChecked('block_compromised'),
+					expiration_days:   ppExpEl ? ppExpEl.value : '0'
+				}));
+			}
+
+			// Save Session Manager settings if the form exists
+			var seForm = document.querySelector('[data-la-session-form]');
+			if (seForm) {
+				var seIdleEl = seForm.querySelector('[name="idle_timeout_min"]');
+				var seLifeEl = seForm.querySelector('[name="max_lifetime_hours"]');
+				var seSingleEl = seForm.querySelector('[name="single_session"]');
+				promises.push(postAction('login_armor_save_session', {
+					enabled:            '1',
+					idle_timeout_min:   seIdleEl ? seIdleEl.value : '0',
+					max_lifetime_hours: seLifeEl ? seLifeEl.value : '0',
+					single_session:     (seSingleEl && seSingleEl.checked) ? '1' : ''
 				}));
 			}
 
@@ -1838,6 +2031,8 @@
 			'[data-la-2fa-settings-form] input, [data-la-2fa-settings-form] select, ' +
 			'[data-la-login-headers-form] input, ' +
 			'[data-la-breach-check-form] input, ' +
+			'[data-la-password-policy-form] input, ' +
+			'[data-la-session-form] input, ' +
 			'[data-la-notifications-form] input, [data-la-notifications-form] select, ' +
 			'[data-la-ai-settings-form] input'
 		);

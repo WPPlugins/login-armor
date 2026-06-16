@@ -42,6 +42,9 @@ class LoginHeaders {
 	/** @var string Option key: HSTS profile (`off` | `enabled` | `enabled_subdomains`). */
 	public const OPTION_HSTS = 'login_armor_login_headers_hsts';
 
+	/** @var string Option key: emit non-CSP security headers site-wide (opt-in). */
+	public const OPTION_SITEWIDE = 'login_armor_headers_sitewide';
+
 	/** @var string[] Allowed mode values. */
 	public const ALLOWED_MODES = [ 'standard', 'strict' ];
 
@@ -65,20 +68,25 @@ class LoginHeaders {
 	 * PHP's `header()` replaces same-name headers.
 	 */
 	public function __construct() {
-		if ( ! self::is_enabled() ) {
-			return;
+		if ( self::is_enabled() ) {
+			// Fires inside login_header() — after every core `header()` call on wp-login.php.
+			add_action( 'login_header', [ $this, 'send_headers' ], 1 );
+
+			// Defensive belt-and-braces for non-standard login flows (custom auth plugins
+			// that short-circuit login_header and exit earlier).
+			add_action( 'login_init', [ $this, 'send_headers' ], 999 );
+
+			// Covers the HideLogin "loginarmor" slug path, which exits before login_init
+			// in some HideLogin code paths. Hooking `send_headers` guarantees coverage.
+			add_action( 'send_headers', [ $this, 'maybe_send_on_front' ] );
 		}
 
-		// Fires inside login_header() — after every core `header()` call on wp-login.php.
-		add_action( 'login_header', [ $this, 'send_headers' ], 1 );
-
-		// Defensive belt-and-braces for non-standard login flows (custom auth plugins
-		// that short-circuit login_header and exit earlier).
-		add_action( 'login_init', [ $this, 'send_headers' ], 999 );
-
-		// Covers the HideLogin "loginarmor" slug path, which exits before login_init
-		// in some HideLogin code paths. Hooking `send_headers` guarantees coverage.
-		add_action( 'send_headers', [ $this, 'maybe_send_on_front' ] );
+		// Site-wide non-CSP security headers — independent opt-in. Front-end
+		// only: admin is same-origin and already hardened by core, and a
+		// site-wide CSP is deliberately NOT emitted (it breaks themes).
+		if ( self::is_sitewide_enabled() ) {
+			add_action( 'send_headers', [ $this, 'send_sitewide_headers' ] );
+		}
 	}
 
 	/**
@@ -86,6 +94,51 @@ class LoginHeaders {
 	 */
 	public static function is_enabled(): bool {
 		return (bool) get_option( self::OPTION_ENABLED, false );
+	}
+
+	/**
+	 * Whether the site-wide non-CSP security headers are enabled.
+	 */
+	public static function is_sitewide_enabled(): bool {
+		return (bool) get_option( self::OPTION_SITEWIDE, false );
+	}
+
+	/**
+	 * Emit the site-wide security headers on front-end responses.
+	 *
+	 * Excludes the CSP (theme-breaking) and uses X-Frame-Options SAMEORIGIN
+	 * rather than DENY so legitimate same-origin embeds keep working.
+	 */
+	public function send_sitewide_headers(): void {
+		if ( is_admin() || headers_sent() ) {
+			return;
+		}
+		foreach ( self::build_sitewide_headers() as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+	}
+
+	/**
+	 * Build the site-wide header map. Public for admin preview/introspection.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function build_sitewide_headers(): array {
+		$headers = [
+			'X-Content-Type-Options' => 'nosniff',
+			'Referrer-Policy'        => 'strict-origin-when-cross-origin',
+			'Permissions-Policy'     => 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+			'X-Frame-Options'        => 'SAMEORIGIN',
+		];
+
+		$hsts_mode = self::get_hsts_mode();
+		if ( 'off' !== $hsts_mode && is_ssl() ) {
+			$headers['Strict-Transport-Security'] = ( 'enabled_subdomains' === $hsts_mode )
+				? 'max-age=' . self::HSTS_MAX_AGE_LONG . '; includeSubDomains'
+				: 'max-age=' . self::HSTS_MAX_AGE;
+		}
+
+		return $headers;
 	}
 
 	/**

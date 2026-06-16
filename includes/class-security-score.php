@@ -44,6 +44,14 @@ final class SecurityScore {
 			'login_armor_breach_check_enabled'  => class_exists( '\LoginArmor\BreachCheck' )
 				? \LoginArmor\BreachCheck::is_enabled()
 				: (bool) get_option( 'login_armor_breach_check_enabled', false ),
+			// v2.3.0 account-security modules. Same predicate the runtime /
+			// settings pills use (settings['enabled']).
+			'login_armor_password_policy'       => class_exists( '\LoginArmor\PasswordPolicy' )
+				? \LoginArmor\PasswordPolicy::is_enabled()
+				: false,
+			'login_armor_session'               => class_exists( '\LoginArmor\SessionManager' )
+				? \LoginArmor\SessionManager::is_enabled()
+				: false,
 		);
 	}
 
@@ -51,20 +59,23 @@ final class SecurityScore {
 	public static function compute(): int {
 		$score = 0;
 
-		// Core modules (90 points total, 2FA is the biggest lift).
-		// v2.0.5 introduces Breach Check (HIBP + XposedOrNot) worth 10 pts,
-		// which drops Hide Login and Brute Force back to 15 pts each (they
-		// were temporarily bumped to 20 in v2.0.4 after Salt Rotation was
-		// removed). Net score surface unchanged: 15+15+10+10+20+10+10 = 90
-		// core + 10 prorated hardening = 100 max.
+		// Core + account-security modules (90 points total, 2FA the biggest lift).
+		// v2.3.0 folds the two new defensive modules (Password Policy, Session
+		// Management) into the scored surface, rebalancing the existing weights
+		// down to make room while keeping the core+modules total at 90 (plus 10
+		// prorated hardening = 100 max). GeoIP is intentionally NOT scored — it
+		// is observability, it blocks nothing. Breakdown:
+		//   18+12+12+9+8+8+8 (7 core) + 9+6 (2 new) = 90.
 		$weights = array(
-			'login_armor_hide_enabled'           => 15,
-			'login_armor_limit_enabled'          => 15,
-			'login_armor_detection_enabled'      => 10,
-			'login_armor_activity_enabled'       => 10,
-			'login_armor_2fa_enabled'            => 20,
-			'login_armor_login_headers_enabled'  => 10,
-			'login_armor_breach_check_enabled'   => 10,
+			'login_armor_2fa_enabled'            => 18,
+			'login_armor_hide_enabled'           => 12,
+			'login_armor_limit_enabled'          => 12,
+			'login_armor_detection_enabled'      => 9,
+			'login_armor_activity_enabled'       => 8,
+			'login_armor_login_headers_enabled'  => 8,
+			'login_armor_breach_check_enabled'   => 8,
+			'login_armor_password_policy'        => 9,
+			'login_armor_session'                => 6,
 		);
 		$states = self::module_states();
 		foreach ( $weights as $option => $points ) {
@@ -108,15 +119,17 @@ final class SecurityScore {
 
 		// Map of module → (name, option-name, points-it-adds, anchor).
 		$modules = array(
-			array( 'name' => __( '2FA', 'login-armor' ),            'opt' => 'login_armor_2fa_enabled',          'points' => 20, 'anchor' => '#two-factor' ),
-			array( 'name' => __( 'Hide Login', 'login-armor' ),     'opt' => 'login_armor_hide_enabled',    'points' => 15, 'anchor' => '#hide-login' ),
-			array( 'name' => __( 'Breach Check', 'login-armor' ),   'opt' => 'login_armor_breach_check_enabled',  'points' => 10, 'anchor' => '#breach-check' ),
-			array( 'name' => __( 'Login Headers', 'login-armor' ),  'opt' => 'login_armor_login_headers_enabled', 'points' => 10, 'anchor' => '#login-headers' ),
+			array( 'name' => __( '2FA', 'login-armor' ),             'opt' => 'login_armor_2fa_enabled',          'points' => 18, 'anchor' => '#two-factor' ),
+			array( 'name' => __( 'Hide Login', 'login-armor' ),      'opt' => 'login_armor_hide_enabled',         'points' => 12, 'anchor' => '#hide-login' ),
+			array( 'name' => __( 'Password Policy', 'login-armor' ), 'opt' => 'login_armor_password_policy',      'points' => 9,  'anchor' => '#password-policy' ),
+			array( 'name' => __( 'Breach Check', 'login-armor' ),    'opt' => 'login_armor_breach_check_enabled',  'points' => 8,  'anchor' => '#breach-check' ),
+			array( 'name' => __( 'Login Headers', 'login-armor' ),   'opt' => 'login_armor_login_headers_enabled', 'points' => 8,  'anchor' => '#login-headers' ),
+			array( 'name' => __( 'Session Management', 'login-armor' ), 'opt' => 'login_armor_session',           'points' => 6,  'anchor' => '#session' ),
 		);
 
 		// Shared source of truth — same predicates as compute() and the UI pills.
 		$states        = self::module_states();
-		$total_modules = 8; // 7 core + hardening as 1.
+		$total_modules = 10; // 7 core + 2 account-security modules + hardening as 1.
 		$active_count  = count( array_filter( $states ) );
 
 		// Hardening counts if any toggle is on.
@@ -135,15 +148,20 @@ final class SecurityScore {
 			}
 		}
 
+		// Clarifier appended to every body: the "X of Y" count is the scored
+		// defensive protections only — not the full list of feature cards in
+		// Settings. Observability/alerting features deliberately earn no points.
+		$scope_note = __( 'Observability — IP Geolocation, Notifications, the AI assistant — is not scored.', 'login-armor' );
+
 		if ( empty( $missing ) ) {
 			return array(
 				'title'     => __( 'Your defenses are solid.', 'login-armor' ),
 				'body'      => sprintf(
-					/* translators: 1: active module count, 2: total modules. */
-					__( '%1$d of %2$d modules active. Fine-tune details below.', 'login-armor' ),
+					/* translators: 1: active scored-protection count, 2: total scored protections. */
+					__( '%1$d of %2$d scored protections are active. Fine-tune details below.', 'login-armor' ),
 					(int) $active_count,
 					(int) $total_modules
-				),
+				) . ' ' . $scope_note,
 				'cta_url'   => $settings_url,
 				'cta_label' => __( 'Review settings', 'login-armor' ),
 			);
@@ -154,10 +172,10 @@ final class SecurityScore {
 		$gain         = (int) $first['points'] + ( $second ? (int) $second['points'] : 0 );
 		$target_score = min( 100, $current_score + $gain );
 
-		$body = $second
+		$body = ( $second
 			? sprintf(
-				/* translators: 1: active count, 2: total, 3: first module name, 4: second module name, 5: target score. */
-				__( '%1$d of %2$d modules are active. Enabling %3$s and %4$s would raise your score to %5$d.', 'login-armor' ),
+				/* translators: 1: active scored-protection count, 2: total scored protections, 3: first module name, 4: second module name, 5: target score. */
+				__( '%1$d of %2$d scored protections are active. Enabling %3$s and %4$s would raise your score to %5$d.', 'login-armor' ),
 				(int) $active_count,
 				(int) $total_modules,
 				(string) $first['name'],
@@ -165,13 +183,13 @@ final class SecurityScore {
 				(int) $target_score
 			)
 			: sprintf(
-				/* translators: 1: active count, 2: total, 3: first module name, 4: target score. */
-				__( '%1$d of %2$d modules are active. Enabling %3$s would raise your score to %4$d.', 'login-armor' ),
+				/* translators: 1: active scored-protection count, 2: total scored protections, 3: first module name, 4: target score. */
+				__( '%1$d of %2$d scored protections are active. Enabling %3$s would raise your score to %4$d.', 'login-armor' ),
 				(int) $active_count,
 				(int) $total_modules,
 				(string) $first['name'],
 				(int) $target_score
-			);
+			) ) . ' ' . $scope_note;
 
 		$title = ( '2FA' === $first['name'] )
 			? __( 'Good, but Two-Factor would close the gap.', 'login-armor' )

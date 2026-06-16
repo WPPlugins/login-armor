@@ -45,6 +45,8 @@ class Hardening {
 		'disable_directory_listing' => false,
 		'block_reserved_usernames' => false,
 		'login_honeypot'           => false,
+		'disable_pingbacks'        => false,
+		'alert_admin_creation'     => false,
 	];
 
 	/** @var array<string, bool> Resolved settings for this request. */
@@ -111,6 +113,14 @@ class Hardening {
 
 		if ( ! empty( $this->settings['login_honeypot'] ) ) {
 			Honeypot::register();
+		}
+
+		if ( ! empty( $this->settings['disable_pingbacks'] ) ) {
+			$this->register_disable_pingbacks();
+		}
+
+		if ( ! empty( $this->settings['alert_admin_creation'] ) ) {
+			$this->register_alert_admin_creation();
 		}
 	}
 
@@ -224,6 +234,16 @@ class Hardening {
 				'key'         => 'disable_directory_listing',
 				'label'       => __( 'Disable directory listing', 'login-armor' ),
 				'description' => __( 'Prevent browsing directory contents. Apache/LiteSpeed only.', 'login-armor' ),
+			],
+			[
+				'key'         => 'disable_pingbacks',
+				'label'       => __( 'Disable pingbacks', 'login-armor' ),
+				'description' => __( 'Neutralize XML-RPC pingbacks (a DDoS amplification vector) and remove the X-Pingback header, even if XML-RPC stays on for other uses.', 'login-armor' ),
+			],
+			[
+				'key'         => 'alert_admin_creation',
+				'label'       => __( 'Alert on new administrator', 'login-armor' ),
+				'description' => __( 'Log an activity entry and fire a notification whenever an account is created with, or promoted to, the administrator role — a common sign of compromise.', 'login-armor' ),
 			],
 		];
 	}
@@ -1080,5 +1100,149 @@ class Hardening {
 		} else {
 			self::remove_directory_listing_htaccess();
 		}
+	}
+
+	// ------------------------------------------------------------------
+	// Toggle: disable_pingbacks
+	// ------------------------------------------------------------------
+
+	/**
+	 * Neutralize XML-RPC pingbacks without disabling XML-RPC wholesale.
+	 */
+	private function register_disable_pingbacks(): void {
+		add_filter( 'xmlrpc_methods', [ $this, 'remove_pingback_methods' ] );
+		add_filter( 'wp_headers', [ $this, 'remove_pingback_header' ] );
+		add_filter( 'bloginfo_url', [ $this, 'strip_pingback_url' ], 10, 2 );
+	}
+
+	/**
+	 * Remove the pingback XML-RPC methods.
+	 *
+	 * @param mixed $methods Registered XML-RPC methods.
+	 * @return mixed
+	 */
+	public function remove_pingback_methods( $methods ) {
+		if ( is_array( $methods ) ) {
+			unset( $methods['pingback.ping'], $methods['pingback.extensions.getPingbacks'] );
+		}
+		return $methods;
+	}
+
+	/**
+	 * Strip the X-Pingback response header.
+	 *
+	 * @param mixed $headers Response headers.
+	 * @return mixed
+	 */
+	public function remove_pingback_header( $headers ) {
+		if ( is_array( $headers ) ) {
+			unset( $headers['X-Pingback'] );
+		}
+		return $headers;
+	}
+
+	/**
+	 * Blank out the pingback URL exposed via bloginfo('pingback_url').
+	 *
+	 * @param string $output The bloginfo value.
+	 * @param string $show   Which bloginfo key is requested.
+	 * @return string
+	 */
+	public function strip_pingback_url( $output, $show ) {
+		if ( 'pingback_url' === $show ) {
+			return '';
+		}
+		return $output;
+	}
+
+	// ------------------------------------------------------------------
+	// Toggle: alert_admin_creation
+	// ------------------------------------------------------------------
+
+	/**
+	 * Watch for new or newly-promoted administrator accounts.
+	 */
+	private function register_alert_admin_creation(): void {
+		add_action( 'user_register', [ $this, 'check_new_user_role' ], 20, 1 );
+		add_action( 'set_user_role', [ $this, 'check_role_change' ], 20, 3 );
+	}
+
+	/**
+	 * Fire an alert when a freshly-created account has the administrator role.
+	 *
+	 * @param int $user_id The newly created user ID.
+	 */
+	public function check_new_user_role( $user_id ): void {
+		$user = get_userdata( (int) $user_id );
+		if ( $user instanceof \WP_User && in_array( 'administrator', (array) $user->roles, true ) ) {
+			$this->fire_admin_alert( (int) $user_id, 'created' );
+		}
+	}
+
+	/**
+	 * Fire an alert when an existing account is promoted to administrator.
+	 * The creation-time role assignment (empty $old_roles) is skipped — that
+	 * case is already covered by {@see check_new_user_role()} on user_register.
+	 *
+	 * @param int      $user_id   The user whose role changed.
+	 * @param string   $role      The new role.
+	 * @param string[] $old_roles The previous roles.
+	 */
+	public function check_role_change( $user_id, $role, $old_roles ): void {
+		if ( 'administrator' === $role
+			&& ! empty( $old_roles )
+			&& ! in_array( 'administrator', (array) $old_roles, true ) ) {
+			$this->fire_admin_alert( (int) $user_id, 'promoted' );
+		}
+	}
+
+	/**
+	 * Notify the site administrator and fire an extensibility hook when an
+	 * administrator account appears. Never blocks the operation — this is a
+	 * detection signal, not an access control.
+	 *
+	 * @param int    $user_id The affected user ID.
+	 * @param string $context Either 'created' or 'promoted'.
+	 */
+	private function fire_admin_alert( int $user_id, string $context ): void {
+		$user  = get_userdata( $user_id );
+		$login = $user instanceof \WP_User ? $user->user_login : (string) $user_id;
+		$email = $user instanceof \WP_User ? $user->user_email : '';
+
+		/**
+		 * Fires when Login Armor detects a new or newly-promoted administrator.
+		 *
+		 * @param int    $user_id The affected user ID.
+		 * @param string $context 'created' or 'promoted'.
+		 */
+		do_action( 'login_armor_admin_account_alert', $user_id, $context );
+
+		$site = wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
+
+		$subject = sprintf(
+			/* translators: %s: site name. */
+			__( '[%s] New administrator account detected', 'login-armor' ),
+			$site
+		);
+
+		if ( 'promoted' === $context ) {
+			$line = sprintf(
+				/* translators: 1: user login, 2: user email. */
+				__( 'The account "%1$s" (%2$s) was just promoted to the administrator role.', 'login-armor' ),
+				$login,
+				$email
+			);
+		} else {
+			$line = sprintf(
+				/* translators: 1: user login, 2: user email. */
+				__( 'A new account "%1$s" (%2$s) was just created with the administrator role.', 'login-armor' ),
+				$login,
+				$email
+			);
+		}
+
+		$body = $line . "\n\n" . __( 'If this was expected, no action is needed. If not, review the account immediately — unexpected administrator accounts are a common sign of compromise.', 'login-armor' );
+
+		wp_mail( (string) get_option( 'admin_email' ), $subject, $body );
 	}
 }

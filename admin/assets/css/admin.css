@@ -4500,6 +4500,24 @@ body.login-armor-page #la-root {
 /* Monospace utility */
 .la-mono { font-family: var(--la-font-mono); font-variant-numeric: tabular-nums; }
 
+/* GeoIP country badge (ISO code + localized name) next to displayed IPs (v2.3.0).
+   No flag emoji — Windows renders none, degrading them to bare letters. */
+#la-root .la-geo-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	margin-left: 6px;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--la-slate-100, #f1f5f9);
+	color: var(--la-slate-700, #334155);
+	font-size: 11.5px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
 /* ============================================================================ */
 /* === LOT 18 INCIDENTS ====================================================== */
 /* ============================================================================ */

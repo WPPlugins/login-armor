@@ -66,6 +66,7 @@ $la_login_headers_enabled    = \LoginArmor\LoginHeaders::is_enabled();
 $la_login_headers_mode       = \LoginArmor\LoginHeaders::get_mode();
 $la_login_headers_report_uri = (string) get_option( \LoginArmor\LoginHeaders::OPTION_REPORT_URI, '' );
 $la_login_headers_hsts       = \LoginArmor\LoginHeaders::get_hsts_mode();
+$la_login_headers_sitewide   = \LoginArmor\LoginHeaders::is_sitewide_enabled();
 
 // Lot 9 — Activity Log section.
 $la_activity_enabled   = (bool) get_option( 'login_armor_activity_enabled', false );
@@ -194,6 +195,18 @@ $la_breach_flagged_counts  = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginA
 $la_breach_flagged_users   = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::get_flagged_users( 20 ) : array( 'password' => array(), 'email' => array() );
 $la_notif_on     = 'disabled' !== (string) get_option( 'login_armor_notif_channel', 'disabled' );
 
+// Password Policy section state.
+$la_pwpolicy         = class_exists( '\LoginArmor\PasswordPolicy' ) ? \LoginArmor\PasswordPolicy::get_settings() : array();
+$la_pwpolicy_enabled = class_exists( '\LoginArmor\PasswordPolicy' ) && \LoginArmor\PasswordPolicy::is_enabled();
+
+// Session Manager section state.
+$la_session         = class_exists( '\LoginArmor\SessionManager' ) ? \LoginArmor\SessionManager::get_settings() : array();
+$la_session_enabled = class_exists( '\LoginArmor\SessionManager' ) && \LoginArmor\SessionManager::is_enabled();
+$la_session_count   = ( $la_session_enabled && is_user_logged_in() ) ? \LoginArmor\SessionManager::active_session_count( get_current_user_id() ) : 0;
+
+// GeoIP section state.
+$la_geoip_enabled = class_exists( '\LoginArmor\GeoIP' ) && \LoginArmor\GeoIP::is_enabled();
+
 // AI Assistant section state (WP7 native AI Client).
 $la_ai_native_ok = \LoginArmor\AI\Client::is_available();
 $la_ai_state     = $la_ai_native_ok ? 'on' : 'off';
@@ -268,6 +281,36 @@ $la_sections = array(
 		'count'  => $la_breach_enabled
 			? (int) ( ( $la_breach_flagged_counts['password'] ?? 0 ) + ( $la_breach_flagged_counts['email'] ?? 0 ) )
 			: 0,
+	),
+	array(
+		'id'     => 'password-policy',
+		'file'   => 'password-policy.php',
+		'icon'   => 'lock',
+		'label'  => __( 'Password Policy', 'login-armor' ),
+		'desc'   => __( 'Enforce strong, unique passwords and block ones found in public breaches.', 'login-armor' ),
+		'state'  => $la_pwpolicy_enabled ? 'on' : 'off',
+		'pill'   => $la_pwpolicy_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'password-policy-disable',
+	),
+	array(
+		'id'     => 'session',
+		'file'   => 'session.php',
+		'icon'   => 'unlock',
+		'label'  => __( 'Session Management', 'login-armor' ),
+		'desc'   => __( 'Log out idle accounts, cap session lifetime, and limit logins to one device.', 'login-armor' ),
+		'state'  => $la_session_enabled ? 'on' : 'off',
+		'pill'   => $la_session_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'session-disable',
+	),
+	array(
+		'id'     => 'geoip',
+		'file'   => 'geoip.php',
+		'icon'   => 'search',
+		'label'  => __( 'IP Geolocation', 'login-armor' ),
+		'desc'   => __( 'Show the country of origin next to IP addresses in incidents and events.', 'login-armor' ),
+		'state'  => $la_geoip_enabled ? 'on' : 'off',
+		'pill'   => $la_geoip_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'geoip-disable',
 	),
 	array(
 		'id'     => 'activity-log',

@@ -20,14 +20,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /*
- * Group taxonomy. Keys reference the 13 toggle keys in DEFAULTS.
- * Order inside each group is the display order in the UI.
+ * Group taxonomy. Keys reference the 15 toggle keys in DEFAULTS.
+ * Order inside each group is the display order in the UI. Every toggle in
+ * get_toggles() MUST appear in exactly one group, or the rendered rows will
+ * disagree with the "X of Y" header count (which is count(get_toggles())).
  */
 $la_hard_groups = [
 	'surface'    => [
 		'label' => __( 'Surface reduction', 'login-armor' ),
 		'hint'  => __( 'Remove entry points attackers probe first.', 'login-armor' ),
-		'keys'  => [ 'disable_xmlrpc', 'disable_file_editor', 'hide_wp_version', 'disable_app_passwords', 'obfuscate_author_slugs' ],
+		'keys'  => [ 'disable_xmlrpc', 'disable_pingbacks', 'disable_file_editor', 'hide_wp_version', 'disable_app_passwords', 'obfuscate_author_slugs' ],
 	],
 	'credential' => [
 		'label' => __( 'Credential hardening', 'login-armor' ),
@@ -38,6 +40,11 @@ $la_hard_groups = [
 		'label' => __( 'Request filtering', 'login-armor' ),
 		'hint'  => __( 'Block malformed, malicious, or automated requests.', 'login-armor' ),
 		'keys'  => [ 'block_php_uploads', 'disable_directory_listing', 'restrict_rest_api', 'protect_system_files', 'login_honeypot' ],
+	],
+	'monitoring' => [
+		'label' => __( 'Account monitoring', 'login-armor' ),
+		'hint'  => __( 'Get alerted when an account gains administrator access.', 'login-armor' ),
+		'keys'  => [ 'alert_admin_creation' ],
 	],
 ];
 
@@ -58,6 +65,14 @@ $la_toggle_by_key = [];
 foreach ( $la_toggles as $la_t ) {
 	$la_toggle_by_key[ $la_t['key'] ] = $la_t;
 }
+
+// Reserved-usernames blacklist data. Rendered inline under the
+// block_reserved_usernames toggle (Credential hardening group) so the list
+// sits right beside the option that turns it on, not orphaned at the bottom.
+$la_blacklist_visible  = ! empty( $la_hardening['block_reserved_usernames'] );
+$la_blacklist          = \LoginArmor\Hardening\UsernameBlacklist::get_blacklist();
+$la_blacklist_matches  = \LoginArmor\Hardening\UsernameBlacklist::existing_matching_users();
+$la_blacklist_textarea = implode( "\n", $la_blacklist );
 
 ?>
 <section class="la-card la-card--section" id="hardening" data-la-section="hardening">
@@ -108,6 +123,43 @@ foreach ( $la_toggles as $la_t ) {
 							</div>
 						<?php endforeach; ?>
 					</div>
+					<?php if ( in_array( 'block_reserved_usernames', $la_group['keys'], true ) ) : ?>
+						<div class="la-sub-panel" data-la-blacklist-panel<?php echo $la_blacklist_visible ? '' : ' hidden'; ?>>
+							<div class="la-sub-panel__head">
+								<h3 class="la-sub-panel__title"><?php esc_html_e( 'Reserved usernames', 'login-armor' ); ?></h3>
+								<p class="la-sub-panel__desc"><?php esc_html_e( 'One username per line. Case-insensitive. Changes auto-save.', 'login-armor' ); ?></p>
+							</div>
+							<label class="la-field">
+								<textarea
+									rows="6"
+									cols="40"
+									class="la-input la-input--mono"
+									name="username_blacklist"
+									data-la-blacklist-input
+								><?php echo esc_textarea( $la_blacklist_textarea ); ?></textarea>
+							</label>
+							<p class="la-muted la-sub-panel__counter">
+								<span data-la-blacklist-count><?php echo (int) count( $la_blacklist ); ?></span>
+								<?php esc_html_e( 'usernames blocked', 'login-armor' ); ?>
+							</p>
+							<div
+								class="la-warning-banner"
+								data-la-blacklist-warning
+								<?php echo empty( $la_blacklist_matches ) ? 'hidden' : ''; ?>
+							>
+								<span class="la-warning-banner__icon" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+								</span>
+								<span>
+									<strong data-la-blacklist-warning-count><?php echo (int) count( $la_blacklist_matches ); ?></strong>
+									<?php esc_html_e( 'existing user(s) match this blacklist:', 'login-armor' ); ?>
+									<span data-la-blacklist-warning-list><?php echo esc_html( implode( ', ', $la_blacklist_matches ) ); ?></span>.
+									<br>
+									<?php esc_html_e( 'These users will continue to log in normally — the blacklist applies only to new login attempts and registrations.', 'login-armor' ); ?>
+								</span>
+							</div>
+						</div>
+					<?php endif; ?>
 				</div>
 			<?php endforeach; ?>
 
@@ -117,48 +169,6 @@ foreach ( $la_toggles as $la_t ) {
 					<?php esc_html_e( 'Apply recommended defaults', 'login-armor' ); ?>
 				</button>
 				<span class="la-hardening-defaults__hint"><?php esc_html_e( 'Enables the 7 most common security toggles at once.', 'login-armor' ); ?></span>
-			</div>
-
-			<?php
-			$la_blacklist_visible  = ! empty( $la_hardening['block_reserved_usernames'] );
-			$la_blacklist          = \LoginArmor\Hardening\UsernameBlacklist::get_blacklist();
-			$la_blacklist_matches  = \LoginArmor\Hardening\UsernameBlacklist::existing_matching_users();
-			$la_blacklist_textarea = implode( "\n", $la_blacklist );
-			?>
-			<div class="la-sub-panel" data-la-blacklist-panel<?php echo $la_blacklist_visible ? '' : ' hidden'; ?>>
-				<div class="la-sub-panel__head">
-					<h3 class="la-sub-panel__title"><?php esc_html_e( 'Reserved usernames', 'login-armor' ); ?></h3>
-					<p class="la-sub-panel__desc"><?php esc_html_e( 'One username per line. Case-insensitive. Changes auto-save.', 'login-armor' ); ?></p>
-				</div>
-				<label class="la-field">
-					<textarea
-						rows="6"
-						cols="40"
-						class="la-input la-input--mono"
-						name="username_blacklist"
-						data-la-blacklist-input
-					><?php echo esc_textarea( $la_blacklist_textarea ); ?></textarea>
-				</label>
-				<p class="la-muted la-sub-panel__counter">
-					<span data-la-blacklist-count><?php echo (int) count( $la_blacklist ); ?></span>
-					<?php esc_html_e( 'usernames blocked', 'login-armor' ); ?>
-				</p>
-				<div
-					class="la-warning-banner"
-					data-la-blacklist-warning
-					<?php echo empty( $la_blacklist_matches ) ? 'hidden' : ''; ?>
-				>
-					<span class="la-warning-banner__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-					</span>
-					<span>
-						<strong data-la-blacklist-warning-count><?php echo (int) count( $la_blacklist_matches ); ?></strong>
-						<?php esc_html_e( 'existing user(s) match this blacklist:', 'login-armor' ); ?>
-						<span data-la-blacklist-warning-list><?php echo esc_html( implode( ', ', $la_blacklist_matches ) ); ?></span>.
-						<br>
-						<?php esc_html_e( 'These users will continue to log in normally — the blacklist applies only to new login attempts and registrations.', 'login-armor' ); ?>
-					</span>
-				</div>
 			</div>
 		</div>
 	</div>

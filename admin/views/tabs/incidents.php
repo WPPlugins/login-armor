@@ -414,7 +414,12 @@ if ( $la_incident_id > 0 ) :
 		<dl class="la-inc-hero__tech">
 			<div>
 				<dt><?php esc_html_e( 'Source IP', 'login-armor' ); ?></dt>
-				<dd class="la-mono"><?php echo esc_html( '' !== $la_drill->ip ? $la_drill->ip : '—' ); ?></dd>
+				<dd class="la-mono"><?php
+					echo esc_html( '' !== $la_drill->ip ? $la_drill->ip : '—' );
+					if ( '' !== $la_drill->ip && class_exists( '\LoginArmor\GeoIP' ) ) {
+						echo ' ' . wp_kses( \LoginArmor\GeoIP::badge_html( (string) $la_drill->ip ), [ 'span' => [ 'class' => [], 'title' => [] ] ] );
+					}
+				?></dd>
 				<?php if ( $la_drill_locked || null !== $la_drill_blocked_sub ) : ?>
 					<div class="la-inc-drill__block-row">
 						<?php if ( $la_drill_locked ) :
@@ -987,7 +992,12 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 							<?php if ( '' !== $la_inc->ip ) : ?>
 								<div>
 									<label><?php esc_html_e( 'Source IP', 'login-armor' ); ?></label>
-									<span class="la-mono"><?php echo esc_html( $la_inc->ip ); ?></span>
+									<span class="la-mono"><?php
+										echo esc_html( $la_inc->ip );
+										if ( class_exists( '\LoginArmor\GeoIP' ) ) {
+											echo ' ' . wp_kses( \LoginArmor\GeoIP::badge_html( (string) $la_inc->ip ), [ 'span' => [ 'class' => [], 'title' => [] ] ] );
+										}
+									?></span>
 									<?php if ( $la_is_locked || null !== $la_blocked_subnet ) : ?>
 										<div class="la-inc-card__block-row">
 											<?php if ( $la_is_locked ) :

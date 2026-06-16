@@ -31,6 +31,7 @@ class Admin {
 		add_action( 'admin_menu', [ $this, 'add_menu_page' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 		add_action( 'admin_init', [ $this, 'handle_form_submission' ] );
+		add_action( 'admin_notices', [ $this, 'maybe_render_conflict_notice' ] );
 
 		// AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_unblock_ip', [ $this, 'ajax_unblock_ip' ] );
@@ -113,6 +114,21 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_enable_breach_check', [ $this, 'ajax_enable_breach_check' ] );
 		add_action( 'wp_ajax_login_armor_disable_breach_check', [ $this, 'ajax_disable_breach_check' ] );
 		add_action( 'wp_ajax_login_armor_save_breach_check', [ $this, 'ajax_save_breach_check' ] );
+
+		// Password Policy AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_enable_password_policy', [ $this, 'ajax_enable_password_policy' ] );
+		add_action( 'wp_ajax_login_armor_disable_password_policy', [ $this, 'ajax_disable_password_policy' ] );
+		add_action( 'wp_ajax_login_armor_save_password_policy', [ $this, 'ajax_save_password_policy' ] );
+
+		// Session Manager AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_enable_session', [ $this, 'ajax_enable_session' ] );
+		add_action( 'wp_ajax_login_armor_disable_session', [ $this, 'ajax_disable_session' ] );
+		add_action( 'wp_ajax_login_armor_save_session', [ $this, 'ajax_save_session' ] );
+		add_action( 'wp_ajax_login_armor_session_logout_others', [ $this, 'ajax_session_logout_others' ] );
+
+		// GeoIP AJAX endpoints.
+		add_action( 'wp_ajax_login_armor_enable_geoip', [ $this, 'ajax_enable_geoip' ] );
+		add_action( 'wp_ajax_login_armor_disable_geoip', [ $this, 'ajax_disable_geoip' ] );
 
 		// V2.1.1 B10 — Activity Log integrity + Webhook AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_activity_verify_chain', [ $this, 'ajax_activity_verify_chain' ] );
@@ -572,6 +588,46 @@ class Admin {
 				'saveFailed'    => __( 'Save failed.', 'login-armor' ),
 				/* translators: 1: number of admin accounts scanned, 2: number of them flagged. */
 				'scanDone'      => __( 'Scanned %1$d administrator emails, %2$d flagged.', 'login-armor' ),
+			],
+			'passwordPolicyOff' => [
+				'title'        => __( 'Disable password policy?', 'login-armor' ),
+				'body'         => __( 'New and changed passwords will no longer be checked against your rules. Your configured rules are preserved and restored when you re-enable.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'passwordPolicy'    => [
+				'enabled'       => __( 'Password policy enabled.', 'login-armor' ),
+				'disabled'      => __( 'Password policy disabled.', 'login-armor' ),
+				'saved'         => __( 'Settings saved.', 'login-armor' ),
+				'enableFailed'  => __( 'Could not enable the password policy.', 'login-armor' ),
+				'disableFailed' => __( 'Could not disable the password policy.', 'login-armor' ),
+			],
+			'sessionOff'        => [
+				'title'        => __( 'Disable session management?', 'login-armor' ),
+				'body'         => __( 'Idle timeout, maximum session lifetime, and single-session enforcement will stop applying. Your settings are preserved and restored when you re-enable.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'session'           => [
+				'enabled'       => __( 'Session management enabled.', 'login-armor' ),
+				'disabled'      => __( 'Session management disabled.', 'login-armor' ),
+				'saved'         => __( 'Settings saved.', 'login-armor' ),
+				'enableFailed'  => __( 'Could not enable session management.', 'login-armor' ),
+				'disableFailed' => __( 'Could not disable session management.', 'login-armor' ),
+				'loggedOut'     => __( 'Other devices have been signed out.', 'login-armor' ),
+				'logoutFailed'  => __( 'Could not sign out other devices.', 'login-armor' ),
+			],
+			'geoipOff'          => [
+				'title'        => __( 'Disable IP geolocation?', 'login-armor' ),
+				'body'         => __( 'Attacking IPs will no longer show a country. No further lookups will be sent to the geolocation service.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'geoip'             => [
+				'enabled'       => __( 'IP geolocation enabled.', 'login-armor' ),
+				'disabled'      => __( 'IP geolocation disabled.', 'login-armor' ),
+				'enableFailed'  => __( 'Could not enable IP geolocation.', 'login-armor' ),
+				'disableFailed' => __( 'Could not disable IP geolocation.', 'login-armor' ),
 			],
 			'toasts'            => [
 				'saveFailed'     => __( 'Save failed.', 'login-armor' ),
@@ -2168,9 +2224,13 @@ class Admin {
 			wp_send_json_error( [ 'message' => __( 'Report URI must start with https://.', 'login-armor' ) ], 400 );
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$sitewide = ! empty( $_POST['login_headers_sitewide'] );
+
 		update_option( LoginHeaders::OPTION_MODE, $mode );
 		update_option( LoginHeaders::OPTION_REPORT_URI, $report_uri );
 		update_option( LoginHeaders::OPTION_HSTS, $hsts_mode );
+		update_option( LoginHeaders::OPTION_SITEWIDE, $sitewide );
 
 		// Recompute the preview so the UI can update without a reload.
 		$preview = LoginHeaders::build_headers();
@@ -2260,6 +2320,182 @@ class Admin {
 				'check_emails'    => $check_emails,
 				'force_reset'     => $force_reset,
 				'scan'            => $scan,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: enable the Password Policy module with sane defaults.
+	 */
+	public function ajax_enable_password_policy(): void {
+		$this->guard_admin_action();
+		$settings            = \LoginArmor\PasswordPolicy::get_settings();
+		$settings['enabled'] = true;
+		\LoginArmor\PasswordPolicy::save_settings( $settings );
+		wp_send_json_success( [ 'enabled' => true ] );
+	}
+
+	/**
+	 * AJAX: disable the Password Policy module (settings preserved).
+	 */
+	public function ajax_disable_password_policy(): void {
+		$this->guard_admin_action();
+		$settings            = \LoginArmor\PasswordPolicy::get_settings();
+		$settings['enabled'] = false;
+		\LoginArmor\PasswordPolicy::save_settings( $settings );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * AJAX: persist the Password Policy rules.
+	 */
+	public function ajax_save_password_policy(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$input = [
+			'enabled'           => ! empty( $_POST['enabled'] ),
+			'min_length'        => isset( $_POST['min_length'] ) ? (int) $_POST['min_length'] : 12,
+			'require_lower'     => ! empty( $_POST['require_lower'] ),
+			'require_upper'     => ! empty( $_POST['require_upper'] ),
+			'require_number'    => ! empty( $_POST['require_number'] ),
+			'require_symbol'    => ! empty( $_POST['require_symbol'] ),
+			'forbid_username'   => ! empty( $_POST['forbid_username'] ),
+			'block_compromised' => ! empty( $_POST['block_compromised'] ),
+			'expiration_days'   => isset( $_POST['expiration_days'] ) ? (int) $_POST['expiration_days'] : 0,
+		];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		\LoginArmor\PasswordPolicy::save_settings( $input );
+
+		wp_send_json_success( [ 'saved' => true ] );
+	}
+
+	/**
+	 * AJAX: enable the Session Manager module.
+	 */
+	public function ajax_enable_session(): void {
+		$this->guard_admin_action();
+		$settings            = \LoginArmor\SessionManager::get_settings();
+		$settings['enabled'] = true;
+		\LoginArmor\SessionManager::save_settings( $settings );
+		wp_send_json_success( [ 'enabled' => true ] );
+	}
+
+	/**
+	 * AJAX: disable the Session Manager module (settings preserved).
+	 */
+	public function ajax_disable_session(): void {
+		$this->guard_admin_action();
+		$settings            = \LoginArmor\SessionManager::get_settings();
+		$settings['enabled'] = false;
+		\LoginArmor\SessionManager::save_settings( $settings );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * AJAX: persist the Session Manager settings.
+	 */
+	public function ajax_save_session(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$input = [
+			'enabled'            => ! empty( $_POST['enabled'] ),
+			'idle_timeout_min'   => isset( $_POST['idle_timeout_min'] ) ? (int) $_POST['idle_timeout_min'] : 0,
+			'max_lifetime_hours' => isset( $_POST['max_lifetime_hours'] ) ? (int) $_POST['max_lifetime_hours'] : 0,
+			'single_session'     => ! empty( $_POST['single_session'] ),
+		];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		\LoginArmor\SessionManager::save_settings( $input );
+
+		wp_send_json_success( [ 'saved' => true ] );
+	}
+
+	/**
+	 * AJAX: destroy every session for the current admin except this one.
+	 */
+	public function ajax_session_logout_others(): void {
+		$this->guard_admin_action();
+		$done = \LoginArmor\SessionManager::logout_other_devices( get_current_user_id() );
+		wp_send_json_success( [ 'done' => $done ] );
+	}
+
+	/**
+	 * AJAX: enable the GeoIP module.
+	 */
+	public function ajax_enable_geoip(): void {
+		$this->guard_admin_action();
+		update_option( \LoginArmor\GeoIP::OPTION_ENABLED, true );
+		wp_send_json_success( [ 'enabled' => true ] );
+	}
+
+	/**
+	 * AJAX: disable the GeoIP module.
+	 */
+	public function ajax_disable_geoip(): void {
+		$this->guard_admin_action();
+		update_option( \LoginArmor\GeoIP::OPTION_ENABLED, false );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * Show an informational notice on Login Armor screens when another
+	 * security plugin that overlaps the login/hardening surface is active,
+	 * so admins know to avoid double-configuring the same protections
+	 * (a frequent cause of lockouts and support tickets). Read-only — we
+	 * never deactivate anything.
+	 */
+	public function maybe_render_conflict_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page routing check.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( 'login-armor' !== $page ) {
+			return;
+		}
+
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$known = [
+			'wordfence/wordfence.php'                          => 'Wordfence Security',
+			'better-wp-security/better-wp-security.php'        => 'Solid Security (iThemes)',
+			'ithemes-security-pro/ithemes-security-pro.php'    => 'Solid Security Pro',
+			'sucuri-scanner/sucuri.php'                        => 'Sucuri Security',
+			'all-in-one-wp-security-and-firewall/wp-security.php' => 'All-In-One Security (AIOS)',
+			'wps-hide-login/wps-hide-login.php'                => 'WPS Hide Login',
+			'wps-limit-login/wps-limit-login.php'              => 'WPS Limit Login',
+			'secupress/secupress.php'                          => 'SecuPress',
+			'defender-security/wp-defender.php'                => 'Defender Security',
+			'wp-cerber/wp-cerber.php'                          => 'WP Cerber',
+			'wp-simple-firewall/icwp-wpsf.php'                 => 'Shield Security',
+			'limit-login-attempts-reloaded/limit-login-attempts-reloaded.php' => 'Limit Login Attempts Reloaded',
+			'malcare-security/malcare.php'                     => 'MalCare Security',
+		];
+
+		$found = [];
+		foreach ( $known as $file => $name ) {
+			if ( is_plugin_active( $file ) ) {
+				$found[] = $name;
+			}
+		}
+		if ( empty( $found ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
+			esc_html__( 'Login Armor — another security plugin is active', 'login-armor' ),
+			esc_html(
+				sprintf(
+					/* translators: %s: comma-separated list of detected security plugin names. */
+					__( 'We detected: %s. Running two security plugins that both protect the login can cause conflicts (double lockouts, hidden-login clashes, header duplication). Enable each protection in only one plugin to avoid locking yourself out.', 'login-armor' ),
+					implode( ', ', $found )
+				)
 			)
 		);
 	}

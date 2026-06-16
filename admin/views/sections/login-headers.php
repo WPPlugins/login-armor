@@ -188,6 +188,23 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 
 				<div class="la-inner-sep"></div>
 
+				<!-- Field 2b: Site-wide non-CSP headers -->
+				<div class="la-field">
+					<h4 class="la-field__label"><?php esc_html_e( 'Apply baseline headers site-wide', 'login-armor' ); ?></h4>
+					<p class="la-field__desc">
+						<?php esc_html_e( 'Also emit the non-CSP security headers (X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options: SAMEORIGIN, and HSTS if configured) on every front-end page, not just the login. The Content-Security-Policy is intentionally NOT applied site-wide, because a strict CSP commonly breaks themes and page builders.', 'login-armor' ); ?>
+					</p>
+					<div class="la-toggle-row">
+						<label class="la-toggle">
+							<input type="checkbox" name="login_headers_sitewide" value="1" <?php checked( ! empty( $la_login_headers_sitewide ) ); ?> />
+							<span class="la-toggle__track"></span>
+						</label>
+						<span class="la-toggle-row__label"><?php esc_html_e( 'Send baseline security headers on the whole front-end', 'login-armor' ); ?></span>
+					</div>
+				</div>
+
+				<div class="la-inner-sep"></div>
+
 				<!-- Field 3: Preview -->
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Headers Sent on Login', 'login-armor' ); ?></h4>

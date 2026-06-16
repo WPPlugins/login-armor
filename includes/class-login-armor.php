@@ -91,6 +91,25 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/class-breach-check.php';
 		new BreachCheck();
 
+		// Password Policy — class file always required so the AJAX settings
+		// handler can statically reference it on a fresh install. Constructor
+		// early-returns when the module is off; zero-overhead contract holds.
+		// Loaded after BreachCheck so the compromised-password rule can reuse
+		// BreachCheck::check_password().
+		require_once LOGIN_ARMOR_DIR . 'includes/class-password-policy.php';
+		new PasswordPolicy();
+
+		// Session Manager — idle timeout, max session lifetime, single-session
+		// enforcement. Class file always required so the AJAX settings handler
+		// can statically reference it; constructor early-returns when off.
+		require_once LOGIN_ARMOR_DIR . 'includes/class-session-manager.php';
+		new SessionManager();
+
+		// GeoIP — optional country-level geolocation of displayed IPs.
+		// Static utility class (no constructor side effects); lookups are
+		// gated by the enable option and performed lazily on admin render.
+		require_once LOGIN_ARMOR_DIR . 'includes/class-geoip.php';
+
 		if ( is_admin() ) {
 			require_once LOGIN_ARMOR_DIR . 'admin/class-admin.php';
 			new Admin();

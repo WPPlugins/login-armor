@@ -290,6 +290,14 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 						<span class="la-evt-ip la-mono">
 							<?php Icons::render( 'globe', '', 12 );?>
 							<?php echo esc_html( (string) $la_row->ip ); ?>
+							<?php
+							if ( '' !== (string) $la_row->ip && class_exists( '\LoginArmor\GeoIP' ) ) {
+								echo wp_kses(
+									\LoginArmor\GeoIP::badge_html( (string) $la_row->ip, true ),
+									array( 'span' => array( 'class' => array(), 'title' => array() ) )
+								);
+							}
+							?>
 						</span>
 						<span class="la-evt-user<?php echo $la_is_fail ? ' is-fail' : ''; ?>">
 							<span class="la-evt-avatar"><?php echo esc_html( $la_avatar_ltr ); ?></span>
