@@ -103,7 +103,10 @@ class PostureAdvisor {
 	 * @return string Escaped HTML.
 	 */
 	public static function facts_html(): string {
-		$cache_key = 'login_armor_ai_facts_' . substr( md5( (string) get_user_locale() ), 0, 8 );
+		// Fold the pending-update counts into the cache key so the panel refreshes
+		// the INSTANT an admin updates a plugin/theme/core — otherwise this 5-min
+		// HTML cache would keep showing "1 plugin to update" after it's done.
+		$cache_key = 'login_armor_ai_facts_' . substr( md5( (string) get_user_locale() . '|' . self::pending_updates_fp() ), 0, 12 );
 		$cached    = get_transient( $cache_key );
 		if ( is_string( $cached ) && '' !== $cached ) {
 			return $cached;
@@ -177,33 +180,12 @@ class PostureAdvisor {
 			$rows[] = array( 'warn', __( 'Your admin IP', 'login-armor' ), __( 'Not whitelisted — risk of locking yourself out.', 'login-armor' ) );
 		}
 
-		// Two-factor.
-		$rows[] = array(
-			$config['two_factor']['enabled'] ? 'ok' : 'warn',
-			__( 'Two-factor authentication', 'login-armor' ),
-			$config['two_factor']['enabled'] ? __( 'Enabled.', 'login-armor' ) : __( 'Disabled.', 'login-armor' )
-		);
-
-		// Hardening coverage + security score (counts only — no FR-literal labels).
-		$hard     = $config['hardening'];
-		$hard_on  = 0;
-		foreach ( $hard as $state ) {
-			if ( $state ) {
-				++$hard_on;
-			}
-		}
-		if ( ! empty( $hard ) ) {
-			$rows[] = array(
-				( $hard_on === count( $hard ) ) ? 'ok' : 'info',
-				__( 'Hardening', 'login-armor' ),
-				sprintf(
-					/* translators: 1: active hardening toggles, 2: total hardening toggles. */
-					__( '%1$d of %2$d active.', 'login-armor' ),
-					$hard_on,
-					count( $hard )
-				)
-			);
-		}
+		// Module on/off states (Two-Factor, Password Policy, Session Management,
+		// Request Firewall) and the hardening count are intentionally NOT repeated
+		// here: they already appear as cards in the Overview module grid above, so
+		// echoing them in this panel was pure duplication. This panel keeps only
+		// what those cards don't convey — login activity, legitimate sign-ins,
+		// incidents, the score, admin changes, environment and updates.
 		if ( null !== $config['score'] ) {
 			$score    = (int) $config['score'];
 			$rows[]   = array(
@@ -261,13 +243,18 @@ class PostureAdvisor {
 		);
 
 		// Updates — WordPress core / plugins / theme "up to date?" chips (request 3).
+		// Pending chips link to the WordPress updates screen so the admin can act
+		// on them directly from the briefing.
+		$updates_url = admin_url( 'update-core.php' );
 		$upd_chips   = array();
-		$upd_chips[] = self::env_chip( 'WordPress ' . $env['wp_version'], ! $env['core_pending'] );
+		$upd_chips[] = $env['core_pending']
+			? self::env_chip( 'WordPress ' . $env['wp_version'], false, $updates_url )
+			: self::env_chip( 'WordPress ' . $env['wp_version'], true );
 		$upd_chips[] = (int) $env['plugins_pending'] > 0
-			? self::env_chip( sprintf( /* translators: %d: plugins to update. */ _n( '%d plugin to update', '%d plugins to update', (int) $env['plugins_pending'], 'login-armor' ), (int) $env['plugins_pending'] ), false )
+			? self::env_chip( sprintf( /* translators: %d: plugins to update. */ _n( '%d plugin to update', '%d plugins to update', (int) $env['plugins_pending'], 'login-armor' ), (int) $env['plugins_pending'] ), false, $updates_url )
 			: self::env_chip( __( 'Plugins', 'login-armor' ), true );
 		$upd_chips[] = (int) $env['themes_pending'] > 0
-			? self::env_chip( sprintf( /* translators: %d: themes to update. */ _n( '%d theme to update', '%d themes to update', (int) $env['themes_pending'], 'login-armor' ), (int) $env['themes_pending'] ), false )
+			? self::env_chip( sprintf( /* translators: %d: themes to update. */ _n( '%d theme to update', '%d themes to update', (int) $env['themes_pending'], 'login-armor' ), (int) $env['themes_pending'] ), false, $updates_url )
 			: self::env_chip( __( 'Theme', 'login-armor' ), true );
 		$rows[] = array(
 			( $env['core_pending'] || $env['plugins_pending'] || $env['themes_pending'] ) ? 'warn' : 'ok',
@@ -313,10 +300,36 @@ class PostureAdvisor {
 	 * esc_html'd before being wrapped in a static span. This is the only path by
 	 * which facts_html() emits a value without the global esc_html() (html=true).
 	 */
-	private static function env_chip( string $text, bool $ok ): string {
-		$cls  = $ok ? 'la-ai-chip--ok' : 'la-ai-chip--warn';
-		$mark = $ok ? '✓' : '⚠';
-		return '<span class="la-ai-chip ' . $cls . '">' . esc_html( $text ) . ' ' . $mark . '</span>';
+	/**
+	 * Compact fingerprint of pending core/plugin/theme updates ("c:p:t"), used in
+	 * the facts cache key so the panel regenerates the moment an update is applied.
+	 *
+	 * @return string
+	 */
+	private static function pending_updates_fp(): string {
+		$up = get_site_transient( 'update_plugins' );
+		$p  = ( is_object( $up ) && ! empty( $up->response ) && is_array( $up->response ) ) ? count( $up->response ) : 0;
+		$ut = get_site_transient( 'update_themes' );
+		$t  = ( is_object( $ut ) && ! empty( $ut->response ) && is_array( $ut->response ) ) ? count( $ut->response ) : 0;
+		$c  = 0;
+		if ( function_exists( 'get_core_updates' ) ) {
+			$cu = get_core_updates( array( 'dismissed' => false ) );
+			$c  = ( is_array( $cu ) && ! empty( $cu ) && isset( $cu[0]->response )
+				&& ! in_array( $cu[0]->response, array( 'development', 'latest' ), true ) ) ? 1 : 0;
+		}
+		return $c . ':' . $p . ':' . $t;
+	}
+
+	private static function env_chip( string $text, bool $ok, string $href = '' ): string {
+		$cls   = $ok ? 'la-ai-chip--ok' : 'la-ai-chip--warn';
+		$mark  = $ok ? '✓' : '⚠';
+		$inner = esc_html( $text ) . ' ' . $mark;
+		// When a target is given (e.g. a pending update), the chip becomes a real
+		// link so the admin can act on it straight from the briefing.
+		if ( '' !== $href ) {
+			return '<a class="la-ai-chip ' . $cls . ' la-ai-chip--link" href="' . esc_url( $href ) . '">' . $inner . '</a>';
+		}
+		return '<span class="la-ai-chip ' . $cls . '">' . $inner . '</span>';
 	}
 
 	/* ---------------------------------------------------------------------
@@ -451,6 +464,10 @@ class PostureAdvisor {
 				'channel'      => (string) get_option( 'login_armor_notif_channel', 'disabled' ),
 				'min_severity' => (int) get_option( 'login_armor_notif_min_severity', 2 ),
 			),
+			'firewall'      => array(
+				'enabled' => class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled(),
+				'mode'    => class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only',
+			),
 			'hardening'     => self::hardening_states(),
 		);
 	}
@@ -464,9 +481,12 @@ class PostureAdvisor {
 			'Protection force brute' => (bool) get_option( 'login_armor_limit_enabled', true ),
 			'Moteur de détection'    => (bool) get_option( 'login_armor_detection_enabled', true ),
 			'Journal d’activité'     => (bool) get_option( 'login_armor_activity_enabled', false ),
-			'2FA'                    => (bool) get_option( 'login_armor_2fa_enabled', false ),
-			'En-têtes de sécurité'   => class_exists( '\LoginArmor\LoginHeaders' ) ? \LoginArmor\LoginHeaders::is_enabled() : (bool) get_option( 'login_armor_login_headers_enabled', false ),
-			'Vérification de fuites' => class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::is_enabled() : (bool) get_option( 'login_armor_breach_check_enabled', false ),
+			'2FA'                       => (bool) get_option( 'login_armor_2fa_enabled', false ),
+			'En-têtes de sécurité'      => class_exists( '\LoginArmor\LoginHeaders' ) ? \LoginArmor\LoginHeaders::is_enabled() : (bool) get_option( 'login_armor_login_headers_enabled', false ),
+			'Vérification de fuites'    => class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::is_enabled() : (bool) get_option( 'login_armor_breach_check_enabled', false ),
+			'Politique de mot de passe' => class_exists( '\LoginArmor\PasswordPolicy' ) && \LoginArmor\PasswordPolicy::is_enabled(),
+			'Gestion des sessions'      => class_exists( '\LoginArmor\SessionManager' ) && \LoginArmor\SessionManager::is_enabled(),
+			'Pare-feu de requêtes'      => class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled(),
 		);
 	}
 
@@ -515,6 +535,7 @@ class PostureAdvisor {
 			Incident::PATTERN_RESERVED_USERNAME_PROBE,
 			Incident::PATTERN_BOT_HONEYPOT_CAUGHT,
 			Incident::PATTERN_2FA_RECOVERY_REQUESTED,
+			Incident::PATTERN_FIREWALL_BLOCK,
 		);
 		$by_pattern = array();
 		foreach ( $patterns as $p ) {
@@ -905,6 +926,12 @@ class PostureAdvisor {
 		$L[]   = 'disabled' === $notif['channel']
 			? '- Notifications désactivées'
 			: sprintf( '- Notifications : %s (gravité min %d/4)', $notif['channel'], (int) $notif['min_severity'] );
+		$fw  = $config['firewall'];
+		$L[] = $fw['enabled']
+			? ( 'enforce' === $fw['mode']
+				? '- Pare-feu de requêtes : activé (mode blocage — bloque les requêtes malveillantes)'
+				: '- Pare-feu de requêtes : activé (mode surveillance — journalise sans bloquer)' )
+			: '- Pare-feu de requêtes : désactivé';
 		$hard     = $config['hardening'];
 		$hard_off = array();
 		foreach ( $hard as $label => $state ) {
@@ -991,6 +1018,7 @@ class PostureAdvisor {
 			Incident::PATTERN_RESERVED_USERNAME_PROBE => 'Sondage d’identifiants réservés',
 			Incident::PATTERN_BOT_HONEYPOT_CAUGHT     => 'Robot piégé (pot de miel)',
 			Incident::PATTERN_2FA_RECOVERY_REQUESTED  => 'Demande de récupération 2FA',
+			Incident::PATTERN_FIREWALL_BLOCK          => 'Pare-feu de requêtes',
 			default                                   => $pattern,
 		};
 	}

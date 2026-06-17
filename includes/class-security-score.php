@@ -52,6 +52,11 @@ final class SecurityScore {
 			'login_armor_session'               => class_exists( '\LoginArmor\SessionManager' )
 				? \LoginArmor\SessionManager::is_enabled()
 				: false,
+			// v2.4.0 Request Firewall. Special-cased in compute() (monitor mode
+			// earns partial points); listed here so the active-module count and
+			// the UI pills agree. is_enabled() is true in monitor AND enforce.
+			'login_armor_firewall'              => class_exists( '\LoginArmor\Firewall\Firewall' )
+				&& \LoginArmor\Firewall\Firewall::is_enabled(),
 		);
 	}
 
@@ -59,21 +64,20 @@ final class SecurityScore {
 	public static function compute(): int {
 		$score = 0;
 
-		// Core + account-security modules (90 points total, 2FA the biggest lift).
-		// v2.3.0 folds the two new defensive modules (Password Policy, Session
-		// Management) into the scored surface, rebalancing the existing weights
-		// down to make room while keeping the core+modules total at 90 (plus 10
-		// prorated hardening = 100 max). GeoIP is intentionally NOT scored — it
-		// is observability, it blocks nothing. Breakdown:
-		//   18+12+12+9+8+8+8 (7 core) + 9+6 (2 new) = 90.
+		// Core + account-security modules (84 points) + Request Firewall (6) = 90,
+		// plus 10 prorated hardening = 100 max. v2.4.0 folds the Request Firewall
+		// into the scored surface (Fabrice's call), trimming 6 points from the
+		// larger weights to make room. GeoIP / Notifications / AI stay UNSCORED —
+		// they are observability and block nothing. Breakdown:
+		//   16+11+11+9+7+8+7 (7 core) + 9+6 (2 account) = 84, + firewall 6 = 90.
 		$weights = array(
-			'login_armor_2fa_enabled'            => 18,
-			'login_armor_hide_enabled'           => 12,
-			'login_armor_limit_enabled'          => 12,
+			'login_armor_2fa_enabled'            => 16,
+			'login_armor_hide_enabled'           => 11,
+			'login_armor_limit_enabled'          => 11,
 			'login_armor_detection_enabled'      => 9,
-			'login_armor_activity_enabled'       => 8,
+			'login_armor_activity_enabled'       => 7,
 			'login_armor_login_headers_enabled'  => 8,
-			'login_armor_breach_check_enabled'   => 8,
+			'login_armor_breach_check_enabled'   => 7,
 			'login_armor_password_policy'        => 9,
 			'login_armor_session'                => 6,
 		);
@@ -82,6 +86,12 @@ final class SecurityScore {
 			if ( ! empty( $states[ $option ] ) ) {
 				$score += $points;
 			}
+		}
+
+		// Request Firewall (6 points), special-cased: monitor mode logs without
+		// blocking, so it earns HALF; enforce mode blocks, so it earns full.
+		if ( class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled() ) {
+			$score += ( 'enforce' === \LoginArmor\Firewall\Firewall::get_mode() ) ? 6 : 3;
 		}
 
 		// Hardening toggles contribute a prorated 10 points.
@@ -118,18 +128,25 @@ final class SecurityScore {
 		);
 
 		// Map of module → (name, option-name, points-it-adds, anchor).
+		// 'points' MUST mirror the $weights used in compute() (firewall = monitor
+		// gain), otherwise the "would raise your score to X" copy promises a number
+		// the real recompute won't reach. v2.4.0 rebalance: 2FA 16, Hide 11,
+		// Breach 7 (were 18/12/8 before the firewall was folded in).
 		$modules = array(
-			array( 'name' => __( '2FA', 'login-armor' ),             'opt' => 'login_armor_2fa_enabled',          'points' => 18, 'anchor' => '#two-factor' ),
-			array( 'name' => __( 'Hide Login', 'login-armor' ),      'opt' => 'login_armor_hide_enabled',         'points' => 12, 'anchor' => '#hide-login' ),
+			array( 'name' => __( '2FA', 'login-armor' ),             'opt' => 'login_armor_2fa_enabled',          'points' => 16, 'anchor' => '#two-factor' ),
+			array( 'name' => __( 'Hide Login', 'login-armor' ),      'opt' => 'login_armor_hide_enabled',         'points' => 11, 'anchor' => '#hide-login' ),
 			array( 'name' => __( 'Password Policy', 'login-armor' ), 'opt' => 'login_armor_password_policy',      'points' => 9,  'anchor' => '#password-policy' ),
-			array( 'name' => __( 'Breach Check', 'login-armor' ),    'opt' => 'login_armor_breach_check_enabled',  'points' => 8,  'anchor' => '#breach-check' ),
+			array( 'name' => __( 'Breach Check', 'login-armor' ),    'opt' => 'login_armor_breach_check_enabled',  'points' => 7,  'anchor' => '#breach-check' ),
 			array( 'name' => __( 'Login Headers', 'login-armor' ),   'opt' => 'login_armor_login_headers_enabled', 'points' => 8,  'anchor' => '#login-headers' ),
 			array( 'name' => __( 'Session Management', 'login-armor' ), 'opt' => 'login_armor_session',           'points' => 6,  'anchor' => '#session' ),
+			// Firewall is opt-in and starts in monitor mode (+3), so it is offered
+			// last — only once the core protections are already on.
+			array( 'name' => __( 'Request Firewall', 'login-armor' ), 'opt' => 'login_armor_firewall',          'points' => 3,  'anchor' => '#firewall' ),
 		);
 
 		// Shared source of truth — same predicates as compute() and the UI pills.
 		$states        = self::module_states();
-		$total_modules = 10; // 7 core + 2 account-security modules + hardening as 1.
+		$total_modules = 11; // 7 core + 2 account-security + firewall + hardening as 1.
 		$active_count  = count( array_filter( $states ) );
 
 		// Hardening counts if any toggle is on.
@@ -191,7 +208,7 @@ final class SecurityScore {
 				(int) $target_score
 			) ) . ' ' . $scope_note;
 
-		$title = ( '2FA' === $first['name'] )
+		$title = ( 'login_armor_2fa_enabled' === $first['opt'] )
 			? __( 'Good, but Two-Factor would close the gap.', 'login-armor' )
 			: sprintf(
 				/* translators: %s: module name. */

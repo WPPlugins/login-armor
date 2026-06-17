@@ -3729,6 +3729,20 @@ body.login-armor-page #la-root {
 .la-hero--attack .la-hero__status { background: rgba(220,38,38,0.15); border-color: rgba(220,38,38,0.35); color: #fecaca; }
 .la-hero--attack .la-hero__status::before { background: var(--la-red); box-shadow: 0 0 10px var(--la-red); }
 
+/* Status row holds the "all defenses operational" badge + the Firewall pill side
+   by side; wraps gracefully on narrow viewports. */
+.la-hero__statusrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.la-hero__statusrow .la-hero__status { margin-top: 0; }
+/* Firewall pill colour follows its OWN mode (blocking/monitoring/off), independent
+   of the threat level — the doubled class keeps it ahead of the .la-hero--<threat>
+   overrides above. */
+.la-hero__status.la-hero__status--fw-on { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.35); color: #6ee7b7; }
+.la-hero__status.la-hero__status--fw-on::before { background: var(--la-emerald); box-shadow: 0 0 10px var(--la-emerald); }
+.la-hero__status.la-hero__status--fw-warn { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.35); color: #fde68a; }
+.la-hero__status.la-hero__status--fw-warn::before { background: var(--la-amber); box-shadow: 0 0 10px var(--la-amber); }
+.la-hero__status.la-hero__status--fw-off { background: rgba(148,163,184,0.12); border-color: rgba(148,163,184,0.3); color: #cbd5e1; }
+.la-hero__status.la-hero__status--fw-off::before { background: #94a3b8; box-shadow: none; }
+
 .la-hero__metrics {
 	display: grid;
 	grid-template-columns: repeat(2, max-content);
@@ -5065,10 +5079,151 @@ body.login-armor-page #la-root {
 	color: var(--la-navy);
 }
 
+/* "New here? — Apply safe baseline" helper card (top of Settings). */
+#la-root .la-baseline {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin: 0 0 18px;
+	padding: 14px 18px;
+	border: 1px solid #d6e3f5;
+	border-left: 3px solid var(--la-blue, #2563eb);
+	border-radius: 12px;
+	background: linear-gradient(180deg, #f8fbff 0%, #f3f8fe 100%);
+}
+#la-root .la-baseline__icon {
+	flex: none;
+	width: 38px;
+	height: 38px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 10px;
+	background: #e0edff;
+	color: var(--la-blue, #2563eb);
+}
+#la-root .la-baseline__icon svg { width: 20px; height: 20px; }
+#la-root .la-baseline__text { flex: 1 1 auto; min-width: 0; }
+#la-root .la-baseline__title {
+	display: block;
+	font-size: 13.5px;
+	font-weight: 700;
+	color: var(--la-slate-900, #0f172a);
+}
+#la-root .la-baseline__desc {
+	display: block;
+	margin-top: 2px;
+	font-size: 12.5px;
+	line-height: 1.45;
+	color: var(--la-slate-500, #475569);
+}
+#la-root .la-baseline__actions {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 6px;
+}
+#la-root .la-baseline__btn { white-space: nowrap; }
+#la-root .la-baseline__link {
+	font-size: 12.5px;
+	color: var(--la-blue, #2563eb);
+	text-decoration: underline;
+}
+#la-root .la-baseline__link:hover { color: #1d4ed8; }
+@media (max-width: 640px) {
+	#la-root .la-baseline { flex-wrap: wrap; }
+	#la-root .la-baseline__actions { width: 100%; align-items: stretch; }
+	#la-root .la-baseline__btn { width: 100%; justify-content: center; }
+	#la-root .la-baseline__link { text-align: center; }
+}
+
+/* Request Firewall — enable card: space the CTA button away from the amber
+   notice when the notice is directly followed by the actions (firewall has no
+   body block between them, unlike Hide Login). */
+#la-root .la-hide-disabled__warning + .la-hide-disabled__actions {
+	padding-top: 16px;
+}
+
+/* Request Firewall — allowlist on two columns (IPs + "use my IP" | paths). */
+#la-root .la-fw-allow-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 18px;
+	align-items: start;
+}
+#la-root .la-fw-allow-col { display: flex; flex-direction: column; min-width: 0; }
+#la-root .la-fw-allow-col__label { display: block; }
+#la-root .la-fw-allow-col__label span {
+	display: block;
+	font-weight: 600;
+	font-size: 13px;
+	margin-bottom: 4px;
+}
+#la-root .la-fw-allow-col textarea { width: 100%; box-sizing: border-box; }
+#la-root .la-fw-allow-col__btn { align-self: flex-start; margin-top: 8px; }
+@media (max-width: 640px) {
+	#la-root .la-fw-allow-grid { grid-template-columns: 1fr; }
+}
+
 .la-settings-col {
 	display: flex;
 	flex-direction: column;
 	gap: 24px;
+}
+
+/* Collapsible category groups — turn the long module list into 5 foldable
+   sections, each showing an active/total count, so the page scans at a glance. */
+#la-root .la-cat { background: transparent; border: none; }
+#la-root .la-cat__summary {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 16px;
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+}
+#la-root .la-cat__summary::-webkit-details-marker { display: none; }
+#la-root .la-cat__summary:hover { background: #f1f5f9; }
+#la-root .la-cat[open] > .la-cat__summary { margin-bottom: 12px; }
+#la-root .la-cat__title {
+	flex: 1 1 auto;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 1.1px;
+	text-transform: uppercase;
+	color: var(--la-slate-600, #475569);
+}
+#la-root .la-cat__count {
+	flex: none;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--la-slate-400, #94a3b8);
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 999px;
+	padding: 2px 10px;
+}
+#la-root .la-cat__count.is-active { color: #047857; background: #d1fae5; border-color: #a7f3d0; }
+#la-root .la-cat__chevron {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-right: 2px solid #94a3b8;
+	border-bottom: 2px solid #94a3b8;
+	transform: rotate(45deg);
+	transition: transform .2s ease;
+	margin-right: 2px;
+}
+#la-root .la-cat[open] > .la-cat__summary .la-cat__chevron { transform: rotate(-135deg); }
+#la-root .la-cat__body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
 }
 
 .la-settings-list {
@@ -6132,10 +6287,9 @@ body.login-armor-page #la-root {
 	align-items: center;
 	gap: 6px;
 	flex-shrink: 0;
-	font-size: 10px;
+	font-size: 10.5px;
 	font-weight: 700;
-	letter-spacing: 1.5px;
-	text-transform: uppercase;
+	letter-spacing: 0.2px;
 	color: #10b981;
 	background: rgba(16,185,129,0.15);
 	border: 1px solid rgba(16,185,129,0.3);
@@ -6150,6 +6304,27 @@ body.login-armor-page #la-root {
 	background: #10b981;
 	box-shadow: 0 0 0 0 rgba(16,185,129,0.6);
 }
+/* Both hero badges (PROTECTED + Firewall) sit together on the left. */
+.la-widget__badges {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+	min-width: 0;
+}
+/* Firewall pill: same shape as PROTECTED, but readable case + per-state colour
+   (blocking = green, monitoring = amber, off = slate) so it reads at a glance. */
+.la-widget__pill--fw {
+	text-transform: none;
+	letter-spacing: 0.3px;
+	font-weight: 600;
+}
+.la-widget__pill--fw-on { color: #10b981; background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.3); }
+.la-widget__pill--fw-on .la-widget__pill-dot { background: #10b981; box-shadow: none; }
+.la-widget__pill--fw-warn { color: #f59e0b; background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.35); }
+.la-widget__pill--fw-warn .la-widget__pill-dot { background: #f59e0b; box-shadow: none; }
+.la-widget__pill--fw-off { color: #94a3b8; background: rgba(148,163,184,0.12); border-color: rgba(148,163,184,0.25); }
+.la-widget__pill--fw-off .la-widget__pill-dot { background: #94a3b8; box-shadow: none; }
 .la-widget__last {
 	font-size: 10px;
 	color: #94a3b8;

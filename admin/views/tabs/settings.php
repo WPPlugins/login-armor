@@ -139,7 +139,7 @@ $la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 	<div>
 		<span class="la-kicker"><?php esc_html_e( 'SETTINGS', 'login-armor' ); ?></span>
 		<h2><?php esc_html_e( 'Protection modules', 'login-armor' ); ?></h2>
-		<p class="la-lead"><?php esc_html_e( "Eight surfaces, one click each. Enable what applies, skip what doesn't. Most sites run well with 5 of 8 active.", 'login-armor' ); ?></p>
+		<p class="la-lead"><?php esc_html_e( "Each module is one click. Enable what applies, skip what doesn't.", 'login-armor' ); ?></p>
 	</div>
 </header>
 
@@ -161,6 +161,24 @@ $la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 		<?php echo esc_html( (string) $la_next['cta_label'] ); ?>
 	</a>
 </section>
+
+<div class="la-baseline">
+	<div class="la-baseline__icon" aria-hidden="true">
+		<?php \LoginArmor\Icons::render( 'shield', '', 18 ); ?>
+	</div>
+	<div class="la-baseline__text">
+		<strong class="la-baseline__title"><?php esc_html_e( 'New here? Start with the safe essentials', 'login-armor' ); ?></strong>
+		<span class="la-baseline__desc"><?php esc_html_e( 'One click turns on the protections that can’t lock you out or break your theme. Hide Login, Two-Factor and the firewall stay untouched.', 'login-armor' ); ?></span>
+	</div>
+	<div class="la-baseline__actions">
+		<button type="button" class="la-btn la-btn--primary la-baseline__btn" data-la-action="apply-safe-baseline">
+			<?php esc_html_e( 'Enable recommended protections', 'login-armor' ); ?>
+		</button>
+		<a class="la-baseline__link" href="<?php echo esc_url( add_query_arg( array( 'page' => 'login-armor', 'la-onboarding' => '1' ), admin_url( 'admin.php' ) ) ); ?>">
+			<?php esc_html_e( 'Review the setup assistant', 'login-armor' ); ?>
+		</a>
+	</div>
+</div>
 
 <?php
 /*
@@ -206,6 +224,15 @@ $la_session_count   = ( $la_session_enabled && is_user_logged_in() ) ? \LoginArm
 
 // GeoIP section state.
 $la_geoip_enabled = class_exists( '\LoginArmor\GeoIP' ) && \LoginArmor\GeoIP::is_enabled();
+
+// Request Firewall section state.
+$la_fw_class    = class_exists( '\LoginArmor\Firewall\Firewall' );
+$la_fw          = $la_fw_class ? \LoginArmor\Firewall\Firewall::get_settings() : array();
+$la_fw_enabled  = $la_fw_class && \LoginArmor\Firewall\Firewall::is_enabled();
+$la_fw_mode     = $la_fw_class ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only';
+$la_fw_server   = $la_fw_class ? \LoginArmor\Firewall\Firewall::detect_server() : 'unknown';
+$la_fw_blocks30 = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Firewall::count_blocks( '30d' ) : 0;
+$la_fw_recent   = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Firewall::recent_blocks( 5 ) : array();
 
 // AI Assistant section state (WP7 native AI Client).
 $la_ai_native_ok = \LoginArmor\AI\Client::is_available();
@@ -313,6 +340,22 @@ $la_sections = array(
 		'disable_action' => 'geoip-disable',
 	),
 	array(
+		'id'     => 'firewall',
+		'file'   => 'firewall.php',
+		'icon'   => 'circle-slash',
+		'label'  => __( 'Request Firewall', 'login-armor' ),
+		'desc'   => $la_fw_enabled
+			? ( 'enforce' === $la_fw_mode
+				? __( 'Blocking malicious requests before WordPress processes them.', 'login-armor' )
+				: __( 'Monitoring malicious requests — not blocking yet. Review, then enforce.', 'login-armor' ) )
+			: __( 'Block malicious requests (bad query strings, paths, methods) before WordPress runs.', 'login-armor' ),
+		'state'  => $la_fw_enabled ? ( 'enforce' === $la_fw_mode ? 'on' : 'warn' ) : 'off',
+		'pill'   => $la_fw_enabled
+			? ( 'enforce' === $la_fw_mode ? __( 'Enforcing', 'login-armor' ) : __( 'Monitoring', 'login-armor' ) )
+			: __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'firewall-disable',
+	),
+	array(
 		'id'     => 'activity-log',
 		'file'   => 'activity-settings.php',
 		'icon'   => 'pulse',
@@ -363,12 +406,62 @@ $la_sections = array(
 		'disable_action' => '',
 	),
 );
+
+// Group the modules into labelled categories so the long list scans easily.
+$la_cat_of = array(
+	'hide-login'      => 'access',
+	'limit-login'     => 'access',
+	'two-factor'      => 'access',
+	'detection-logs'  => 'detection',
+	'activity-log'    => 'detection',
+	'activity-webhook' => 'detection',
+	'password-policy' => 'accounts',
+	'session'         => 'accounts',
+	'breach-check'    => 'accounts',
+	'firewall'        => 'perimeter',
+	'login-headers'   => 'perimeter',
+	'hardening'       => 'perimeter',
+	'geoip'           => 'alerts',
+	'notifications'   => 'alerts',
+	'ai-assistant'    => 'alerts',
+);
+$la_categories = array(
+	'access'    => __( 'Access & login', 'login-armor' ),
+	'detection' => __( 'Detection & logs', 'login-armor' ),
+	'accounts'  => __( 'Accounts & passwords', 'login-armor' ),
+	'perimeter' => __( 'Firewall & hardening', 'login-armor' ),
+	'alerts'    => __( 'Alerts & AI', 'login-armor' ),
+);
 ?>
 
 <div class="la-page-grid">
 	<div class="la-settings-col">
 		<?php
-		foreach ( $la_sections as $la_s ) :
+		foreach ( $la_categories as $la_cat_key => $la_cat_label ) :
+				$la_cat_items = array_filter(
+					$la_sections,
+					static function ( $s ) use ( $la_cat_of, $la_cat_key ) {
+						return ( $la_cat_of[ $s['id'] ] ?? '' ) === $la_cat_key
+							&& file_exists( LOGIN_ARMOR_DIR . 'admin/views/sections/' . $s['file'] );
+					}
+				);
+				if ( empty( $la_cat_items ) ) {
+					continue;
+				}
+				?>
+				<?php
+					$la_cat_total  = count( $la_cat_items );
+					$la_cat_active = count( array_filter( $la_cat_items, static function ( $s ) { return in_array( $s['state'], array( 'on', 'warn' ), true ); } ) );
+					?>
+					<details class="la-cat">
+						<summary class="la-cat__summary">
+							<span class="la-cat__title"><?php echo esc_html( $la_cat_label ); ?></span>
+							<span class="la-cat__count<?php echo $la_cat_active > 0 ? ' is-active' : ''; ?>"><?php echo esc_html( sprintf( /* translators: 1: active modules in this category, 2: total modules in this category. */ __( '%1$d/%2$d on', 'login-armor' ), (int) $la_cat_active, (int) $la_cat_total ) ); ?></span>
+							<span class="la-cat__chevron" aria-hidden="true"></span>
+						</summary>
+						<div class="la-cat__body">
+				<?php
+				foreach ( $la_cat_items as $la_s ) :
 			$la_path = LOGIN_ARMOR_DIR . 'admin/views/sections/' . $la_s['file'];
 			if ( ! file_exists( $la_path ) ) {
 				continue;
@@ -403,7 +496,7 @@ $la_sections = array(
 						</b>
 						<small><?php echo esc_html( $la_s['desc'] ); ?></small>
 					</span>
-					<?php if ( 'on' === $la_s['state'] && ! empty( $la_s['disable_action'] ) ) : ?>
+					<?php if ( ( 'on' === $la_s['state'] || 'warn' === $la_s['state'] ) && ! empty( $la_s['disable_action'] ) ) : ?>
 						<button
 							type="button"
 							class="la-setting-row__disable"
@@ -420,7 +513,12 @@ $la_sections = array(
 				</div>
 			</details>
 			<?php
-		endforeach;
+			endforeach;
+				?>
+						</div>
+					</details>
+					<?php
+				endforeach;
 		?>
 	</div>
 
@@ -432,7 +530,10 @@ $la_sections = array(
 			include $la_guide_file;
 			echo '</div>';
 		}
-		include LOGIN_ARMOR_DIR . 'admin/views/sidebar/sponsored-ads.php';
+		// Sponsored cards (OGEEAT / Crash-Test) are intentionally NOT shown on the
+		// Settings tab: its sidebar already carries the per-module help guides, and
+		// the extra promo cards made it too crowded. They still appear on the
+		// Incidents, Events and Activity tabs.
 		?>
 	</aside>
 </div>

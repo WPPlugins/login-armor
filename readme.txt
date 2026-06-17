@@ -4,138 +4,112 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Eleven security modules plus an AI briefing: hide login, brute force, 2FA, password policy, sessions, hardening, audit log. No upsells, GPL.
+Twelve security modules + AI briefing: hide login, request firewall, brute force, 2FA, password policy, sessions, hardening, audit log. No upsells.
 
 == Description ==
 
-**Eleven security modules. One lightweight plugin. Zero compromise.**
+**Twelve security modules. One lightweight plugin. Zero compromise.**
 
 Login Armor is a complete WordPress security stack built for agencies, freelancers and pros who deliver audit-ready sites. No premium tier, no bundled marketing dashboard, no telemetry. Every module runs locally, ships with safe defaults, and stays out of your way.
 
-Stop juggling Wordfence's bloat, Solid Security's upsells, and Limit Login Attempts' gaps. Login Armor delivers eleven independent modules in about one megabyte, with the discipline of an enterprise plugin and the licensing of free software.
+Stop juggling Wordfence's bloat, Solid Security's upsells, and Limit Login Attempts' gaps — Login Armor delivers twelve independent modules in about one megabyte.
+
+= New in 2.4.0 =
+
+* **Request Firewall** — an optional, 8G-inspired PHP filter that blocks malicious requests (SQL injection, code execution, traversal, XSS, disallowed HTTP methods) before WordPress finishes loading, on Apache, Nginx and LiteSpeed alike. Off by default, it starts in monitor mode and never filters logged-in administrators; every block is logged, aggregated to one incident per IP per hour.
+* **Guided onboarding** — a first-run wizard offers a one-click "safe baseline" that turns on the no-risk essentials, so a beginner is protected in seconds. The same "Apply safe baseline" button stays available any time.
 
 = Why Login Armor =
 
-* **No upsells, ever.** No "premium" tier, no "Pro" buttons greyed out in your admin. Every feature is GPL.
-* **No external services to sign up for.** No API keys, no remote dashboards, no third-party telemetry. The only outbound calls are opt-in and fire only when you turn them on: Have I Been Pwned (breach and password checks), Slack, Discord or a webhook (notifications), the keyless ipwho.is API (IP geolocation), and your own WordPress 7 AI connector (security briefing).
-* **Built to be invisible.** Sub-megabyte ZIP, lazy-loaded modules, indexed queries. The plugin's footprint stays under 2 ms on a normal login flow.
-* **Multisite-aware, PHP 8.1-native.** Network-activate on a fleet, configure per-site, manage from the shell with a complete WP-CLI command suite.
-* **Production-grade defaults.** Every toggle ships with the value an experienced admin would pick anyway. Zero-config gets you 80 percent of the protection.
+* **No upsells, ever.** No "premium" tier, no greyed-out "Pro" buttons. Every feature is GPL.
+* **No external services to sign up for.** No API keys, no remote dashboards, no telemetry. The only outbound calls are opt-in: Have I Been Pwned (breach/password checks), Slack/Discord/webhook (notifications), the keyless ipwho.is API (geolocation), and your own WordPress 7 AI connector.
+* **Built to be invisible.** Sub-megabyte ZIP, lazy-loaded modules, indexed queries — under 2 ms on a normal login flow.
+* **Multisite-aware, PHP 8.1-native, production-grade defaults.** Network-activate a fleet, configure per-site, manage from a complete WP-CLI suite; zero-config gets you 80 percent of the protection.
 
-= Eleven independent modules =
+= Twelve independent modules =
 
-**1. Hide Login** - Replace `wp-login.php` with a custom slug. Anyone hitting the old URL gets a 404 from your theme - no leakage that WordPress is even installed. Compatible with multisite, password-protected posts, reverse proxies, and password recovery flows. The branded pre-activation modal lets you pick or generate the slug before flipping the switch, and emails it to you so you can't lock yourself out.
-
-**2. Brute Force Protection** - Cascading lockouts after repeated failed logins. Locked attackers see a branded 429 landing page with a live countdown. Repeated lockouts escalate to a 24-hour ban. Lostpassword, register, XML-RPC and the REST users endpoint are all gated when an IP is locked, so attackers can't pivot. Subnet blocking handles distributed attacks. Trusted X-Forwarded-For for sites behind Cloudflare or a load balancer. Every lockout also surfaces as an incident on the Incidents tab.
-
-**3. Hardening** - Fifteen one-click toggles across surface reduction, credential hardening, request filtering, and account monitoring. Disable XML-RPC and its pingback amplification vector, the theme/plugin file editor, the WordPress version exposure (including `?ver=` on assets, even for WP 6.5+ ES modules), application passwords, author enumeration, and more. Block reserved usernames with Unicode-confusable detection. Add an invisible login honeypot. Block PHP execution in uploads and directory listing via atomic-write `.htaccess` rules. Get alerted whenever an account is created with, or promoted to, the administrator role.
-
-**4. Two-Factor Authentication** - Enterprise-grade 2FA in three flavours: TOTP via any authenticator app (Google Authenticator, Authy, 1Password, Bitwarden), one-time codes by email, and printable backup codes. Trusted devices remembered for thirty days so you only verify once per browser. A recovery flow lets a user reset their second factor by email when the authenticator is lost, without a support ticket. Per-role enforcement, configurable grace period, and a session-aware logout.
-
-**5. Detection and Incidents** - A real-time detection engine groups raw events into six attack patterns: brute force, credential stuffing, distributed scan, post-compromise activity, lockout cascade, and protocol abuse. Each incident has a drill-down view with timeline, source IPs, target users, severity, user-agent fingerprint, and one-click resolution actions (reset password, block subnet, mark resolved).
-
-**6. Activity Log** - Compliance-ready audit trail of admin actions: plugin installs, settings changes, role updates, user creation, content publishing, theme switches, 2FA enrollment events. Tamper-evident hash chain. Filter, search and export to CSV with configurable retention, plus optional signed webhook forwarding to a SIEM. Seven logger domains, all togglable independently.
-
-**7. Login Page Security Headers** - Content-Security-Policy, X-Frame-Options, Permissions-Policy, Referrer-Policy and X-Content-Type-Options on `wp-login.php` and the lockout page. Two presets (standard and strict) with an optional CSP report-uri. The baseline (non-CSP) headers can optionally be extended site-wide.
-
-**8. Breach Check** - Detect users logging in with a password that appears in public data breach corpora, using privacy-preserving k-anonymity lookups against Have I Been Pwned. Only the first 5 hex characters of a SHA-1 prefix leave the server, the password and full hash never travel. Optional opt-in email lookup against XposedOrNot. Fail-soft: a HIBP outage never blocks login.
-
-**9. Password Policy** - Enforce strong, unique passwords at every point WordPress lets one be set: registration, profile update, and lost-password reset. Require a minimum length and character classes (lowercase, uppercase, number, symbol), forbid the username inside the password, and optionally reject passwords found in public breaches (the same privacy-preserving Have I Been Pwned lookup). Optional expiration nudges users to rotate a stale password without ever locking them out.
-
-**10. Session Management** - Log out accounts after a configurable idle timeout, measured on real page loads so a forgotten open tab still expires. Cap the maximum lifetime of any login regardless of "remember me", and optionally restrict each account to a single active device - logging in elsewhere ends every other session. A one-click "sign out all other devices" action covers a lost or shared laptop.
-
-**11. IP Geolocation** - Show the country of origin next to the attacking IPs on the Incidents and Events tabs, so you can see at a glance where attacks come from. Lookups are lazy (only when you open the screen), cached for thirty days, and capped per page load. Private and reserved ranges are never sent out. Keyless ipwho.is by default; a `login_armor_geoip_lookup` filter lets developers swap in an offline database for zero external calls.
+1. **Hide Login** — Replace wp-login.php with a custom slug; the old URL returns a 404, and a branded pre-activation modal lets you pick or generate the slug and emails it to you so you can't lock yourself out. Compatible with multisite, reverse proxies and password-recovery flows.
+2. **Brute Force Protection** — Cascading lockouts escalating to a 24-hour ban, with subnet blocking and trusted X-Forwarded-For; lostpassword, register, XML-RPC and the REST users endpoint are all gated when an IP is locked, and every lockout surfaces as an incident.
+3. **Hardening** — Fifteen one-click toggles across surface reduction, credential hardening, request filtering and account monitoring: disable XML-RPC/pingbacks, the file editor, version exposure, application passwords and author enumeration; block reserved usernames (Unicode-confusable detection); add a login honeypot; get alerted on new administrators.
+4. **Two-Factor Authentication** — TOTP, one-time codes by email and printable backup codes, with trusted devices for thirty days, per-role enforcement, a configurable grace period and an email recovery flow when the authenticator is lost.
+5. **Detection and Incidents** — A real-time engine groups raw events into six attack patterns, each with a drill-down (timeline, source IPs, target users, severity, UA fingerprint) and one-click actions (reset password, block subnet, mark resolved).
+6. **Activity Log** — A compliance-ready, tamper-evident (hash-chained) audit trail of admin actions across seven logger domains, with filtering, CSV export, configurable retention and optional signed webhook forwarding to a SIEM.
+7. **Login Page Security Headers** — Content-Security-Policy, X-Frame-Options, Permissions-Policy, Referrer-Policy and X-Content-Type-Options on wp-login.php and the lockout page, in two presets with an optional CSP report-uri; baseline headers can optionally extend site-wide.
+8. **Breach Check** — Detect logins using a breached password via privacy-preserving k-anonymity against Have I Been Pwned (only a 5-character SHA-1 prefix leaves the server); optional XposedOrNot email lookup, fail-soft so an outage never blocks login.
+9. **Password Policy** — Enforce strong, unique passwords at registration, profile update and reset: minimum length and character classes, forbid the username inside the password, optionally reject breached passwords, with optional non-locking expiration nudges.
+10. **Session Management** — Idle-timeout logout measured on real page loads, a maximum session lifetime regardless of "remember me", an optional single-active-device restriction, and a one-click "sign out all other devices".
+11. **IP Geolocation** — Show the attacker's country on the Incidents and Events tabs; lazy, cached thirty days, capped per page load, private ranges never sent. Keyless ipwho.is by default, swappable for an offline database via a filter.
+12. **Request Firewall** — An optional, 8G-inspired PHP filter that blocks malicious query strings, paths, HTTP methods and (opt-in) user-agents/referrers before WordPress loads, on Apache/Nginx/LiteSpeed alike; off by default, starts in monitor mode, never filters admins, skips REST/cron/WP-CLI, with an IP/path allowlist (CIDR). Not scored.
 
 = AI Security Briefing (optional) =
 
-A new, strictly optional analysis layer built on the **WordPress 7 native AI Client**. From the Overview, one click turns the last thirty days of real activity into a plain-language **security briefing**: a verdict on your site, the IP picture (which sources attack you, which are not blocked yet), and a short list of prioritised actions. On an incident, "Explain with AI" does the same for a single attack.
-
-* **Privacy-first.** Minimised mode is the default: only anonymised signals leave your site, never an IP address or username in clear. Deep mode (real IPs and event details) is an explicit, never-automatic opt-in.
-* **No API key, no lock-in.** Login Armor stores no key and calls no service of its own. It uses the AI connector you configured in your own WordPress, so the choice of provider and the cost stay yours.
-* **Useful with or without AI.** The briefing always leads with a deterministic facts snapshot - login activity, legitimate sign-ins, incidents, 2FA, hardening, admin changes, and site health (PHP, MySQL, WordPress, pending updates). Without an AI connector, those facts are still shown; only the written verdict needs AI.
+Built on the WordPress 7 native AI Client, one click turns your last thirty days of activity into a plain-language verdict, an IP picture and a short list of prioritised actions; "Explain with AI" does the same on a single incident. Minimised mode (anonymised signals) is the default and deep mode is an explicit opt-in. No API key is stored — it uses your own WordPress AI connector, so provider and cost stay yours. It always leads with a deterministic facts snapshot that works with or without AI.
 
 = Plus =
 
-* **Security score** - a weighted 0-100 read of your posture, with a one-click "next best action" that names the module to enable next and the exact points it adds. The scored set is the defensive modules plus hardening; observability features (IP Geolocation, Notifications, the AI assistant) are deliberately not scored.
-* **Conflict detection** - a notice warns when another login-focused security plugin (Wordfence, Solid Security, Sucuri, All-In-One Security, SecuPress and more) is active, so you do not double-configure the same protection and lock yourself out.
-* **Notifications** by email, Slack, Discord, or generic webhook with built-in SSRF-safe URL validation, severity threshold and rate limiting.
-* **WP-CLI command suite** - `wp login-armor status`, `reset-slug`, `unblock`, `whitelist`, `incidents`, `purge-logs`, `activity`, `2fa`. Full scripted operations and emergency recovery from the shell.
-* **Dashboard widget** - at-a-glance protection status from any admin page, with a 14-day sparkline and the six headline metrics.
-
-= Built by =
-
-Login Armor is built and maintained by Fabrice Ducarme of [WPFormation](https://wpformation.com/login-armor/), a French WordPress expert obsessed with sites that are clean, fast, and audit-ready. We use this plugin on every site we ship.
-
-* [Login Armor overview and how it works](https://wpformation.com/login-armor/)
-* [WordPress security guides](https://wpformation.com/securite-wordpress/) on WPFormation
-* [WordPress vulnerability watch](https://wpformation.com/outils/veille-securite/) - WPFormation's security monitoring tool
+* **Guided onboarding** — a first-run wizard with a one-click safe baseline (Simple) or manual setup (Advanced); the "Apply safe baseline" button stays available, and upgrading sites never see the wizard.
+* **Security score** — a weighted 0-100 read of your posture with a one-click "next best action"; observability features (geolocation, notifications, the AI assistant) are deliberately not scored.
+* **Conflict detection** — warns when another login-security plugin (Wordfence, Solid Security, Sucuri, All-In-One Security, SecuPress and more) or a cache plugin (with Hide Login on) could clash.
+* **Notifications** — email, Slack, Discord or webhook with SSRF-safe URL validation, severity threshold and rate limiting.
+* **WP-CLI suite** and a **dashboard widget** (14-day sparkline, six headline metrics).
 
 GPL forever. PHP 8.1+. WordPress 6.8+. Zero dependencies.
 
 ---
 
-**Onze modules de sécurité. Une seule extension légère. Zéro compromis.**
+**Douze modules de sécurité. Une seule extension légère. Zéro compromis.**
 
 Login Armor est une stack complète de sécurité WordPress conçue pour les agences, les freelances et les pros qui livrent des sites prêts à passer un audit. Pas de version premium, pas de tableau de bord marketing intégré, pas de télémétrie. Chaque module tourne en local, embarque des réglages par défaut sécurisés, et reste discret.
 
-Fini de jongler entre la lourdeur de Wordfence, les fenêtres d'upsell de Solid Security et les angles morts de Limit Login Attempts. Login Armor regroupe onze modules indépendants en environ un méga-octet, avec la rigueur d'une extension entreprise et la licence d'un logiciel libre.
+Fini de jongler entre la lourdeur de Wordfence, les fenêtres d'upsell de Solid Security et les angles morts de Limit Login Attempts — Login Armor regroupe douze modules indépendants en environ un méga-octet.
+
+= Nouveau en 2.4.0 =
+
+* **Pare-feu de requêtes** : un filtre PHP optionnel, inspiré du pare-feu 8G, qui bloque les requêtes malveillantes (injection SQL, exécution de code, traversée de répertoires, XSS, méthodes HTTP non autorisées) avant même que WordPress ait fini de charger, aussi bien sur Apache que Nginx ou LiteSpeed. Désactivé par défaut, il démarre en mode surveillance et ne filtre jamais les administrateurs connectés ; chaque blocage est journalisé, agrégé en un incident par IP et par heure.
+* **Assistant de configuration** : à la première activation, un assistant propose une « base sûre » en un clic qui active les essentiels sans risque — un débutant est protégé en quelques secondes. Le même bouton « Appliquer la base sûre » reste disponible à tout moment.
 
 = Pourquoi Login Armor =
 
-* **Aucun upsell, jamais.** Pas de niveau « premium », pas de boutons « Pro » grisés dans votre admin. Tout est en GPL.
-* **Aucun service externe à activer.** Pas de clé API, pas de tableau distant, pas de télémétrie tierce. Les intégrations optionnelles (Have I Been Pwned pour la détection de fuites, Slack, Discord ou webhook pour les notifications, l'API sans clé ipwho.is pour la géolocalisation IP, et le client IA natif de WordPress 7 pour le briefing de sécurité) ne se déclenchent que si vous les activez explicitement.
-* **Conçu pour être invisible.** ZIP de moins d'un méga, modules chargés à la demande, requêtes indexées. L'empreinte sur un flux de connexion normal reste sous 2 ms.
-* **Compatible multisite, natif PHP 8.1.** Activation réseau possible sur une flotte, configuration par site, pilotage depuis la ligne de commande via une suite WP-CLI complète.
-* **Réglages par défaut prêts pour la production.** Chaque bascule arrive avec la valeur qu'un admin expérimenté choisirait. Sans configuration, vous avez déjà 80 % de la protection.
+* **Aucun upsell, jamais.** Pas de niveau « premium », pas de boutons « Pro » grisés. Tout est en GPL.
+* **Aucun service externe à activer.** Pas de clé API, pas de tableau distant, pas de télémétrie. Les seuls appels sortants sont opt-in : Have I Been Pwned (fuites/mots de passe), Slack/Discord/webhook (notifications), l'API sans clé ipwho.is (géolocalisation) et votre propre connecteur IA WordPress 7.
+* **Conçu pour être invisible.** ZIP de moins d'un méga, modules chargés à la demande, requêtes indexées — sous 2 ms sur un flux de connexion normal.
+* **Compatible multisite, natif PHP 8.1, réglages prêts pour la production.** Activation réseau d'une flotte, configuration par site, pilotage via une suite WP-CLI complète ; sans configuration, vous avez déjà 80 % de la protection.
 
-= Onze modules indépendants =
+= Douze modules indépendants =
 
-**1. Masquer la connexion** : remplace `wp-login.php` par une URL personnalisée. Toute tentative sur l'ancienne URL renvoie une 404 du thème, sans révéler la présence de WordPress. Compatible multisite, articles protégés par mot de passe, reverse proxies, et flux de récupération de mot de passe. La modale de pré-activation vous laisse choisir ou générer le slug avant d'activer le module, et vous l'envoie par e-mail pour éviter tout verrouillage.
-
-**2. Protection contre la force brute** : verrouillages en cascade après plusieurs échecs. Les attaquants verrouillés voient une page 429 brandée avec un compte à rebours en direct. Les verrouillages répétés montent à un bannissement de 24 h. Les pages lostpassword, register, XML-RPC et l'endpoint REST users sont également bloqués pour les IPs verrouillées, pour empêcher le pivot. Blocage de sous-réseaux pour les attaques distribuées. Support de X-Forwarded-For pour les sites derrière Cloudflare ou un load balancer. Chaque verrouillage apparaît désormais aussi comme un incident.
-
-**3. Renforcement** : quinze bascules en un clic, regroupées en réduction de surface, durcissement des identifiants, filtrage des requêtes et surveillance des comptes. Désactivation de XML-RPC et de son vecteur d'amplification pingback, de l'éditeur de fichiers thème/extension, de l'exposition de la version WordPress (y compris le `?ver=` sur les assets, même les modules ES de WP 6.5+), des mots de passe applicatifs, de l'énumération des auteurs. Blocage des identifiants réservés avec détection des homoglyphes Unicode. Pot de miel invisible sur le formulaire de connexion. Blocage de l'exécution PHP dans `wp-content/uploads/` et désactivation du listing de répertoires via des règles `.htaccess` écrites en mode atomique. Alerte dès qu'un compte est créé avec, ou promu à, le rôle administrateur.
-
-**4. Authentification à deux facteurs** : 2FA prête pour la production avec trois méthodes : TOTP via n'importe quelle application authenticator (Google Authenticator, Authy, 1Password, Bitwarden), codes à usage unique par e-mail, codes de secours imprimables. Appareils de confiance mémorisés pendant trente jours, vous ne validez qu'une fois par navigateur. Une procédure de récupération laisse l'utilisateur réinitialiser son second facteur par e-mail en cas de perte, sans ouvrir de ticket. Application par rôle, période de grâce configurable, et déconnexion qui ferme proprement les sessions actives.
-
-**5. Détection et incidents** : un moteur en temps réel regroupe les événements bruts en six patterns d'attaque : force brute, credential stuffing, scan distribué, activité post-compromission, cascade de verrouillages et abus protocolaires. Chaque incident dispose d'une vue détaillée : chronologie, IPs sources, comptes cibles, sévérité, empreinte user-agent et actions de résolution en un clic (réinitialisation de mot de passe, blocage de sous-réseau, marquage résolu).
-
-**6. Journal d'activité** : piste d'audit conforme des actions admin : installations d'extensions, modifications de réglages, changements de rôle, créations d'utilisateurs, publications de contenu, changements de thème, événements 2FA. Chaîne de hachage inviolable. Filtrage, recherche et export CSV avec rétention configurable, plus un transfert webhook signé optionnel vers un SIEM. Sept domaines de loggers, activables indépendamment.
-
-**7. En-têtes de sécurité de la page de connexion** : Content-Security-Policy, X-Frame-Options, Permissions-Policy, Referrer-Policy et X-Content-Type-Options sur `wp-login.php` et la page de verrouillage. Deux préréglages (standard et strict) avec une option de CSP report-uri. Les en-têtes de base (hors CSP) peuvent aussi être appliqués à tout le site, en option.
-
-**8. Détection de fuites** : repère les utilisateurs qui se connectent avec un mot de passe présent dans des fuites publiques, via des recherches préservant la vie privée (k-anonymat) sur Have I Been Pwned. Seuls les 5 premiers caractères hexa d'un préfixe SHA-1 quittent votre serveur ; le mot de passe et le hachage complet ne sortent jamais. Vérification e-mail optionnelle (opt-in, désactivée par défaut) via XposedOrNot. Fail-soft : une coupure de HIBP ne bloque jamais la connexion.
-
-**9. Politique de mot de passe** : impose des mots de passe forts et uniques à chaque endroit où WordPress en définit un : inscription, mise à jour du profil et réinitialisation. Exige une longueur minimale et des classes de caractères (minuscule, majuscule, chiffre, symbole), interdit l'identifiant à l'intérieur du mot de passe, et rejette en option les mots de passe présents dans des fuites publiques (la même recherche k-anonymat Have I Been Pwned). Une expiration optionnelle invite à renouveler un mot de passe ancien, sans jamais verrouiller personne dehors.
-
-**10. Gestion des sessions** : déconnecte les comptes après un délai d'inactivité configurable, mesuré sur les vrais chargements de page pour qu'un onglet oublié expire quand même. Plafonne la durée de vie de toute connexion indépendamment de « se souvenir de moi », et limite en option chaque compte à un seul appareil actif : une connexion ailleurs met fin à toutes les autres sessions. Une action « déconnecter tous les autres appareils » en un clic couvre un portable perdu ou partagé.
-
-**11. Géolocalisation IP** : affiche le pays d'origine à côté des IP attaquantes dans les onglets Incidents et Événements, pour voir d'un coup d'œil d'où viennent les attaques. Recherches paresseuses (seulement à l'ouverture de l'écran), mises en cache trente jours et plafonnées par chargement de page. Les plages privées et réservées ne sont jamais envoyées. ipwho.is sans clé par défaut ; un filtre `login_armor_geoip_lookup` permet aux développeurs de brancher une base hors ligne pour zéro appel externe.
+1. **Masquer la connexion** : remplace wp-login.php par une URL personnalisée (l'ancienne renvoie une 404) ; une modale de pré-activation choisit ou génère le slug et vous l'envoie par e-mail pour éviter tout verrouillage. Compatible multisite, reverse proxies et récupération de mot de passe.
+2. **Protection contre la force brute** : verrouillages en cascade montant à un bannissement de 24 h, blocage de sous-réseaux et support X-Forwarded-For ; lostpassword, register, XML-RPC et l'endpoint REST users sont bloqués pour une IP verrouillée, et chaque verrouillage devient un incident.
+3. **Renforcement** : quinze bascules en un clic (réduction de surface, identifiants, filtrage des requêtes, surveillance des comptes) — désactiver XML-RPC/pingbacks, l'éditeur de fichiers, l'exposition de version, les mots de passe applicatifs et l'énumération d'auteurs ; bloquer les identifiants réservés (homoglyphes Unicode) ; ajouter un pot de miel ; être alerté à la création d'un administrateur.
+4. **Authentification à deux facteurs** : TOTP, codes à usage unique par e-mail et codes de secours imprimables, avec appareils de confiance 30 jours, application par rôle, période de grâce configurable et récupération par e-mail en cas de perte.
+5. **Détection et incidents** : un moteur en temps réel regroupe les événements en six patterns d'attaque, chacun avec une vue détaillée (chronologie, IP sources, comptes cibles, sévérité, empreinte UA) et des actions en un clic.
+6. **Journal d'activité** : piste d'audit conforme et inviolable (chaîne de hachage) des actions admin sur sept domaines, avec filtrage, export CSV, rétention configurable et transfert webhook signé optionnel vers un SIEM.
+7. **En-têtes de sécurité** : CSP, X-Frame-Options, Permissions-Policy, Referrer-Policy et X-Content-Type-Options sur wp-login.php et la page de verrouillage, en deux préréglages avec CSP report-uri optionnel ; les en-têtes de base peuvent s'étendre à tout le site.
+8. **Détection de fuites** : repère les connexions avec un mot de passe fuité via k-anonymat sur Have I Been Pwned (seul un préfixe SHA-1 de 5 caractères sort) ; vérification e-mail XposedOrNot optionnelle, fail-soft.
+9. **Politique de mot de passe** : impose des mots de passe forts à l'inscription, au profil et à la réinitialisation (longueur, classes de caractères, interdiction de l'identifiant, rejet optionnel des mots de passe fuités), avec expiration optionnelle qui ne verrouille jamais personne dehors.
+10. **Gestion des sessions** : déconnexion sur inactivité mesurée sur les vrais chargements, durée de vie maximale indépendante de « se souvenir de moi », limitation optionnelle à un seul appareil actif, et « déconnecter tous les autres appareils » en un clic.
+11. **Géolocalisation IP** : affiche le pays des IP attaquantes dans Incidents et Événements ; recherches paresseuses, cache 30 jours, plafonnées par page, plages privées jamais envoyées. ipwho.is sans clé par défaut, base hors ligne possible via un filtre.
+12. **Pare-feu de requêtes** : filtre PHP optionnel inspiré du 8G qui bloque chaînes de requête, chemins, méthodes HTTP et (en option) user-agents/referrers malveillants avant le chargement de WordPress, sur Apache/Nginx/LiteSpeed ; désactivé par défaut, démarre en mode surveillance, ne filtre jamais les admins, ignore REST/cron/WP-CLI, allowlist IP/chemins (CIDR). Non noté.
 
 = Briefing de sécurité IA (optionnel) =
 
-Une nouvelle couche d'analyse, strictement optionnelle, bâtie sur le **client IA natif de WordPress 7**. Depuis la vue d'ensemble, un clic transforme les trente derniers jours d'activité réelle en un **briefing de sécurité** en langage clair : un verdict sur votre site, le panorama des adresses IP (lesquelles vous attaquent, lesquelles ne sont pas encore bloquées) et une courte liste d'actions prioritaires. Sur un incident, « Expliquer avec l'IA » fait de même pour une attaque précise.
-
-* **La confidentialité d'abord.** Le mode minimisé est celui par défaut : seuls des signaux anonymisés quittent votre site, jamais une adresse IP ni un identifiant en clair. Le mode approfondi (IP réelles et détails d'événements) est un choix explicite, jamais activé à votre place.
-* **Aucune clé API, aucun verrouillage.** Login Armor ne stocke aucune clé et n'appelle aucun service propre. Il s'appuie sur le connecteur IA que vous avez configuré dans votre propre WordPress : le choix du fournisseur et le coût restent les vôtres.
-* **Utile avec ou sans IA.** Le briefing s'ouvre toujours sur un instantané de faits déterministes : activité de connexion, connexions légitimes, incidents, 2FA, renforcement, changements admin et santé du site (PHP, MySQL, WordPress, mises à jour en attente). Sans connecteur IA, ces faits restent affichés ; seul le verdict rédigé nécessite l'IA.
+Bâti sur le client IA natif de WordPress 7, un clic transforme vos trente derniers jours d'activité en un verdict en langage clair, un panorama des IP et une courte liste d'actions prioritaires ; « Expliquer avec l'IA » fait de même sur un incident. Le mode minimisé (signaux anonymisés) est par défaut, le mode approfondi est un opt-in explicite. Aucune clé API stockée : il utilise votre propre connecteur IA WordPress, le coût et le fournisseur restent les vôtres. Il s'ouvre toujours sur un instantané de faits déterministes, utile avec ou sans IA.
 
 = En plus =
 
-* **Score de sécurité** : une lecture pondérée de 0 à 100 de votre posture, avec une action prioritaire en un clic qui nomme le module à activer ensuite et les points exacts qu'il rapporte. L'ensemble noté regroupe les modules défensifs et le renforcement ; les fonctions d'observabilité (Géolocalisation IP, Notifications, Assistant IA) ne sont volontairement pas notées.
-* **Détection de conflits** : un avertissement signale qu'une autre extension de sécurité axée connexion (Wordfence, Solid Security, Sucuri, All-In-One Security, SecuPress et d'autres) est active, pour éviter de configurer deux fois la même protection et de vous verrouiller dehors.
-* **Notifications** par e-mail, Slack, Discord ou webhook générique, avec validation d'URL anti-SSRF intégrée, seuil de sévérité et rate limiting.
-* **Suite WP-CLI** complète : `wp login-armor status`, `reset-slug`, `unblock`, `whitelist`, `incidents`, `purge-logs`, `activity`, `2fa`. Opérations scriptées et récupération d'urgence depuis la ligne de commande.
-* **Widget Tableau de bord** : statut de protection en un coup d'œil depuis n'importe quelle page admin, avec sparkline 14 jours et six métriques clés.
+* **Assistant de configuration** : un assistant à la première activation propose une base sûre en un clic (Simple) ou une voie manuelle (Avancée) ; le bouton « Appliquer la base sûre » reste disponible, et les sites en mise à jour ne le voient jamais.
+* **Score de sécurité** : lecture pondérée 0-100 de votre posture avec une action prioritaire en un clic ; les fonctions d'observabilité (géolocalisation, notifications, assistant IA) ne sont pas notées.
+* **Détection de conflits** : alerte quand une autre extension de sécurité axée connexion (Wordfence, Solid Security, Sucuri, All-In-One Security, SecuPress et d'autres) ou un plugin de cache (avec Hide Login actif) peut entrer en conflit.
+* **Notifications** : e-mail, Slack, Discord ou webhook, avec validation d'URL anti-SSRF, seuil de sévérité et rate limiting.
+* **Suite WP-CLI** et **widget Tableau de bord** (sparkline 14 jours, six métriques clés).
 
 = Conçu par =
 
-Login Armor est conçu et maintenu par Fabrice Ducarme de [WPFormation](https://wpformation.com/login-armor/), un expert WordPress français obsédé par les sites propres, rapides et prêts pour l'audit. On utilise cette extension sur chaque site qu'on livre.
+Login Armor est conçu et maintenu par Fabrice Ducarme de [WPFormation](https://wpformation.com/login-armor/), expert WordPress français obsédé par les sites propres, rapides et prêts pour l'audit. On l'utilise sur chaque site qu'on livre.
 
 * [Présentation et fonctionnement de Login Armor](https://wpformation.com/login-armor/)
 * [Guides de sécurité WordPress](https://wpformation.com/securite-wordpress/) sur WPFormation
@@ -280,293 +254,94 @@ Developers can short-circuit the lookup with the `login_armor_geoip_lookup` filt
 
 == Changelog ==
 
-= 2.3.0 =
+= 2.4.0 =
+Feature release - request firewall, guided onboarding, fuller in-app docs.
 
+* New - **Request Firewall** (optional, off by default): a PHP "8G"-style filter that blocks malicious query strings, paths and HTTP methods before WordPress fully loads (Apache/Nginx/LiteSpeed/IIS). Starts in monitor mode; admins, REST, cron, WP-CLI and admin-ajax are never filtered; IP/path allowlist (CIDR); blocks aggregate to one incident per IP per hour.
+* New - **Onboarding wizard** with a one-click safe baseline (Simple) or manual setup (Advanced), plus a permanent "Apply safe baseline" button. Upgrading sites see no change.
+* Improvement - Granular security-plugin conflict warnings, a cache-plugin warning when Hide Login is on, and contextual help for the modules added since 2.2.0.
+
+= 2.3.0 =
 Feature release - account-security hardening.
 
-* New - **Password Policy** module. Enforce a minimum length and character-class requirements (lowercase, uppercase, number, symbol), forbid the username inside the password, and optionally reject passwords found in public data breaches (reusing the privacy-preserving Have I Been Pwned k-anonymity lookup - see External Services). Optional password expiration nags users to change a stale password without ever locking them out. Validation runs at every point WordPress lets a password be set: registration, profile update, and lost-password reset.
-* New - **Session Management** module. Log out accounts after a configurable idle timeout (measured on real page loads, so a forgotten open tab still expires), cap the maximum lifetime of any login regardless of "remember me", and optionally restrict each account to a single active device. A "sign out all other devices" action revokes every session except the current one.
-* New - **IP Geolocation** (optional, opt-in). Show the country of origin (ISO code plus localized country name) next to the IP addresses on your Incidents and Events tabs, so you can see at a glance where attacks come from. Lookups are lazy (only when you open the screen), cached for 30 days, and capped per page load. Private and reserved IP ranges are never sent out. Uses the keyless public ipwho.is API by default; a `login_armor_geoip_lookup` filter lets developers swap in an offline database for zero external calls. See External Services.
-* New - Hardening: **Disable pingbacks** toggle neutralizes the XML-RPC pingback methods and removes the X-Pingback header (a DDoS amplification vector) without having to disable XML-RPC entirely.
-* New - Hardening: **Alert on new administrator** toggle emails the site admin and fires an action hook whenever an account is created with, or promoted to, the administrator role — a common sign of compromise. Detection only; it never blocks the operation.
-* New - **Conflict detection**. On Login Armor screens, a notice warns when another login-focused security plugin (Wordfence, Solid Security, Sucuri, AIOS, SecuPress, WPS Hide Login) is active, so you don't double-configure the same protection and lock yourself out.
-* Improvement - The **security score now accounts for the Password Policy and Session Management modules**. Weights were rebalanced (still capped at 100, GeoIP stays informational and unscored), so enabling these new modules raises your score — and existing sites may see their score shift to reflect the wider set of available protections.
-* Improvement - **Every IP lockout now creates an incident.** Previously a brute-force that tripped the lockout (4 failures) could stay invisible on the Incidents tab, because the incident pattern needed 5 windowed failures and the lockout counter lives in a separate table. A lockout is now decisive evidence on its own — the blocked IP always surfaces as a brute-force incident.
-* New - Login Page Protection Headers can now **apply the baseline (non-CSP) security headers site-wide** as an opt-in, extending X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options (SAMEORIGIN), and HSTS to the whole front-end. The CSP stays login-only by design.
+* New - **Password Policy**: minimum length and character-class rules, forbid the username in the password, optionally reject breached passwords (privacy-preserving HIBP), optional non-locking expiration.
+* New - **Session Management**: idle timeout, maximum session lifetime, optional single active device, and "sign out all other devices".
+* New - **IP Geolocation** (opt-in): country next to IPs on Incidents/Events; lazy, cached, private ranges never sent (see External Services).
+* Improvement - Score now accounts for Password Policy and Session Management; baseline headers can apply site-wide; every IP lockout creates an incident. New hardening: disable pingbacks, alert on new admin.
 
 = 2.2.0 =
+Feature release - the AI Security Briefing.
 
-Feature release - the new AI Security Briefing.
-
-* New - **AI Security Briefing** on the Overview. One click turns the last 30 days of real activity into a plain-language verdict on your site, the picture of which IPs attack you (and which are not blocked yet), and a short list of prioritised actions. Built on the WordPress 7 native AI Client: it uses the AI connector you configured in your own WordPress, stores no API key, runs only when you click, and is cached.
-* New - The briefing always leads with a **deterministic facts snapshot**: login activity, legitimate sign-ins by role, incidents, 2FA, hardening, security score, admin changes (content, plugins, themes, users), and site health (PHP, MySQL, WordPress, table prefix, pending updates, HTTPS). Those facts show with or without AI - with no connector you still get the facts plus an invitation to enable the assistant.
-* New - **"Explain with AI"** on an incident, for a plain-language analysis of a single attack.
-* Privacy - Minimised mode is the default: only anonymised signals leave your site, never an IP address or username in clear. Deep mode (real IPs and event details) is an explicit opt-in, confirmed through the Settings save bar and never enabled for you. This external-service call is disclosed under External Services above.
+* New - **AI Security Briefing** on the Overview: one click turns your last 30 days of activity into a plain-language verdict, an IP picture and prioritised actions. Built on the WordPress 7 native AI Client - uses your own connector, stores no API key, runs only on click. Always leads with a deterministic facts snapshot (with or without AI); plus "Explain with AI" on an incident.
+* Privacy - Minimised mode (anonymised signals) is the default; deep mode (real IPs) is an explicit opt-in. See External Services.
 
 = 2.1.26 =
-
-Patch — makes email/backup two-factor verification work even when the browser does not send the verification cookie.
-
-* Fix - On some browsers the two-factor verification cookie was not sent back when submitting the emailed code, which bounced the user to the login page with "Your verification session expired" — even though the code and the session were valid (reproduced only on the reporter's Chrome; the same flow worked in Firefox and in automated Chrome against the same site). The verification screen now also carries the session token in the submitted form, so verification succeeds whether or not the cookie comes back. Security is unchanged: the token is validated server-side, the cookie stays the preferred channel, it travels in the form body (not the URL, so it is not logged or leaked via the referrer), and a nonce is still required whenever the signed cookie is absent.
+Fix: email/backup 2FA bouncing to "session expired" on browsers that don't return the verification cookie; the form now also carries the session token. Security unchanged.
 
 = 2.1.25 =
-
-Patch — fixes email two-factor verification being rejected in some browsers.
-
-* Fix - Verifying the email (or backup) code could bounce you straight back to the login page with "Your verification session expired", even right after the code arrived — seen in Chrome (including Incognito) while Firefox worked. The verification form is now sent uncached and its submission is authenticated by the signed, same-site verification cookie, so a browser re-using a cached form no longer breaks login. Security is unchanged: the verification cookie is HMAC-signed, HttpOnly and SameSite=Strict.
-* Fix - After entering a wrong code, the screen now keeps the method you were using (for example Email) instead of switching you back to the authenticator app.
+Fix: email/backup two-factor verification rejected in some browsers (notably Chrome); the form is now uncached and authenticated by the signed same-site cookie.
 
 = 2.1.24 =
-
-Patch — fixes a fatal error during authenticator-app setup on some hosts.
-
-* Fix - On hosts whose configuration does not define the WordPress AUTH_KEY security key (seen on some Infomaniak installs), the "Set up Authenticator App" button failed with a server error (shown as "network error"). Two-factor secret encryption no longer depends on that specific key being present and now works on those hosts too. Sites that already have the key are unaffected and existing authenticator setups keep working.
+Fix: fatal error during authenticator-app setup on hosts whose wp-config.php does not define AUTH_KEY (e.g. some Infomaniak installs). Existing setups unaffected.
 
 = 2.1.23 =
-
-Patch — fixes for the two-factor login screen, reported by a user.
-
-* Fix - The "use a different method" links on the 2FA login screen now actually switch method instead of re-showing the same one. Switching to Email sends a fresh code.
-* Fix - When a verification session expires or you enter too many wrong codes, the login page now explains why instead of bouncing you back with no message.
-* Fix - The "Set up Authenticator App" button on your profile now shows an error if setup cannot start (for example a mail or security-plugin problem) instead of appearing to do nothing.
+Fix: 2FA login screen - "use a different method" links now work, expired/locked sessions explain themselves, and the setup button reports errors.
 
 = 2.1.22 =
-
-Patch — the security score now counts the modules that are on by default.
-
-* Fix - The Security Score header could read low (for example "4 of 8 modules active", score 44) on installs where Brute Force Protection and Detection had never been toggled, even though both are on by default and were actively protecting the site. The score now reads each module's real enabled-state through a single source of truth shared with the dashboard module pills, so the header text, the score number and the module list always agree. Scoring and display only — no change to what the modules actually do.
+Fix: the Security Score now counts default-on modules (Brute Force, Detection). Display and scoring only.
 
 = 2.1.21 =
-
-Patch — cleaner user-agent labels in the Events and live dashboard tables.
-
-* Fix - Service and unknown user-agents were truncated at 30 characters mid-token, leaving a dangling open parenthesis (e.g. "Jetpack by WordPress.com (Jetp"). Jetpack / WordPress.com clients now show a clean "Jetpack (WordPress.com)" / "WordPress.com" label, and any other long user-agent is trimmed at a word boundary with an ellipsis — no more cut-off strings.
+Cleaner user-agent labels in the Events table.
 
 = 2.1.20 =
-
-Migration-aware integrity, an XML-RPC blind-spot warning, and a complete French translation.
-
-* Feature - **Security-key-aware Activity Log integrity.** After a site migration, a restored backup, or a manual `wp-config.php` key change, the security keys (`wp_salt`) that sign the activity log change — which previously surfaced as a red **"TAMPERED"** alarm even though nothing was altered. The plugin now recognises a key rotation and shows an amber **"KEYS CHANGED — not tampering"** advisory instead, with a one-click **"Re-baseline chain"** button (and a `wp login-armor activity reset-chain` CLI command) that re-signs the log under the current key and restores the integrity guarantee. No log row is ever deleted.
-* Feature - **Hide Login ↔ XML-RPC blind-spot warning.** Hiding your login URL does not protect `xmlrpc.php`, a second authentication endpoint brute-force bots use to walk straight past Hide Login. When Hide Login is on, XML-RPC is still open, **and** an XML-RPC-vectored attack has actually been recorded in the last 30 days, the dashboard now shows an actionable warning with a one-click link to disable XML-RPC.
-* Improvement - Completed the French (fr_FR) translation across the whole plugin (settings, notifications, sidebars, hardening, 2FA, rare error and confirmation strings), not only the previously translated visible tabs. Validated against the official Polyglots FR glossary.
+Migration-aware Activity Log integrity (amber "Keys changed" instead of a false TAMPERED alarm), an XML-RPC blind-spot warning, and a complete French translation.
 
 = 2.1.19 =
-
-Clarity, internationalization and a Detection-dashboard bug fix.
-
-* Improvement - Incident attack patterns now show a clear, translatable label **and a one-line description** of what the attack is (e.g. "Distributed attack — the same attack spread across many IPs to slip under per-IP lockout") instead of a raw `RESERVED_USERNAME_PROBE`-style constant.
-* Improvement - Activity Log action verbs that previously rendered as raw English (e.g. `INITIALIZED`, `USED`, `TRUSTED`, `REVOKED`, `RESET`) are now mapped to translatable labels.
-* Improvement - Admin toast notifications (e.g. "All changes saved.") are now translatable via the site locale instead of being hard-coded English.
-* Improvement - Completed the French (fr_FR) translation of the visible admin tabs (Incidents, Activity, Settings, Overview). Validated against the official Polyglots FR glossary (zero terminology/typography violations).
-* Fix - The Activity Log integrity badge stayed on "UNVERIFIED" after a successful "Verify now", even though the chain was intact — a legacy CSS selector pointed the in-place update at the wrong element. The badge now flips to INTACT/TAMPERED correctly without a page reload.
+Clearer attack-type labels on incidents, translatable admin toasts, French translation of the visible tabs, and an integrity-badge verify fix.
 
 = 2.1.18 =
-
-Patch release fixing two UX issues in the 2.1.17 incident dashboard.
-
-* Fix - Incident checkboxes now render on **every** incident card, not only active ones — so "Select all" and bulk resolve/ignore work even when your list is entirely resolved or ignored. `Incident::bulk_set_status()` now applies to every selected incident regardless of its current status (e.g. bulk-ignoring a pile of already-resolved incidents to declutter).
-* Fix - The attack-vector pill is shown only for vectors that **bypass Hide Login** (XML-RPC, REST). Incidents recorded through the normal login form no longer display a "via login form" label, and legacy incidents created before 2.1.17 (which default to `login_form`) stay unlabelled instead of being mislabelled.
+Fix: bulk actions now work when incidents are all resolved; the attack-vector pill shows only for XML-RPC/REST.
 
 = 2.1.17 =
-
-Feature release for the Detection dashboard, driven by real-world XML-RPC brute-force triage. Surfaces the attack entry point on every incident and lets you clear incidents in bulk instead of one at a time.
-
-* Feature - Incidents now record and display the **attack vector** — the entry point each event came in on: XML-RPC, REST API, or the login form. A new `vector` column is added to the incidents table (one-shot dbDelta migration) and the Classifier stamps it from `XMLRPC_REQUEST` / `REST_REQUEST` at log time. Each incident card shows a "via XML-RPC" pill, highlighted when the vector bypasses Hide Login (XML-RPC / REST). Also exposed in `wp login-armor incidents list`. This makes it obvious when brute-force attempts reach your account through `xmlrpc.php` even though your login URL is hidden — close it with the `disable_xmlrpc` hardening toggle.
-* Feature - **Bulk incident actions**: tick several incidents (with a "Select all" toggle) and mark them resolved or ignored in one click, instead of acting on each card individually. New `login_armor_incidents_bulk` AJAX endpoint and `wp login-armor incidents bulk-resolve --ids=…` / `bulk-ignore --ids=…` WP-CLI commands. Bulk actions only affect incidents that are still active.
-* Internal - `Incident::bulk_set_status()` updates only `active` rows in a single prepared statement; the per-card and bulk paths share the same status whitelist.
+Incidents now record and show the attack vector (XML-RPC / REST / login form) and support bulk resolve/ignore.
 
 = 2.1.16 =
-
-Bug fix release addressing four issues raised by an external security review of V2.1.15 (anti-gravity audit, 2026-05-20). Two compatibility fixes for sites running plain permalinks, one audit-trail coverage gap on activity-log events that fire outside an authenticated session (2FA verification, frontend self-registration, password reset via Lost Password), and one coverage gap on third-party login forms.
-
-* Fix - `HideLogin::get_login_url()` now branches on `permalink_structure`, returning `https://example.com/?<slug>` on plain permalinks instead of the always-rewritten `/<slug>/` form. Without this, 2FA redirects and admin-email login links produced a hard 404 on plain-permalinks installs. Mirrors the existing logic in `new_login_url()` so both helpers stay consistent.
-* Fix - `Hardening::require_rest_authentication()` (restrict_rest_api toggle) now also inspects the `?rest_route=` query parameter — the routing form WordPress uses for REST requests when permalinks are plain. Previously the public-namespace allowlist (oEmbed, Contact Form 7, Site Health) only matched the `/wp-json/...` rewrite, so every legitimate anonymous REST call was rejected with `rest_forbidden` (HTTP 403) on plain permalinks. The `wp-json/` path detection is preserved for normal permalink installs.
-* Fix - `ActivityLog\ActivityLogger::log()` accepts a new optional `?int $explicit_user_id` parameter. Specific loggers (TwoFactor, User) now use it to attribute an entry to a known target user even when the request runs in an anonymous context — fixing the silent drop of `2fa_verified`, `2fa_failed`, `2fa_backup_used`, `2fa_device_trusted`, `2fa_device_revoked` events (fire before `wp_set_auth_cookie()` during the verification flow) and `user_created` / `user_email_changed` / `user_password_changed` events triggered by frontend self-registration (WooCommerce my-account, native `?action=register`, MemberPress, etc.) or by the Lost Password reset flow. The default guard on `wp_get_current_user()->exists()` still applies when no explicit attribution is provided, so WP-Cron and other system contexts keep being filtered out.
-* Fix - `Hardening\Honeypot` now also injects the honeypot field on WooCommerce native forms (`woocommerce_login_form`, `woocommerce_register_form`, `woocommerce_lostpassword_form`) and emits a small inline script on `wp_footer` that auto-injects the field into any frontend `<form>` matching the login/register/lost-password heuristic. Closes the coverage gap on third-party login forms (Elementor Pro Login, Divi Login Module, MemberPress, custom forms posting to `wp-login.php`). Pure-REST/AJAX login flows that build their request body in JS are not covered by this fallback — those still have to opt in via the existing `caught()` API.
-* Internal - Documented inline rationale on every modified call site so future maintenance keeps the "why" alongside the "what".
+Plain-permalink fixes (Hide Login URL, REST allowlist), activity-log coverage for 2FA/registration/reset, and Honeypot on WooCommerce and frontend forms.
 
 = 2.1.15 =
-
-Bug fix release. Resolves a fatal `TypeError` triggered when third-party plugins (such as WP Fastest Cache) call WordPress core URL builders (`get_site_url`, `wp_redirect`, etc.) with argument types that do not match the strict signatures previously declared by Login Armor's filter and action callbacks. WordPress core does not validate runtime types on filter callback arguments — so any caller passing a string `$blog_id` (which is allowed) would crash the admin page on Login Armor's `?int $blog_id` callback. Reported by a user after installing WP Fastest Cache on 2026-05-20.
-
-* Fix - `HideLogin::filter_site_url()` no longer enforces `?int $blog_id`: all four parameters are now untyped, matching the convention used by WordPress core itself for filter callbacks. The strict `string` return type is preserved. This is the exact signature that crashed when WP Fastest Cache called `get_site_url('1', ...)` from its "Clear Specific Pages" UI.
-* Fix - Same defensive relaxation applied to six other core WP filter/action callbacks of the same class: `HideLogin::filter_network_site_url`, `HideLogin::filter_wp_redirect` (was `int $status`), `HideLogin::filter_login_url` (was `bool $force_reauth`, falsy check switched from `false ===` to `empty()` for consistent handling of `0`, `'0'`, `''`, `null`), `LimitLogin::gate_allow_password_reset` (was `bool $allow, int $user_id`), `LimitLogin::gate_xmlrpc_enabled` (was `bool $enabled`), `ActivityLog UserLogger::on_user_deleted` (was `?int $reassign`).
-* Internal - Return types remain strictly typed across all touched callbacks: Login Armor still satisfies the contract WordPress expects from filter returns (e.g. `site_url` returns a string). Only inbound parameters are relaxed. Strictly neutral on canonical WP calls.
+Fix: fatal TypeError when plugins (e.g. WP Fastest Cache) call WordPress URL builders with off-contract argument types.
 
 = 2.1.14 =
-
-Bug fix release. Fixes the `prevent_author_enum` hardening toggle which was over-broad: it blocked the legitimate `?author=N` filter in the WordPress admin Posts/Pages list ("All / Mine / <author>" links) in addition to the intended public enumeration vector. Reported by `jeantelli` on the WP.org support forum on 2026-05-19.
-
-* Fix - `Hardening::block_author_query()` now early-returns when `is_admin() && current_user_can( 'edit_posts' )`, leaving the core admin author filter on `edit.php` functional for administrators, editors, authors, and contributors. The frontend enumeration vector (anonymous `/?author=N` requests, including admin-ajax.php without an authenticated user) remains fully blocked. Aligns with the existing `is_user_logged_in()` guard pattern used by the four other prevent_author_enum handlers (REST users endpoint, oEmbed user info, user sitemap, REST user prepare).
-* Internal - Strictly neutral on the public enumeration block: identical 301-to-home response for anonymous visitors with `?author=N`, anonymous AJAX, and REST author filtering. Three-line change in a single method.
+Fix: the prevent_author_enum toggle no longer blocks the legitimate ?author=N filter in the wp-admin Posts/Pages lists.
 
 = 2.1.13 =
+Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - the verify cookie path mismatched the request path.
 
-Bug fix release. Fixes a silent 2FA failure on installs whose permalink_structure does not end with a trailing slash (e.g. `/%postname%`). With 2FA enabled, the verification challenge after submitting login credentials would disappear and the user would land back on the login form with no error message. Reported by a user on 2026-05-11.
-
-* Fix - `PendingCookie::get_path()` no longer appends a trailing slash to the Hide Login slug. The cookie was set with path `/<slug>/`, but the trailing-slash normalisation in `HideLogin::handle_loaded()` would 302 the verify URL to `/<slug>?login-armor-2fa=verify` (no trailing slash) on installs where permalink_structure does not end with `/`. RFC 6265 §5.1.4 path-match then refused to send the cookie on `/<slug>` because the cookie path `/<slug>/` is strictly longer than the request path. `maybe_render_verification` saw `token_data === false` and silently bounced to the login URL — exactly the "stuck on login page, no error" symptom. Setting the cookie path to `/<slug>` (no trailing slash) matches `/<slug>`, `/<slug>/`, and `/<slug>/...` per RFC 6265 while still rejecting `/<slug>XYZ`.
-* Internal - Strictly neutral on installs with trailing-slash permalinks (the V2.1.0-V2.1.12 majority). No security or functional change for those installs.
-
-= 2.1.12 =
-
-Bug fix release. Fixes broken-CSS rendering on the login page when both apex and `www` hostnames route to the same WordPress without a server-level canonical 301 (common on shared hosting). Two complementary fixes.
-
-* Fix - `HideLogin::intercept_request()` now canonicalises the request host before any URI rewriting. If the request lands on a hostname that matches neither `home_url()` nor `site_url()` (e.g. `example.com/<slug>` when `siteurl` is `https://www.example.com`), Hide Login issues a 301 to the canonical host preserving the full request URI. Closes the window where WP core's `redirect_canonical` (which runs later on `template_redirect`) was being short-circuited by Hide Login's `plugins_loaded` priority 9999 interception. Host-only comparison (not scheme/port) to avoid loop-redirects on misconfigured reverse-proxy setups. Skips WP-CLI, cron and AJAX defensively.
-* Fix - `LoginHeaders::build_csp()` is now host-aware. Every CSP directive that governs cross-origin resource loads (`script-src`, `style-src`, `img-src`, `font-src` strict mode, `connect-src` strict mode, `default-src` strict mode, `form-action`) emits `'self'` PLUS the parsed origins of `home_url()` AND `site_url()`. Without this, the previous `'self'`-only policy blocked every `wp_enqueue_style()`-emitted CSS link whenever the document host differed from the asset host. Defence-in-depth alongside the canonical-host fix. `base-uri` stays `'self'` — cross-origin `<base>` is always a security hole.
-* Feature - New filter `login_armor_canonical_host_redirect` to skip the V2.1.12 canonical-host 301 when returning false (proxy setups, dev environments, multisite configs with a third routing hostname). Receives `$http_host`, `$home_host`, `$site_host`.
-* Internal - Strictly neutral on installs where `home_url()` and `site_url()` resolve to the same single canonical host. Bug reported by Alexandre Puy on `dumouriez.com` (Dynamixhost / Apache / Debian).
-
-= 2.1.11 =
-
-Bug fix release. Fixes a V2.1.9 regression on multisite + domain mapping setups (where sub-sites are mapped to external domains via WP MU Domain Mapping or native WP 4.5+).
-
-* Fix - `HideLogin::build_login_url()` is now host-aware: chooses between `home_url()` and `site_url()` based on the request's `HTTP_HOST` header, instead of always returning `site_url()` (V2.1.9/V2.1.10 default). Resolves the case where a subsite mapped on an external domain would redirect immediately to `/wp-admin/` (404) when typing the slug, because `site_url()` pointed to the original network path while the request arrived on the mapped domain. Reported on the WP.org support forum by @graphandco. Standard installs (`siteurl == home`) and multisite headless setups (where the request arrives on the siteurl host) continue to work as in V2.1.9/V2.1.10.
-* Fix - Slug detection in `intercept_request()` now matches against BOTH `home_url($slug, 'relative')` AND `site_url($slug, 'relative')` (instead of just one). Same dual-base matching extended to the `wp-login.php` and `wp-register.php` traps. No security change: relative paths only, no new hostnames accepted.
-* Internal - Filter `login_armor_login_url_base` (introduced in V2.1.9) is unchanged and continues to wrap the final URL for advanced overrides (third-host scenarios, custom subdomain mapping plugins).
-
-= 2.1.10 =
-
-Cosmetic fix release. The 404 page served when an anonymous visitor hits `/wp-admin/` with Hide Login enabled now renders as a proper WordPress 404 instead of a half-bootstrapped theme page with a duplicated header.
-
-* Fix - `block_access()` now routes through `serve_404_template()` so the response carries the proper `WP_Query::set_404()` state. Visible effect: body class `error404` is set, Yoast (or any SEO plugin) emits `<meta name="robots" content="noindex">`, the theme renders its real 404 template instead of a default page layout, and themes with sticky headers (Astra Pro, many FSE themes) no longer show a duplicated header. No security change, no functional change for the actual 404 status header (still 404).
-* Internal - 30 lines of duplicated 404 rendering code removed from `block_access()`; both code paths now share `serve_404_template()`.
-
-= 2.1.9 =
-
-Bug fix release. Hide Login now uses `site_url()` instead of `home_url()` to build the rewritten login URL, matching what WordPress core does inside `wp_login_url()`.
-
-* Fix - Hide Login URL base switched from `home_url()` to `site_url()` (14 callsites migrated to a new public static helper `HideLogin::build_login_url()`). Inherited from the WPS Hide Login fork, the previous `home_url()` base was invisible on the ~99 percent of installs where `siteurl == home`, but broke silently on multisite headless (siteurl on `admin.example.com`, home on `example.com`), WordPress installed in a subdirectory (`/wp/`), and reverse-proxy installs with `WP_HOME` not equal to `WP_SITEURL`. Reported on the WP.org support forum by @graphandco.
-* Feature - New filter `login_armor_login_url_base` for exotic setups where neither `home_url()` nor `site_url()` matches the hostname that actually serves the login slug (third hostname behind a reverse-proxy, subdomain mapping plugin rewriting the admin URL, etc.). Receives `$url`, `$path`, `$scheme`, `$slug`.
-* Internal - Strictly neutral on the standard install where `siteurl == home`. Fresh-install, multisite-headless and WP-in-subdir validation suite passed before tag.
-
-= 2.1.8 =
-
-Hygiene release issued from a full V2.1.7 audit. Three findings, all LOW severity, batched in a single update.
-
-* Fix - `admin/views/tabs/settings.php` queries the V2.1.1 webhook queue table without an existence guard. On a fresh install where the Activity Log module was never enabled (table not created) or after `wp plugin install --force` (which doesn't re-fire activation), every Settings tab load emitted three DB warnings in `debug.log` (`Table 'X.wp_login_armor_webhook_queue' doesn't exist`). Non-fatal but log-polluting. Now wraps the SELECT in a `SHOW TABLES LIKE` guard and returns zero counts when the table is absent.
-* Fix - `uninstall.php` cleanup list was missing the `login_armor_lockout_window` option (default 24h, used by `LimitLogin::trigger_lockout()` for escalation tracking). Plugin deletion previously left this single option behind. Now: zero residue.
-* i18n - Five untranslated strings surfaced by `wp i18n make-pot` regen: the V2.1.1 Activity Log integrity badge `BROKEN`, the legacy-rows-not-covered amber notice (singular form), the Breach Check password-found message (singular), the Breach Check email-breach message (singular), and the plugin description meta. All translated to French in `languages/login-armor-fr_FR.po`, no em dash. `.mo` recompiled. `.pot` regenerated against the full source tree (1010 strings vs 990 in 2.1.7) to capture 20 strings that had been added to the code (V2.1.1 webhook + integrity UI) but never made it into the translation template.
-
-= 2.1.7 =
-
-Preventive release on the Email 2FA enrollment flow. Closes a self-lockout pattern reported by a user whose hosting silently dropped outgoing mail.
-
-* Fix - Email 2FA enrollment no longer half-commits when `wp_mail()` fails. The `login_armor_2fa_method = email` user meta was previously written before the verification email was attempted, leaving a partially configured state behind on hosts where SMTP is broken (Wanadoo, mutualised hosts without SMTP relay, etc.). The order is now: send first, persist only on success.
-* Feature - New pre-activation modal on the user profile page when a user clicks "Set up Email" 2FA. Forces a real `wp_mail()` round-trip with a Send-test-email button and a safety-net checkbox ("I have a second admin tab open") before the Enable button unlocks. Both gates must pass, eliminating the most common cause of admin-locked-out support tickets.
-* Internal - New AJAX endpoint `login_armor_2fa_email_test` (nonce-protected) sends a one-shot test message without consuming the OTP cooldown.
-
-= 2.1.6 =
-
-Preventive release bundling V2.1.5 + post-tag cleanup findings. No bug observed in production — eliminates a latent V2.1.3-style fatal risk in the TwoFactor module and finishes the uninstall.php cleanup audit.
-
-* Preventive - TwoFactor module now follows the always-require pattern (same as Activity Log V2.1.4 and BreachCheck). Class files are loaded unconditionally so any future hook callback that statically references TwoFactor classes survives fresh installs. Constructor and `register()` still gated by the enable option — zero-overhead contract preserved.
-* Cleanup - `uninstall.php` now drops the V2.1.1 webhook queue table, deletes 14 leftover options (HSTS, login headers preset, activity auto-verify daily, V2.1.1 chain init flag + show-notice, 5 webhook), generalizes the transient SQL DELETE to `login_armor_*` (covering chain_verify_last and any future transient), and clears 3 V2.1.1 cron hooks (webhook dispatch + chain repair + chain auto-verify). Plugin deletion now leaves zero residual data.
-* UX - Activity Log Integrity panel now surfaces "X rows before the integrity chain are not covered by Verify" when legacy or pre-init rows exist. The verify-chain coverage scope is now explicit rather than implicit.
-
-= 2.1.4 =
-
-Critical hotfix.
-
-* Fix - Fatal error `Class "LoginArmor\ActivityLog\ActivityLog" not found` on every fresh install. The class file was loaded only when the Activity Log module was enabled, but the V2.1.1 chain initializer hooked at `init` priority 5 references the class unconditionally. On a fresh install (Activity Log option not yet set), every request to `wp-login.php` and the front end crashed with a 500. Existing sites that already had Activity Log enabled were unaffected. Fixed by always loading the class file (constructor still gated — zero-overhead contract preserved) and adding a defensive `class_exists` guard at the top of `maybe_initialize_activity_chain()`.
-
-= 2.1.3 =
-
-Critical hotfix.
-
-* Fix - Hardening "Hide WordPress version" toggle was stripping the `?ver=` cache-buster from LoginArmor's own admin assets (admin.css, admin.js), in addition to WP core and 3rd-party plugin files. Combined with hosting providers that run a server-side static cache (LiteSpeed LSADC on o2switch PowerBoost, Cloudflare full-page cache, hosting CDNs) keyed on the canonical URL, every LoginArmor update past 2.1.0 was invisible to admins for up to a year of cache TTL — the browser kept fetching the old admin.css from the server-side cache because `admin.css` (no query) and `admin.css?ver=2.1.2` are different cache keys. Filter now whitelists `/plugins/login-armor/` paths so our own assets always carry their version-derived hash, while WP core and 3rd-party version disclosure are still stripped.
-* Fix - Defense-in-depth `width="18" height="18"` HTML attributes on the Activity Log Integrity bar's shield SVG icon. Without these, if admin.css fails to reach the browser for any reason (CDN edge stale cache, content-blocker, proxy stripping CSS), the icon defaults to its intrinsic 300x150px and dominates the page layout. The CSS rule is still authoritative; HTML attrs are belt-and-suspenders.
-
-= 2.1.2 =
-
-Critical hotfix + UX polish.
-
-* Fix - Settings tab fatal error on fresh installs that have not yet enabled the Activity Log module. The class `LoginArmor\ActivityLog\WebhookDispatcher` was referenced in the Settings tab without an explicit `require_once`, and the file is only loaded when Activity Log is on. Visiting the Settings tab on a default install crashed with `Class "LoginArmor\ActivityLog\WebhookDispatcher" not found`. Fixed by loading the file unconditionally before its first use.
-* Fix - Save-confirmation toast (`Settings saved.`) was anchored top-right and overlapped the LoginArmor admin tabs nav, making the message unreadable behind the dark Réglages tab. Moved to bottom-right (Gutenberg snackbar convention), bumped z-index above sticky elements, and re-tuned the entrance animation to slide up from the bottom edge.
-
-= 2.1.1 =
-
-* Feature - Activity Log integrity: every row is HMAC-SHA256 signed and chained to the previous one. Detects any direct-SQL tampering, deletion or insertion. First-in-market for WP audit-log plugins.
-* Feature - Signed webhook forwarding: optional async POST of every activity event to your SIEM, Slack, Datadog, Discord or any HTTPS receiver. `X-LoginArmor-Signature` HMAC header, adaptive retry policy, max 5 attempts.
-* Feature - WP-CLI command `wp login-armor activity verify-chain` for scheduled audits and orphan repair (`--from`, `--to`, `--repair-orphans`, `--format`, `--verbose`).
-* Feature - Admin UI: new compact "Activity Log Integrity" status bar in Activity tab + full Webhook configuration panel in Settings (URL, secret regenerate, send test event, queue stats).
-* Feature - Login Page Security Headers (CSP + X-Frame + Referrer-Policy) now ON by default on fresh installs; REST public-namespace allowlist filterable via `login_armor_rest_public_namespaces`; auto-detection of 6 conflicting Hide Login plugins (Rename wp-login.php, WPS Hide Login, Defender, Solid Security, Wordfence, AIOS).
-* Fix - Hardening: `mask_login_errors` no longer leaks remaining-attempt hint through LimitLogin filter (S-9), Honeypot switched to `<input type="hidden">` to survive theme stripping (S-22), User-Agent truncation cap reduced 500 -> 256 chars (S-19).
-
-= 2.1.0 =
-
-* Security (HIGH) - 2FA pending-verification token no longer travels in the URL. After the password step, the partially-authenticated session is held in a HttpOnly + SameSite=Strict cookie scoped to the login slug, signed with HMAC-SHA256 over `wp_salt('auth')`. Closes a leak surface that exposed the token via browser history, server access logs and the `Referer` header.
-* Security (defense-in-depth) - The transient that backs the pending session is now keyed on `sha256(token)` instead of the clear token. The clear token never appears in `wp_options.option_name` either - DB-read attacks no longer yield a replayable token.
-* Compat - URL token is still accepted as a fallback for one minor (V2.1.0). V2.2.0 will remove the fallback. Browsers that reject SameSite=Strict cookies fall through gracefully.
-* Internal - One-shot upgrade hook purges any leftover V2.0.x 2FA pending transients from `wp_options` on first load. Idempotent.
-
-= 2.0.5 =
-
-Security audit pass. Five fixes identified by an internal Phase 1 + Phase 2 audit against 2.0.4, each double-checked on production before patching. No functional regression.
-
-* Fix (HIGH) - REST author-enumeration scope. The Hardening "Disable author enumeration" toggle now also gates `/wp-json/oembed/1.0/embed`, the `_embed=1` fanout on `/wp/v2/posts`, and `wp-sitemap-users-N.xml`. The lockout-side REST gate also denies oEmbed for locked IPs.
-* Fix (HIGH) - Optional HSTS header for the Login Headers module. Off by default; opt-in 180-day or 1-year-with-subdomains modes. Only emitted on HTTPS requests.
-* Fix (MED) - IPv6 subnet derivation. `subnet_of()` and `Detection\Classifier::compute_subnet()` now produce a re-parseable canonical /64 from compressed IPv6 (`2001:db8::1` → `2001:db8:0:0::/64`). Subnet block rules entered against IPv6 attackers now match.
-* Fix (MED) - Self-DoS via `0.0.0.0` placeholder. `record_failed_attempt()` and `check_lockout()` skip the literal placeholder returned by `get_client_ip()` when the configured proxy header is misconfigured. Prevents site-wide lockout on the shared placeholder.
-* Fix (MED) - "Block PHP in uploads" toggle off no longer wipes user-authored .htaccess rules. Only the LoginArmor block (recognized by `# BEGIN/END LoginArmor` markers, with a legacy fallback) is stripped.
-
-= 2.0.4 =
-
-Real fix for the lockout 429 page never appearing on hosts with a public page cache fronting the Hide Login slug.
-
-* Fix - `LockoutPage::render_on_trigger` now performs a 302 redirect to `/[hide-slug]/?_la_locked=<timestamp>`. The unique query string defeats every public page cache (LiteSpeed Cache, WP Rocket, Cloudflare full-page, hosting reverse-proxy). Verified live with Playwright Firefox 150 + httpx HTTP/2.
-* Fix - Branded lockout page logo now appears (path was referencing a file that did not ship).
-
-= 2.0.3 =
-
-Same-day hotfix on top of 2.0.2 for HTTP/2 stream termination.
-
-* Fix - `LoginArmor::flush_response_and_exit()` now mirrors WordPress core's `_default_wp_die_handler` exactly (no `fastcgi_finish_request`). Under LiteSpeed/LSAPI, calling `fastcgi_finish_request()` after a 4xx with a custom body left HTTP/2 streams without END_STREAM, hanging Firefox/Chromium. HTTP/2 lockout response now arrives complete in 1.3 s.
-
-= 2.0.2 =
-
-Critical fix for the lockout 429 page.
-
-* Fix - The branded 429 lockout page now actually reaches the browser when the lockout is triggered. Root cause: PHP's default output buffer (`output_buffering=4096` on most managed hosts) was capturing the body. `LoginArmor::flush_response_and_exit()` now discards every parent buffer before writing the response. Same helper is used by Hide Login's 404 renderer and Hardening's XML-RPC + access-denied responses, so all three paths inherit the fix.
-
-= 2.0.1 =
-
-Post-launch patch.
-
-* Fix - Branded 429 lockout landing page is now rendered on the lockout-triggering attempt (#N), not the next one. New action `login_armor_lockout_triggered` fires after the lockout marker is committed; LockoutPage subscribes and renders inline.
-* Feature - Two new "Reset" buttons in Settings: "Reset all events & incidents" wipes the events feed, brute-force counters, and incidents in one click; "Reset all activity entries" wipes the admin-action audit trail. Both are confirmation-gated.
-* Assets - WordPress.org banner and icon replaced with the navy-blue / yellow-padlock variant matching the in-admin icon.
-
-= 2.0.0 =
-
-First WordPress.org public release of the V2 line. Bundles eight independent security modules in a single sub-megabyte plugin: Hide Login (custom URL slug + branded lockout page), Brute Force Protection (cascading lockouts, subnet blocking, X-Forwarded-For), Hardening (13 one-click toggles), Two-Factor Authentication (TOTP + Email OTP + backup codes + trusted devices + recovery flow), Detection and Incidents (6 attack patterns), Activity Log (compliance-ready audit trail), Login Page Security Headers (CSP / X-Frame-Options / Permissions-Policy presets), and Breach Check (HIBP k-anonymity + opt-in XposedOrNot).
-
-Pre-release security audit:
-
-* Security - Breach Check email lookup is opt-in by default (only the password lookup is enabled when the module is activated).
-* Security - Reserved-username blacklist folds Unicode-to-ASCII before comparison, so homoglyphs collapse onto the same blacklist entry.
-* Security - REST API gating for unauthenticated users now matches public namespaces by route prefix on the parsed REST path; substring-match query-string bypass closed.
-* Security - "Hide WordPress version" also strips `?ver=X.Y.Z` from script and stylesheet URLs at `script_loader_src` priority 9999.
-* Security - .htaccess writes (Block PHP in uploads, Disable directory listing) are atomic via temp file + rename, with admin notice on flush failure.
+= 2.1.12 and earlier =
+Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
 
+= 2.4.0 =
+New: an optional Request Firewall (8G-inspired PHP filter) that blocks malicious requests - off by default, starts in monitor mode (logs without blocking), admins never filtered. Plus a first-run onboarding wizard with a one-click safe baseline. All opt-in; existing sites unchanged.
+
 = 2.3.0 =
-Account-security release. New opt-in modules: Password Policy (length/complexity rules + reject breached passwords via privacy-preserving HIBP), Session Management (idle timeout, max lifetime, single active session), and IP Geolocation (country flags on incidents — opt-in, discloses an external service). Plus pingback disabling, new-administrator alerts, security-plugin conflict detection, and optional site-wide baseline headers. All new features are off by default; nothing changes until you enable it.
+Account-security release: Password Policy (length/complexity + reject breached passwords via privacy-preserving HIBP), Session Management (idle timeout, max lifetime, single session), and opt-in IP Geolocation. All off by default; nothing changes until you enable it.
 
 = 2.2.0 =
-New feature: the AI Security Briefing turns your last 30 days of real activity into a plain-language verdict, an IP picture and prioritised actions, on top of a deterministic facts snapshot (login, incidents, 2FA, hardening, admin changes, site health). Optional and privacy-first: built on the WordPress 7 native AI Client, it uses your own AI connector, stores no API key, runs only on click, and defaults to anonymised signals (no IP or username in clear). Works with or without AI.
+New: the AI Security Briefing turns your last 30 days of activity into a plain-language verdict, an IP picture and prioritised actions, on top of a deterministic facts snapshot. Built on the WordPress 7 native AI Client - uses your own connector, no API key stored, runs on click.
 
 = 2.1.26 =
 Fixes email/backup 2FA bouncing to "session expired" on browsers that don't return the verification cookie on submit (some Chrome setups; Firefox worked). The form now also carries the session token, so login works regardless. Recommended if Email 2FA is enabled. Security unchanged.
 
 = 2.1.25 =
-Fixes email/backup two-factor verification being rejected ("session expired") in some browsers, notably Chrome and Chrome Incognito, while Firefox worked. The verification form is now uncached and authenticated by the signed same-site verification cookie. Strongly recommended if Email two-factor is enabled. Security is unchanged.
+Fixes email/backup two-factor verification being rejected ("session expired") in some browsers, notably Chrome, while Firefox worked. The form is now uncached and authenticated by the signed same-site cookie. Recommended if Email 2FA is enabled.
 
 = 2.1.24 =
 Fixes a fatal error (HTTP 500 / "network error") during authenticator-app (TOTP) setup on hosts whose wp-config.php does not define AUTH_KEY, such as some Infomaniak installs. Recommended if Two-Factor is enabled. Existing setups are unaffected.
 
 = 2.1.23 =
-Fixes the two-factor login screen: the "use a different method" links now work (and email a fresh code when switching to Email), expired or locked sessions explain themselves instead of bouncing silently, and the authenticator-setup button reports errors. Recommended for everyone using 2FA.
+Fixes the two-factor login screen: the "use a different method" links now work (and email a fresh code when switching to Email), expired/locked sessions explain themselves, and the authenticator-setup button reports errors. Recommended for 2FA users.
 
 = 2.1.22 =
 Fixes a Security Score that under-counted active modules: Brute Force and Detection (on by default) are now scored correctly, so the header, the score number and the module list agree. Display and scoring only — recommended for all installs.
@@ -590,7 +365,7 @@ Feature release. Incidents now show the attack vector (XML-RPC / REST / login fo
 Bug fix release from an external audit. Fixes plain-permalinks compat (Hide Login URL, REST API allowlist), restores activity-log coverage for 2FA, frontend registration and password reset, and extends Honeypot to WooCommerce + frontend login forms. Recommended for all installs.
 
 = 2.1.15 =
-Bug fix. Resolves a fatal TypeError when third-party plugins (e.g. WP Fastest Cache) call WordPress URL builders with off-contract argument types. Strict type hints on 7 filter/action callbacks across HideLogin, LimitLogin and UserLogger relaxed to match WordPress core's own convention. Strictly neutral on canonical WP calls.
+Fixes a fatal TypeError when third-party plugins (e.g. WP Fastest Cache) call WordPress URL builders with off-contract argument types. Strict parameter hints relaxed on seven callbacks; return types unchanged. Neutral on canonical WP calls.
 
 = 2.1.14 =
 Bug fix. The prevent_author_enum hardening toggle no longer blocks the legitimate ?author=N filter in wp-admin Posts/Pages lists ("All / Mine / <author>" links). Public enumeration block unchanged. Three-line fix.
@@ -602,7 +377,7 @@ Bug fix. Silent 2FA failure on installs with permalink_structure without trailin
 Bug fix. Hide Login rendered without CSS when both apex and www routed to the same WP (shared hosting). Two fixes: canonical-host 301 in Hide Login + host-aware CSP in Login Page Security Headers. Neutral on single-host installs. New filter login_armor_canonical_host_redirect for opt-out.
 
 = 2.1.11 =
-Bug fix release for multisite + domain mapping setups. Hide Login URL is now host-aware (picks home_url or site_url based on HTTP_HOST). Fixes a V2.1.9 regression where mapped subsites would redirect to /wp-admin/ (404) instead of serving the slug page. Standard installs and multisite headless continue to work.
+Bug fix for multisite + domain mapping: the Hide Login URL is now host-aware (picks home_url or site_url from HTTP_HOST), fixing a 2.1.9 regression where mapped subsites redirected to /wp-admin/ (404). Standard and headless installs keep working.
 
 = 2.1.10 =
 Cosmetic fix. The 404 page served when an anonymous visitor hits `/wp-admin/` with Hide Login enabled now renders as a proper WordPress 404 (body class `error404`, SEO `noindex` meta, theme 404 template) instead of a half-bootstrapped page. No security or functional change.
@@ -611,7 +386,7 @@ Cosmetic fix. The 404 page served when an anonymous visitor hits `/wp-admin/` wi
 Bug fix. Hide Login now builds the rewritten login URL from `site_url()` (matching `wp_login_url()` in WP core) instead of `home_url()`. Fixes silent breakage on multisite headless, WordPress in subdirectory, and reverse-proxy installs. Neutral on standard installs.
 
 = 2.1.8 =
-Hygiene release after a full V2.1.7 audit. Three LOW fixes batched: webhook stats query no longer warns on fresh installs, `lockout_window` option now cleaned on uninstall, five missing French translations added (Activity Log integrity badges, Breach Check messages). No code path change visible to end users.
+Hygiene release after a full 2.1.7 audit. Three LOW fixes: the webhook stats query no longer warns on fresh installs, the lockout_window option is cleaned on uninstall, and five missing French translations were added. No end-user-visible change.
 
 = 2.1.7 =
 Preventive: hardens the Email 2FA enrollment flow. Failed `wp_mail()` no longer leaves a half-committed 2FA state, and a new pre-activation modal forces a real test email + a safety-net check before the user can lock themselves out. Recommended for every install where Email-based 2FA is enabled.

@@ -11,6 +11,8 @@
 
 namespace LoginArmor\Notifications;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Contract for notification delivery channels.
  */

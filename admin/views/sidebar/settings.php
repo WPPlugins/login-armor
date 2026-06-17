@@ -81,6 +81,48 @@ if ( ! defined( 'ABSPATH' ) ) {
 </details>
 
 <details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Password Policy', 'login-armor' ); ?></summary>
+	<ul class="la-sidebar__list">
+		<li><strong><?php esc_html_e( 'Minimum length', 'login-armor' ); ?></strong> — <?php esc_html_e( 'enforce a minimum character count on new and changed passwords.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Complexity', 'login-armor' ); ?></strong> — <?php esc_html_e( 'require lower/upper case, a number, and optionally a symbol.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Block compromised', 'login-armor' ); ?></strong> — <?php esc_html_e( 'reject passwords found in public breaches. The password never leaves your server (Have I Been Pwned k-anonymity).', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Expiration', 'login-armor' ); ?></strong> — <?php esc_html_e( 'optionally force a reset after N days. 0 = never expires.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Scope', 'login-armor' ); ?></strong> — <?php esc_html_e( 'applies at registration, profile update and password reset. Fails soft if the breach API is unreachable.', 'login-armor' ); ?></li>
+	</ul>
+</details>
+
+<details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Session Management', 'login-armor' ); ?></summary>
+	<ul class="la-sidebar__list">
+		<li><strong><?php esc_html_e( 'Idle timeout', 'login-armor' ); ?></strong> — <?php esc_html_e( 'sign out accounts after a period of inactivity. 0 = off.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Max lifetime', 'login-armor' ); ?></strong> — <?php esc_html_e( 'cap how long a session stays valid regardless of activity.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Single session', 'login-armor' ); ?></strong> — <?php esc_html_e( 'one active device per account; logging in elsewhere ends the older session.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Sign out others', 'login-armor' ); ?></strong> — <?php esc_html_e( 'end every other session for your own account from your profile.', 'login-armor' ); ?></li>
+	</ul>
+</details>
+
+<details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'IP Geolocation', 'login-armor' ); ?></summary>
+	<p class="la-sidebar__text"><?php esc_html_e( 'Shows the country of origin next to IP addresses in Incidents and Events. Lookups use the keyless ipwho.is service, are cached, and never affect the security score. Purely informational.', 'login-armor' ); ?></p>
+</details>
+
+<details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Request Firewall', 'login-armor' ); ?></summary>
+	<ul class="la-sidebar__list">
+		<li><strong><?php esc_html_e( 'Monitor', 'login-armor' ); ?></strong> — <?php esc_html_e( 'logs would-be blocks as incidents without blocking. Always start here.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Enforce', 'login-armor' ); ?></strong> — <?php esc_html_e( 'actually blocks matching requests with a 403. Switch once the monitor log looks clean.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Conservative rules', 'login-armor' ); ?></strong> — <?php esc_html_e( 'bad query strings, paths and HTTP methods. Very low false-positive risk; on by default.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Aggressive rules', 'login-armor' ); ?></strong> — <?php esc_html_e( 'user-agent and referrer filtering, XML-RPC and author probes. Higher false-positive risk; opt-in.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Allowlist', 'login-armor' ); ?></strong> — <?php esc_html_e( 'IPs (incl. CIDR) and paths never inspected. Logged-in administrators are always exempt.', 'login-armor' ); ?></li>
+	</ul>
+</details>
+
+<details class="la-sidebar__section">
 	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Notifications', 'login-armor' ); ?></summary>
 	<p class="la-sidebar__text"><?php esc_html_e( 'Get alerted via Slack, Discord, or a custom webhook when attacks reach a threshold. Use the Test button to verify your URL.', 'login-armor' ); ?></p>
+</details>
+
+<details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'AI Assistant', 'login-armor' ); ?></summary>
+	<p class="la-sidebar__text"><?php esc_html_e( 'Optional analysis layer on the WordPress 7 native AI client. Explains incidents in plain language and advises on hardening. Minimized by default — only deterministic, local facts are shared and no API key is stored. Needs a WordPress 7 AI connector to activate.', 'login-armor' ); ?></p>
 </details>

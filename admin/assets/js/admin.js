@@ -12,6 +12,28 @@
 
 	const ajaxUrl = root.getAttribute('data-la-ajax') || '';
 
+	// ---------- Keep the worked-on settings section open across reloads ----------
+	// Almost every admin action ends in window.location.reload(), which resets the
+	// <details> accordions to their default (categories collapsed, modules closed).
+	// That collapsed the section the user had just acted in — e.g. enabling the
+	// firewall snapped its panel shut before they could pick a mode/rules. We
+	// record the enclosing module id at action time; initScrollToSection() consumes
+	// it on the next load to re-open that module AND its parent category and scroll
+	// back to it. Centralized here so it covers every module, not just the firewall.
+	function laRememberSection(el) {
+		var w = (el && el.closest) ? el.closest('.la-setting-wrapper') : null;
+		if (w && w.id) {
+			try { sessionStorage.setItem('la_reopen', w.id); } catch (e) {}
+		}
+	}
+	root.addEventListener('click', function (e) {
+		var trigger = e.target.closest('[data-la-action]');
+		if (trigger) { laRememberSection(trigger); }
+	}, true);
+	root.addEventListener('submit', function (e) {
+		laRememberSection(e.target);
+	}, true);
+
 	// All user-facing dialog strings are localized PHP-side via wp_localize_script
 	// and exposed as window.loginArmor.strings. s(key) returns a {title, body, …}
 	// bundle and fmt(tmpl, a, b, …) substitutes %s placeholders in order.
@@ -1243,7 +1265,12 @@
 					if (previewEl && json.data && json.data.preview) {
 						var html = '';
 						Object.keys(json.data.preview).forEach(function (name) {
-							html += '<span class="la-code-preview__header">' + name + ':</span> ' +
+							// Escape BOTH key and value before innerHTML. Header names are
+							// server-built today, but escaping symmetrically prevents a
+							// regression if that data shape ever widens (audit 2.4.0).
+							var safeName = String(name)
+							          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+							html += '<span class="la-code-preview__header">' + safeName + ':</span> ' +
 							        '<span class="la-code-preview__value">' + String(json.data.preview[name])
 							          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
 							        '</span>\n';
@@ -1469,6 +1496,107 @@
 			return;
 		}
 
+		/* ---------- Request Firewall actions ---------- */
+
+		if (action === 'firewall-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_firewall', {}).then(function (json) {
+				if (json && json.success) {
+					toast(s('firewall').enabled || 'Request firewall enabled in monitor mode.', 'success');
+					setTimeout(function () { window.location.reload(); }, 700);
+				} else {
+					btn.disabled = false;
+					toast(s('firewall').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'firewall-disable') {
+			var fwOff = s('firewallOff');
+			LA.confirm({
+				title: fwOff.title,
+				body: fwOff.body,
+				variant: 'danger',
+				confirmLabel: fwOff.confirmLabel,
+				cancelLabel: fwOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_firewall', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('firewall').disabled || 'Request firewall disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast(s('firewall').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		if (action === 'firewall-add-ip') {
+			btn.disabled = true;
+			postAction('login_armor_get_current_ip', {}).then(function (json) {
+				btn.disabled = false;
+				if (json && json.success && json.data && json.data.ip) {
+					var fwTa = document.querySelector('[data-la-firewall-form] textarea[name="firewall_allow_ips"]');
+					if (fwTa) {
+						var fwVal = fwTa.value.trim();
+						if (fwVal && fwVal.indexOf(json.data.ip) === -1) {
+							fwTa.value = fwVal + '\n' + json.data.ip;
+						} else if (!fwVal) {
+							fwTa.value = json.data.ip;
+						}
+						if (typeof window._laStickyShow === 'function') { window._laStickyShow(); }
+						toast(s('firewall').ipAdded || ('IP ' + json.data.ip + ' added.'), 'success');
+					}
+				} else {
+					toast(s('firewall').ipDetectFailed || 'Could not detect IP.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		/* ---------- Safe baseline ---------- */
+
+		if (action === 'apply-safe-baseline') {
+			var sb = s('safeBaseline');
+			LA.confirm({
+				title: sb.title || 'Apply the safe baseline?',
+				body: sb.body || '',
+				variant: 'primary',
+				confirmLabel: sb.confirmLabel || 'Apply',
+				cancelLabel: sb.cancelLabel || 'Cancel'
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_apply_safe_baseline', {}).then(function (json) {
+					if (json && json.success) {
+						toast(sb.applied || 'Safe baseline applied.', 'success');
+						setTimeout(function () { window.location.reload(); }, 700);
+					} else {
+						btn.disabled = false;
+						toast(sb.failed || 'Could not apply the safe baseline.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
 		/* ---------- Sticky bar actions ---------- */
 
 		if (action === 'discard') {
@@ -1612,6 +1740,29 @@
 					login_headers_report_uri: lhReportEl ? lhReportEl.value : '',
 					login_headers_hsts: lhHstsEl ? lhHstsEl.value : 'off',
 					login_headers_sitewide: (lhSitewideEl && lhSitewideEl.checked) ? '1' : ''
+				}));
+			}
+
+			// Save Request Firewall settings if the form exists.
+			var fwFormSaveAll = document.querySelector('[data-la-firewall-form]');
+			if (fwFormSaveAll) {
+				var fwModeEl = fwFormSaveAll.querySelector('[name="firewall_mode"]:checked');
+				var fwChk = function (name) {
+					var el = fwFormSaveAll.querySelector('[name="firewall_' + name + '"]');
+					return (el && el.checked) ? '1' : '';
+				};
+				var fwIpsEl   = fwFormSaveAll.querySelector('[name="firewall_allow_ips"]');
+				var fwPathsEl = fwFormSaveAll.querySelector('[name="firewall_allow_paths"]');
+				promises.push(postAction('login_armor_save_firewall', {
+					firewall_mode:                   fwModeEl ? fwModeEl.value : 'log_only',
+					firewall_query_string:           fwChk('query_string'),
+					firewall_request_uri:            fwChk('request_uri'),
+					firewall_request_method:         fwChk('request_method'),
+					firewall_user_agent:             fwChk('user_agent'),
+					firewall_referer:                fwChk('referer'),
+					firewall_request_uri_aggressive: fwChk('request_uri_aggressive'),
+					firewall_allow_ips:              fwIpsEl ? fwIpsEl.value : '',
+					firewall_allow_paths:            fwPathsEl ? fwPathsEl.value : ''
 				}));
 			}
 
@@ -2030,6 +2181,7 @@
 			'[data-la-webhook-form] input, ' +
 			'[data-la-2fa-settings-form] input, [data-la-2fa-settings-form] select, ' +
 			'[data-la-login-headers-form] input, ' +
+			'[data-la-firewall-form] input, [data-la-firewall-form] textarea, ' +
 			'[data-la-breach-check-form] input, ' +
 			'[data-la-password-policy-form] input, ' +
 			'[data-la-session-form] input, ' +
@@ -2102,10 +2254,26 @@
 			var params = new URLSearchParams(window.location.search);
 			hash = params.get('section') || '';
 		}
+		// Section remembered just before an action's reload (see laRememberSection).
+		// An explicit hash / ?section= wins; otherwise re-open what we were working in.
+		try {
+			var stored = sessionStorage.getItem('la_reopen');
+			if (stored) {
+				sessionStorage.removeItem('la_reopen');
+				if (!hash) { hash = stored; }
+			}
+		} catch (e) {}
 		if (!hash) { return; }
+		// hash may come from location.hash / ?section= (attacker-influenceable).
+		// Server-rendered ids are slugs only, so reject anything else BEFORE it
+		// reaches querySelector — a malformed value would throw a SyntaxError that
+		// aborts the rest of this script's initialization.
+		if (!/^[A-Za-z0-9_-]+$/.test(hash)) { return; }
 		var wrapper = document.querySelector('.la-setting-wrapper#' + hash);
 		if (wrapper) {
-			wrapper.open = true;
+			var cat = wrapper.closest('.la-cat');
+				if (cat) { cat.open = true; }
+				wrapper.open = true;
 			setTimeout(function () {
 				wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
 				wrapper.classList.add('la-highlight');
@@ -2193,10 +2361,14 @@
 			panel.classList.remove('la-integrity--broken', 'la-integrity--never');
 			panel.classList.add('la-integrity--intact');
 			if (metaLine) {
+				// Escape verifiedAt for the attribute context (quotes included) — it is
+				// a server datetime today, escaped defensively (audit 2.4.0).
+				var safeVerifiedAt = String(verifiedAt)
+					.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 				metaLine.innerHTML =
 					(INTEGRITY_L10N.metaRows || '%s rows signed').replace('%s', rows) +
 					' <span class="la-integrity-bar__sep" aria-hidden="true">·</span> ' +
-					'<span title="' + verifiedAt + '">' +
+					'<span title="' + safeVerifiedAt + '">' +
 						(INTEGRITY_L10N.metaWhen || 'verified %s').replace('%s', when) +
 					'</span>';
 			}

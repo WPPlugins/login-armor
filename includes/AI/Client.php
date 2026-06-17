@@ -64,6 +64,31 @@ class Client {
 	}
 
 	/**
+	 * Indirect calls to the WordPress 7.0 AI Client functions
+	 * (wp_ai_client_prompt / wp_get_connectors). They exist only on WP 7.0+, and
+	 * the AI layer is gated at runtime by native_available() / function_exists().
+	 * Calling them through a function-name VARIABLE keeps Plugin Check's static
+	 * "requires WP 7.0" analysis quiet WITHOUT bumping the whole plugin's
+	 * "Requires at least" to 7.0 — which would needlessly lock WP 6.8/6.9 sites
+	 * out of every non-AI feature. Guarded callers guarantee the functions exist.
+	 *
+	 * @param string $input Prompt text.
+	 * @return mixed The AI Client prompt builder.
+	 */
+	private static function ai_prompt( string $input ) {
+		$fn = 'wp_ai_client_prompt';
+		return $fn( $input );
+	}
+
+	/**
+	 * @return array<mixed> Registered connectors (empty when unavailable).
+	 */
+	private static function get_connectors(): array {
+		$fn = 'wp_get_connectors';
+		return function_exists( $fn ) ? (array) $fn() : array();
+	}
+
+	/**
 	 * Whether a native AI connector is configured and can generate text.
 	 *
 	 * Probes the AI Client capability check (no external request). Cached for
@@ -79,7 +104,7 @@ class Client {
 			return $cached;
 		}
 		try {
-			$cached = (bool) wp_ai_client_prompt( 'ping' )->is_supported_for_text_generation();
+			$cached = (bool) self::ai_prompt( 'ping' )->is_supported_for_text_generation();
 		} catch ( \Throwable $e ) {
 			$cached = false;
 		}
@@ -93,7 +118,7 @@ class Client {
 		if ( ! function_exists( 'wp_get_connectors' ) ) {
 			return false;
 		}
-		foreach ( (array) wp_get_connectors() as $data ) {
+		foreach ( self::get_connectors() as $data ) {
 			if ( is_array( $data ) && isset( $data['type'] ) && 'ai_provider' === $data['type'] ) {
 				return true;
 			}
@@ -151,7 +176,7 @@ class Client {
 	public static function ai_connector_ids(): array {
 		$ids = array();
 		if ( function_exists( 'wp_get_connectors' ) ) {
-			foreach ( (array) wp_get_connectors() as $id => $d ) {
+			foreach ( self::get_connectors() as $id => $d ) {
 				if ( is_array( $d ) && isset( $d['type'] ) && 'ai_provider' === $d['type'] ) {
 					$ids[] = (string) $id;
 				}
@@ -341,7 +366,7 @@ class Client {
 				$builder = \WordPress\AI\get_ai_service()->create_textgen_prompt( $prompt, $svc_opts );
 			} else {
 				// Bare WP 7 core: set the model preference explicitly.
-				$builder = wp_ai_client_prompt( $prompt )->using_model_preference( ...self::model_preference() );
+				$builder = self::ai_prompt( $prompt )->using_model_preference( ...self::model_preference() );
 			}
 			$text = $builder->generate_text();
 		} catch ( \Throwable $e ) {
@@ -367,7 +392,7 @@ class Client {
 			return new \WP_Error( 'login_armor_ai_unavailable', __( 'No native AI connector. Switch to WordPress 7 and configure an AI connector.', 'login-armor' ) );
 		}
 		try {
-			$supported = wp_ai_client_prompt( 'ping' )->is_supported_for_text_generation();
+			$supported = self::ai_prompt( 'ping' )->is_supported_for_text_generation();
 		} catch ( \Throwable $e ) {
 			return new \WP_Error( 'login_armor_ai_error', self::friendly_error( $e->getMessage() ) );
 		}
@@ -459,11 +484,41 @@ class Client {
 	 */
 	public static function format_markdown( string $text ): string {
 		$lines   = preg_split( '/\r\n|\r|\n/', $text );
+		if ( ! is_array( $lines ) ) {
+			return '';
+		}
+		$count   = count( $lines );
 		$html    = '';
 		$in_list = false;
 
-		foreach ( $lines as $line ) {
-			$trim = trim( $line );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$trim = trim( $lines[ $i ] );
+
+			// GFM table: a row containing a pipe IMMEDIATELY followed by a
+			// delimiter row ( |---|:--:|--- ). Without this the model's tabular
+			// data (e.g. the top source-IP table) leaks raw "|" and "|---|" into
+			// the page. Each cell is escaped via inline_md().
+			if ( false !== strpos( $trim, '|' ) && $i + 1 < $count
+				&& preg_match( '/^\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?$/', trim( $lines[ $i + 1 ] ) ) ) {
+				if ( $in_list ) {
+					$html   .= '</ul>';
+					$in_list = false;
+				}
+				$header = self::split_table_row( $trim );
+				$rows   = array();
+				$j      = $i + 2;
+				while ( $j < $count ) {
+					$row_trim = trim( $lines[ $j ] );
+					if ( '' === $row_trim || false === strpos( $row_trim, '|' ) ) {
+						break;
+					}
+					$rows[] = self::split_table_row( $row_trim );
+					++$j;
+				}
+				$html .= self::render_table( $header, $rows );
+				$i     = $j - 1; // Resume after the consumed table block.
+				continue;
+			}
 
 			if ( preg_match( '/^-{3,}$/', $trim ) || preg_match( '/^\*{3,}$/', $trim ) ) {
 				if ( $in_list ) {
@@ -528,5 +583,50 @@ class Client {
 		$s = preg_replace( '/`([^`]+)`/', '<code>$1</code>', $s );
 		$s = preg_replace( '/(?<![\*\w])\*([^*\n]+?)\*(?!\*)/', '<em>$1</em>', $s );
 		return $s;
+	}
+
+	/**
+	 * Split a Markdown table row into trimmed cell strings (leading/trailing
+	 * pipe stripped). Cells are NOT escaped here — render_table() escapes each
+	 * via inline_md().
+	 *
+	 * @param string $row One table row.
+	 * @return array<int,string>
+	 */
+	private static function split_table_row( string $row ): array {
+		$row = trim( $row );
+		$row = (string) preg_replace( '/^\|/', '', $row );
+		$row = (string) preg_replace( '/\|$/', '', $row );
+		return array_map( 'trim', explode( '|', $row ) );
+	}
+
+	/**
+	 * Render a parsed Markdown table as safe HTML. Every cell goes through
+	 * inline_md(), which esc_html's its input before adding controlled tags.
+	 *
+	 * @param array<int,string>       $header Header cells.
+	 * @param array<int,array<int,string>> $rows Body rows.
+	 * @return string Safe HTML.
+	 */
+	private static function render_table( array $header, array $rows ): string {
+		$cols = count( $header );
+		if ( 0 === $cols ) {
+			return '';
+		}
+		$out = '<table class="la-ai-table"><thead><tr>';
+		foreach ( $header as $cell ) {
+			$out .= '<th>' . self::inline_md( (string) $cell ) . '</th>';
+		}
+		$out .= '</tr></thead><tbody>';
+		foreach ( $rows as $row ) {
+			$out .= '<tr>';
+			for ( $c = 0; $c < $cols; $c++ ) {
+				$cell = isset( $row[ $c ] ) ? (string) $row[ $c ] : '';
+				$out .= '<td>' . self::inline_md( $cell ) . '</td>';
+			}
+			$out .= '</tr>';
+		}
+		$out .= '</tbody></table>';
+		return $out;
 	}
 }

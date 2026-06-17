@@ -74,6 +74,8 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/Hardening/Honeypot.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-login-headers.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Firewall/RuleSet.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Firewall/Firewall.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Lockout/LockoutPage.php';
 
 		new HideLogin();
@@ -82,6 +84,10 @@ class LoginArmor {
 		new LoginLogs();
 		new Hardening();
 		new LoginHeaders();
+		// Request Firewall (8G-inspired PHP filter). Always instantiated; the
+		// constructor registers the inspection hook only when enabled, so the
+		// zero-overhead contract holds for sites that leave it off (default).
+		new \LoginArmor\Firewall\Firewall();
 		new \LoginArmor\Detection\Classifier();
 
 		// Lot 21 — Breach Check (HIBP + XposedOrNot). Class file is always
@@ -111,6 +117,7 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/class-geoip.php';
 
 		if ( is_admin() ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/Setup/SafeBaseline.php';
 			require_once LOGIN_ARMOR_DIR . 'admin/class-admin.php';
 			new Admin();
 		}
@@ -425,6 +432,14 @@ class LoginArmor {
 		// to 1-hour after 3 consecutive failures via WebhookDispatcher::reschedule_to().
 		if ( ! wp_next_scheduled( 'login_armor_webhook_dispatch' ) ) {
 			wp_schedule_event( time() + 60, 'login_armor_1min', 'login_armor_webhook_dispatch' );
+		}
+
+		// First activation: flag a one-shot redirect to the onboarding wizard.
+		// Single-site interactive activation only; an install that already
+		// completed onboarding is never redirected again. The redirect itself
+		// (and the bulk-activation guard) lives in Admin::maybe_onboarding_redirect().
+		if ( ! $network_wide && ! get_option( 'login_armor_onboarded', false ) ) {
+			set_transient( 'login_armor_activation_redirect', 1, 60 );
 		}
 
 		// Invalidate any stale bytecode for plugin files. Hosts with

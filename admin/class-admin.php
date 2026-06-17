@@ -31,6 +31,7 @@ class Admin {
 		add_action( 'admin_menu', [ $this, 'add_menu_page' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 		add_action( 'admin_init', [ $this, 'handle_form_submission' ] );
+		add_action( 'admin_init', [ $this, 'maybe_onboarding_redirect' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_render_conflict_notice' ] );
 
 		// AJAX endpoints.
@@ -129,6 +130,15 @@ class Admin {
 		// GeoIP AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_geoip', [ $this, 'ajax_enable_geoip' ] );
 		add_action( 'wp_ajax_login_armor_disable_geoip', [ $this, 'ajax_disable_geoip' ] );
+
+		// Request Firewall (8G-inspired PHP filter).
+		add_action( 'wp_ajax_login_armor_enable_firewall', [ $this, 'ajax_enable_firewall' ] );
+		add_action( 'wp_ajax_login_armor_disable_firewall', [ $this, 'ajax_disable_firewall' ] );
+		add_action( 'wp_ajax_login_armor_save_firewall', [ $this, 'ajax_save_firewall' ] );
+
+		// Onboarding wizard + safe baseline.
+		add_action( 'wp_ajax_login_armor_onboard', [ $this, 'ajax_onboard' ] );
+		add_action( 'wp_ajax_login_armor_apply_safe_baseline', [ $this, 'ajax_apply_safe_baseline' ] );
 
 		// V2.1.1 B10 — Activity Log integrity + Webhook AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_activity_verify_chain', [ $this, 'ajax_activity_verify_chain' ] );
@@ -268,20 +278,25 @@ class Admin {
 			true
 		);
 
-		// AI layer assets — loaded only when a panel can actually appear (native
-		// connector usable or pending approval). Zero JS/CSS on sites without a
-		// WordPress 7 AI connector — the whole layer stays invisible there.
+		// AI panel STYLES are always loaded: the security briefing on the
+		// Overview always renders a deterministic facts snapshot (with or without
+		// an AI connector), and that snapshot uses ai.css. Without it the facts
+		// panel renders unstyled (labels glued to values).
+		$ai_css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/ai.css';
+		$ai_css_ver  = file_exists( $ai_css_path ) ? substr( md5_file( $ai_css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
+		wp_enqueue_style(
+			'login-armor-ai',
+			LOGIN_ARMOR_URL . 'admin/assets/css/ai.css',
+			[ 'login-armor-admin' ],
+			$ai_css_ver
+		);
+
+		// AI SCRIPT + localization are loaded only when an interactive AI panel
+		// can actually appear (native connector usable or pending approval).
+		// Zero JS on sites without a WordPress 7 AI connector.
 		if ( \LoginArmor\AI\Client::is_available() || \LoginArmor\AI\Client::needs_approval() ) {
-			$ai_css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/ai.css';
 			$ai_js_path  = LOGIN_ARMOR_DIR . 'admin/assets/js/ai.js';
-			$ai_css_ver  = file_exists( $ai_css_path ) ? substr( md5_file( $ai_css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
 			$ai_js_ver   = file_exists( $ai_js_path ) ? substr( md5_file( $ai_js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
-			wp_enqueue_style(
-				'login-armor-ai',
-				LOGIN_ARMOR_URL . 'admin/assets/css/ai.css',
-				[ 'login-armor-admin' ],
-				$ai_css_ver
-			);
 			wp_enqueue_script(
 				'login-armor-ai',
 				LOGIN_ARMOR_URL . 'admin/assets/js/ai.js',
@@ -629,6 +644,29 @@ class Admin {
 				'enableFailed'  => __( 'Could not enable IP geolocation.', 'login-armor' ),
 				'disableFailed' => __( 'Could not disable IP geolocation.', 'login-armor' ),
 			],
+			'firewallOff'       => [
+				'title'        => __( 'Disable the request firewall?', 'login-armor' ),
+				'body'         => __( 'Malicious requests will no longer be inspected or blocked. Your rule selection and allowlists are preserved and restored when you re-enable.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'firewall'          => [
+				'enabled'        => __( 'Request firewall enabled in monitor mode.', 'login-armor' ),
+				'disabled'       => __( 'Request firewall disabled.', 'login-armor' ),
+				'saved'          => __( 'Firewall settings saved.', 'login-armor' ),
+				'enableFailed'   => __( 'Could not enable the request firewall.', 'login-armor' ),
+				'disableFailed'  => __( 'Could not disable the request firewall.', 'login-armor' ),
+				'ipAdded'        => __( 'Added your current IP to the allowlist.', 'login-armor' ),
+				'ipDetectFailed' => __( 'Could not detect your IP.', 'login-armor' ),
+			],
+			'safeBaseline'      => [
+				'title'        => __( 'Apply the safe baseline?', 'login-armor' ),
+				'body'         => __( 'This turns on brute-force protection, attack detection, login-page headers, the activity log and the 7 safest hardening toggles. It never changes Hide Login, Two-Factor or the firewall, and never disables anything.', 'login-armor' ),
+				'confirmLabel' => __( 'Apply', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+				'applied'      => __( 'Safe baseline applied.', 'login-armor' ),
+				'failed'       => __( 'Could not apply the safe baseline.', 'login-armor' ),
+			],
 			'toasts'            => [
 				'saveFailed'     => __( 'Save failed.', 'login-armor' ),
 				'networkError'   => __( 'Network error.', 'login-armor' ),
@@ -642,6 +680,19 @@ class Admin {
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'login-armor' ) );
+		}
+
+		// Onboarding wizard (shown only when explicitly requested, e.g. by the
+		// post-activation redirect). Self-contained view; returns early.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing flag.
+		if ( isset( $_GET['la-onboarding'] ) ) {
+			// Mark the wizard as seen so it never auto-appears again, even if the
+			// admin navigates away without picking a choice.
+			update_option( 'login_armor_onboarded', true );
+			$admin_nonce = wp_create_nonce( 'login_armor_admin_action' );
+			$ajax_url    = admin_url( 'admin-ajax.php' );
+			include LOGIN_ARMOR_DIR . 'admin/views/onboarding.php';
+			return;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab routing.
@@ -2440,6 +2491,133 @@ class Admin {
 		wp_send_json_success( [ 'enabled' => false ] );
 	}
 
+	// ── Request Firewall AJAX handlers ────────
+
+	/**
+	 * AJAX: enable the Request Firewall. Always starts in monitor (log-only)
+	 * mode — the firewall never begins blocking traffic the instant it is
+	 * switched on; the admin must consciously flip it to enforce.
+	 */
+	public function ajax_enable_firewall(): void {
+		$this->guard_admin_action();
+		\LoginArmor\Firewall\Firewall::set_enabled( true );
+		wp_send_json_success(
+			[
+				'enabled' => true,
+				'mode'    => \LoginArmor\Firewall\Firewall::get_mode(),
+			]
+		);
+	}
+
+	/**
+	 * AJAX: disable the Request Firewall.
+	 */
+	public function ajax_disable_firewall(): void {
+		$this->guard_admin_action();
+		\LoginArmor\Firewall\Firewall::set_enabled( false );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * AJAX: save the firewall mode, family toggles and allowlists. Does not
+	 * touch the master enabled flag (that is enable/disable only).
+	 */
+	public function ajax_save_firewall(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$input = [
+			'mode'                   => isset( $_POST['firewall_mode'] ) ? sanitize_key( wp_unslash( $_POST['firewall_mode'] ) ) : 'log_only',
+			'query_string'           => ! empty( $_POST['firewall_query_string'] ),
+			'request_uri'            => ! empty( $_POST['firewall_request_uri'] ),
+			'request_method'         => ! empty( $_POST['firewall_request_method'] ),
+			'user_agent'             => ! empty( $_POST['firewall_user_agent'] ),
+			'referer'                => ! empty( $_POST['firewall_referer'] ),
+			'request_uri_aggressive' => ! empty( $_POST['firewall_request_uri_aggressive'] ),
+			'allow_ips'              => isset( $_POST['firewall_allow_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['firewall_allow_ips'] ) ) : '',
+			'allow_paths'            => isset( $_POST['firewall_allow_paths'] ) ? sanitize_textarea_field( wp_unslash( $_POST['firewall_allow_paths'] ) ) : '',
+		];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		\LoginArmor\Firewall\Firewall::save_settings( $input );
+
+		$settings = \LoginArmor\Firewall\Firewall::get_settings();
+		wp_send_json_success(
+			[
+				'saved' => true,
+				'mode'  => $settings['mode'],
+			]
+		);
+	}
+
+	// ── Onboarding wizard + Safe Baseline ────────
+
+	/**
+	 * One-shot redirect to the onboarding wizard right after a fresh, single-
+	 * site, interactive activation. Guards against bulk activation, the network
+	 * admin, and AJAX so it never hijacks anything else.
+	 */
+	public function maybe_onboarding_redirect(): void {
+		if ( ! get_transient( 'login_armor_activation_redirect' ) ) {
+			return;
+		}
+		delete_transient( 'login_armor_activation_redirect' );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only activation routing check.
+		if ( isset( $_GET['activate-multi'] ) || is_network_admin() || wp_doing_ajax() ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=login-armor&la-onboarding=1' ) );
+		exit;
+	}
+
+	/**
+	 * AJAX: record the onboarding choice. In "simple" mode the safe baseline is
+	 * applied; in "advanced" mode nothing is changed. Either way the install is
+	 * marked onboarded so the wizard never auto-appears again.
+	 */
+	public function ajax_onboard(): void {
+		$this->guard_admin_action();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$mode    = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'advanced';
+		$summary = array();
+
+		if ( 'simple' === $mode && class_exists( '\LoginArmor\Setup\SafeBaseline' ) ) {
+			$summary = \LoginArmor\Setup\SafeBaseline::apply();
+		}
+
+		update_option( 'login_armor_onboarded', true );
+
+		wp_send_json_success(
+			[
+				'mode'     => 'simple' === $mode ? 'simple' : 'advanced',
+				'summary'  => $summary,
+				'redirect' => admin_url( 'admin.php?page=login-armor&tab=settings' ),
+			]
+		);
+	}
+
+	/**
+	 * AJAX: apply the safe baseline from the permanent Settings-tab button.
+	 */
+	public function ajax_apply_safe_baseline(): void {
+		$this->guard_admin_action();
+
+		if ( ! class_exists( '\LoginArmor\Setup\SafeBaseline' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Could not load the safe baseline.', 'login-armor' ) ], 500 );
+		}
+
+		$summary = \LoginArmor\Setup\SafeBaseline::apply();
+		update_option( 'login_armor_onboarded', true );
+
+		wp_send_json_success( [ 'summary' => $summary ] );
+	}
+
 	/**
 	 * Show an informational notice on Login Armor screens when another
 	 * security plugin that overlaps the login/hardening surface is active,
@@ -2461,43 +2639,88 @@ class Admin {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		$known = [
-			'wordfence/wordfence.php'                          => 'Wordfence Security',
-			'better-wp-security/better-wp-security.php'        => 'Solid Security (iThemes)',
-			'ithemes-security-pro/ithemes-security-pro.php'    => 'Solid Security Pro',
-			'sucuri-scanner/sucuri.php'                        => 'Sucuri Security',
-			'all-in-one-wp-security-and-firewall/wp-security.php' => 'All-In-One Security (AIOS)',
-			'wps-hide-login/wps-hide-login.php'                => 'WPS Hide Login',
-			'wps-limit-login/wps-limit-login.php'              => 'WPS Limit Login',
-			'secupress/secupress.php'                          => 'SecuPress',
-			'defender-security/wp-defender.php'                => 'Defender Security',
-			'wp-cerber/wp-cerber.php'                          => 'WP Cerber',
-			'wp-simple-firewall/icwp-wpsf.php'                 => 'Shield Security',
-			'limit-login-attempts-reloaded/limit-login-attempts-reloaded.php' => 'Limit Login Attempts Reloaded',
-			'malcare-security/malcare.php'                     => 'MalCare Security',
+		// Translatable, reusable labels for the overlapping protection surfaces.
+		$la_ov = [
+			'brute'     => __( 'brute-force protection', 'login-armor' ),
+			'firewall'  => __( 'firewall', 'login-armor' ),
+			'2fa'       => __( 'two-factor authentication', 'login-armor' ),
+			'hide'      => __( 'login URL hiding', 'login-armor' ),
+			'headers'   => __( 'security headers', 'login-armor' ),
+			'hardening' => __( 'hardening', 'login-armor' ),
+			'limit'     => __( 'login rate-limiting', 'login-armor' ),
 		];
 
-		$found = [];
-		foreach ( $known as $file => $name ) {
-			if ( is_plugin_active( $file ) ) {
-				$found[] = $name;
+		// Each competitor mapped to the Login Armor surfaces it duplicates.
+		$known = [
+			'wordfence/wordfence.php'                          => [ 'name' => 'Wordfence Security', 'overlaps' => [ 'brute', 'firewall', '2fa' ] ],
+			'better-wp-security/better-wp-security.php'        => [ 'name' => 'Solid Security (iThemes)', 'overlaps' => [ 'brute', 'hide', '2fa', 'hardening' ] ],
+			'ithemes-security-pro/ithemes-security-pro.php'    => [ 'name' => 'Solid Security Pro', 'overlaps' => [ 'brute', 'hide', '2fa', 'hardening' ] ],
+			'sucuri-scanner/sucuri.php'                        => [ 'name' => 'Sucuri Security', 'overlaps' => [ 'firewall', 'hardening' ] ],
+			'all-in-one-wp-security-and-firewall/wp-security.php' => [ 'name' => 'All-In-One Security (AIOS)', 'overlaps' => [ 'brute', 'firewall', 'hide', 'hardening' ] ],
+			'wps-hide-login/wps-hide-login.php'                => [ 'name' => 'WPS Hide Login', 'overlaps' => [ 'hide' ] ],
+			'wps-limit-login/wps-limit-login.php'              => [ 'name' => 'WPS Limit Login', 'overlaps' => [ 'brute', 'limit' ] ],
+			'secupress/secupress.php'                          => [ 'name' => 'SecuPress', 'overlaps' => [ 'brute', 'firewall', '2fa', 'hide', 'hardening' ] ],
+			'defender-security/wp-defender.php'                => [ 'name' => 'Defender Security', 'overlaps' => [ 'brute', 'firewall', '2fa', 'hide' ] ],
+			'wp-cerber/wp-cerber.php'                          => [ 'name' => 'WP Cerber', 'overlaps' => [ 'brute', 'hide', '2fa', 'limit' ] ],
+			'wp-simple-firewall/icwp-wpsf.php'                 => [ 'name' => 'Shield Security', 'overlaps' => [ 'brute', 'firewall', '2fa', 'hide' ] ],
+			'limit-login-attempts-reloaded/limit-login-attempts-reloaded.php' => [ 'name' => 'Limit Login Attempts Reloaded', 'overlaps' => [ 'brute', 'limit' ] ],
+			'malcare-security/malcare.php'                     => [ 'name' => 'MalCare Security', 'overlaps' => [ 'firewall', 'brute' ] ],
+		];
+
+		$lines = [];
+		foreach ( $known as $file => $info ) {
+			if ( ! is_plugin_active( $file ) ) {
+				continue;
 			}
-		}
-		if ( empty( $found ) ) {
-			return;
+			$labels = [];
+			foreach ( $info['overlaps'] as $key ) {
+				if ( isset( $la_ov[ $key ] ) ) {
+					$labels[] = $la_ov[ $key ];
+				}
+			}
+			$lines[] = '<strong>' . esc_html( $info['name'] ) . '</strong> &mdash; ' . esc_html( implode( ', ', $labels ) );
 		}
 
-		printf(
-			'<div class="notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
-			esc_html__( 'Login Armor — another security plugin is active', 'login-armor' ),
-			esc_html(
-				sprintf(
-					/* translators: %s: comma-separated list of detected security plugin names. */
-					__( 'We detected: %s. Running two security plugins that both protect the login can cause conflicts (double lockouts, hidden-login clashes, header duplication). Enable each protection in only one plugin to avoid locking yourself out.', 'login-armor' ),
-					implode( ', ', $found )
-				)
-			)
-		);
+		if ( ! empty( $lines ) ) {
+			printf(
+				'<div class="notice notice-warning"><p><strong>%s</strong></p><p>%s</p><p>%s</p></div>',
+				esc_html__( 'Login Armor — another security plugin overlaps with this one', 'login-armor' ),
+				wp_kses( implode( '<br>', $lines ), [ 'strong' => [], 'br' => [] ] ),
+				esc_html__( 'Running two plugins for the same protection causes double lockouts, hidden-login clashes and duplicated headers. Enable each protection in only one plugin to avoid locking yourself out.', 'login-armor' )
+			);
+		}
+
+		// Cache plugins are only a problem when Hide Login is active: the secret
+		// slug can be served from the page cache as a stale 404.
+		$la_hide_on = class_exists( '\LoginArmor\HideLogin' ) && \LoginArmor\HideLogin::is_enabled();
+		if ( $la_hide_on ) {
+			$cache_known = [
+				'wp-rocket/wp-rocket.php'             => 'WP Rocket',
+				'litespeed-cache/litespeed-cache.php' => 'LiteSpeed Cache',
+				'w3-total-cache/w3-total-cache.php'  => 'W3 Total Cache',
+				'wp-super-cache/wp-cache.php'        => 'WP Super Cache',
+				'wp-fastest-cache/wpFastestCache.php' => 'WP Fastest Cache',
+			];
+			$cache_found = [];
+			foreach ( $cache_known as $file => $name ) {
+				if ( is_plugin_active( $file ) ) {
+					$cache_found[] = $name;
+				}
+			}
+			if ( ! empty( $cache_found ) ) {
+				printf(
+					'<div class="notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
+					esc_html__( 'Login Armor — caching plugin detected with Hide Login active', 'login-armor' ),
+					esc_html(
+						sprintf(
+							/* translators: %s: comma-separated list of cache plugin names. */
+							__( 'We detected: %s. Exclude your hidden login URL from the page cache, or visitors may get a cached 404 instead of the login form.', 'login-armor' ),
+							implode( ', ', $cache_found )
+						)
+					)
+				);
+			}
+		}
 	}
 
 	/**

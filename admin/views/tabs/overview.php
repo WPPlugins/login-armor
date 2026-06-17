@@ -40,6 +40,21 @@ $la_breach_on       = class_exists( '\LoginArmor\BreachCheck' ) && \LoginArmor\B
 $la_breach_counts   = class_exists( '\LoginArmor\BreachCheck' ) ? \LoginArmor\BreachCheck::get_flagged_counts() : array( 'password' => 0, 'email' => 0 );
 $la_breach_flagged  = (int) ( $la_breach_counts['password'] ?? 0 ) + (int) ( $la_breach_counts['email'] ?? 0 );
 
+// Request Firewall state (hoisted above hero so the status row shows its mode
+// next to the "all defenses operational" badge, like the dashboard widget does).
+$la_fw_on   = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled();
+$la_fw_mode = class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only';
+if ( ! $la_fw_on ) {
+	$la_fw_pill_state = 'off';
+	$la_fw_pill_text  = __( 'Firewall: off', 'login-armor' );
+} elseif ( 'enforce' === $la_fw_mode ) {
+	$la_fw_pill_state = 'on';
+	$la_fw_pill_text  = __( 'Firewall: blocking', 'login-armor' );
+} else {
+	$la_fw_pill_state = 'warn';
+	$la_fw_pill_text  = __( 'Firewall: monitoring', 'login-armor' );
+}
+
 $la_settings_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'settings' ), admin_url( 'admin.php' ) );
 
 $la_status_pill_map = array(
@@ -117,7 +132,10 @@ if ( 'attack' === $la_threat ) {
 			}
 			?>
 		</p>
-		<span class="la-hero__status"><?php echo esc_html( $la_status_pill_text ); ?></span>
+		<div class="la-hero__statusrow">
+			<span class="la-hero__status"><?php echo esc_html( $la_status_pill_text ); ?></span>
+			<span class="la-hero__status la-hero__status--fw-<?php echo esc_attr( $la_fw_pill_state ); ?>"><?php echo esc_html( $la_fw_pill_text ); ?></span>
+		</div>
 	</div>
 
 	<div class="la-hero__metrics">
@@ -191,6 +209,11 @@ $la_limit_on        = (bool) get_option( 'login_armor_limit_enabled', true );
 $la_detection_on    = (bool) get_option( 'login_armor_detection_enabled', true );
 $la_activity_on     = (bool) get_option( 'login_armor_activity_enabled', false );
 $la_headers_on      = class_exists( '\LoginArmor\LoginHeaders' ) && \LoginArmor\LoginHeaders::is_enabled();
+$la_pwd_on          = class_exists( '\LoginArmor\PasswordPolicy' ) && \LoginArmor\PasswordPolicy::is_enabled();
+$la_session_on      = class_exists( '\LoginArmor\SessionManager' ) && \LoginArmor\SessionManager::is_enabled();
+$la_fw_on           = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled();
+$la_fw_mode         = $la_fw_on ? \LoginArmor\Firewall\Firewall::get_mode() : '';
+$la_geoip_on        = class_exists( '\LoginArmor\GeoIP' ) && \LoginArmor\GeoIP::is_enabled();
 
 $la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
 $la_hard_toggles  = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_toggles() : array();
@@ -289,6 +312,42 @@ $la_modules = array(
 				: __( 'Active', 'login-armor' )
 			)
 			: __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'password-policy',
+		'icon'  => 'key',
+		'label' => __( 'Password Policy', 'login-armor' ),
+		'desc'  => $la_pwd_on ? __( 'Strong passwords enforced', 'login-armor' ) : __( 'Password strength rules', 'login-armor' ),
+		'state' => $la_pwd_on ? 'on' : 'off',
+		'pill'  => $la_pwd_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'session',
+		'icon'  => 'monitor',
+		'label' => __( 'Sessions', 'login-armor' ),
+		'desc'  => $la_session_on ? __( 'Timeout & device limits', 'login-armor' ) : __( 'Idle timeout & device limits', 'login-armor' ),
+		'state' => $la_session_on ? 'on' : 'off',
+		'pill'  => $la_session_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'firewall',
+		'icon'  => 'circle-slash',
+		'label' => __( 'Request Firewall', 'login-armor' ),
+		'desc'  => $la_fw_on
+			? ( 'enforce' === $la_fw_mode ? __( 'Blocking bad requests', 'login-armor' ) : __( 'Monitoring (not blocking)', 'login-armor' ) )
+			: __( 'Blocks malicious requests', 'login-armor' ),
+		'state' => $la_fw_on ? ( 'enforce' === $la_fw_mode ? 'on' : 'warn' ) : 'off',
+		'pill'  => $la_fw_on
+			? ( 'enforce' === $la_fw_mode ? __( 'Enforcing', 'login-armor' ) : __( 'Monitor', 'login-armor' ) )
+			: __( 'Off', 'login-armor' ),
+	),
+	array(
+		'slug'  => 'geoip',
+		'icon'  => 'globe',
+		'label' => __( 'IP Geolocation', 'login-armor' ),
+		'desc'  => $la_geoip_on ? __( 'Country shown on IPs', 'login-armor' ) : __( 'Country of origin on IPs', 'login-armor' ),
+		'state' => $la_geoip_on ? 'on' : 'off',
+		'pill'  => $la_geoip_on ? __( 'Active', 'login-armor' ) : __( 'Off', 'login-armor' ),
 	),
 );
 

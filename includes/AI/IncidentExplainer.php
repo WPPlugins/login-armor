@@ -301,6 +301,7 @@ class IncidentExplainer {
 			Incident::PATTERN_RESERVED_USERNAME_PROBE => 'Sondage d’identifiants réservés',
 			Incident::PATTERN_BOT_HONEYPOT_CAUGHT     => 'Robot piégé par le pot de miel',
 			Incident::PATTERN_2FA_RECOVERY_REQUESTED  => 'Demande de récupération 2FA',
+			Incident::PATTERN_FIREWALL_BLOCK          => 'Pare-feu de requêtes (8G)',
 			default                                   => $pattern,
 		};
 	}

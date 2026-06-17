@@ -266,6 +266,14 @@
 #la-root .la-ai-chip { display: inline-block; white-space: nowrap; }
 #la-root .la-ai-fact__v .la-ai-chip--ok { color: #15803d; font-weight: 700; }
 #la-root .la-ai-fact__v .la-ai-chip--warn { color: #b45309; font-weight: 600; }
+#la-root .la-ai-fact__v a.la-ai-chip--link { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#la-root .la-ai-fact__v a.la-ai-chip--link:hover { text-decoration: none; }
 
 /* Breathing room between the facts cartouche and the button/result below. */
 #la-root .la-ai-facts { margin-bottom: 14px; }
+
+/* Markdown tables produced by the AI narrative (e.g. top source IPs). Block +
+   overflow-x keeps wide tables from breaking the panel on narrow screens. */
+#la-root .la-ai-table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
+#la-root .la-ai-table th, #la-root .la-ai-table td { border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; white-space: nowrap; }
+#la-root .la-ai-table thead th { background: #f8fafc; font-weight: 600; }

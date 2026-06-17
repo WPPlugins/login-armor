@@ -1,0 +1,625 @@
+<?php
+/**
+ * Request Firewall — a PHP-level port of the Perishable Press "8G" ruleset.
+ *
+ * Inspects every front-end request early on `init` (priority 0) and blocks
+ * those matching well-known malicious patterns (bad query strings, bad request
+ * URIs, disallowed HTTP methods, and — opt-in — bad user agents / spam
+ * referrers). Unlike the original 8G .htaccess ruleset this runs in PHP, so it
+ * works on Apache, Nginx, LiteSpeed and IIS alike, and every block is
+ * observable: it is recorded as an aggregated Detection incident (one row per
+ * IP per 60-minute window — never one row per request) and surfaced on the
+ * dashboard.
+ *
+ * Prime directive — never break a legitimate site:
+ *  - OFF by default (master toggle). A site that does not want it leaves it off.
+ *  - First enable always starts in `log_only` (monitor / dry-run) mode: would-be
+ *    blocks are recorded but the request is NOT blocked. The admin reviews the
+ *    monitor log, then flips to `enforce`.
+ *  - Logged-in administrators (`manage_options`) are NEVER filtered.
+ *  - REST, cron, WP-CLI, admin-ajax and wp-admin contexts are skipped.
+ *  - Conservative rule families are on by default; aggressive families (higher
+ *    false-positive risk) are opt-in.
+ *  - An IP / path allowlist short-circuits inspection entirely.
+ *
+ * Not scored (it is a bonus layer, like IP Geolocation) and not part of the
+ * onboarding "safe baseline".
+ *
+ * @package LoginArmor
+ * @since   2.4.0
+ */
+
+namespace LoginArmor\Firewall;
+
+use LoginArmor\Detection\Incident;
+use LoginArmor\LoginArmor;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Master orchestrator for the request firewall.
+ */
+final class Firewall {
+
+	/** @var string Single serialized option holding the whole config. */
+	public const OPTION_KEY = 'login_armor_firewall';
+
+	/**
+	 * Default configuration. Master OFF; on first enable the mode is forced to
+	 * `log_only`. Conservative families default ON, aggressive default OFF.
+	 *
+	 * @var array<string,mixed>
+	 */
+	public const DEFAULTS = array(
+		'enabled'                => false,
+		'mode'                   => 'log_only', // 'log_only' | 'enforce'
+		// Conservative tier (very low false-positive risk) — on by default.
+		'query_string'           => true,
+		'request_uri'            => true,
+		'request_method'         => true,
+		// Aggressive tier (higher false-positive risk) — opt-in.
+		'user_agent'             => false,
+		'referer'                => false,
+		'request_uri_aggressive' => false,
+		// Allowlists, one entry per line. IPs accept exact + CIDR; paths are
+		// substring matches against the decoded REQUEST_URI.
+		'allow_ips'              => '',
+		'allow_paths'            => '',
+	);
+
+	/** @var string[] The six rule families, in evaluation order. */
+	public const FAMILIES = array(
+		'request_method',
+		'query_string',
+		'request_uri',
+		'request_uri_aggressive',
+		'user_agent',
+		'referer',
+	);
+
+	/** @var string[] Families that ship on by default (low false-positive risk). */
+	public const CONSERVATIVE = array( 'query_string', 'request_uri', 'request_method' );
+
+	/** @var array<string,mixed> Resolved settings for this request. */
+	private array $settings;
+
+	/**
+	 * Constructor. Wires the inspection hook only when the module is enabled —
+	 * zero overhead when off (no hook is registered).
+	 */
+	public function __construct() {
+		$this->settings = self::get_settings();
+
+		if ( empty( $this->settings['enabled'] ) ) {
+			return;
+		}
+
+		// Earliest hook where current_user_can() is reliable (auth cookie is
+		// resolved) yet WordPress is loaded enough that wp_die()/status_header()
+		// work. Mirrors Hardening::block_author_query() (init, priority 1).
+		add_action( 'init', array( $this, 'inspect_request' ), 0 );
+	}
+
+	// ------------------------------------------------------------------
+	// Settings
+	// ------------------------------------------------------------------
+
+	/**
+	 * Return the merged settings (defaults + stored), so newly added keys
+	 * always resolve to a value.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function get_settings(): array {
+		$stored = get_option( self::OPTION_KEY, array() );
+		if ( ! is_array( $stored ) ) {
+			$stored = array();
+		}
+		return array_merge( self::DEFAULTS, $stored );
+	}
+
+	/** Whether the module is enabled. */
+	public static function is_enabled(): bool {
+		$s = self::get_settings();
+		return ! empty( $s['enabled'] );
+	}
+
+	/** Current mode: 'log_only' or 'enforce'. */
+	public static function get_mode(): string {
+		$s    = self::get_settings();
+		$mode = isset( $s['mode'] ) ? (string) $s['mode'] : 'log_only';
+		return in_array( $mode, array( 'log_only', 'enforce' ), true ) ? $mode : 'log_only';
+	}
+
+	/**
+	 * Enable or disable the module. Enabling ALWAYS resets the mode to
+	 * `log_only` so the firewall can never start blocking traffic the very
+	 * moment it is switched on — the admin must consciously flip to enforce.
+	 */
+	public static function set_enabled( bool $enabled ): void {
+		$out            = self::get_settings();
+		$out['enabled'] = $enabled;
+		if ( $enabled ) {
+			$out['mode'] = 'log_only';
+		}
+		update_option( self::OPTION_KEY, $out, false );
+	}
+
+	/**
+	 * Sanitize and persist the family toggles, mode and allowlists. Preserves
+	 * the master `enabled` flag (toggled only through set_enabled()).
+	 *
+	 * @param array<string,mixed> $input Raw form input.
+	 */
+	public static function save_settings( array $input ): void {
+		$current = self::get_settings();
+		$out     = $current; // Preserve `enabled`.
+
+		foreach ( array( 'query_string', 'request_uri', 'request_method', 'user_agent', 'referer', 'request_uri_aggressive' ) as $key ) {
+			$out[ $key ] = ! empty( $input[ $key ] );
+		}
+
+		$mode        = isset( $input['mode'] ) ? (string) $input['mode'] : (string) $current['mode'];
+		$out['mode'] = in_array( $mode, array( 'log_only', 'enforce' ), true ) ? $mode : 'log_only';
+
+		$out['allow_ips']   = self::sanitize_lines( isset( $input['allow_ips'] ) ? (string) $input['allow_ips'] : '' );
+		$out['allow_paths'] = self::sanitize_lines( isset( $input['allow_paths'] ) ? (string) $input['allow_paths'] : '' );
+
+		update_option( self::OPTION_KEY, $out, false );
+	}
+
+	/**
+	 * Normalize a multi-line textarea into a clean, de-duplicated, capped
+	 * newline-separated string.
+	 */
+	private static function sanitize_lines( string $raw ): string {
+		$lines = preg_split( '/[\r\n]+/', $raw );
+		$clean = array();
+		if ( is_array( $lines ) ) {
+			foreach ( $lines as $line ) {
+				$line = sanitize_text_field( trim( $line ) );
+				if ( '' !== $line ) {
+					$clean[] = $line;
+				}
+			}
+		}
+		$clean = array_values( array_unique( $clean ) );
+		return implode( "\n", array_slice( $clean, 0, 200 ) );
+	}
+
+	// ------------------------------------------------------------------
+	// Request inspection
+	// ------------------------------------------------------------------
+
+	/**
+	 * Inspect the current request and block it when a rule family matches.
+	 * Hooked on `init` priority 0 only when the module is enabled.
+	 */
+	public function inspect_request(): void {
+		if ( $this->should_skip_context() ) {
+			return;
+		}
+
+		// A site owner can never lock themselves out via the firewall.
+		if ( current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$ip = LoginArmor::get_client_ip();
+		if ( $this->is_ip_allowed( $ip, (string) $this->settings['allow_ips'] ) ) {
+			return;
+		}
+
+		$raw_uri = $this->server_value( 'REQUEST_URI' );
+		if ( $this->is_path_allowed( $raw_uri, (string) $this->settings['allow_paths'] ) ) {
+			return;
+		}
+
+		$hit = $this->find_match( $raw_uri );
+		if ( null !== $hit ) {
+			$this->handle_block( $ip, $hit );
+		}
+	}
+
+	/**
+	 * Run the enabled families against the current request. Returns the matched
+	 * family key on the first hit, or null. Order: cheapest/safest first.
+	 *
+	 * @param string $raw_uri The raw (still URL-encoded) REQUEST_URI.
+	 */
+	private function find_match( string $raw_uri ): ?string {
+		$s = $this->settings;
+
+		if ( ! empty( $s['request_method'] ) ) {
+			$method = strtoupper( $this->server_value( 'REQUEST_METHOD' ) );
+			if ( '' !== $method && null !== RuleSet::match_method( $method ) ) {
+				return 'request_method';
+			}
+		}
+
+		// Decode once so percent-encoded payloads (e.g. %2e%2e, %3cscript) match.
+		$decoded_uri = rawurldecode( $raw_uri );
+
+		if ( ! empty( $s['query_string'] ) ) {
+			$query = rawurldecode( $this->server_value( 'QUERY_STRING' ) );
+			if ( '' !== $query && null !== RuleSet::inspect( 'query_string', $query ) ) {
+				return 'query_string';
+			}
+		}
+
+		if ( ! empty( $s['request_uri'] ) && null !== RuleSet::inspect( 'request_uri', $decoded_uri ) ) {
+			return 'request_uri';
+		}
+
+		if ( ! empty( $s['request_uri_aggressive'] ) && null !== RuleSet::inspect( 'request_uri_aggressive', $decoded_uri ) ) {
+			return 'request_uri_aggressive';
+		}
+
+		if ( ! empty( $s['user_agent'] ) ) {
+			$ua = $this->server_value( 'HTTP_USER_AGENT' );
+			if ( '' !== $ua && null !== RuleSet::inspect( 'user_agent', $ua ) ) {
+				return 'user_agent';
+			}
+		}
+
+		if ( ! empty( $s['referer'] ) ) {
+			$ref = $this->server_value( 'HTTP_REFERER' );
+			if ( '' !== $ref && null !== RuleSet::inspect( 'referer', $ref ) ) {
+				return 'referer';
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Record the (would-be) block and, in enforce mode, terminate the request.
+	 *
+	 * @param string $ip     Client IP.
+	 * @param string $family Matched rule family key.
+	 */
+	private function handle_block( string $ip, string $family ): void {
+		$mode = self::get_mode();
+
+		$this->record_block( $ip, $family, $mode );
+
+		/**
+		 * Fires when the firewall matches a request. $mode tells listeners
+		 * whether the request was actually blocked ('enforce') or merely
+		 * observed ('log_only').
+		 *
+		 * @param string $ip     Client IP.
+		 * @param string $family Matched rule family.
+		 * @param string $mode   'log_only' | 'enforce'.
+		 */
+		do_action( 'login_armor_firewall_blocked', $ip, $family, $mode );
+
+		if ( 'enforce' === $mode ) {
+			$this->send_block_response();
+		}
+		// log_only: do nothing further — the request proceeds normally.
+	}
+
+	/**
+	 * Send a generic 403 and stop. The message is intentionally generic so a
+	 * scanner cannot fingerprint the firewall.
+	 */
+	private function send_block_response(): void {
+		if ( ! headers_sent() ) {
+			status_header( 403 );
+			nocache_headers();
+		}
+		wp_die(
+			esc_html__( 'Your request was blocked for security reasons.', 'login-armor' ),
+			esc_html__( 'Forbidden', 'login-armor' ),
+			array( 'response' => 403 )
+		);
+	}
+
+	/**
+	 * Upsert an aggregated firewall incident. N blocks from one IP within the
+	 * 60-minute window increment events_count on a single row — never one row
+	 * per request. Severity is LOW in monitor mode, MEDIUM when enforcing, so
+	 * monitor-mode blocks stay below the default notification threshold.
+	 *
+	 * @param string $ip     Client IP.
+	 * @param string $family Matched rule family.
+	 * @param string $mode   'log_only' | 'enforce'.
+	 */
+	private function record_block( string $ip, string $family, string $mode ): void {
+		if ( '' === $ip || '0.0.0.0' === $ip ) {
+			return;
+		}
+		if ( ! class_exists( Incident::class ) ) {
+			return;
+		}
+
+		$now      = current_time( 'mysql', true );
+		$severity = ( 'enforce' === $mode ) ? Incident::SEVERITY_MEDIUM : Incident::SEVERITY_LOW;
+		$existing = Incident::find_active( Incident::PATTERN_FIREWALL_BLOCK, $ip, 'ip', 60 );
+
+		if ( $existing instanceof Incident ) {
+			$existing->last_seen_at = $now;
+			$existing->events_count = $existing->events_count + 1;
+			$existing->severity     = max( $existing->severity, $severity );
+			$existing->update();
+			do_action( 'login_armor_incident_created', $existing, false );
+			return;
+		}
+
+		// Family is stashed in target_username (prefixed) to avoid a schema
+		// migration; the dashboard reads the prefix to label the matched rule.
+		$marker = ( 'enforce' === $mode ? 'fw:' : 'fw-dry:' ) . $family;
+
+		$incident                   = new Incident();
+		$incident->pattern          = Incident::PATTERN_FIREWALL_BLOCK;
+		$incident->severity         = $severity;
+		$incident->started_at       = $now;
+		$incident->last_seen_at     = $now;
+		$incident->ip               = $ip;
+		$incident->subnet           = '';
+		$incident->target_username  = substr( $marker, 0, 60 );
+		$incident->events_count     = 1;
+		$incident->unique_ips       = 1;
+		$incident->unique_usernames = 0;
+		$incident->status           = Incident::STATUS_ACTIVE;
+		$incident->insert();
+		do_action( 'login_armor_incident_created', $incident, true );
+	}
+
+	// ------------------------------------------------------------------
+	// Context guards & allowlists
+	// ------------------------------------------------------------------
+
+	/**
+	 * Skip contexts where filtering would cause false positives or is pointless:
+	 * WP-CLI, cron, the REST API, admin-ajax and the wp-admin back-office.
+	 */
+	private function should_skip_context(): bool {
+		if ( defined( 'WP_CLI' ) && \WP_CLI ) {
+			return true;
+		}
+		if ( defined( 'DOING_CRON' ) && DOING_CRON ) {
+			return true;
+		}
+		if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			return true;
+		}
+		// Known, deliberate scope limit: the back-office is never filtered. This
+		// runs at init priority 0 where matching wp-admin traffic would risk false
+		// positives that lock admins out (our prime directive is "never break a
+		// legitimate site"), and wp-admin is already gated by WordPress capability
+		// checks. Trade-off: unauthenticated query-string probes to /wp-admin/ are
+		// not inspected by this layer; the brute-force / detection engines cover
+		// the auth surface there.
+		if ( is_admin() ) {
+			return true;
+		}
+		if ( $this->is_rest_request() ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Detect a REST request. REST_REQUEST is not yet defined at `init` priority
+	 * 0, so fall back to the REST URL prefix / rest_route query arg.
+	 */
+	private function is_rest_request(): bool {
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return true;
+		}
+		$uri = $this->server_value( 'REQUEST_URI' );
+		if ( '' === $uri ) {
+			return false;
+		}
+		// Split path from query so REST detection cannot be smuggled through an
+		// arbitrary query value (e.g. "?x=/wp-json/<payload>" or "rest_route="
+		// embedded in some other parameter) to skip the whole firewall.
+		$split = explode( '?', $uri, 2 );
+		$path  = rawurldecode( $split[0] );
+		$query = isset( $split[1] ) ? (string) $split[1] : '';
+
+		// Pretty permalinks: the REST prefix appears as a path segment (also works
+		// in subdirectory installs) — but only in the PATH, never the query.
+		$prefix = function_exists( 'rest_get_url_prefix' ) ? trim( (string) rest_get_url_prefix(), '/' ) : 'wp-json';
+		if ( '' !== $prefix && false !== strpos( $path, '/' . $prefix . '/' ) ) {
+			return true;
+		}
+
+		// Plain permalinks: rest_route must be a REAL query parameter, not an
+		// arbitrary substring anywhere in the URI.
+		if ( '' !== $query ) {
+			$args = array();
+			parse_str( $query, $args );
+			// Require rest_route to hold a real REST path value ("/..."), not just
+			// be present. Otherwise a bare "?rest_route=" (empty), or parse_str's
+			// dot/space key aliasing ("rest.route="/"rest route="), would let an
+			// attacker skip the whole firewall by appending one parameter.
+			if ( isset( $args['rest_route'] ) && is_string( $args['rest_route'] )
+				&& isset( $args['rest_route'][0] ) && '/' === $args['rest_route'][0] ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the client IP is allowlisted. Localhost is always allowed.
+	 * Entries accept exact IPs and CIDR ranges (IPv4 and IPv6).
+	 */
+	private function is_ip_allowed( string $ip, string $allow_ips ): bool {
+		if ( in_array( $ip, array( '127.0.0.1', '::1' ), true ) ) {
+			return true;
+		}
+		$allow_ips = trim( $allow_ips );
+		if ( '' === $allow_ips ) {
+			return false;
+		}
+		$entries = preg_split( '/[\r\n]+/', $allow_ips );
+		if ( ! is_array( $entries ) ) {
+			return false;
+		}
+		foreach ( $entries as $entry ) {
+			if ( self::ip_matches( $ip, trim( $entry ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Match an IP against a single allowlist entry (exact IP or CIDR). Handles
+	 * both IPv4 and IPv6 by masking the packed byte representation.
+	 */
+	private static function ip_matches( string $ip, string $entry ): bool {
+		if ( '' === $entry ) {
+			return false;
+		}
+		if ( false === strpos( $entry, '/' ) ) {
+			return $ip === $entry;
+		}
+
+		list( $subnet, $bits ) = array_pad( explode( '/', $entry, 2 ), 2, '' );
+		$bits = (int) $bits;
+
+		$ip_packed     = @inet_pton( $ip );     // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- invalid input is already handled by the false check below.
+		$subnet_packed = @inet_pton( $subnet ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- same rationale.
+		if ( false === $ip_packed || false === $subnet_packed ) {
+			return false;
+		}
+		$len = strlen( $ip_packed );
+		if ( $len !== strlen( $subnet_packed ) ) {
+			return false; // Different address family.
+		}
+		$max_bits = $len * 8;
+		if ( $bits < 0 || $bits > $max_bits ) {
+			return false;
+		}
+
+		$whole_bytes = intdiv( $bits, 8 );
+		$rem_bits    = $bits % 8;
+
+		// Binary-safe comparison: packed IPs contain null bytes, so strncmp()
+		// (which stops at the first \0) would give false matches — use substr.
+		if ( $whole_bytes > 0 && substr( $ip_packed, 0, $whole_bytes ) !== substr( $subnet_packed, 0, $whole_bytes ) ) {
+			return false;
+		}
+		if ( 0 === $rem_bits ) {
+			return true;
+		}
+		$mask = 0xff << ( 8 - $rem_bits ) & 0xff;
+		return ( ord( $ip_packed[ $whole_bytes ] ) & $mask ) === ( ord( $subnet_packed[ $whole_bytes ] ) & $mask );
+	}
+
+	/**
+	 * Whether the request path is covered by an allowlisted path PREFIX.
+	 *
+	 * Prefix match (not substring): an entry like "/export" must be the START of
+	 * the request path, so it cannot accidentally exempt an unrelated path such
+	 * as "/x/export-shell.php". Entries are normalized to a leading slash.
+	 */
+	private function is_path_allowed( string $raw_uri, string $allow_paths ): bool {
+		$allow_paths = trim( $allow_paths );
+		if ( '' === $allow_paths ) {
+			return false;
+		}
+		// Match the path only (strip the query string) so an allowlisted path
+		// cannot be smuggled into a query parameter to bypass the firewall.
+		$path    = rawurldecode( explode( '?', $raw_uri, 2 )[0] );
+		$entries = preg_split( '/[\r\n]+/', $allow_paths );
+		if ( ! is_array( $entries ) ) {
+			return false;
+		}
+		foreach ( $entries as $entry ) {
+			$entry = trim( $entry );
+			if ( '' === $entry ) {
+				continue;
+			}
+			if ( '/' !== $entry[0] ) {
+				$entry = '/' . $entry;
+			}
+			// Match on a path BOUNDARY: "/api" matches "/api" exactly or "/api/…",
+			// never "/api-internal". A short allowlist prefix must not exempt
+			// unrelated paths.
+			$entry_trim = rtrim( $entry, '/' );
+			if ( '' === $entry_trim || $path === $entry_trim || 0 === strpos( $path, $entry_trim . '/' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Read a raw $_SERVER value, unslashed. NOT sanitized: the firewall must
+	 * inspect the request exactly as sent (sanitizing would strip the very
+	 * tokens it looks for). The value is never stored or echoed.
+	 *
+	 * @param string $key $_SERVER key.
+	 */
+	private function server_value( string $key ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Public unauthenticated request filter; the raw value is needed for pattern matching and is never persisted or output.
+		return isset( $_SERVER[ $key ] ) ? (string) wp_unslash( $_SERVER[ $key ] ) : '';
+	}
+
+	// ------------------------------------------------------------------
+	// Dashboard helpers
+	// ------------------------------------------------------------------
+
+	/**
+	 * Detect the web server family from SERVER_SOFTWARE. UI-only: the firewall
+	 * is pure PHP and behaves identically everywhere.
+	 *
+	 * @return string apache|nginx|litespeed|iis|unknown
+	 */
+	public static function detect_server(): string {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- read-only feature-detection of the server banner.
+		$sw = isset( $_SERVER['SERVER_SOFTWARE'] ) ? strtolower( (string) $_SERVER['SERVER_SOFTWARE'] ) : '';
+		if ( false !== strpos( $sw, 'litespeed' ) ) {
+			return 'litespeed';
+		}
+		if ( false !== strpos( $sw, 'nginx' ) ) {
+			return 'nginx';
+		}
+		if ( false !== strpos( $sw, 'apache' ) ) {
+			return 'apache';
+		}
+		if ( false !== strpos( $sw, 'microsoft-iis' ) || false !== strpos( $sw, 'iis' ) ) {
+			return 'iis';
+		}
+		return 'unknown';
+	}
+
+	/**
+	 * Count firewall-block incidents over a period (default 30 days).
+	 *
+	 * @param string $period One of '24h' | '7d' | '30d'.
+	 */
+	public static function count_blocks( string $period = '30d' ): int {
+		if ( ! class_exists( Incident::class ) ) {
+			return 0;
+		}
+		return Incident::count_filtered(
+			array(
+				'pattern' => Incident::PATTERN_FIREWALL_BLOCK,
+				'period'  => $period,
+			)
+		);
+	}
+
+	/**
+	 * Return the most recent firewall-block incidents for the admin panel.
+	 *
+	 * @param int $limit Max rows.
+	 * @return \LoginArmor\Detection\Incident[]
+	 */
+	public static function recent_blocks( int $limit = 5 ): array {
+		if ( ! class_exists( Incident::class ) ) {
+			return array();
+		}
+		return Incident::get_filtered( array( 'pattern' => Incident::PATTERN_FIREWALL_BLOCK ), $limit, 0 );
+	}
+}

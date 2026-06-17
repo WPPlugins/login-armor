@@ -37,6 +37,7 @@ if ( ! function_exists( 'login_armor_incident_pattern_label' ) ) {
 			case 'reserved_username_probe': return __( 'Reserved-username probe', 'login-armor' );
 			case 'bot_honeypot_caught':     return __( 'Bot caught (honeypot)', 'login-armor' );
 			case '2fa_recovery_requested':  return __( '2FA recovery requested', 'login-armor' );
+			case 'firewall_block':          return __( 'Request firewall', 'login-armor' );
 			default:                        return ucwords( str_replace( '_', ' ', $pattern ) );
 		}
 	}
@@ -57,6 +58,7 @@ if ( ! function_exists( 'login_armor_incident_pattern_desc' ) ) {
 			case 'reserved_username_probe': return __( 'Login attempts on default/reserved accounts (admin, administrator…).', 'login-armor' );
 			case 'bot_honeypot_caught':     return __( 'An automated bot filled the hidden honeypot field.', 'login-armor' );
 			case '2fa_recovery_requested':  return __( 'A two-factor recovery or bypass was requested.', 'login-armor' );
+			case 'firewall_block':          return __( 'A request matched a firewall rule (bad query string, path, method, agent or referrer).', 'login-armor' );
 			default:                        return '';
 		}
 	}
@@ -295,6 +297,11 @@ if ( $la_incident_id > 0 ) :
 			'title' => __( '2FA recovery requested', 'login-armor' ),
 			'desc'  => __( 'A user requested a 2FA reset via the recovery flow. Informational — not a security incident per se, but surfaces coordinated abuse when multiple requests target the same account.', 'login-armor' ),
 			'todo'  => __( 'Review recurring requests from the same IP. Confirm the admin only authorizes legitimate resets.', 'login-armor' ),
+		),
+		'firewall_block' => array(
+			'title' => __( 'Request firewall', 'login-armor' ),
+			'desc'  => __( 'A request matched the 8G-inspired request firewall — a malicious query string, path, HTTP method, user agent or referrer. Repeated hits from one IP are aggregated into this single incident.', 'login-armor' ),
+			'todo'  => __( 'In monitor mode this was logged, not blocked — review the matches, then switch the firewall to enforce. If a legitimate request was matched, add its IP or path to the firewall allowlist.', 'login-armor' ),
 		),
 	);
 
@@ -849,6 +856,7 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 					<option value="reserved_username_probe" <?php selected( $la_pattern, 'reserved_username_probe' ); ?>><?php esc_html_e( 'Reserved username probe', 'login-armor' ); ?></option>
 					<option value="bot_honeypot_caught" <?php selected( $la_pattern, 'bot_honeypot_caught' ); ?>><?php esc_html_e( 'Bot honeypot', 'login-armor' ); ?></option>
 					<option value="2fa_recovery_requested" <?php selected( $la_pattern, '2fa_recovery_requested' ); ?>><?php esc_html_e( '2FA recovery requested', 'login-armor' ); ?></option>
+					<option value="firewall_block" <?php selected( $la_pattern, 'firewall_block' ); ?>><?php esc_html_e( 'Request firewall', 'login-armor' ); ?></option>
 				</select>
 			</div>
 

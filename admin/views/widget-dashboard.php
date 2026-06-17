@@ -157,6 +157,21 @@ $la_2fa_on    = (bool) get_option( 'login_armor_2fa_enabled', false );
 $la_status_active = __( 'Active', 'login-armor' );
 $la_status_off    = __( 'Off', 'login-armor' );
 
+// Request Firewall state — surfaced as a small pill next to "PROTECTED" in the
+// hero (not in the 8-module grid) so its on/off/mode reads at a glance.
+$la_fw_enabled = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled();
+$la_fw_mode    = class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only';
+if ( ! $la_fw_enabled ) {
+	$la_fw_state = 'off';
+	$la_fw_label = __( 'Firewall: off', 'login-armor' );
+} elseif ( 'enforce' === $la_fw_mode ) {
+	$la_fw_state = 'on';
+	$la_fw_label = __( 'Firewall: blocking', 'login-armor' );
+} else {
+	$la_fw_state = 'warn';
+	$la_fw_label = __( 'Firewall: monitoring', 'login-armor' );
+}
+
 $la_modules = array(
 	array( 'name' => __( 'Hide Login', 'login-armor' ),  'icon' => 'shield',       'state' => $la_hide_on  ? 'on' : 'off', 'status' => $la_hide_on  ? $la_status_active : $la_status_off, 'anchor' => 'hide-login' ),
 	array( 'name' => __( 'Brute Force', 'login-armor' ), 'icon' => 'circle-slash', 'state' => $la_limit_on ? 'on' : 'off', 'status' => $la_limit_on ? $la_status_active : $la_status_off, 'anchor' => 'limit-login' ),
@@ -228,9 +243,15 @@ $la_root_url   = add_query_arg( array( 'page' => 'login-armor' ), admin_url( 'ad
 	<!-- SECTION 2: HERO -->
 	<div class="la-widget__hero">
 		<div class="la-widget__hero-top">
-			<span class="la-widget__pill">
-				<span class="la-widget__pill-dot" aria-hidden="true"></span>
-				<?php esc_html_e( 'PROTECTED', 'login-armor' ); ?>
+			<span class="la-widget__badges">
+				<span class="la-widget__pill">
+					<span class="la-widget__pill-dot" aria-hidden="true"></span>
+					<?php esc_html_e( 'Protected', 'login-armor' ); ?>
+				</span>
+				<span class="la-widget__pill la-widget__pill--fw la-widget__pill--fw-<?php echo esc_attr( $la_fw_state ); ?>">
+					<span class="la-widget__pill-dot" aria-hidden="true"></span>
+					<?php echo esc_html( $la_fw_label ); ?>
+				</span>
 			</span>
 			<span class="la-widget__last">
 				<?php
