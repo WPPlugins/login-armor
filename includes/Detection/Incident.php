@@ -39,6 +39,29 @@ class Incident {
 	public const STATUS_RESOLVED = 'resolved';
 	public const STATUS_IGNORED  = 'ignored';
 
+	/**
+	 * Map a severity level to its canonical lowercase slug.
+	 *
+	 * Single source of truth for severity naming: presentation layers
+	 * (uppercase tokens, CSS suffixes, translated labels) derive from it
+	 * instead of re-declaring the SEVERITY_* → name mapping.
+	 *
+	 * @param int $severity One of the SEVERITY_* constants.
+	 * @return string 'critical' | 'high' | 'medium' | 'low'.
+	 */
+	public static function severity_slug( int $severity ): string {
+		switch ( $severity ) {
+			case self::SEVERITY_CRITICAL:
+				return 'critical';
+			case self::SEVERITY_HIGH:
+				return 'high';
+			case self::SEVERITY_MEDIUM:
+				return 'medium';
+			default:
+				return 'low';
+		}
+	}
+
 	// Entry point the events were observed on. 'login_form' is the historical
 	// default (wp-login.php / hidden slug); 'xmlrpc' and 'rest' bypass Hide Login.
 	public const VECTOR_LOGIN_FORM = 'login_form';

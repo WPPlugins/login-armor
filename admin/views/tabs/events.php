@@ -238,7 +238,11 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 		</form>
 
 		<?php if ( empty( $la_rows ) ) : ?>
-			<div class="la-empty-hint"><?php esc_html_e( 'No events match the current filters.', 'login-armor' ); ?></div>
+			<?php if ( '' === $la_status && '' === $la_ip && '' === $la_username && '' === $la_period ) : ?>
+				<div class="la-empty-hint"><?php esc_html_e( 'No events recorded yet. Login attempts (successes, failures, lockouts) will appear here as they happen.', 'login-armor' ); ?></div>
+			<?php else : ?>
+				<div class="la-empty-hint"><?php esc_html_e( 'No events match the current filters.', 'login-armor' ); ?></div>
+			<?php endif; ?>
 		<?php else : ?>
 			<div class="la-events-wrap">
 				<div class="la-evt-head">

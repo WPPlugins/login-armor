@@ -347,32 +347,14 @@ class Overview {
 	 * Map a severity integer to its display label.
 	 */
 	private static function severity_label( int $sev ): string {
-		switch ( $sev ) {
-			case Incident::SEVERITY_CRITICAL:
-				return 'CRITICAL';
-			case Incident::SEVERITY_HIGH:
-				return 'HIGH';
-			case Incident::SEVERITY_MEDIUM:
-				return 'MEDIUM';
-			default:
-				return 'LOW';
-		}
+		return strtoupper( Incident::severity_slug( $sev ) );
 	}
 
 	/**
 	 * Map a severity integer to its CSS class suffix.
 	 */
 	private static function severity_class( int $sev ): string {
-		switch ( $sev ) {
-			case Incident::SEVERITY_CRITICAL:
-				return 'critical';
-			case Incident::SEVERITY_HIGH:
-				return 'high';
-			case Incident::SEVERITY_MEDIUM:
-				return 'medium';
-			default:
-				return 'low';
-		}
+		return Incident::severity_slug( $sev );
 	}
 
 	/**

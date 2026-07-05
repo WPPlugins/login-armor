@@ -430,6 +430,7 @@ class Admin {
 				'webhook'        => [
 					'secret_copied'        => __( 'Secret copied to clipboard.', 'login-armor' ),
 					'copy_failed'          => __( 'Copy failed; select and copy manually.', 'login-armor' ),
+					'regenerate_title'     => __( 'Regenerate webhook secret?', 'login-armor' ),
 					'regenerate_confirm'   => __( 'Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value.', 'login-armor' ),
 					'secret_regenerated'   => __( 'Secret regenerated. Update your receiver.', 'login-armor' ),
 					'regenerate_failed'    => __( 'Regenerate failed.', 'login-armor' ),
@@ -578,6 +579,12 @@ class Admin {
 				'body'         => __( 'This deletes every admin-action row, regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs. This cannot be undone.', 'login-armor' ),
 				'confirmLabel' => __( 'Reset everything', 'login-armor' ),
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+			],
+			'twofaOff'          => [
+				'title'        => __( 'Disable two-factor authentication?', 'login-armor' ),
+				'body'         => __( 'All users will sign in with their password alone. Per-user secrets, backup codes and trusted devices are preserved and restored when you re-enable.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
 			],
 			'notificationsOff'  => [
 				'title'        => __( 'Disable notifications?', 'login-armor' ),
@@ -732,6 +739,13 @@ class Admin {
 		if ( $screen && $screen->id === $this->hook_suffix ) {
 			remove_all_actions( 'admin_notices' );
 			remove_all_actions( 'all_admin_notices' );
+			// Keep Login Armor's own warnings alive: the blanket suppression
+			// above is meant to hide *other* plugins' noise, but until 2.4.2 it
+			// also silently removed the plugin's own conflict / incompatibility
+			// / htaccess-write notices, i.e. the ones that specifically belong
+			// on this page. Re-register them after the purge.
+			add_action( 'admin_notices', [ $this, 'maybe_render_conflict_notice' ] );
+			add_action( 'admin_notices', [ $this, 'htaccess_write_failed_notice' ] );
 		}
 	}
 
@@ -1735,7 +1749,14 @@ class Admin {
 			$methods[] = 'backup';
 		}
 		if ( empty( $methods ) ) {
-			$methods = [ 'totp', 'email', 'backup' ];
+			// V2.4.2 — explicit rejection instead of the previous silent
+			// all-three fallback: unchecking every method looked accepted in
+			// the UI while the server re-enabled everything, and with roles
+			// enforced a truly empty selection would leave those users unable
+			// to enrol. Rejecting keeps the last valid selection untouched.
+			wp_send_json_error(
+				[ 'message' => __( 'Select at least one two-factor method: users cannot verify their sign-in without one.', 'login-armor' ) ]
+			);
 		}
 
 		$enforce_roles = [];
@@ -2738,6 +2759,42 @@ class Admin {
 					)
 				);
 			}
+		}
+
+		// Front-end login / membership plugins replace the WordPress login form
+		// with their own on public pages. Login Armor's login-flow modules key
+		// off wp-login.php and the core auth redirect, so Two-Factor enforcement
+		// and Hide Login are structurally incompatible with them: a member with
+		// 2FA is redirected to the wp-login.php verify screen mid-submit, which
+		// breaks the plugin's (often AJAX) front-end login. Reproduced with
+		// Ultimate Member (a 2FA-enrolled subscriber can no longer sign in).
+		// This is a documented incompatibility, not something Login Armor adapts
+		// to; the notice only tells the admin which modules to leave off.
+		$la_frontend_login = apply_filters(
+			'login_armor_frontend_login_plugins',
+			[
+				'ultimate-member/ultimate-member.php' => 'Ultimate Member',
+			]
+		);
+		$la_fl_found = [];
+		foreach ( $la_frontend_login as $la_fl_file => $la_fl_name ) {
+			if ( is_plugin_active( $la_fl_file ) ) {
+				$la_fl_found[] = $la_fl_name;
+			}
+		}
+		$la_2fa_on = (bool) get_option( 'login_armor_2fa_enabled', false );
+		if ( ! empty( $la_fl_found ) && ( $la_2fa_on || $la_hide_on ) ) {
+			printf(
+				'<div class="notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
+				esc_html(
+					sprintf(
+						/* translators: %s: comma-separated list of front-end login plugin names. */
+						__( 'Login Armor: front-end login plugin detected: %s', 'login-armor' ),
+						implode( ', ', $la_fl_found )
+					)
+				),
+				esc_html__( "This plugin handles sign-in on your own pages, not wp-login.php. Login Armor's Two-Factor and Hide Login work on the WordPress login flow and are not compatible with it: a member could be locked out of the front-end login. Keep Two-Factor and Hide Login turned off while this plugin manages your logins. Brute-force protection, hardening, detection and the firewall are unaffected.", 'login-armor' )
+			);
 		}
 	}
 

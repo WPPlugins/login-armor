@@ -202,7 +202,7 @@ class Honeypot {
 
 		do_action( 'login_armor_honeypot_caught', $ip, (string) $username );
 
-		self::ban_ip( $ip );
+		self::ban_ip( $ip, (string) $username );
 		self::record_incident( $ip, (string) $username );
 
 		return new \WP_Error(
@@ -219,9 +219,10 @@ class Honeypot {
 	 * configuration. Writing a row directly keeps the honeypot consistent
 	 * with the rest of the plugin's lockout view, CLI unblock, etc.
 	 *
-	 * @param string $ip Client IP address.
+	 * @param string $ip       Client IP address.
+	 * @param string $username Attempted username ('' when unknown).
 	 */
-	private static function ban_ip( string $ip ): void {
+	private static function ban_ip( string $ip, string $username = '' ): void {
 		if ( '' === $ip || '0.0.0.0' === $ip ) {
 			return;
 		}
@@ -239,7 +240,9 @@ class Honeypot {
 			array( '%s', '%s', '%s', '%s' )
 		);
 
-		do_action( 'login_armor_ip_blocked', $ip, 'honeypot' );
+		// V2.4.2 canonical signature: attempted username 2nd (used to pass the
+		// literal 'honeypot' here), gate identifier in the context array 3rd.
+		do_action( 'login_armor_ip_blocked', $ip, $username, [ 'source' => 'honeypot' ] );
 	}
 
 	/**

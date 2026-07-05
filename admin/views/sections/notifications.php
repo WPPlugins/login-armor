@@ -163,13 +163,11 @@ $la_has_error  = is_array( $la_last_error )
 				<div class="la-field" data-la-notif-field>
 					<h4 class="la-field__label"><?php esc_html_e( 'Rate Limit', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Maximum notifications per hour. Set to 0 for unlimited.', 'login-armor' ); ?></p>
-					<div class="la-inline-fields">
-						<div class="la-inline-field">
-							<input type="number" class="la-input la-input--number" name="notif_rate_limit"
-								value="<?php echo esc_attr( $la_notif_rate_limit ); ?>"
-								min="0" max="100">
-							<span class="la-inline-field__label"><?php esc_html_e( 'per hour', 'login-armor' ); ?></span>
-						</div>
+					<div class="la-bf-field">
+						<input type="number" class="la-bf-field__input" name="notif_rate_limit"
+							value="<?php echo esc_attr( $la_notif_rate_limit ); ?>"
+							min="0" max="100">
+						<span class="la-bf-field__suffix"><?php esc_html_e( 'per hour', 'login-armor' ); ?></span>
 					</div>
 				</div>
 

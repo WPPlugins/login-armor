@@ -78,7 +78,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<p><?php esc_html_e( 'Skip the presets and configure every module yourself, including the sensitive ones like Two-Factor and Hide Login.', 'login-armor' ); ?></p>
 			<ul>
 				<li><?php esc_html_e( 'Nothing is changed automatically', 'login-armor' ); ?></li>
-				<li><?php esc_html_e( 'All 11 modules visible and unlocked', 'login-armor' ); ?></li>
+				<li><?php esc_html_e( 'Every module visible and unlocked', 'login-armor' ); ?></li>
 				<li><?php esc_html_e( 'Full control from the Settings tab', 'login-armor' ); ?></li>
 			</ul>
 			<button type="button" class="la-onboarding__btn la-onboarding__btn--neutral" data-la-onboard="advanced">

@@ -105,12 +105,22 @@ class LimitLogin {
 			$minutes   = max( 1, (int) ceil( $remaining / 60 ) );
 
 			/**
-			 * Fires when a login attempt is blocked due to IP lockout.
+			 * Fires when a request is blocked because of an IP lockout,
+			 * subnet block or honeypot catch.
 			 *
-			 * @param string $ip       The blocked IP address.
-			 * @param string $username The attempted username.
+			 * Canonical signature (V2.4.2): every emitter passes the attempted
+			 * username as the second argument ('' when none applies to the
+			 * blocked surface) and a context array as the third, with a
+			 * 'source' key identifying the gate that fired: 'login_lockout',
+			 * 'login_subnet', 'lostpassword', 'password_reset',
+			 * 'retrieve_password', 'registration', 'xmlrpc', 'rest',
+			 * 'honeypot'.
+			 *
+			 * @param string               $ip       The blocked IP address.
+			 * @param string               $username The attempted username ('' when unknown).
+			 * @param array<string,string> $context  Block context ('source' => gate identifier).
 			 */
-			do_action( 'login_armor_ip_blocked', $ip, $username );
+			do_action( 'login_armor_ip_blocked', $ip, $username, [ 'source' => 'login_lockout' ] );
 
 			return new \WP_Error(
 				'login_armor_locked_out',
@@ -123,7 +133,7 @@ class LimitLogin {
 		}
 
 		if ( self::is_ip_in_blocked_subnet( $ip ) ) {
-			do_action( 'login_armor_ip_blocked', $ip, $username );
+			do_action( 'login_armor_ip_blocked', $ip, $username, [ 'source' => 'login_subnet' ] );
 
 			return new \WP_Error(
 				'login_armor_subnet_blocked',
@@ -249,8 +259,11 @@ class LimitLogin {
 		// Audit S-9: when Hardening's mask_login_errors is on, our remaining-
 		// attempts hint must NOT leak. Hardening's generic error filter runs
 		// at priority 9999 (last writer wins), but we still short-circuit here
-		// to keep the two behaviors explicitly mutually exclusive.
-		if ( get_option( 'login_armor_mask_login_errors', false ) ) {
+		// to keep the two behaviors explicitly mutually exclusive. The toggle
+		// lives inside the login_armor_hardening array option (there is no
+		// standalone login_armor_mask_login_errors option).
+		$la_hardening = get_option( 'login_armor_hardening', array() );
+		if ( is_array( $la_hardening ) && ! empty( $la_hardening['mask_login_errors'] ) ) {
 			return $errors;
 		}
 
@@ -788,7 +801,7 @@ class LimitLogin {
 			return;
 		}
 
-		do_action( 'login_armor_ip_blocked', $ip, '' );
+		do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'lostpassword' ] );
 
 		if ( $errors instanceof \WP_Error ) {
 			$errors->add(
@@ -815,7 +828,7 @@ class LimitLogin {
 	public function gate_allow_password_reset( $allow = true, $user_id = 0 ): bool {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
-			do_action( 'login_armor_ip_blocked', $ip, '' );
+			do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'password_reset' ] );
 			return false;
 		}
 		return (bool) $allow;
@@ -844,7 +857,7 @@ class LimitLogin {
 	public function gate_retrieve_password_message( $message = '', $key = '', $user_login = '', $user_data = null ) {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
-			do_action( 'login_armor_ip_blocked', $ip, '' );
+			do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'retrieve_password' ] );
 			return '';
 		}
 		return $message;
@@ -869,7 +882,7 @@ class LimitLogin {
 		}
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
-			do_action( 'login_armor_ip_blocked', $ip, '' );
+			do_action( 'login_armor_ip_blocked', $ip, is_string( $sanitized_user_login ) ? $sanitized_user_login : '', [ 'source' => 'registration' ] );
 			$errors->add(
 				'login_armor_locked_out',
 				__( '<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity.', 'login-armor' )
@@ -927,7 +940,7 @@ class LimitLogin {
 	public function gate_xmlrpc_enabled( $enabled = true ): bool {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
-			do_action( 'login_armor_ip_blocked', $ip, '' );
+			do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'xmlrpc' ] );
 			return false;
 		}
 		return (bool) $enabled;
@@ -978,7 +991,7 @@ class LimitLogin {
 			return $result;
 		}
 
-		do_action( 'login_armor_ip_blocked', $ip, '' );
+		do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'rest' ] );
 
 		return new \WP_Error(
 			'login_armor_rest_blocked',

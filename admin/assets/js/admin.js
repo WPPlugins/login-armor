@@ -1113,18 +1113,28 @@
 		}
 
 		if (action === '2fa-disable') {
-			btn.disabled = true;
-			postAction('login_armor_disable_2fa', {}).then(function (json) {
-				if (json && json.success) {
-					toast('Two-factor authentication disabled.', 'success');
-					setTimeout(function () { window.location.reload(); }, 600);
-				} else {
+			var tfd = s('twofaOff');
+			LA.confirm({
+				title: tfd.title,
+				body: tfd.body,
+				variant: 'danger',
+				confirmLabel: tfd.confirmLabel,
+				cancelLabel: tfd.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_2fa', {}).then(function (json) {
+					if (json && json.success) {
+						toast('Two-factor authentication disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast('Disable failed.', 'error');
+					}
+				}).catch(function () {
 					btn.disabled = false;
-					toast('Disable failed.', 'error');
-				}
-			}).catch(function () {
-				btn.disabled = false;
-				toast('Network error.', 'error');
+					toast('Network error.', 'error');
+				});
 			});
 			return;
 		}
@@ -2540,20 +2550,33 @@
 		var regen = e.target.closest('[data-la-action="webhook-regenerate-secret"]');
 		if (regen) {
 			e.preventDefault();
-			if (!window.confirm(WEBHOOK_L10N.regenerate_confirm || 'Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value.')) { return; }
-			regen.disabled = true;
-			postAction('login_armor_webhook_regenerate_secret', {})
-				.then(function (data) {
-					if (data && data.success && data.data && data.data.secret) {
-						var input = document.querySelector('[data-la-webhook-secret-display]');
-						if (input) { input.value = data.data.secret; }
-						toast(WEBHOOK_L10N.secret_regenerated || 'Secret regenerated. Update your receiver.', 'success');
-					} else {
-						toast((data && data.data && data.data.message) || WEBHOOK_L10N.regenerate_failed || 'Regenerate failed.', 'error');
-					}
-				})
-				.catch(function (err) { toast(String(err && err.message ? err.message : err), 'error'); })
-				.then(function () { regen.disabled = false; });
+			var regenBody = WEBHOOK_L10N.regenerate_confirm || 'Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value.';
+			var doRegen = function () {
+				regen.disabled = true;
+				postAction('login_armor_webhook_regenerate_secret', {})
+					.then(function (data) {
+						if (data && data.success && data.data && data.data.secret) {
+							var input = document.querySelector('[data-la-webhook-secret-display]');
+							if (input) { input.value = data.data.secret; }
+							toast(WEBHOOK_L10N.secret_regenerated || 'Secret regenerated. Update your receiver.', 'success');
+						} else {
+							toast((data && data.data && data.data.message) || WEBHOOK_L10N.regenerate_failed || 'Regenerate failed.', 'error');
+						}
+					})
+					.catch(function (err) { toast(String(err && err.message ? err.message : err), 'error'); })
+					.then(function () { regen.disabled = false; });
+			};
+			if (window.LA && typeof window.LA.confirm === 'function') {
+				window.LA.confirm({
+					title: WEBHOOK_L10N.regenerate_title || 'Regenerate webhook secret?',
+					body: regenBody,
+					variant: 'danger',
+					confirmLabel: (window.loginArmor && window.loginArmor.confirmI18n && window.loginArmor.confirmI18n.confirm) || 'Confirm',
+					cancelLabel: (window.loginArmor && window.loginArmor.confirmI18n && window.loginArmor.confirmI18n.cancel) || 'Cancel'
+				}).then(function (ok) { if (ok) { doRegen(); } });
+			} else if (window.confirm(regenBody)) {
+				doRegen();
+			}
 		}
 
 		var test = e.target.closest('[data-la-action="webhook-test"]');

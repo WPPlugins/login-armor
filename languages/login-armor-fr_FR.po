@@ -1,7 +1,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.4.1\n"
+"Project-Id-Version: Login Armor 2.4.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
 "PO-Revision-Date: 2026-06-17 14:00:00+0000\n"
@@ -7603,6 +7603,38 @@ msgstr "Pare-feu : blocage"
 
 msgid "Firewall: monitoring"
 msgstr "Pare-feu : surveillance"
+
+
+# --- Login Armor 2.4.2 (coherence + Ultimate Member) ---
+msgid "Login Armor: front-end login plugin detected: %s"
+msgstr "Login Armor : extension de connexion en front-end détectée : %s"
+
+msgid "This plugin handles sign-in on your own pages, not wp-login.php. Login Armor's Two-Factor and Hide Login work on the WordPress login flow and are not compatible with it: a member could be locked out of the front-end login. Keep Two-Factor and Hide Login turned off while this plugin manages your logins. Brute-force protection, hardening, detection and the firewall are unaffected."
+msgstr "Cette extension gère la connexion sur vos propres pages, pas via wp-login.php. L’authentification à deux facteurs et le masquage de la connexion de Login Armor agissent sur le flux de connexion de WordPress et ne sont pas compatibles avec elle : un membre pourrait se retrouver bloqué à la connexion en front-end. Laissez l’authentification à deux facteurs et le masquage de la connexion désactivés tant que cette extension gère vos connexions. La protection contre la force brute, le durcissement, la détection et le pare-feu ne sont pas concernés."
+
+msgid "No events recorded yet. Login attempts (successes, failures, lockouts) will appear here as they happen."
+msgstr "Aucun événement enregistré pour l’instant. Les tentatives de connexion (réussites, échecs, verrouillages) apparaîtront ici au fur et à mesure."
+
+msgid "No admin activity recorded yet. Actions like user edits, plugin changes and settings updates will appear here as they happen."
+msgstr "Aucune activité d’administration enregistrée pour l’instant. Les actions comme les modifications de comptes, les changements d’extensions et les mises à jour de réglages apparaîtront ici au fur et à mesure."
+
+msgid "%1$d of %2$d modules active"
+msgstr "%1$d modules actifs sur %2$d"
+
+msgid "Every module visible and unlocked"
+msgstr "Tous les modules visibles et débloqués"
+
+msgid "Regenerate webhook secret?"
+msgstr "Régénérer le secret du webhook ?"
+
+msgid "Disable two-factor authentication?"
+msgstr "Désactiver l’authentification à deux facteurs ?"
+
+msgid "Select at least one two-factor method: users cannot verify their sign-in without one."
+msgstr "Sélectionnez au moins une méthode à deux facteurs : sans elle, la connexion ne peut pas être vérifiée."
+
+msgid "All users will sign in with their password alone. Per-user secrets, backup codes and trusted devices are preserved and restored when you re-enable."
+msgstr "Tous les utilisateurs et utilisatrices se connecteront avec leur seul mot de passe. Les secrets individuels, les codes de secours et les appareils de confiance sont conservés et restaurés à la réactivation."
 
 #~ msgid "Apply safe baseline"
 #~ msgstr "Appliquer la base sûre"

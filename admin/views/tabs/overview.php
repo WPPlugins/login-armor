@@ -382,7 +382,7 @@ $la_total_h   = (int) array_sum( $la_spark );
 					<?php
 					printf(
 						/* translators: 1: active module count, 2: total module count. */
-						esc_html__( '%1$d of %2$d active', 'login-armor' ),
+						esc_html__( '%1$d of %2$d modules active', 'login-armor' ),
 						(int) $la_active_mod_count,
 						(int) count( $la_modules )
 					);

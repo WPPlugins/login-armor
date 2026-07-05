@@ -288,6 +288,14 @@ class LoginArmor {
 			}
 		}
 
+		// V2.4.2: add the composite (ip, status, attempt_time) index on
+		// login_armor_attempts — the hot lockout queries filter on exactly
+		// these three columns. create_tables() is dbDelta-idempotent so
+		// re-running it just issues the ADD KEY on existing installs.
+		if ( version_compare( $stored, '2.4.2', '<' ) ) {
+			self::create_tables();
+		}
+
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
 	}
 
@@ -472,12 +480,20 @@ class LoginArmor {
 
 	/**
 	 * Plugin deactivation callback.
+	 *
+	 * Must clear every cron hook the plugin can schedule (keep in sync with
+	 * the wp_clear_scheduled_hook() list in uninstall.php): a deactivated
+	 * plugin has no callbacks, so any leftover event fires into the void on
+	 * every WP-Cron run.
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'login_armor_purge_logs' );
 		wp_clear_scheduled_hook( 'login_armor_chain_repair' );
 		wp_clear_scheduled_hook( 'login_armor_chain_auto_verify' );
 		wp_clear_scheduled_hook( 'login_armor_webhook_dispatch' );
+		wp_clear_scheduled_hook( 'login_armor_activity_purge' );
+		wp_clear_scheduled_hook( 'login_armor_2fa_trusted_devices_cleanup' );
+		wp_clear_scheduled_hook( 'login_armor_cleanup_rate_key' );
 	}
 
 	/**
@@ -496,7 +512,8 @@ class LoginArmor {
 			status varchar(20) NOT NULL DEFAULT 'failed',
 			PRIMARY KEY (id),
 			KEY ip (ip),
-			KEY attempt_time (attempt_time)
+			KEY attempt_time (attempt_time),
+			KEY ip_status_time (ip, status, attempt_time)
 		) $charset_collate;";
 
 		$sql_logs = "CREATE TABLE {$wpdb->prefix}login_armor_logs (
@@ -697,6 +714,18 @@ class LoginArmor {
 				$wpdb->prepare(
 					"DELETE FROM {$wpdb->prefix}login_armor_incidents WHERE status IN ('resolved','ignored') AND last_seen_at < %s",
 					$cutoff
+				)
+			);
+
+			// V2.4.2 — incidents left open forever must not grow the table
+			// without bound: anything not seen for twice the retention window
+			// is deleted regardless of status.
+			$stale_cutoff = gmdate( 'Y-m-d H:i:s', time() - 2 * $days * DAY_IN_SECONDS );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$deleted += (int) $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$wpdb->prefix}login_armor_incidents WHERE last_seen_at < %s",
+					$stale_cutoff
 				)
 			);
 		}

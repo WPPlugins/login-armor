@@ -508,7 +508,11 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 		</form>
 
 		<?php if ( empty( $la_act_rows ) ) : ?>
-			<div class="la-empty-hint"><?php esc_html_e( 'No activity matches the current filters.', 'login-armor' ); ?></div>
+			<?php if ( '' === $la_act_type && 0 === $la_act_user && '' === $la_act_period ) : ?>
+				<div class="la-empty-hint"><?php esc_html_e( 'No admin activity recorded yet. Actions like user edits, plugin changes and settings updates will appear here as they happen.', 'login-armor' ); ?></div>
+			<?php else : ?>
+				<div class="la-empty-hint"><?php esc_html_e( 'No activity matches the current filters.', 'login-armor' ); ?></div>
+			<?php endif; ?>
 		<?php else : ?>
 			<div class="la-act-wrap">
 				<div class="la-act-head">

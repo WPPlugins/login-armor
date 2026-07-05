@@ -101,6 +101,23 @@ function login_armor_uninstall_site(): void {
 		'login_armor_breach_check_passwords',
 		'login_armor_breach_check_emails',
 		'login_armor_breach_check_force_reset',
+		// V2.1.x — Activity Log chain salt fingerprint (added in V2.4.2 cleanup).
+		'login_armor_activity_chain_salt_fp',
+		// V2.2.0 — AI Security Briefing (added in V2.4.2 cleanup).
+		'login_armor_ai_enabled',
+		'login_armor_ai_usage',
+		'login_armor_ai_deep',
+		// V2.3.0 — Password Policy, Session Management, GeoIP, site-wide headers (added in V2.4.2 cleanup).
+		'login_armor_password_policy',
+		'login_armor_session',
+		'login_armor_geoip_enabled',
+		'login_armor_headers_sitewide',
+		// V2.4.0 — Request Firewall + onboarding flag (added in V2.4.2 cleanup).
+		'login_armor_firewall',
+		'login_armor_onboarded',
+		// Legacy pre-release option name for the hardening toggles (superseded
+		// by login_armor_hardening; still present on very early installs).
+		'login_armor_hardening_options',
 	];
 
 	foreach ( $options as $option ) {
@@ -153,6 +170,10 @@ function login_armor_uninstall_site(): void {
 	// Remove Lot 16 — 2FA Recovery per-user rate-limit timestamps.
 	delete_metadata( 'user', 0, 'login_armor_2fa_recovery_sent_at', '', true );
 
+	// Remove V2.3.0 — Password Policy set-at timestamps + Session last-active markers (added in V2.4.2 cleanup).
+	delete_metadata( 'user', 0, 'login_armor_password_set_at', '', true );
+	delete_metadata( 'user', 0, 'login_armor_last_active', '', true );
+
 	// Delete 2FA user meta.
 	$la_2fa_meta_keys = [
 		'login_armor_2fa_enabled',
@@ -182,6 +203,14 @@ function login_armor_uninstall_site(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
 	$wpdb->query(
 		"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_login_armor_%' OR option_name LIKE '_transient_timeout_login_armor_%'"
+	);
+
+	// V2.4.2 — short-prefix transients (Breach Check + GeoIP caches use the
+	// compact `la_` prefix; targeted per-family to avoid touching options of
+	// unrelated plugins that might also start with `la_`).
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_la_breach_pwd_%' OR option_name LIKE '_transient_timeout_la_breach_pwd_%' OR option_name LIKE '_transient_la_breach_email_%' OR option_name LIKE '_transient_timeout_la_breach_email_%' OR option_name LIKE '_transient_la_geoip_%' OR option_name LIKE '_transient_timeout_la_geoip_%'"
 	);
 
 	// Clear notification rate-limit transients (current and recent hours).

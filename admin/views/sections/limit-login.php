@@ -193,10 +193,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<p class="la-field__desc"><?php esc_html_e( 'Get notified when an IP triggers repeated lockouts. Set to 0 to disable.', 'login-armor' ); ?></p>
 
 					<div class="la-inline-fields">
-						<div class="la-inline-field">
-							<span class="la-inline-field__label"><?php esc_html_e( 'After', 'login-armor' ); ?></span>
-							<input type="number" class="la-inline-field__input" name="notify_threshold" value="<?php echo esc_attr( $la_notify_threshold ); ?>" min="0" max="100">
-							<span class="la-inline-field__suffix"><?php esc_html_e( 'lockouts', 'login-armor' ); ?></span>
+						<div class="la-bf-field">
+							<span class="la-bf-field__label"><?php esc_html_e( 'After', 'login-armor' ); ?></span>
+							<input type="number" class="la-bf-field__input" name="notify_threshold" value="<?php echo esc_attr( $la_notify_threshold ); ?>" min="0" max="100">
+							<span class="la-bf-field__suffix"><?php esc_html_e( 'lockouts', 'login-armor' ); ?></span>
 						</div>
 						<div class="la-inline-field la-inline-field--grow">
 							<span class="la-inline-field__label"><?php esc_html_e( 'Send to', 'login-armor' ); ?></span>
