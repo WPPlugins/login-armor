@@ -35,7 +35,14 @@ class PostLogger extends ActivityLogger {
 		add_action( 'before_delete_post', [ $this, 'on_before_delete' ], 10, 2 );
 	}
 
-	public function on_transition( string $new_status, string $old_status, \WP_Post $post ): void {
+	// All hook callbacks below are untyped with defaults: content hooks are
+	// re-fired by import/migration plugins with degraded arity or types;
+	// strict hints would fatal those flows.
+
+	public function on_transition( $new_status = '', $old_status = '', $post = null ): void {
+		if ( ! is_string( $new_status ) || ! is_string( $old_status ) || ! $post instanceof \WP_Post ) {
+			return;
+		}
 		if ( wp_is_post_revision( $post ) || $post->post_type === 'nav_menu_item' ) {
 			return;
 		}
@@ -79,7 +86,11 @@ class PostLogger extends ActivityLogger {
 		}
 	}
 
-	public function on_post_updated( int $post_id, \WP_Post $post_after, \WP_Post $post_before ): void {
+	public function on_post_updated( $post_id = 0, $post_after = null, $post_before = null ): void {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || ! $post_after instanceof \WP_Post || ! $post_before instanceof \WP_Post ) {
+			return;
+		}
 		if ( wp_is_post_revision( $post_id ) || $post_after->post_type === 'nav_menu_item' ) {
 			return;
 		}
@@ -99,7 +110,11 @@ class PostLogger extends ActivityLogger {
 			sprintf( '%s "%s" updated.', $type_name, $title ) );
 	}
 
-	public function on_before_delete( int $post_id, \WP_Post $post ): void {
+	public function on_before_delete( $post_id = 0, $post = null ): void {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || ! $post instanceof \WP_Post ) {
+			return;
+		}
 		if ( wp_is_post_revision( $post_id ) || $post->post_type === 'nav_menu_item' ) {
 			return;
 		}

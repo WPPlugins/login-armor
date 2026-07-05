@@ -507,10 +507,13 @@ class HideLogin {
 	 * @param mixed $path    Path relative to the site URL.
 	 * @param mixed $scheme  URL scheme.
 	 * @param mixed $blog_id Blog ID, or null for the current blog.
-	 * @return string
+	 * @return mixed
 	 */
-	public function filter_site_url( $url, $path, $scheme, $blog_id ): string {
-		return $this->rewrite_login_url( (string) $url );
+	public function filter_site_url( $url = '', $path = '', $scheme = null, $blog_id = null ) {
+		if ( ! is_string( $url ) ) {
+			return $url; // Pass through unexpected values from third-party filters.
+		}
+		return $this->rewrite_login_url( $url );
 	}
 
 	/**
@@ -521,10 +524,13 @@ class HideLogin {
 	 * @param mixed $url    The complete network site URL.
 	 * @param mixed $path   Path relative to the network site URL.
 	 * @param mixed $scheme URL scheme.
-	 * @return string
+	 * @return mixed
 	 */
-	public function filter_network_site_url( $url, $path, $scheme ): string {
-		return $this->rewrite_login_url( (string) $url );
+	public function filter_network_site_url( $url = '', $path = '', $scheme = null ) {
+		if ( ! is_string( $url ) ) {
+			return $url; // Pass through unexpected values from third-party filters.
+		}
+		return $this->rewrite_login_url( $url );
 	}
 
 	/**
@@ -535,12 +541,18 @@ class HideLogin {
 	 * Parameters untyped: $status may legitimately be passed as a string by
 	 * third-party redirect helpers.
 	 *
+	 * The return hint is removed on purpose: `wp_redirect` filters may
+	 * legitimately receive/return `false` to cancel a redirect, and that
+	 * value must pass through untouched.
+	 *
 	 * @param mixed $location Redirect target URL.
 	 * @param mixed $status   HTTP status code.
-	 * @return string
+	 * @return mixed
 	 */
-	public function filter_wp_redirect( $location, $status ): string {
-		$location = (string) $location;
+	public function filter_wp_redirect( $location = '', $status = 302 ) {
+		if ( ! is_string( $location ) ) {
+			return $location; // false = cancelled redirect; pass through as-is.
+		}
 		if ( false !== strpos( $location, 'https://wordpress.com/wp-login.php' ) ) {
 			return $location;
 		}
@@ -559,64 +571,96 @@ class HideLogin {
 	 * @param mixed $login_url     Default login URL.
 	 * @param mixed $redirect      Redirect target after login.
 	 * @param mixed $force_reauth  Whether to force reauthentication.
-	 * @return string
+	 * @return mixed
 	 */
-	public function filter_login_url( $login_url, $redirect, $force_reauth ): string {
+	public function filter_login_url( $login_url = '', $redirect = '', $force_reauth = false ) {
 		if ( is_404() ) {
 			return '#';
 		}
-		if ( empty( $force_reauth ) ) {
-			return (string) $login_url;
+		if ( ! is_string( $login_url ) ) {
+			return $login_url; // Pass through unexpected values from third-party filters.
 		}
-		return $this->rewrite_login_url( (string) $login_url );
+		if ( empty( $force_reauth ) ) {
+			return $login_url;
+		}
+		return $this->rewrite_login_url( $login_url );
 	}
 
 	/**
 	 * Filter the registration URL.
 	 *
-	 * @param string $url The registration URL.
-	 * @return string
+	 * Untyped defensively (third-party re-fires); non-strings pass through.
+	 *
+	 * @param mixed $url The registration URL (expected string).
+	 * @return mixed
 	 */
-	public function filter_register_url( string $url ): string {
+	public function filter_register_url( $url = '' ) {
+		if ( ! is_string( $url ) ) {
+			return $url;
+		}
 		return $this->rewrite_login_url( $url );
 	}
 
 	/**
 	 * Filter the lost password URL.
 	 *
-	 * @param string $url      The lost password URL.
-	 * @param string $redirect Redirect destination.
-	 * @return string
+	 * Untyped defensively (third-party re-fires); non-strings pass through.
+	 *
+	 * @param mixed $url      The lost password URL (expected string).
+	 * @param mixed $redirect Redirect destination.
+	 * @return mixed
 	 */
-	public function filter_lostpassword_url( string $url, string $redirect ): string {
+	public function filter_lostpassword_url( $url = '', $redirect = '' ) {
+		if ( ! is_string( $url ) ) {
+			return $url;
+		}
 		return $this->rewrite_login_url( $url );
 	}
 
 	/**
 	 * Filter the logout URL.
 	 *
-	 * @param string $url      The logout URL.
-	 * @param string $redirect Redirect destination.
-	 * @return string
+	 * Untyped defensively (third-party re-fires); non-strings pass through.
+	 *
+	 * @param mixed $url      The logout URL (expected string).
+	 * @param mixed $redirect Redirect destination.
+	 * @return mixed
 	 */
-	public function filter_logout_url( string $url, string $redirect ): string {
+	public function filter_logout_url( $url = '', $redirect = '' ) {
+		if ( ! is_string( $url ) ) {
+			return $url;
+		}
 		return $this->rewrite_login_url( $url );
 	}
 
 	/**
 	 * Filter the signup location for multisite.
 	 *
-	 * @param string $url Signup URL.
-	 * @return string
+	 * Untyped defensively (third-party re-fires); non-strings pass through.
+	 *
+	 * @param mixed $url Signup URL (expected string).
+	 * @return mixed
 	 */
-	public function filter_signup_location( string $url ): string {
+	public function filter_signup_location( $url = '' ) {
+		if ( ! is_string( $url ) ) {
+			return $url;
+		}
 		return $this->rewrite_login_url( $url );
 	}
 
 	/**
 	 * Rewrite GDPR export/erasure confirmation email URLs.
+	 *
+	 * Untyped defensively (third-party re-fires); unexpected types pass through.
+	 *
+	 * @param mixed $email_text Email body (expected string).
+	 * @param mixed $email_data Email data (expected array).
+	 * @return mixed
 	 */
-	public function filter_gdpr_email( string $email_text, array $email_data ): string {
+	public function filter_gdpr_email( $email_text = '', $email_data = array() ) {
+		if ( ! is_string( $email_text ) || ! is_array( $email_data ) ) {
+			return $email_text;
+		}
 		if ( isset( $email_data['confirm_url'] ) ) {
 			$email_text = str_replace(
 				'###CONFIRM_URL###',
@@ -629,16 +673,31 @@ class HideLogin {
 
 	/**
 	 * Rewrite the multisite welcome email to use the custom slug.
+	 *
+	 * Untyped defensively (third-party re-fires); non-strings pass through.
+	 *
+	 * @param mixed $value Welcome email text (expected string).
+	 * @return mixed
 	 */
-	public function filter_welcome_email( string $value ): string {
+	public function filter_welcome_email( $value = '' ) {
+		if ( ! is_string( $value ) ) {
+			return $value;
+		}
 		return str_replace( 'wp-login.php', trailingslashit( $this->slug ), $value );
 	}
 
 	/**
 	 * Remove the Site Health loopback test (false negative with hidden login).
+	 *
+	 * Untyped defensively (third-party re-fires); unexpected shapes pass through.
+	 *
+	 * @param mixed $tests Site Health tests (expected array).
+	 * @return mixed
 	 */
-	public function remove_loopback_test( array $tests ): array {
-		unset( $tests['async']['loopback_requests'] );
+	public function remove_loopback_test( $tests = array() ) {
+		if ( is_array( $tests ) && isset( $tests['async'] ) && is_array( $tests['async'] ) ) {
+			unset( $tests['async']['loopback_requests'] );
+		}
 		return $tests;
 	}
 
@@ -706,9 +765,20 @@ class HideLogin {
 
 	/**
 	 * Rewrite "Dashboard" link in Network Admin > Sites list.
+	 *
+	 * Untyped defensively (third-party re-fires); unexpected types pass through.
+	 *
+	 * @param mixed $actions  Row action links (expected array).
+	 * @param mixed $blog_id  Site ID (expected int).
+	 * @param mixed $blogname Site name (unused).
+	 * @return mixed
 	 */
-	public function rewrite_sites_links( array $actions, int $blog_id, string $blogname ): array {
-		$slug = (string) get_blog_option( $blog_id, self::OPTION_SLUG, '' );
+	public function rewrite_sites_links( $actions = array(), $blog_id = 0, $blogname = '' ) {
+		if ( ! is_array( $actions ) ) {
+			return $actions;
+		}
+		$blog_id = (int) $blog_id;
+		$slug    = (string) get_blog_option( $blog_id, self::OPTION_SLUG, '' );
 		if ( '' !== $slug && 1 === (int) get_blog_option( $blog_id, self::OPTION_ENABLED, 0 ) ) {
 			$actions['backend'] = sprintf(
 				'<a href="%1$s" class="edit">%2$s</a>',

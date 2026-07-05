@@ -33,20 +33,29 @@ class PluginLogger extends ActivityLogger {
 		add_action( 'upgrader_process_complete', [ $this, 'on_upgrader_complete' ], 10, 2 );
 	}
 
-	public function on_activated( string $plugin ): void {
+	// Callbacks untyped with defaults: plugin-lifecycle hooks are re-fired
+	// by managers/updaters with degraded arity or types.
+
+	public function on_activated( $plugin = '' ): void {
+		if ( ! is_string( $plugin ) || '' === $plugin ) {
+			return;
+		}
 		$name = $this->get_plugin_name( $plugin );
 		$this->log( 'plugin_activated', 'plugin', 0, $name,
 			sprintf( 'Plugin "%s" activated.', $name ) );
 	}
 
-	public function on_deactivated( string $plugin ): void {
+	public function on_deactivated( $plugin = '' ): void {
+		if ( ! is_string( $plugin ) || '' === $plugin ) {
+			return;
+		}
 		$name = $this->get_plugin_name( $plugin );
 		$this->log( 'plugin_deactivated', 'plugin', 0, $name,
 			sprintf( 'Plugin "%s" deactivated.', $name ) );
 	}
 
-	public function on_deleted( string $plugin, bool $deleted ): void {
-		if ( ! $deleted ) {
+	public function on_deleted( $plugin = '', $deleted = false ): void {
+		if ( ! is_string( $plugin ) || '' === $plugin || ! $deleted ) {
 			return;
 		}
 		$name = basename( dirname( $plugin ) );
@@ -57,7 +66,10 @@ class PluginLogger extends ActivityLogger {
 			sprintf( 'Plugin "%s" deleted.', $name ) );
 	}
 
-	public function on_upgrader_complete( \WP_Upgrader $upgrader, array $options ): void {
+	public function on_upgrader_complete( $upgrader = null, $options = array() ): void {
+		if ( ! $upgrader instanceof \WP_Upgrader || ! is_array( $options ) ) {
+			return;
+		}
 		if ( ( $options['type'] ?? '' ) !== 'plugin' ) {
 			return;
 		}

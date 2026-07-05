@@ -213,10 +213,10 @@ class UsernameBlacklist {
 	 * @param string                  $password Submitted password.
 	 * @return \WP_User|\WP_Error|null
 	 */
-	public static function filter_authenticate( $user, $username, $password ) {
+	public static function filter_authenticate( $user = null, $username = '', $password = '' ) {
 		unset( $password );
 
-		if ( '' === $username ) {
+		if ( ! is_string( $username ) || '' === $username ) {
 			return $user;
 		}
 
@@ -247,7 +247,7 @@ class UsernameBlacklist {
 	 * @param string    $user_email           The proposed user_email.
 	 * @return \WP_Error
 	 */
-	public static function filter_registration_errors( $errors, $sanitized_user_login, $user_email ) {
+	public static function filter_registration_errors( $errors = null, $sanitized_user_login = '', $user_email = '' ) {
 		unset( $user_email );
 
 		if ( self::is_blacklisted( (string) $sanitized_user_login ) ) {
@@ -269,7 +269,7 @@ class UsernameBlacklist {
 	 * @param array<string,mixed> $result wpmu_validate_user_signup result array.
 	 * @return array<string,mixed>
 	 */
-	public static function filter_multisite_signup( $result ) {
+	public static function filter_multisite_signup( $result = array() ) {
 		if ( ! is_array( $result ) || empty( $result['user_name'] ) ) {
 			return $result;
 		}

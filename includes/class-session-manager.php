@@ -182,12 +182,19 @@ class SessionManager {
 	/**
 	 * Cap the login cookie lifetime to the configured maximum.
 	 *
-	 * @param int  $length   Default expiration length in seconds.
-	 * @param int  $user_id  User the cookie is for (unused).
-	 * @param bool $remember Whether "remember me" was checked (unused — the cap applies either way).
-	 * @return int
+	 * Parameters untyped with defaults and the return hint removed: WP core
+	 * does not enforce filter callback types; a non-numeric $length from a
+	 * third-party filter is passed through untouched.
+	 *
+	 * @param mixed $length   Default expiration length in seconds (expected int).
+	 * @param mixed $user_id  User the cookie is for (unused).
+	 * @param mixed $remember Whether "remember me" was checked (unused — the cap applies either way).
+	 * @return mixed
 	 */
-	public function cap_cookie_lifetime( $length, $user_id = 0, $remember = false ): int {
+	public function cap_cookie_lifetime( $length = 0, $user_id = 0, $remember = false ) {
+		if ( ! is_numeric( $length ) ) {
+			return $length;
+		}
 		$max = (int) self::get_settings()['max_lifetime_hours'] * HOUR_IN_SECONDS;
 		if ( $max <= 0 ) {
 			return (int) $length;
@@ -202,25 +209,35 @@ class SessionManager {
 	/**
 	 * Capture the token of the session created on this login request.
 	 *
-	 * @param string $logged_in_cookie The logged-in cookie value (unused).
-	 * @param int    $expire           Unix expire time (unused).
-	 * @param int    $expiration       Cookie expiration in seconds (unused).
-	 * @param int    $user_id          User ID (unused).
-	 * @param string $scheme           Cookie scheme (unused).
-	 * @param string $token            Session token for the new session.
+	 * Parameters untyped with defaults: a third-party plugin re-firing
+	 * `set_logged_in_cookie` with fewer args must not fatal cookie setting.
+	 *
+	 * @param mixed $logged_in_cookie The logged-in cookie value (unused).
+	 * @param mixed $expire           Unix expire time (unused).
+	 * @param mixed $expiration       Cookie expiration in seconds (unused).
+	 * @param mixed $user_id          User ID (unused).
+	 * @param mixed $scheme           Cookie scheme (unused).
+	 * @param mixed $token            Session token for the new session (expected string).
 	 */
-	public function capture_login_token( $logged_in_cookie, $expire, $expiration, $user_id, $scheme, $token ): void {
-		$this->new_login_token = (string) $token;
+	public function capture_login_token( $logged_in_cookie = '', $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ): void {
+		$this->new_login_token = is_scalar( $token ) ? (string) $token : '';
 	}
 
 	/**
 	 * On login, revoke every session except the one just created, so an
 	 * account can only be active on a single device at a time.
 	 *
-	 * @param string   $user_login The user login (unused).
-	 * @param \WP_User $user       The user object.
+	 * Parameters untyped with defaults: many plugins re-fire `wp_login` with
+	 * a single argument; when $user is missing we resolve it from
+	 * $user_login so the single-session policy still applies.
+	 *
+	 * @param mixed $user_login The user login (expected string).
+	 * @param mixed $user       The user object (expected WP_User).
 	 */
-	public function enforce_single_session( $user_login, $user ): void {
+	public function enforce_single_session( $user_login = '', $user = null ): void {
+		if ( ! $user instanceof \WP_User && is_string( $user_login ) && '' !== $user_login ) {
+			$user = get_user_by( 'login', $user_login );
+		}
 		if ( ! $user instanceof \WP_User || '' === $this->new_login_token ) {
 			return;
 		}

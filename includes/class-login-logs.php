@@ -49,19 +49,35 @@ class LoginLogs {
 	/**
 	 * Log a successful login.
 	 *
-	 * @param string   $user_login Username.
-	 * @param \WP_User $user       User object.
+	 * Parameters untyped with defaults: many plugins re-fire `wp_login` with
+	 * a single argument (the pre-WP-4.5 signature) or degraded types. When
+	 * $user_login is unusable we fall back to the user object.
+	 *
+	 * @param mixed $user_login Username (expected string).
+	 * @param mixed $user       User object (expected WP_User).
 	 */
-	public function log_success( string $user_login, \WP_User $user ): void {
+	public function log_success( $user_login = '', $user = null ): void {
+		if ( ! is_string( $user_login ) || '' === $user_login ) {
+			if ( ! $user instanceof \WP_User ) {
+				return;
+			}
+			$user_login = $user->user_login;
+		}
 		$this->insert_log( $user_login, 'success' );
 	}
 
 	/**
 	 * Log a failed login attempt.
 	 *
-	 * @param string $username The attempted username.
+	 * Parameter untyped with a default: third-party plugins re-fire
+	 * `wp_login_failed` manually, sometimes with null.
+	 *
+	 * @param mixed $username The attempted username (expected string).
 	 */
-	public function log_failure( string $username ): void {
+	public function log_failure( $username = '' ): void {
+		if ( ! is_string( $username ) ) {
+			$username = '';
+		}
 		// When the `authenticate` filter has already short-circuited this
 		// request via `check_lockout()`/subnet block, `log_blocked()` has
 		// inserted a 'locked' row a few µs earlier — WordPress still fires

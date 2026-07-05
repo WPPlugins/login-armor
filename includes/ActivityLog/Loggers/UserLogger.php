@@ -39,8 +39,14 @@ class UserLogger extends ActivityLogger {
 		add_action( 'after_password_reset', [ $this, 'on_after_password_reset' ] );
 	}
 
-	public function on_user_register( int $user_id ): void {
-		$user = get_userdata( $user_id );
+	// All hook callbacks below are untyped with defaults: user-lifecycle
+	// hooks (`user_register`, `profile_update`, `set_user_role`,
+	// `deleted_user`) are re-fired by import/migration/membership plugins
+	// with degraded arity or types; strict hints would fatal those flows.
+
+	public function on_user_register( $user_id = 0 ): void {
+		$user_id = (int) $user_id;
+		$user    = $user_id > 0 ? get_userdata( $user_id ) : false;
 		if ( ! $user ) {
 			return;
 		}
@@ -59,22 +65,27 @@ class UserLogger extends ActivityLogger {
 		);
 	}
 
-	public function on_user_deleted( int $user_id, $reassign, \WP_User $user ): void {
+	public function on_user_deleted( $user_id = 0, $reassign = null, $user = null ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 		$this->log(
 			'user_deleted',
 			'user',
-			$user_id,
+			(int) $user_id,
 			$user->user_login,
 			sprintf( 'User "%s" deleted.', $user->user_login )
 		);
 	}
 
-	public function on_role_changed( int $user_id, string $new_role, array $old_roles ): void {
-		$user = get_userdata( $user_id );
-		if ( ! $user ) {
+	public function on_role_changed( $user_id = 0, $new_role = '', $old_roles = array() ): void {
+		$user_id = (int) $user_id;
+		$user    = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( ! $user || ! is_string( $new_role ) ) {
 			return;
 		}
-		$old = ! empty( $old_roles ) ? implode( ', ', $old_roles ) : 'none';
+		$old_roles = is_array( $old_roles ) ? $old_roles : array();
+		$old       = ! empty( $old_roles ) ? implode( ', ', $old_roles ) : 'none';
 		$this->log(
 			'user_role_changed',
 			'user',
@@ -84,8 +95,13 @@ class UserLogger extends ActivityLogger {
 		);
 	}
 
-	public function on_profile_update( int $user_id, \WP_User $old_user_data, array $userdata ): void {
-		$user = get_userdata( $user_id );
+	public function on_profile_update( $user_id = 0, $old_user_data = null, $userdata = array() ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 || ! $old_user_data instanceof \WP_User ) {
+			return; // Without the old user object no change can be diffed.
+		}
+		$userdata = is_array( $userdata ) ? $userdata : array();
+		$user     = get_userdata( $user_id );
 		if ( ! $user ) {
 			return;
 		}
@@ -131,9 +147,16 @@ class UserLogger extends ActivityLogger {
 	 *
 	 * @since 2.1.16
 	 *
-	 * @param \WP_User $user User whose password was reset.
+	 * Parameter untyped with a guard: a third-party plugin re-firing
+	 * `after_password_reset` may pass a user ID or null rather than a WP_User.
+	 * A strict hint would fatal the reset flow.
+	 *
+	 * @param mixed $user User whose password was reset (expected WP_User).
 	 */
-	public function on_after_password_reset( \WP_User $user ): void {
+	public function on_after_password_reset( $user = null ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 		$this->log(
 			'user_password_changed',
 			'user',

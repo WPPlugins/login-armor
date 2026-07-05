@@ -41,7 +41,9 @@ class OptionLogger extends ActivityLogger {
 
 	public function register(): void {
 		foreach ( self::WATCHED as $key ) {
-			add_action( "update_option_{$key}", function ( $old_value, $new_value ) use ( $key ) {
+			// Closure params defaulted: `update_option_*` can be re-fired by
+			// settings plugins with fewer args; on_option_change() accepts mixed.
+			add_action( "update_option_{$key}", function ( $old_value = null, $new_value = null ) use ( $key ) {
 				$this->on_option_change( $key, $old_value, $new_value );
 			}, 10, 2 );
 		}

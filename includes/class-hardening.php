@@ -315,7 +315,9 @@ class Hardening {
 	 * @param string            $cap  Capability being checked.
 	 * @return array<int,string>
 	 */
-	public function deny_file_editor_caps( array $caps, string $cap ): array {
+	public function deny_file_editor_caps( $caps = array(), $cap = '' ) {
+		// Untyped defensively: `map_meta_cap` runs on every capability check
+		// and third-party callers must never be able to fatal it.
 		if ( 'edit_themes' === $cap || 'edit_plugins' === $cap || 'edit_files' === $cap ) {
 			return [ 'do_not_allow' ];
 		}
@@ -350,7 +352,10 @@ class Hardening {
 	 * @param string $src Asset URL as composed by WP_Scripts / WP_Styles.
 	 * @return string
 	 */
-	public function strip_version_query_arg( $src ): string {
+	public function strip_version_query_arg( $src = '' ) {
+		if ( ! is_scalar( $src ) ) {
+			return $src; // Pass through non-scalar values from third-party filters untouched.
+		}
 		$src = (string) $src;
 		if ( '' === $src || false === strpos( $src, 'ver=' ) ) {
 			return $src;
@@ -395,7 +400,9 @@ class Hardening {
 	 * @param string $errors Original error message HTML.
 	 * @return string
 	 */
-	public function return_generic_login_error( string $errors ): string {
+	public function return_generic_login_error( $errors = '' ): string {
+		// Param untyped defensively (third-party `login_errors` filters may
+		// pass non-strings); the return value is always rebuilt here.
 		return esc_html__( 'The login information is incorrect.', 'login-armor' );
 	}
 
@@ -597,7 +604,10 @@ class Hardening {
 	 * @param array<string, mixed> $endpoints Registered REST endpoints.
 	 * @return array<string, mixed>
 	 */
-	public function restrict_users_endpoint( array $endpoints ): array {
+	public function restrict_users_endpoint( $endpoints = array() ) {
+		if ( ! is_array( $endpoints ) ) {
+			return $endpoints; // Untyped defensively: pass through unexpected values.
+		}
 		if ( ! is_user_logged_in() ) {
 			unset( $endpoints['/wp/v2/users'], $endpoints['/wp/v2/users/(?P<id>[\d]+)'] );
 		}
@@ -617,7 +627,10 @@ class Hardening {
 	 * @param array<string, mixed> $data Raw oEmbed response.
 	 * @return array<string, mixed>
 	 */
-	public function scrub_oembed_user_info( array $data ): array {
+	public function scrub_oembed_user_info( $data = array() ) {
+		if ( ! is_array( $data ) ) {
+			return $data; // Untyped defensively: pass through unexpected values.
+		}
 		if ( is_user_logged_in() ) {
 			return $data;
 		}
@@ -638,7 +651,7 @@ class Hardening {
 	 * @param string       $name     Provider slug.
 	 * @return object|false
 	 */
-	public function disable_user_sitemap_provider( $provider, string $name ) {
+	public function disable_user_sitemap_provider( $provider = false, $name = '' ) {
 		if ( 'users' === $name ) {
 			return false;
 		}
@@ -653,7 +666,7 @@ class Hardening {
 	 * @param mixed $response WP_REST_Response from rest_prepare_user.
 	 * @return mixed
 	 */
-	public function scrub_rest_user_for_anon( $response ) {
+	public function scrub_rest_user_for_anon( $response = null ) {
 		if ( is_user_logged_in() ) {
 			return $response;
 		}
@@ -768,8 +781,12 @@ class Hardening {
 	 * @param int    $author_id The author's user ID.
 	 * @return string
 	 */
-	public function filter_author_link( string $link, int $author_id ): string {
-		$slug = self::get_author_slug( $author_id );
+	public function filter_author_link( $link = '', $author_id = 0 ) {
+		if ( ! is_string( $link ) ) {
+			return $link; // Untyped defensively: pass through unexpected values.
+		}
+		$author_id = (int) $author_id;
+		$slug      = self::get_author_slug( $author_id );
 		if ( '' === $slug ) {
 			return $link;
 		}
@@ -795,7 +812,10 @@ class Hardening {
 	 * @param array<string, mixed> $query_vars Parsed query vars.
 	 * @return array<string, mixed>
 	 */
-	public function filter_author_request( array $query_vars ): array {
+	public function filter_author_request( $query_vars = array() ) {
+		if ( ! is_array( $query_vars ) ) {
+			return $query_vars; // Untyped defensively: pass through unexpected values.
+		}
 		if ( empty( $query_vars['author_name'] ) || ! is_string( $query_vars['author_name'] ) ) {
 			return $query_vars;
 		}
@@ -821,7 +841,7 @@ class Hardening {
 	 * @param \WP_User          $user     The user being prepared.
 	 * @return \WP_REST_Response
 	 */
-	public function filter_rest_prepare_user( $response, $user ) {
+	public function filter_rest_prepare_user( $response = null, $user = null ) {
 		if ( is_user_logged_in() ) {
 			return $response;
 		}
@@ -858,7 +878,7 @@ class Hardening {
 	 * @param \WP_Error|null|true $result Current authentication result.
 	 * @return \WP_Error|null|true
 	 */
-	public function require_rest_authentication( $result ) {
+	public function require_rest_authentication( $result = null ) {
 		// Pass through if already authenticated or already errored.
 		if ( true === $result || is_wp_error( $result ) ) {
 			return $result;
@@ -1121,7 +1141,7 @@ class Hardening {
 	 * @param mixed $methods Registered XML-RPC methods.
 	 * @return mixed
 	 */
-	public function remove_pingback_methods( $methods ) {
+	public function remove_pingback_methods( $methods = array() ) {
 		if ( is_array( $methods ) ) {
 			unset( $methods['pingback.ping'], $methods['pingback.extensions.getPingbacks'] );
 		}
@@ -1134,7 +1154,7 @@ class Hardening {
 	 * @param mixed $headers Response headers.
 	 * @return mixed
 	 */
-	public function remove_pingback_header( $headers ) {
+	public function remove_pingback_header( $headers = array() ) {
 		if ( is_array( $headers ) ) {
 			unset( $headers['X-Pingback'] );
 		}
@@ -1148,7 +1168,7 @@ class Hardening {
 	 * @param string $show   Which bloginfo key is requested.
 	 * @return string
 	 */
-	public function strip_pingback_url( $output, $show ) {
+	public function strip_pingback_url( $output = '', $show = '' ) {
 		if ( 'pingback_url' === $show ) {
 			return '';
 		}
@@ -1172,7 +1192,7 @@ class Hardening {
 	 *
 	 * @param int $user_id The newly created user ID.
 	 */
-	public function check_new_user_role( $user_id ): void {
+	public function check_new_user_role( $user_id = 0 ): void {
 		$user = get_userdata( (int) $user_id );
 		if ( $user instanceof \WP_User && in_array( 'administrator', (array) $user->roles, true ) ) {
 			$this->fire_admin_alert( (int) $user_id, 'created' );
@@ -1188,7 +1208,7 @@ class Hardening {
 	 * @param string   $role      The new role.
 	 * @param string[] $old_roles The previous roles.
 	 */
-	public function check_role_change( $user_id, $role, $old_roles ): void {
+	public function check_role_change( $user_id = 0, $role = '', $old_roles = array() ): void {
 		if ( 'administrator' === $role
 			&& ! empty( $old_roles )
 			&& ! in_array( 'administrator', (array) $old_roles, true ) ) {

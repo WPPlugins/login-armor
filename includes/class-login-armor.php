@@ -205,7 +205,12 @@ class LoginArmor {
 	 * @param array<string,array{interval:int,display:string}> $schedules Existing schedules.
 	 * @return array<string,array{interval:int,display:string}>
 	 */
-	public static function register_cron_intervals( array $schedules ): array {
+	public static function register_cron_intervals( $schedules = array() ) {
+		// Untyped defensively: `cron_schedules` is filtered by many plugins;
+		// unexpected values pass through untouched.
+		if ( ! is_array( $schedules ) ) {
+			return $schedules;
+		}
 		if ( ! isset( $schedules['login_armor_5min'] ) ) {
 			$schedules['login_armor_5min'] = [ 'interval' => 300, 'display' => __( 'LoginArmor every 5 minutes', 'login-armor' ) ];
 		}
@@ -394,7 +399,7 @@ class LoginArmor {
 	 *
 	 * @param bool $network_wide Whether the plugin is being activated network-wide.
 	 */
-	public static function activate( bool $network_wide = false ): void {
+	public static function activate( $network_wide = false ): void {
 		if ( $network_wide && is_multisite() ) {
 			$login_armor_site_ids = get_sites( [ 'fields' => 'ids' ] );
 			foreach ( $login_armor_site_ids as $login_armor_site_id ) {
@@ -619,9 +624,15 @@ class LoginArmor {
 	/**
 	 * Create tables when a new site is added in multisite.
 	 *
-	 * @param \WP_Site $new_site The new site object.
+	 * Parameter untyped with a guard: `wp_initialize_site` may be re-fired
+	 * by site-provisioning plugins with a site ID instead of a WP_Site.
+	 *
+	 * @param mixed $new_site The new site object (expected WP_Site).
 	 */
-	public function on_new_site( \WP_Site $new_site ): void {
+	public function on_new_site( $new_site = null ): void {
+		if ( ! $new_site instanceof \WP_Site ) {
+			return;
+		}
 		if ( is_plugin_active_for_network( LOGIN_ARMOR_BASENAME ) ) {
 			switch_to_blog( (int) $new_site->blog_id );
 			self::create_tables();
@@ -699,7 +710,11 @@ class LoginArmor {
 	 * @param array<string> $links Existing action links.
 	 * @return array<string>
 	 */
-	public function add_action_links( array $links ): array {
+	public function add_action_links( $links = array() ) {
+		// Untyped defensively: unexpected values pass through untouched.
+		if ( ! is_array( $links ) ) {
+			return $links;
+		}
 		$settings_link = sprintf(
 			'<a href="%s">%s</a>',
 			esc_url( admin_url( 'admin.php?page=login-armor' ) ),

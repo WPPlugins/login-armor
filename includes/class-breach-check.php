@@ -146,11 +146,11 @@ class BreachCheck {
 	 * @param string                  $password Password supplied.
 	 * @return \WP_User|\WP_Error|null Untouched — we never modify the auth result.
 	 */
-	public function maybe_check_password_on_login( $user, string $username, string $password ) {
+	public function maybe_check_password_on_login( $user = null, $username = '', $password = '' ) {
 		if ( ! $user instanceof \WP_User ) {
 			return $user; // Auth failed or not yet resolved — nothing to do.
 		}
-		if ( '' === $password ) {
+		if ( ! is_string( $password ) || '' === $password ) {
 			return $user;
 		}
 		if ( ! self::is_password_check_enabled() ) {
@@ -182,10 +182,17 @@ class BreachCheck {
 	/**
 	 * Handle a password change via the profile screen.
 	 *
-	 * @param int      $user_id       The user ID being updated.
-	 * @param \WP_User $old_user_data The user object before update.
+	 * Parameters untyped with defaults: `profile_update` is re-fired by
+	 * import/sync plugins, often with a single argument.
+	 *
+	 * @param mixed $user_id       The user ID being updated (expected int).
+	 * @param mixed $old_user_data The user object before update (expected WP_User).
 	 */
-	public function maybe_check_password_on_profile_update( int $user_id, \WP_User $old_user_data ): void {
+	public function maybe_check_password_on_profile_update( $user_id = 0, $old_user_data = null ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		if ( ! self::is_password_check_enabled() ) {
 			return;
 		}
@@ -213,10 +220,17 @@ class BreachCheck {
 	/**
 	 * Hook: wp_password_reset — fires after a successful lost-password reset.
 	 *
-	 * @param \WP_User $user         User whose password was reset.
-	 * @param string   $new_password New plaintext password.
+	 * Parameters untyped with guards: WP core passes ( WP_User, string ) but a
+	 * third-party plugin re-firing `password_reset` may pass a user ID or a
+	 * non-string. Strict hints would fatal the reset flow.
+	 *
+	 * @param mixed $user         User whose password was reset (expected WP_User).
+	 * @param mixed $new_password New plaintext password (expected string).
 	 */
-	public function check_password_after_reset( \WP_User $user, string $new_password ): void {
+	public function check_password_after_reset( $user = null, $new_password = '' ): void {
+		if ( ! $user instanceof \WP_User || ! is_string( $new_password ) ) {
+			return;
+		}
 		if ( ! self::is_password_check_enabled() || '' === $new_password ) {
 			return;
 		}
@@ -237,18 +251,31 @@ class BreachCheck {
 	/**
 	 * Clear the force-reset flag once the user has completed a password reset.
 	 *
-	 * @param \WP_User $user User whose password was just reset.
+	 * Parameter untyped with a guard: a third-party plugin re-firing
+	 * `after_password_reset` may pass a user ID or null rather than a WP_User.
+	 *
+	 * @param mixed $user User whose password was just reset (expected WP_User).
 	 */
-	public function clear_flags_after_reset( \WP_User $user ): void {
+	public function clear_flags_after_reset( $user = null ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 		delete_user_meta( $user->ID, self::META_FORCE_RESET_NEEDED );
 	}
 
 	/**
 	 * Email check for new users (admin-created or self-registered).
 	 *
-	 * @param int $user_id The newly created user's ID.
+	 * Parameter untyped with a default: `user_register` is re-fired by
+	 * registration/import plugins, sometimes with a numeric string or null.
+	 *
+	 * @param mixed $user_id The newly created user's ID (expected int).
 	 */
-	public function check_user_email( int $user_id ): void {
+	public function check_user_email( $user_id = 0 ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		if ( ! self::is_email_check_enabled() ) {
 			return;
 		}
@@ -262,10 +289,19 @@ class BreachCheck {
 	/**
 	 * Email check on profile update, only when the email actually changed.
 	 *
-	 * @param int      $user_id       The user ID being updated.
-	 * @param \WP_User $old_user_data The user object before update.
+	 * Parameters untyped with defaults: `profile_update` is re-fired by
+	 * import/sync plugins, often with a single argument. Without the old
+	 * user object we cannot detect "unchanged", so we check anyway (safe
+	 * default for an opt-in breach check).
+	 *
+	 * @param mixed $user_id       The user ID being updated (expected int).
+	 * @param mixed $old_user_data The user object before update (expected WP_User).
 	 */
-	public function maybe_check_email_on_profile_update( int $user_id, \WP_User $old_user_data ): void {
+	public function maybe_check_email_on_profile_update( $user_id = 0, $old_user_data = null ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		if ( ! self::is_email_check_enabled() ) {
 			return;
 		}
@@ -273,7 +309,7 @@ class BreachCheck {
 		if ( ! $user instanceof \WP_User ) {
 			return;
 		}
-		if ( $user->user_email === $old_user_data->user_email ) {
+		if ( $old_user_data instanceof \WP_User && $user->user_email === $old_user_data->user_email ) {
 			return; // email unchanged, nothing to do
 		}
 		$this->run_email_check( $user_id, $user->user_email );

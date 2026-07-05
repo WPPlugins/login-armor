@@ -191,7 +191,7 @@ class Honeypot {
 	 * @param string                  $password Submitted password.
 	 * @return \WP_User|\WP_Error|null
 	 */
-	public static function maybe_block( $user, $username, $password ) {
+	public static function maybe_block( $user = null, $username = '', $password = '' ) {
 		unset( $password );
 
 		if ( ! self::caught() ) {

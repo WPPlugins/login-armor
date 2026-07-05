@@ -70,13 +70,19 @@ class LimitLogin {
 	/**
 	 * Check if the current IP is locked out before authentication proceeds.
 	 *
-	 * @param \WP_User|\WP_Error|null $user     The authenticated user, error, or null.
-	 * @param string                  $username  The username provided.
-	 * @param string                  $password  The password provided.
-	 * @return \WP_User|\WP_Error|null
+	 * Parameters untyped with defaults and the return hint removed: WP core
+	 * does not enforce types on filter callbacks, and `authenticate` is the
+	 * most re-fired hook in the ecosystem (WooCommerce, social login,
+	 * REST/XML-RPC bridges), sometimes with fewer args or a null username.
+	 * Strict hints would fatal the whole login screen.
+	 *
+	 * @param mixed $user     The authenticated user, error, or null.
+	 * @param mixed $username The username provided (expected string).
+	 * @param mixed $password The password provided (expected string).
+	 * @return \WP_User|\WP_Error|null|mixed
 	 */
-	public function check_lockout( \WP_User|\WP_Error|null $user, string $username, string $password ): \WP_User|\WP_Error|null {
-		if ( $username === '' ) {
+	public function check_lockout( $user = null, $username = '', $password = '' ) {
+		if ( ! is_string( $username ) || $username === '' ) {
 			return $user;
 		}
 
@@ -131,10 +137,18 @@ class LimitLogin {
 	/**
 	 * Record a failed login attempt and trigger lockout if threshold is reached.
 	 *
-	 * @param string $username The username that failed authentication.
+	 * Parameter untyped with a default: third-party plugins re-fire
+	 * `wp_login_failed` manually, sometimes with null or nothing at all.
+	 * A strict `string` hint would fatal the failed-login path.
+	 *
+	 * @param mixed $username The username that failed authentication (expected string).
 	 */
-	public function record_failed_attempt( string $username ): void {
+	public function record_failed_attempt( $username = '' ): void {
 		global $wpdb;
+
+		if ( ! is_string( $username ) ) {
+			$username = '';
+		}
 
 		$ip = LoginArmor::get_client_ip();
 
@@ -183,11 +197,22 @@ class LimitLogin {
 	/**
 	 * Reset attempts for an IP after a successful login.
 	 *
-	 * @param string   $user_login The username that logged in.
-	 * @param \WP_User $user       The user object.
+	 * Parameters untyped with defaults: many plugins re-fire `wp_login` with
+	 * a single argument (the pre-WP-4.5 signature). When $user is missing we
+	 * resolve it from $user_login so the attempt counter still resets.
+	 *
+	 * @param mixed $user_login The username that logged in (expected string).
+	 * @param mixed $user       The user object (expected WP_User).
 	 */
-	public function reset_on_success( string $user_login, \WP_User $user ): void {
+	public function reset_on_success( $user_login = '', $user = null ): void {
 		global $wpdb;
+
+		if ( ! $user instanceof \WP_User && is_string( $user_login ) && '' !== $user_login ) {
+			$user = get_user_by( 'login', $user_login );
+		}
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 
 		$ip = LoginArmor::get_client_ip();
 
@@ -208,10 +233,19 @@ class LimitLogin {
 	/**
 	 * Customize the login error message to show remaining attempts.
 	 *
-	 * @param string $errors Current error message HTML.
+	 * Parameter untyped and normalized defensively: WP core does not enforce
+	 * types on filter callback arguments, and a third-party plugin filtering
+	 * `login_errors` ahead of us may pass a non-string (null, WP_Error). A
+	 * strict `string` hint would fatal the whole login/lostpassword screen.
+	 *
+	 * @param mixed $errors Current error message HTML (expected string).
 	 * @return string
 	 */
-	public function filter_login_errors( string $errors ): string {
+	public function filter_login_errors( $errors = '' ): string {
+		if ( ! is_string( $errors ) ) {
+			$errors = '';
+		}
+
 		// Audit S-9: when Hardening's mask_login_errors is on, our remaining-
 		// attempts hint must NOT leak. Hardening's generic error filter runs
 		// at priority 9999 (last writer wins), but we still short-circuit here
@@ -741,9 +775,14 @@ class LimitLogin {
 	/**
 	 * Block the lostpassword form submission from a locked IP.
 	 *
-	 * @param \WP_Error $errors Running error bag passed by WP.
+	 * Parameter untyped: WP core passes ( $errors, $user_data ) here but does
+	 * not enforce callback types, and a third-party plugin re-firing this hook
+	 * may pass a non-WP_Error. Guarded internally so we never fatal the
+	 * lostpassword screen.
+	 *
+	 * @param mixed $errors Running error bag passed by WP (expected WP_Error).
 	 */
-	public function gate_lostpassword_post( \WP_Error $errors ): void {
+	public function gate_lostpassword_post( $errors = null ): void {
 		$ip = LoginArmor::get_client_ip();
 		if ( ! self::is_locked_or_blacklisted( $ip ) ) {
 			return;
@@ -751,10 +790,12 @@ class LimitLogin {
 
 		do_action( 'login_armor_ip_blocked', $ip, '' );
 
-		$errors->add(
-			'login_armor_locked_out',
-			__( '<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled.', 'login-armor' )
-		);
+		if ( $errors instanceof \WP_Error ) {
+			$errors->add(
+				'login_armor_locked_out',
+				__( '<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled.', 'login-armor' )
+			);
+		}
 	}
 
 	/**
@@ -771,7 +812,7 @@ class LimitLogin {
 	 * @param mixed $user_id User ID about to reset.
 	 * @return bool
 	 */
-	public function gate_allow_password_reset( $allow, $user_id ): bool {
+	public function gate_allow_password_reset( $allow = true, $user_id = 0 ): bool {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			do_action( 'login_armor_ip_blocked', $ip, '' );
@@ -786,13 +827,21 @@ class LimitLogin {
 	 * NOTE: returning an empty message does not cancel wp_mail(). The real
 	 * cancellation happens via retrieve_password_notification_email below.
 	 *
-	 * @param string   $message Email body.
-	 * @param string   $key     Activation key.
-	 * @param string   $user_login User login.
-	 * @param \WP_User $user_data  User object.
-	 * @return string
+	 * All parameters untyped with defaults, and the return type hint removed:
+	 * WP core does not enforce types on filter callbacks, and an email/branding
+	 * plugin filtering `retrieve_password_message` ahead of us (WP passes the
+	 * previous callback's return value as $message) may hand us a non-string
+	 * such as null. A strict `string` hint fatals the lostpassword flow with a
+	 * "critical error". When the IP is not locked we stay transparent and
+	 * return $message untouched, preserving the filter chain.
+	 *
+	 * @param mixed $message    Email body (expected string).
+	 * @param mixed $key        Activation key.
+	 * @param mixed $user_login User login.
+	 * @param mixed $user_data  User object (expected WP_User).
+	 * @return mixed
 	 */
-	public function gate_retrieve_password_message( string $message, string $key, string $user_login, \WP_User $user_data ): string {
+	public function gate_retrieve_password_message( $message = '', $key = '', $user_login = '', $user_data = null ) {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			do_action( 'login_armor_ip_blocked', $ip, '' );
@@ -804,12 +853,20 @@ class LimitLogin {
 	/**
 	 * Block new user registration from a locked IP.
 	 *
-	 * @param \WP_Error $errors Running error bag.
-	 * @param string    $sanitized_user_login Sanitized candidate login.
-	 * @param string    $user_email Candidate email.
-	 * @return \WP_Error
+	 * Parameters untyped with defaults and the return hint removed for the
+	 * same third-party-compatibility reason as the other recovery gates: a
+	 * plugin filtering `registration_errors` may not pass a WP_Error. We stay
+	 * transparent and return $errors untouched when it is not a WP_Error.
+	 *
+	 * @param mixed $errors Running error bag (expected WP_Error).
+	 * @param mixed $sanitized_user_login Sanitized candidate login.
+	 * @param mixed $user_email Candidate email.
+	 * @return mixed
 	 */
-	public function gate_registration_errors( \WP_Error $errors, string $sanitized_user_login, string $user_email ): \WP_Error {
+	public function gate_registration_errors( $errors = null, $sanitized_user_login = '', $user_email = '' ) {
+		if ( ! $errors instanceof \WP_Error ) {
+			return $errors;
+		}
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			do_action( 'login_armor_ip_blocked', $ip, '' );
@@ -831,13 +888,22 @@ class LimitLogin {
 	 * belt-and-suspenders only: it catches the case where a custom mailer
 	 * plugin bypasses the `retrieve_password_message` filter.
 	 *
-	 * @param array    $email      [to, subject, message, headers].
-	 * @param string   $key        Activation key (unused).
-	 * @param string   $user_login User login (unused).
-	 * @param \WP_User $user_data  User (unused).
-	 * @return array
+	 * Parameters untyped with defaults and the return hint removed for the same
+	 * third-party-compatibility reason as gate_retrieve_password_message(): a
+	 * custom mailer may hand us a non-array $email or a non-WP_User $user_data.
+	 * We only mutate when $email is genuinely an array, and otherwise return it
+	 * untouched to preserve the filter chain.
+	 *
+	 * @param mixed $email      [to, subject, message, headers] (expected array).
+	 * @param mixed $key        Activation key (unused).
+	 * @param mixed $user_login User login (unused).
+	 * @param mixed $user_data  User (unused, expected WP_User).
+	 * @return mixed
 	 */
-	public function gate_retrieve_password_email( array $email, string $key, string $user_login, \WP_User $user_data ): array {
+	public function gate_retrieve_password_email( $email = array(), $key = '', $user_login = '', $user_data = null ) {
+		if ( ! is_array( $email ) ) {
+			return $email;
+		}
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			$email['to'] = '';
@@ -858,7 +924,7 @@ class LimitLogin {
 	 * @param mixed $enabled Whether XML-RPC is enabled (WP default true).
 	 * @return bool
 	 */
-	public function gate_xmlrpc_enabled( $enabled ): bool {
+	public function gate_xmlrpc_enabled( $enabled = true ): bool {
 		$ip = LoginArmor::get_client_ip();
 		if ( self::is_locked_or_blacklisted( $ip ) ) {
 			do_action( 'login_armor_ip_blocked', $ip, '' );
@@ -880,7 +946,7 @@ class LimitLogin {
 	 * @param \WP_Error|null|true $result Result so far (null = pass).
 	 * @return \WP_Error|null|true
 	 */
-	public function gate_rest_authentication( $result ) {
+	public function gate_rest_authentication( $result = null ) {
 		if ( ! empty( $result ) && ! is_bool( $result ) ) {
 			// Another handler already rejected; don't override.
 			return $result;

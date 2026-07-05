@@ -502,12 +502,16 @@ class TwoFactor {
 	 * Hooked at priority 99 on 'authenticate' — after WP has verified
 	 * username/password but before the auth cookie is set.
 	 *
-	 * @param \WP_User|\WP_Error|null $user     Authenticated user or error.
-	 * @param string                  $username  Username.
-	 * @param string                  $password  Password.
-	 * @return \WP_User|\WP_Error|null
+	 * Parameters untyped with defaults: `authenticate` is the most re-fired
+	 * hook in the ecosystem, sometimes with fewer args or a null username.
+	 * Strict hints would fatal the whole login screen.
+	 *
+	 * @param mixed $user     Authenticated user or error.
+	 * @param mixed $username Username (expected string).
+	 * @param mixed $password Password (expected string).
+	 * @return \WP_User|\WP_Error|null|mixed
 	 */
-	public function intercept_login( $user, string $username, string $password ) {
+	public function intercept_login( $user = null, $username = '', $password = '' ) {
 		// Only intercept successful authentication.
 		if ( ! $user instanceof \WP_User ) {
 			return $user;
@@ -686,7 +690,10 @@ class TwoFactor {
 	 * @param string $message Existing login_message HTML.
 	 * @return string
 	 */
-	public function maybe_show_2fa_notice( string $message ): string {
+	public function maybe_show_2fa_notice( $message = '' ) {
+		if ( ! is_string( $message ) ) {
+			return $message; // Untyped defensively: pass through non-string values from third-party `login_message` filters.
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display of a status code in a redirect target; no state change.
 		$code = isset( $_GET['login_armor_error'] ) ? sanitize_key( wp_unslash( $_GET['login_armor_error'] ) ) : '';
 		if ( '' === $code ) {
@@ -967,7 +974,11 @@ class TwoFactor {
 	 *
 	 * @param int $user_id New user ID.
 	 */
-	public function maybe_set_grace_for_new_user( int $user_id ): void {
+	public function maybe_set_grace_for_new_user( $user_id = 0 ): void {
+		$user_id = (int) $user_id; // Untyped defensively: `user_register` is re-fired by registration/import plugins.
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		if ( self::is_required_for_user( $user_id ) ) {
 			self::set_grace_period( $user_id );
 		}
@@ -976,11 +987,18 @@ class TwoFactor {
 	/**
 	 * Set grace period when a user's role changes to an enforced role.
 	 *
-	 * @param int    $user_id   User ID.
-	 * @param string $new_role  New role.
-	 * @param array  $old_roles Previous roles.
+	 * Parameters untyped with defaults: `set_user_role` is re-fired by
+	 * membership/role plugins, sometimes with degraded arity or types.
+	 *
+	 * @param mixed $user_id   User ID (expected int).
+	 * @param mixed $new_role  New role (expected string).
+	 * @param mixed $old_roles Previous roles (expected array).
 	 */
-	public function maybe_set_grace_on_role_change( int $user_id, string $new_role, array $old_roles ): void {
+	public function maybe_set_grace_on_role_change( $user_id = 0, $new_role = '', $old_roles = array() ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 || ! is_string( $new_role ) ) {
+			return;
+		}
 		$enforce_roles = (array) get_option( self::OPTION_ENFORCE_ROLES, [] );
 		if ( in_array( $new_role, $enforce_roles, true ) && ! self::is_user_enabled( $user_id ) ) {
 			self::set_grace_period( $user_id );

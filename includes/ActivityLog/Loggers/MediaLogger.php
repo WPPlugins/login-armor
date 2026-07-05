@@ -32,8 +32,12 @@ class MediaLogger extends ActivityLogger {
 		add_action( 'delete_attachment', [ $this, 'on_delete' ], 10, 2 );
 	}
 
-	public function on_upload( int $post_id ): void {
-		$post = get_post( $post_id );
+	// Callbacks untyped with defaults: media hooks are re-fired by
+	// import/offload plugins with degraded arity or types.
+
+	public function on_upload( $post_id = 0 ): void {
+		$post_id = (int) $post_id;
+		$post    = $post_id > 0 ? get_post( $post_id ) : null;
 		if ( ! $post ) {
 			return;
 		}
@@ -42,13 +46,21 @@ class MediaLogger extends ActivityLogger {
 			sprintf( 'File "%s" uploaded.', $filename ) );
 	}
 
-	public function on_updated( int $post_id, \WP_Post $post_after, \WP_Post $post_before ): void {
+	public function on_updated( $post_id = 0, $post_after = null, $post_before = null ): void {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || ! $post_after instanceof \WP_Post ) {
+			return;
+		}
 		$filename = basename( get_attached_file( $post_id ) ?: $post_after->post_title );
 		$this->log( 'media_updated', 'media', $post_id, $filename,
 			sprintf( 'File "%s" metadata updated.', $filename ) );
 	}
 
-	public function on_delete( int $post_id, \WP_Post $post ): void {
+	public function on_delete( $post_id = 0, $post = null ): void {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 || ! $post instanceof \WP_Post ) {
+			return;
+		}
 		$filename = basename( get_attached_file( $post_id ) ?: $post->post_title );
 		$this->log( 'media_deleted', 'media', $post_id, $filename,
 			sprintf( 'File "%s" deleted.', $filename ) );

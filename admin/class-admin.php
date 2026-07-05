@@ -194,9 +194,12 @@ class Admin {
 	/**
 	 * Enqueue CSS and JS assets on the plugin settings page only.
 	 *
-	 * @param string $hook_suffix The current admin page hook suffix.
+	 * Parameter untyped with a default: `admin_enqueue_scripts` can be
+	 * re-fired by admin-page plugins without arguments.
+	 *
+	 * @param mixed $hook_suffix The current admin page hook suffix (expected string).
 	 */
-	public function enqueue_assets( string $hook_suffix ): void {
+	public function enqueue_assets( $hook_suffix = '' ): void {
 		if ( $hook_suffix !== $this->hook_suffix ) {
 			return;
 		}
@@ -735,15 +738,21 @@ class Admin {
 	/**
 	 * Add a body class on the LoginArmor admin page so CSS can go full-bleed.
 	 *
-	 * @param string $classes Existing body classes.
+	 * Parameter untyped with a default; non-strings are normalized because
+	 * the return value is always rebuilt as a string here.
+	 *
+	 * @param mixed $classes Existing body classes (expected string).
 	 * @return string
 	 */
-	public function maybe_add_body_class( $classes ): string {
+	public function maybe_add_body_class( $classes = '' ): string {
+		if ( ! is_string( $classes ) ) {
+			$classes = '';
+		}
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( $screen && $screen->id === $this->hook_suffix ) {
 			$classes .= ' login-armor-page';
 		}
-		return (string) $classes;
+		return $classes;
 	}
 
 	/**
@@ -771,9 +780,12 @@ class Admin {
 	/**
 	 * Enqueue admin CSS on the WP Dashboard screen for the widget.
 	 *
-	 * @param string $hook_suffix The current admin page hook suffix.
+	 * Parameter untyped with a default: `admin_enqueue_scripts` can be
+	 * re-fired by admin-page plugins without arguments.
+	 *
+	 * @param mixed $hook_suffix The current admin page hook suffix (expected string).
 	 */
-	public function maybe_enqueue_widget_css( string $hook_suffix ): void {
+	public function maybe_enqueue_widget_css( $hook_suffix = '' ): void {
 		if ( 'index.php' !== $hook_suffix || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
@@ -2009,9 +2021,15 @@ class Admin {
 	/**
 	 * Render the 2FA section on the user Profile page.
 	 *
-	 * @param \WP_User $user The user being viewed/edited.
+	 * Parameter untyped with a guard: `show_user_profile`/`edit_user_profile`
+	 * may be re-fired by profile plugins with a user ID or nothing.
+	 *
+	 * @param mixed $user The user being viewed/edited (expected WP_User).
 	 */
-	public function render_2fa_profile_section( \WP_User $user ): void {
+	public function render_2fa_profile_section( $user = null ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 		// TwoFactor class is only loaded when the module is enabled (see
 		// class-login-armor.php::load_modules). Guard both the class
 		// existence AND the enabled flag so viewing /wp-admin/profile.php

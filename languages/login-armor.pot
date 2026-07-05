@@ -20,246 +20,246 @@ msgstr ""
 msgid "Login Armor"
 msgstr ""
 
-#: admin/class-admin.php:311
+#: admin/class-admin.php:314
 msgid "Analysing…"
 msgstr ""
 
-#: admin/class-admin.php:312
+#: admin/class-admin.php:315
 msgid "AI analysis failed."
 msgstr ""
 
-#: admin/class-admin.php:313
-#: admin/class-admin.php:334
-#: admin/class-admin.php:672
+#: admin/class-admin.php:316
+#: admin/class-admin.php:337
+#: admin/class-admin.php:675
 msgid "Network error."
 msgstr ""
 
-#: admin/class-admin.php:314
+#: admin/class-admin.php:317
 msgid "Saved."
 msgstr ""
 
-#: admin/class-admin.php:325
+#: admin/class-admin.php:328
 msgid "Unblock this IP address?"
 msgstr ""
 
-#: admin/class-admin.php:326
+#: admin/class-admin.php:329
 msgid "Delete all logs older than the selected period? This cannot be undone."
 msgstr ""
 
-#: admin/class-admin.php:327
+#: admin/class-admin.php:330
 msgid "Done."
 msgstr ""
 
-#: admin/class-admin.php:328
+#: admin/class-admin.php:331
 msgid "An error occurred. Please try again."
 msgstr ""
 
-#: admin/class-admin.php:333
+#: admin/class-admin.php:336
 msgid "Action failed."
 msgstr ""
 
-#: admin/class-admin.php:335
+#: admin/class-admin.php:338
 msgid "Missing nonce, reload the page."
 msgstr ""
 
-#: admin/class-admin.php:336
+#: admin/class-admin.php:339
 msgid "All changes saved."
 msgstr ""
 
-#: admin/class-admin.php:337
+#: admin/class-admin.php:340
 msgid "Saved"
 msgstr ""
 
-#: admin/class-admin.php:338
-#: admin/class-admin.php:603
-#: admin/class-admin.php:671
+#: admin/class-admin.php:341
+#: admin/class-admin.php:606
+#: admin/class-admin.php:674
 msgid "Save failed."
 msgstr ""
 
-#: admin/class-admin.php:339
+#: admin/class-admin.php:342
 msgid "Copied."
 msgstr ""
 
-#: admin/class-admin.php:340
+#: admin/class-admin.php:343
 msgid "Copy failed."
 msgstr ""
 
-#: admin/class-admin.php:341
+#: admin/class-admin.php:344
 msgid "Could not detect IP."
 msgstr ""
 
-#: admin/class-admin.php:342
+#: admin/class-admin.php:345
 msgid "Could not skip advice."
 msgstr ""
 
-#: admin/class-admin.php:343
+#: admin/class-admin.php:346
 msgid "Activity logging enabled."
 msgstr ""
 
-#: admin/class-admin.php:344
+#: admin/class-admin.php:347
 msgid "Activity logging disabled."
 msgstr ""
 
-#: admin/class-admin.php:345
+#: admin/class-admin.php:348
 msgid "Brute force protection enabled."
 msgstr ""
 
-#: admin/class-admin.php:346
+#: admin/class-admin.php:349
 msgid "Brute force protection disabled."
 msgstr ""
 
-#: admin/class-admin.php:347
+#: admin/class-admin.php:350
 msgid "Detection & logs enabled."
 msgstr ""
 
-#: admin/class-admin.php:348
+#: admin/class-admin.php:351
 msgid "Detection & logs disabled."
 msgstr ""
 
-#: admin/class-admin.php:349
+#: admin/class-admin.php:352
 msgid "Hardening settings saved."
 msgstr ""
 
-#: admin/class-admin.php:350
+#: admin/class-admin.php:353
 msgid "Hide Login enabled."
 msgstr ""
 
-#: admin/class-admin.php:351
+#: admin/class-admin.php:354
 msgid "Hide Login disabled."
 msgstr ""
 
-#: admin/class-admin.php:352
+#: admin/class-admin.php:355
 msgid "Hide Login settings saved."
 msgstr ""
 
-#: admin/class-admin.php:353
+#: admin/class-admin.php:356
 msgid "Login headers enabled."
 msgstr ""
 
-#: admin/class-admin.php:354
+#: admin/class-admin.php:357
 msgid "Login headers disabled."
 msgstr ""
 
-#: admin/class-admin.php:355
+#: admin/class-admin.php:358
 msgid "Login headers saved."
 msgstr ""
 
-#: admin/class-admin.php:356
+#: admin/class-admin.php:359
 msgid "Notifications enabled — defaulting to Email. Configure channel below."
 msgstr ""
 
-#: admin/class-admin.php:357
+#: admin/class-admin.php:360
 msgid "Notifications disabled."
 msgstr ""
 
-#: admin/class-admin.php:358
+#: admin/class-admin.php:361
 msgid "Test notification sent."
 msgstr ""
 
-#: admin/class-admin.php:359
+#: admin/class-admin.php:362
 msgid "Two-factor authentication enabled."
 msgstr ""
 
-#: admin/class-admin.php:360
+#: admin/class-admin.php:363
 msgid "Two-factor authentication disabled."
 msgstr ""
 
-#: admin/class-admin.php:361
+#: admin/class-admin.php:364
 msgid "Enable failed."
 msgstr ""
 
-#: admin/class-admin.php:362
+#: admin/class-admin.php:365
 msgid "Disable failed."
 msgstr ""
 
-#: admin/class-admin.php:363
+#: admin/class-admin.php:366
 msgid "Email failed."
 msgstr ""
 
-#: admin/class-admin.php:364
+#: admin/class-admin.php:367
 msgid "Purge failed."
 msgstr ""
 
-#: admin/class-admin.php:365
-#: admin/class-admin.php:432
+#: admin/class-admin.php:368
+#: admin/class-admin.php:435
 msgid "Regenerate failed."
 msgstr ""
 
-#: admin/class-admin.php:366
+#: admin/class-admin.php:369
 msgid "Regenerated. New URL emailed to admin."
 msgstr ""
 
-#: admin/class-admin.php:367
+#: admin/class-admin.php:370
 msgid "Reset failed."
 msgstr ""
 
-#: admin/class-admin.php:368
+#: admin/class-admin.php:371
 msgid "Reset to defaults. New URL emailed to admin."
 msgstr ""
 
-#: admin/class-admin.php:369
+#: admin/class-admin.php:372
 msgid "Recommended values applied."
 msgstr ""
 
-#: admin/class-admin.php:370
+#: admin/class-admin.php:373
 msgid "Defaults restored."
 msgstr ""
 
-#: admin/class-admin.php:371
+#: admin/class-admin.php:374
 msgid "Incident resolved."
 msgstr ""
 
-#: admin/class-admin.php:372
+#: admin/class-admin.php:375
 msgid "Incident ignored."
 msgstr ""
 
-#: admin/class-admin.php:375
-#: admin/class-admin.php:421
-#: admin/class-admin.php:484
-#: admin/class-admin.php:491
-#: admin/class-admin.php:498
-#: admin/class-admin.php:504
-#: admin/class-admin.php:510
-#: admin/class-admin.php:527
-#: admin/class-admin.php:533
-#: admin/class-admin.php:539
-#: admin/class-admin.php:545
-#: admin/class-admin.php:552
-#: admin/class-admin.php:558
-#: admin/class-admin.php:564
-#: admin/class-admin.php:571
-#: admin/class-admin.php:577
-#: admin/class-admin.php:589
-#: admin/class-admin.php:666
-#: admin/class-admin.php:2093
-#: admin/class-admin.php:2101
+#: admin/class-admin.php:378
+#: admin/class-admin.php:424
+#: admin/class-admin.php:487
+#: admin/class-admin.php:494
+#: admin/class-admin.php:501
+#: admin/class-admin.php:507
+#: admin/class-admin.php:513
+#: admin/class-admin.php:530
+#: admin/class-admin.php:536
+#: admin/class-admin.php:542
+#: admin/class-admin.php:548
+#: admin/class-admin.php:555
+#: admin/class-admin.php:561
+#: admin/class-admin.php:567
+#: admin/class-admin.php:574
+#: admin/class-admin.php:580
+#: admin/class-admin.php:592
+#: admin/class-admin.php:669
+#: admin/class-admin.php:2111
+#: admin/class-admin.php:2119
 msgid "Cancel"
 msgstr ""
 
-#: admin/class-admin.php:376
-#: admin/class-admin.php:2102
+#: admin/class-admin.php:379
+#: admin/class-admin.php:2120
 msgid "Confirm"
 msgstr ""
 
-#: admin/class-admin.php:377
-#: admin/class-admin.php:2103
+#: admin/class-admin.php:380
+#: admin/class-admin.php:2121
 msgid "I understand"
 msgstr ""
 
-#: admin/class-admin.php:380
+#: admin/class-admin.php:383
 msgid "7 recommended defaults active."
 msgstr ""
 
-#: admin/class-admin.php:381
+#: admin/class-admin.php:384
 #: admin/views/sections/hardening.php:171
 msgid "Enables the 7 most common security toggles at once."
 msgstr ""
 
-#: admin/class-admin.php:382
+#: admin/class-admin.php:385
 msgid "All 7 recommended defaults are already active."
 msgstr ""
 
-#: admin/class-admin.php:385
+#: admin/class-admin.php:388
 #: admin/views/sidebar/events.php:24
 #: admin/views/tabs/events.php:261
 #: admin/views/tabs/incidents.php:610
@@ -267,7 +267,7 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: admin/class-admin.php:386
+#: admin/class-admin.php:389
 #: admin/views/sidebar/events.php:25
 #: admin/views/tabs/events.php:256
 #: admin/views/tabs/incidents.php:620
@@ -275,7 +275,7 @@ msgstr ""
 msgid "FAIL"
 msgstr ""
 
-#: admin/class-admin.php:387
+#: admin/class-admin.php:390
 #: admin/views/sidebar/events.php:26
 #: admin/views/tabs/activity.php:202
 #: admin/views/tabs/events.php:266
@@ -284,359 +284,359 @@ msgstr ""
 msgid "BLOCKED"
 msgstr ""
 
-#: admin/class-admin.php:388
+#: admin/class-admin.php:391
 #: admin/views/tabs/events.php:263
 #: admin/views/tabs/incidents.php:607
 #: admin/views/tabs/overview.php:575
 msgid "Successful sign-in"
 msgstr ""
 
-#: admin/class-admin.php:389
+#: admin/class-admin.php:392
 #: admin/views/tabs/overview.php:577
 msgid "Locked out"
 msgstr ""
 
-#: admin/class-admin.php:390
+#: admin/class-admin.php:393
 msgid "Auth denied — wrong password"
 msgstr ""
 
-#: admin/class-admin.php:391
+#: admin/class-admin.php:394
 msgid "No events recorded yet."
 msgstr ""
 
-#: admin/class-admin.php:392
+#: admin/class-admin.php:395
 #: admin/views/tabs/events.php:110
 #: admin/views/tabs/overview.php:504
 msgid "Chrome on macOS"
 msgstr ""
 
-#: admin/class-admin.php:393
+#: admin/class-admin.php:396
 #: admin/views/tabs/events.php:111
 #: admin/views/tabs/overview.php:505
 msgid "Chrome on Windows"
 msgstr ""
 
-#: admin/class-admin.php:394
+#: admin/class-admin.php:397
 #: admin/views/tabs/events.php:112
 #: admin/views/tabs/overview.php:506
 msgid "Chrome on Linux"
 msgstr ""
 
-#: admin/class-admin.php:395
+#: admin/class-admin.php:398
 #: admin/views/tabs/events.php:113
 #: admin/views/tabs/overview.php:507
 msgid "Safari on iOS"
 msgstr ""
 
-#: admin/class-admin.php:396
+#: admin/class-admin.php:399
 #: admin/views/tabs/events.php:114
 #: admin/views/tabs/overview.php:508
 msgid "Safari on iPadOS"
 msgstr ""
 
-#: admin/class-admin.php:397
+#: admin/class-admin.php:400
 #: admin/views/tabs/events.php:115
 #: admin/views/tabs/overview.php:509
 msgid "Safari on macOS"
 msgstr ""
 
-#: admin/class-admin.php:398
+#: admin/class-admin.php:401
 #: admin/views/tabs/events.php:116
 #: admin/views/tabs/overview.php:510
 msgid "Firefox"
 msgstr ""
 
-#: admin/class-admin.php:399
+#: admin/class-admin.php:402
 #: admin/views/tabs/events.php:117
 #: admin/views/tabs/overview.php:511
 msgid "Edge"
 msgstr ""
 
-#: admin/class-admin.php:400
+#: admin/class-admin.php:403
 #: admin/views/tabs/events.php:118
 #: admin/views/tabs/overview.php:512
 msgid "curl"
 msgstr ""
 
-#: admin/class-admin.php:401
+#: admin/class-admin.php:404
 #: admin/views/tabs/events.php:119
 #: admin/views/tabs/overview.php:513
 msgid "wget"
 msgstr ""
 
-#: admin/class-admin.php:402
+#: admin/class-admin.php:405
 #: admin/views/tabs/events.php:120
 #: admin/views/tabs/overview.php:514
 msgid "python-requests"
 msgstr ""
 
-#: admin/class-admin.php:403
+#: admin/class-admin.php:406
 #: admin/views/tabs/events.php:121
 #: admin/views/tabs/overview.php:515
 msgid "Go http-client"
 msgstr ""
 
-#: admin/class-admin.php:404
+#: admin/class-admin.php:407
 #: admin/views/tabs/events.php:122
 #: admin/views/tabs/overview.php:516
 msgid "Bot / crawler"
 msgstr ""
 
-#: admin/class-admin.php:405
+#: admin/class-admin.php:408
 #: admin/views/tabs/events.php:124
 #: admin/views/tabs/overview.php:518
 msgid "Jetpack (WordPress.com)"
 msgstr ""
 
-#: admin/class-admin.php:406
+#: admin/class-admin.php:409
 #: admin/views/tabs/events.php:125
 #: admin/views/tabs/overview.php:519
 msgid "WordPress.com"
 msgstr ""
 
-#: admin/class-admin.php:407
+#: admin/class-admin.php:410
 #: admin/views/tabs/events.php:126
 #: admin/views/tabs/overview.php:520
 msgid "WordPress"
 msgstr ""
 
-#: admin/class-admin.php:411
+#: admin/class-admin.php:414
 msgid "After <strong>%1$d</strong> failed attempts, the IP is locked for <strong>%2$d minutes</strong>. After <strong>%3$d</strong> lockouts within <strong>%4$d hours</strong>, the ban extends to <strong>%5$d hours</strong>. Failed attempts reset after <strong>%6$d hours</strong> of inactivity."
 msgstr ""
 
-#: admin/class-admin.php:415
+#: admin/class-admin.php:418
 #: admin/views/sections/hide-login.php:95
 msgid "Enable Hide Login"
 msgstr ""
 
-#: admin/class-admin.php:416
+#: admin/class-admin.php:419
 msgid "Pick the secret URL for your login page. Visitors will not be able to discover it."
 msgstr ""
 
-#: admin/class-admin.php:417
+#: admin/class-admin.php:420
 msgid "Your login slug"
 msgstr ""
 
-#: admin/class-admin.php:418
+#: admin/class-admin.php:421
 msgid "Lowercase letters, digits, and hyphens. 3 to 64 characters."
 msgstr ""
 
-#: admin/class-admin.php:419
+#: admin/class-admin.php:422
 #: admin/views/sections/activity-webhook.php:93
 #: admin/views/sections/ai-panel.php:103
 #: admin/views/sections/hide-login.php:137
 msgid "Regenerate"
 msgstr ""
 
-#: admin/class-admin.php:420
+#: admin/class-admin.php:423
 msgid "Email me this URL (recommended — you will need it to log in)."
 msgstr ""
 
-#: admin/class-admin.php:422
+#: admin/class-admin.php:425
 msgid "Activate Hide Login"
 msgstr ""
 
-#: admin/class-admin.php:423
+#: admin/class-admin.php:426
 msgid "This slug cannot be used. Try another or click Regenerate."
 msgstr ""
 
-#: admin/class-admin.php:424
+#: admin/class-admin.php:427
 msgid "Something went wrong. Try again."
 msgstr ""
 
-#: admin/class-admin.php:428
+#: admin/class-admin.php:431
 msgid "Secret copied to clipboard."
 msgstr ""
 
-#: admin/class-admin.php:429
+#: admin/class-admin.php:432
 msgid "Copy failed; select and copy manually."
 msgstr ""
 
-#: admin/class-admin.php:430
+#: admin/class-admin.php:433
 msgid "Regenerate the webhook secret? Your receiver will need to be reconfigured with the new value."
 msgstr ""
 
-#: admin/class-admin.php:431
+#: admin/class-admin.php:434
 msgid "Secret regenerated. Update your receiver."
 msgstr ""
 
-#: admin/class-admin.php:434
+#: admin/class-admin.php:437
 msgid "Test event delivered: %s"
 msgstr ""
 
-#: admin/class-admin.php:435
+#: admin/class-admin.php:438
 msgid "Test failed."
 msgstr ""
 
-#: admin/class-admin.php:439
+#: admin/class-admin.php:442
 msgid "Verifying…"
 msgstr ""
 
-#: admin/class-admin.php:440
+#: admin/class-admin.php:443
 msgid "Repairing…"
 msgstr ""
 
-#: admin/class-admin.php:441
+#: admin/class-admin.php:444
 msgid "Verify failed."
 msgstr ""
 
-#: admin/class-admin.php:442
+#: admin/class-admin.php:445
 msgid "Repair failed."
 msgstr ""
 
-#: admin/class-admin.php:444
+#: admin/class-admin.php:447
 msgid "Chain intact: %s rows signed."
 msgstr ""
 
-#: admin/class-admin.php:446
+#: admin/class-admin.php:449
 msgid "Chain BROKEN at row %d. See panel for details."
 msgstr ""
 
-#: admin/class-admin.php:448
+#: admin/class-admin.php:451
 msgid "Repaired %d orphan(s)."
 msgstr ""
 
-#: admin/class-admin.php:449
+#: admin/class-admin.php:452
 msgid "Chain intact"
 msgstr ""
 
-#: admin/class-admin.php:450
+#: admin/class-admin.php:453
 msgid "Chain BROKEN"
 msgstr ""
 
-#: admin/class-admin.php:452
+#: admin/class-admin.php:455
 msgid "%s rows signed"
 msgstr ""
 
 #. translators: %s: relative time (e.g. "5m ago").
-#: admin/class-admin.php:454
+#: admin/class-admin.php:457
 #: admin/views/tabs/activity.php:355
 msgid "verified %s"
 msgstr ""
 
-#: admin/class-admin.php:455
+#: admin/class-admin.php:458
 #: admin/views/tabs/activity.php:329
 msgid "INTACT"
 msgstr ""
 
-#: admin/class-admin.php:456
+#: admin/class-admin.php:459
 msgid "BROKEN"
 msgstr ""
 
-#: admin/class-admin.php:457
+#: admin/class-admin.php:460
 #: admin/views/tabs/activity.php:331
 msgid "KEYS CHANGED"
 msgstr ""
 
-#: admin/class-admin.php:458
+#: admin/class-admin.php:461
 msgid "Re-basing…"
 msgstr ""
 
-#: admin/class-admin.php:459
+#: admin/class-admin.php:462
 msgid "Re-baseline failed."
 msgstr ""
 
-#: admin/class-admin.php:461
+#: admin/class-admin.php:464
 msgid "Chain re-based: %s rows re-signed under the current key."
 msgstr ""
 
-#: admin/class-admin.php:462
+#: admin/class-admin.php:465
 msgid "Security keys changed (migration?). Re-baseline the chain to restore integrity."
 msgstr ""
 
-#: admin/class-admin.php:463
+#: admin/class-admin.php:466
 #: admin/views/tabs/overview.php:36
 msgid "just now"
 msgstr ""
 
-#: admin/class-admin.php:480
+#: admin/class-admin.php:483
 msgid "Block subnet?"
 msgstr ""
 
-#: admin/class-admin.php:482
+#: admin/class-admin.php:485
 msgid "Block the /24 subnet containing %s. All IPs in that range will be denied immediately."
 msgstr ""
 
-#: admin/class-admin.php:483
+#: admin/class-admin.php:486
 #: admin/views/tabs/incidents.php:370
 #: admin/views/tabs/incidents.php:483
 #: admin/views/tabs/incidents.php:1068
 msgid "Block subnet"
 msgstr ""
 
-#: admin/class-admin.php:487
+#: admin/class-admin.php:490
 msgid "Remove from blocklist?"
 msgstr ""
 
-#: admin/class-admin.php:489
+#: admin/class-admin.php:492
 msgid "The /24 subnet containing %s will be removed from the manual blocklist. Previously blocked IPs in that range can attempt logins again."
 msgstr ""
 
-#: admin/class-admin.php:490
+#: admin/class-admin.php:493
 #: admin/views/tabs/incidents.php:489
 #: admin/views/tabs/incidents.php:1074
 msgid "Remove from blocklist"
 msgstr ""
 
-#: admin/class-admin.php:494
+#: admin/class-admin.php:497
 msgid "Unblock IP?"
 msgstr ""
 
-#: admin/class-admin.php:496
+#: admin/class-admin.php:499
 msgid "IP %s will be removed from the blocklist and can attempt logins again immediately."
 msgstr ""
 
-#: admin/class-admin.php:497
+#: admin/class-admin.php:500
 msgid "Unblock"
 msgstr ""
 
-#: admin/class-admin.php:501
+#: admin/class-admin.php:504
 msgid "Generate a new Hide Login URL?"
 msgstr ""
 
-#: admin/class-admin.php:502
+#: admin/class-admin.php:505
 msgid "Your current URL will stop working immediately. Bookmark the new one before closing this tab."
 msgstr ""
 
-#: admin/class-admin.php:503
+#: admin/class-admin.php:506
 msgid "Generate new URL"
 msgstr ""
 
-#: admin/class-admin.php:507
+#: admin/class-admin.php:510
 msgid "Reset Hide Login to defaults?"
 msgstr ""
 
-#: admin/class-admin.php:508
+#: admin/class-admin.php:511
 msgid "This generates a new random URL and switches the redirect to 404."
 msgstr ""
 
-#: admin/class-admin.php:509
-#: admin/class-admin.php:538
+#: admin/class-admin.php:512
+#: admin/class-admin.php:541
 #: admin/views/tabs/activity.php:507
 #: admin/views/tabs/events.php:237
 #: admin/views/tabs/incidents.php:886
 msgid "Reset"
 msgstr ""
 
-#: admin/class-admin.php:518
+#: admin/class-admin.php:521
 msgid "Disable Hide Login?"
 msgstr ""
 
-#: admin/class-admin.php:519
+#: admin/class-admin.php:522
 msgid "/wp-login.php will become reachable again at its default location. Your slug is kept so you can re-enable later with one click."
 msgstr ""
 
-#: admin/class-admin.php:520
-#: admin/class-admin.php:532
-#: admin/class-admin.php:544
-#: admin/class-admin.php:563
-#: admin/class-admin.php:582
-#: admin/class-admin.php:588
-#: admin/class-admin.php:594
-#: admin/class-admin.php:610
-#: admin/class-admin.php:623
-#: admin/class-admin.php:638
-#: admin/class-admin.php:650
+#: admin/class-admin.php:523
+#: admin/class-admin.php:535
+#: admin/class-admin.php:547
+#: admin/class-admin.php:566
+#: admin/class-admin.php:585
+#: admin/class-admin.php:591
+#: admin/class-admin.php:597
+#: admin/class-admin.php:613
+#: admin/class-admin.php:626
+#: admin/class-admin.php:641
+#: admin/class-admin.php:653
 #: admin/views/sections/activity-settings.php:48
 #: admin/views/sections/breach-check.php:55
 #: admin/views/sections/detection-logs.php:52
@@ -653,345 +653,345 @@ msgstr ""
 msgid "Disable"
 msgstr ""
 
-#: admin/class-admin.php:521
-#: admin/class-admin.php:583
-#: admin/class-admin.php:595
-#: admin/class-admin.php:611
-#: admin/class-admin.php:624
-#: admin/class-admin.php:639
-#: admin/class-admin.php:651
+#: admin/class-admin.php:524
+#: admin/class-admin.php:586
+#: admin/class-admin.php:598
+#: admin/class-admin.php:614
+#: admin/class-admin.php:627
+#: admin/class-admin.php:642
+#: admin/class-admin.php:654
 msgid "Keep enabled"
 msgstr ""
 
-#: admin/class-admin.php:524
+#: admin/class-admin.php:527
 msgid "Enable brute force protection?"
 msgstr ""
 
-#: admin/class-admin.php:525
+#: admin/class-admin.php:528
 msgid "IPs with too many failed logins will be temporarily locked out."
 msgstr ""
 
-#: admin/class-admin.php:526
+#: admin/class-admin.php:529
 msgid "Enable"
 msgstr ""
 
-#: admin/class-admin.php:530
+#: admin/class-admin.php:533
 msgid "Disable brute force protection?"
 msgstr ""
 
-#: admin/class-admin.php:531
+#: admin/class-admin.php:534
 msgid "Your site will no longer rate-limit login attempts."
 msgstr ""
 
-#: admin/class-admin.php:536
+#: admin/class-admin.php:539
 msgid "Reset brute force settings?"
 msgstr ""
 
-#: admin/class-admin.php:537
+#: admin/class-admin.php:540
 msgid "All brute force thresholds will return to their default values."
 msgstr ""
 
-#: admin/class-admin.php:542
+#: admin/class-admin.php:545
 msgid "Disable detection & logging?"
 msgstr ""
 
-#: admin/class-admin.php:543
+#: admin/class-admin.php:546
 msgid "Login attempts will no longer be recorded."
 msgstr ""
 
-#: admin/class-admin.php:548
+#: admin/class-admin.php:551
 msgid "Delete old logs?"
 msgstr ""
 
-#: admin/class-admin.php:550
+#: admin/class-admin.php:553
 msgid "Delete all logs and incidents older than %s days? This cannot be undone."
 msgstr ""
 
-#: admin/class-admin.php:551
-#: admin/class-admin.php:570
+#: admin/class-admin.php:554
+#: admin/class-admin.php:573
 msgid "Delete"
 msgstr ""
 
-#: admin/class-admin.php:555
+#: admin/class-admin.php:558
 msgid "Reset all detection statistics?"
 msgstr ""
 
-#: admin/class-admin.php:556
+#: admin/class-admin.php:559
 msgid "This deletes every login event, every brute-force counter, every active and resolved incident. All currently locked-out IPs are immediately released. This cannot be undone."
 msgstr ""
 
-#: admin/class-admin.php:557
-#: admin/class-admin.php:576
+#: admin/class-admin.php:560
+#: admin/class-admin.php:579
 msgid "Reset everything"
 msgstr ""
 
-#: admin/class-admin.php:561
+#: admin/class-admin.php:564
 msgid "Disable activity logging?"
 msgstr ""
 
-#: admin/class-admin.php:562
+#: admin/class-admin.php:565
 msgid "Existing logs will be preserved."
 msgstr ""
 
-#: admin/class-admin.php:567
+#: admin/class-admin.php:570
 msgid "Delete old admin activity logs?"
 msgstr ""
 
-#: admin/class-admin.php:569
+#: admin/class-admin.php:572
 msgid "Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone."
 msgstr ""
 
-#: admin/class-admin.php:574
+#: admin/class-admin.php:577
 msgid "Reset the entire admin activity log?"
 msgstr ""
 
-#: admin/class-admin.php:575
+#: admin/class-admin.php:578
 msgid "This deletes every admin-action row, regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs. This cannot be undone."
 msgstr ""
 
-#: admin/class-admin.php:580
+#: admin/class-admin.php:583
 msgid "Disable notifications?"
 msgstr ""
 
-#: admin/class-admin.php:581
+#: admin/class-admin.php:584
 msgid "Incidents will no longer trigger alerts. Your channel settings (webhook URL, severity, rate limit) are preserved and restored when you re-enable."
 msgstr ""
 
-#: admin/class-admin.php:586
+#: admin/class-admin.php:589
 msgid "Disable login page security headers?"
 msgstr ""
 
-#: admin/class-admin.php:587
+#: admin/class-admin.php:590
 msgid "The login form will no longer be protected against clickjacking and credential theft via injected scripts."
 msgstr ""
 
-#: admin/class-admin.php:592
+#: admin/class-admin.php:595
 msgid "Disable Breach Check?"
 msgstr ""
 
-#: admin/class-admin.php:593
+#: admin/class-admin.php:596
 msgid "New logins and profile updates will no longer be checked against public breach corpora. Existing flags on user accounts are kept — they clear automatically when the user changes their password."
 msgstr ""
 
-#: admin/class-admin.php:598
+#: admin/class-admin.php:601
 msgid "Breach Check enabled."
 msgstr ""
 
-#: admin/class-admin.php:599
+#: admin/class-admin.php:602
 msgid "Breach Check disabled."
 msgstr ""
 
-#: admin/class-admin.php:600
-#: admin/class-admin.php:616
-#: admin/class-admin.php:629
+#: admin/class-admin.php:603
+#: admin/class-admin.php:619
+#: admin/class-admin.php:632
 msgid "Settings saved."
 msgstr ""
 
-#: admin/class-admin.php:601
+#: admin/class-admin.php:604
 msgid "Could not enable Breach Check."
 msgstr ""
 
-#: admin/class-admin.php:602
+#: admin/class-admin.php:605
 msgid "Could not disable Breach Check."
 msgstr ""
 
-#: admin/class-admin.php:605
+#: admin/class-admin.php:608
 msgid "Scanned %1$d administrator emails, %2$d flagged."
 msgstr ""
 
-#: admin/class-admin.php:608
+#: admin/class-admin.php:611
 msgid "Disable password policy?"
 msgstr ""
 
-#: admin/class-admin.php:609
+#: admin/class-admin.php:612
 msgid "New and changed passwords will no longer be checked against your rules. Your configured rules are preserved and restored when you re-enable."
 msgstr ""
 
-#: admin/class-admin.php:614
+#: admin/class-admin.php:617
 msgid "Password policy enabled."
 msgstr ""
 
-#: admin/class-admin.php:615
+#: admin/class-admin.php:618
 msgid "Password policy disabled."
 msgstr ""
 
-#: admin/class-admin.php:617
+#: admin/class-admin.php:620
 msgid "Could not enable the password policy."
 msgstr ""
 
-#: admin/class-admin.php:618
+#: admin/class-admin.php:621
 msgid "Could not disable the password policy."
 msgstr ""
 
-#: admin/class-admin.php:621
+#: admin/class-admin.php:624
 msgid "Disable session management?"
 msgstr ""
 
-#: admin/class-admin.php:622
+#: admin/class-admin.php:625
 msgid "Idle timeout, maximum session lifetime, and single-session enforcement will stop applying. Your settings are preserved and restored when you re-enable."
 msgstr ""
 
-#: admin/class-admin.php:627
+#: admin/class-admin.php:630
 msgid "Session management enabled."
 msgstr ""
 
-#: admin/class-admin.php:628
+#: admin/class-admin.php:631
 msgid "Session management disabled."
 msgstr ""
 
-#: admin/class-admin.php:630
+#: admin/class-admin.php:633
 msgid "Could not enable session management."
 msgstr ""
 
-#: admin/class-admin.php:631
+#: admin/class-admin.php:634
 msgid "Could not disable session management."
 msgstr ""
 
-#: admin/class-admin.php:632
+#: admin/class-admin.php:635
 msgid "Other devices have been signed out."
 msgstr ""
 
-#: admin/class-admin.php:633
+#: admin/class-admin.php:636
 msgid "Could not sign out other devices."
 msgstr ""
 
-#: admin/class-admin.php:636
+#: admin/class-admin.php:639
 msgid "Disable IP geolocation?"
 msgstr ""
 
-#: admin/class-admin.php:637
+#: admin/class-admin.php:640
 msgid "Attacking IPs will no longer show a country. No further lookups will be sent to the geolocation service."
 msgstr ""
 
-#: admin/class-admin.php:642
+#: admin/class-admin.php:645
 msgid "IP geolocation enabled."
 msgstr ""
 
-#: admin/class-admin.php:643
+#: admin/class-admin.php:646
 msgid "IP geolocation disabled."
 msgstr ""
 
-#: admin/class-admin.php:644
+#: admin/class-admin.php:647
 msgid "Could not enable IP geolocation."
 msgstr ""
 
-#: admin/class-admin.php:645
+#: admin/class-admin.php:648
 msgid "Could not disable IP geolocation."
 msgstr ""
 
-#: admin/class-admin.php:648
+#: admin/class-admin.php:651
 msgid "Disable the request firewall?"
 msgstr ""
 
-#: admin/class-admin.php:649
+#: admin/class-admin.php:652
 msgid "Malicious requests will no longer be inspected or blocked. Your rule selection and allowlists are preserved and restored when you re-enable."
 msgstr ""
 
-#: admin/class-admin.php:654
+#: admin/class-admin.php:657
 msgid "Request firewall enabled in monitor mode."
 msgstr ""
 
-#: admin/class-admin.php:655
+#: admin/class-admin.php:658
 msgid "Request firewall disabled."
 msgstr ""
 
-#: admin/class-admin.php:656
+#: admin/class-admin.php:659
 msgid "Firewall settings saved."
 msgstr ""
 
-#: admin/class-admin.php:657
+#: admin/class-admin.php:660
 msgid "Could not enable the request firewall."
 msgstr ""
 
-#: admin/class-admin.php:658
+#: admin/class-admin.php:661
 msgid "Could not disable the request firewall."
 msgstr ""
 
-#: admin/class-admin.php:659
+#: admin/class-admin.php:662
 msgid "Added your current IP to the allowlist."
 msgstr ""
 
-#: admin/class-admin.php:660
+#: admin/class-admin.php:663
 msgid "Could not detect your IP."
 msgstr ""
 
-#: admin/class-admin.php:663
+#: admin/class-admin.php:666
 msgid "Apply the safe baseline?"
 msgstr ""
 
-#: admin/class-admin.php:664
+#: admin/class-admin.php:667
 msgid "This turns on brute-force protection, attack detection, login-page headers, the activity log and the 7 safest hardening toggles. It never changes Hide Login, Two-Factor or the firewall, and never disables anything."
 msgstr ""
 
-#: admin/class-admin.php:665
+#: admin/class-admin.php:668
 #: admin/views/sidebar/sponsored-ads.php:115
 msgid "Apply"
 msgstr ""
 
-#: admin/class-admin.php:667
+#: admin/class-admin.php:670
 msgid "Safe baseline applied."
 msgstr ""
 
-#: admin/class-admin.php:668
+#: admin/class-admin.php:671
 msgid "Could not apply the safe baseline."
 msgstr ""
 
-#: admin/class-admin.php:682
+#: admin/class-admin.php:685
 msgid "You do not have permission to access this page."
 msgstr ""
 
 #. translators: %s: conflicting plugin name
-#: admin/class-admin.php:804
+#: admin/class-admin.php:816
 msgid "Login Armor Hide Login may conflict with %s. Please deactivate one of them to avoid unexpected behavior."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file we tried to write.
-#: admin/class-admin.php:831
+#: admin/class-admin.php:843
 msgid "Login Armor could not write to %s. Verify the file permissions, then re-toggle the affected hardening rule."
 msgstr ""
 
-#: admin/class-admin.php:901
-#: admin/class-admin.php:934
+#: admin/class-admin.php:913
+#: admin/class-admin.php:946
 msgid "The AI layer is not available."
 msgstr ""
 
-#: admin/class-admin.php:909
+#: admin/class-admin.php:921
 msgid "Invalid incident ID."
 msgstr ""
 
-#: admin/class-admin.php:915
+#: admin/class-admin.php:927
 #: includes/AI/IncidentExplainer.php:46
 #: admin/views/tabs/incidents.php:224
 msgid "Incident not found."
 msgstr ""
 
-#: admin/class-admin.php:1091
+#: admin/class-admin.php:1103
 msgid "Invalid IP."
 msgstr ""
 
-#: admin/class-admin.php:1323
+#: admin/class-admin.php:1335
 msgid "This slug cannot be used."
 msgstr ""
 
-#: admin/class-admin.php:1782
+#: admin/class-admin.php:1794
 msgid "Unable to encrypt the TOTP secret. Contact the site administrator."
 msgstr ""
 
-#: admin/class-admin.php:1805
+#: admin/class-admin.php:1817
 msgid "Unable to send the verification code email. Check your site email configuration, then try again."
 msgstr ""
 
-#: admin/class-admin.php:1831
+#: admin/class-admin.php:1843
 msgid "No email address found on your account."
 msgstr ""
 
 #. translators: %s: site name
-#: admin/class-admin.php:1839
+#: admin/class-admin.php:1851
 msgid "[%s] Login Armor — Email delivery test"
 msgstr ""
 
 #. translators: 1: display name, 2: site name
-#: admin/class-admin.php:1844
+#: admin/class-admin.php:1856
 msgid ""
 "Hello %1$s,\n"
 "\n"
@@ -1002,218 +1002,218 @@ msgid ""
 "If you did not request this test, you can ignore this message."
 msgstr ""
 
-#: admin/class-admin.php:1854
-#: admin/class-admin.php:2089
+#: admin/class-admin.php:1866
+#: admin/class-admin.php:2107
 msgid "The test email could not be sent. Configure WP Mail SMTP (or contact your host) before enabling Email 2FA, otherwise you will be locked out."
 msgstr ""
 
-#: admin/class-admin.php:1862
-#: admin/class-admin.php:2088
+#: admin/class-admin.php:1874
+#: admin/class-admin.php:2106
 msgid "Test email sent. Check your inbox (and spam folder) before continuing."
 msgstr ""
 
-#: admin/class-admin.php:1895
-#: admin/class-admin.php:2120
+#: admin/class-admin.php:1907
+#: admin/class-admin.php:2138
 msgid "Invalid code. Please try again."
 msgstr ""
 
-#: admin/class-admin.php:2081
+#: admin/class-admin.php:2099
 msgid "Before enabling Email two-factor authentication"
 msgstr ""
 
-#: admin/class-admin.php:2082
+#: admin/class-admin.php:2100
 msgid "If your hosting does not deliver emails, you will be locked out of your site."
 msgstr ""
 
-#: admin/class-admin.php:2083
+#: admin/class-admin.php:2101
 msgid "Test email delivery"
 msgstr ""
 
-#: admin/class-admin.php:2084
+#: admin/class-admin.php:2102
 msgid "A test message will be sent to:"
 msgstr ""
 
-#: admin/class-admin.php:2085
+#: admin/class-admin.php:2103
 msgid "Send test email"
 msgstr ""
 
-#: admin/class-admin.php:2086
+#: admin/class-admin.php:2104
 msgid "Send another test email"
 msgstr ""
 
-#: admin/class-admin.php:2087
+#: admin/class-admin.php:2105
 msgid "Sending…"
 msgstr ""
 
-#: admin/class-admin.php:2090
+#: admin/class-admin.php:2108
 msgid "Open a safety-net session in a different browser"
 msgstr ""
 
-#: admin/class-admin.php:2091
+#: admin/class-admin.php:2109
 msgid "Open a DIFFERENT browser (for example Firefox if you are on Chrome) or a private/incognito window, and stay logged in as administrator there. Tabs of the same browser share cookies, so they are not a real safety net: if you log out to test 2FA, every tab disconnects at once. A different browser keeps a separate session you can use to disable 2FA if email delivery fails."
 msgstr ""
 
-#: admin/class-admin.php:2092
+#: admin/class-admin.php:2110
 msgid "I have a different browser (or a private/incognito window) logged in as administrator."
 msgstr ""
 
-#: admin/class-admin.php:2094
+#: admin/class-admin.php:2112
 msgid "Enable Email 2FA"
 msgstr ""
 
-#: admin/class-admin.php:2095
-#: admin/class-admin.php:2121
+#: admin/class-admin.php:2113
+#: admin/class-admin.php:2139
 msgid "Network error. Please try again."
 msgstr ""
 
-#: admin/class-admin.php:2096
+#: admin/class-admin.php:2114
 msgid "Missing AJAX configuration."
 msgstr ""
 
-#: admin/class-admin.php:2112
+#: admin/class-admin.php:2130
 #: admin/views/two-factor-verify.php:183
 msgid "Use a different method"
 msgstr ""
 
-#: admin/class-admin.php:2113
+#: admin/class-admin.php:2131
 msgid "Hide other methods"
 msgstr ""
 
-#: admin/class-admin.php:2114
+#: admin/class-admin.php:2132
 #: admin/views/two-factor-verify.php:175
 msgid "Resend code"
 msgstr ""
 
-#: admin/class-admin.php:2116
+#: admin/class-admin.php:2134
 msgid "Resend in %ds"
 msgstr ""
 
-#: admin/class-admin.php:2117
+#: admin/class-admin.php:2135
 msgid "Copied!"
 msgstr ""
 
-#: admin/class-admin.php:2118
+#: admin/class-admin.php:2136
 #: admin/views/profile/two-factor.php:174
 #: admin/views/sections/activity-webhook.php:92
 #: admin/views/sections/hide-login.php:130
 msgid "Copy"
 msgstr ""
 
-#: admin/class-admin.php:2119
+#: admin/class-admin.php:2137
 msgid "Please enter a 6-digit code."
 msgstr ""
 
-#: admin/class-admin.php:2122
+#: admin/class-admin.php:2140
 msgid "Setup completion failed. Please reload the page and try again."
 msgstr ""
 
-#: admin/class-admin.php:2123
+#: admin/class-admin.php:2141
 msgid "Are you sure you want to disable two-factor authentication?"
 msgstr ""
 
-#: admin/class-admin.php:2124
+#: admin/class-admin.php:2142
 msgid "This will invalidate your current backup codes. Continue?"
 msgstr ""
 
-#: admin/class-admin.php:2162
+#: admin/class-admin.php:2180
 msgid "Webhook URL must start with https://."
 msgstr ""
 
-#: admin/class-admin.php:2169
+#: admin/class-admin.php:2187
 msgid "Webhook URL must not point to a private or reserved IP address."
 msgstr ""
 
-#: admin/class-admin.php:2275
+#: admin/class-admin.php:2293
 msgid "Report URI must start with https://."
 msgstr ""
 
-#: admin/class-admin.php:2612
+#: admin/class-admin.php:2630
 msgid "Could not load the safe baseline."
 msgstr ""
 
-#: admin/class-admin.php:2644
+#: admin/class-admin.php:2662
 msgid "brute-force protection"
 msgstr ""
 
-#: admin/class-admin.php:2645
+#: admin/class-admin.php:2663
 msgid "firewall"
 msgstr ""
 
-#: admin/class-admin.php:2646
+#: admin/class-admin.php:2664
 msgid "two-factor authentication"
 msgstr ""
 
-#: admin/class-admin.php:2647
+#: admin/class-admin.php:2665
 msgid "login URL hiding"
 msgstr ""
 
-#: admin/class-admin.php:2648
+#: admin/class-admin.php:2666
 msgid "security headers"
 msgstr ""
 
-#: admin/class-admin.php:2649
+#: admin/class-admin.php:2667
 msgid "hardening"
 msgstr ""
 
-#: admin/class-admin.php:2650
+#: admin/class-admin.php:2668
 msgid "login rate-limiting"
 msgstr ""
 
-#: admin/class-admin.php:2687
+#: admin/class-admin.php:2705
 msgid "Login Armor — another security plugin overlaps with this one"
 msgstr ""
 
-#: admin/class-admin.php:2689
+#: admin/class-admin.php:2707
 msgid "Running two plugins for the same protection causes double lockouts, hidden-login clashes and duplicated headers. Enable each protection in only one plugin to avoid locking yourself out."
 msgstr ""
 
-#: admin/class-admin.php:2713
+#: admin/class-admin.php:2731
 msgid "Login Armor — caching plugin detected with Hide Login active"
 msgstr ""
 
 #. translators: %s: comma-separated list of cache plugin names.
-#: admin/class-admin.php:2717
+#: admin/class-admin.php:2735
 msgid "We detected: %s. Exclude your hidden login URL from the page cache, or visitors may get a cached 404 instead of the login form."
 msgstr ""
 
-#: admin/class-admin.php:2735
+#: admin/class-admin.php:2753
 #: includes/TwoFactor/Recovery.php:304
 #: includes/TwoFactor/Recovery.php:345
 msgid "Security check failed."
 msgstr ""
 
-#: admin/class-admin.php:2739
+#: admin/class-admin.php:2757
 msgid "Unauthorized access."
 msgstr ""
 
-#: admin/class-admin.php:2835
-#: admin/class-admin.php:2865
+#: admin/class-admin.php:2853
+#: admin/class-admin.php:2883
 msgid "Unauthorized."
 msgstr ""
 
-#: admin/class-admin.php:2843
+#: admin/class-admin.php:2861
 msgid "Invalid IP address."
 msgstr ""
 
 #. translators: %s: IP address that was unblocked.
-#: admin/class-admin.php:2851
+#: admin/class-admin.php:2869
 msgid "IP %s has been unblocked."
 msgstr ""
 
 #. translators: %d: Number of log entries deleted.
-#: admin/class-admin.php:2879
+#: admin/class-admin.php:2897
 msgid "%d log entries deleted."
 msgstr ""
 
-#: admin/class-admin.php:2957
+#: admin/class-admin.php:2975
 msgid "Webhook URL is not configured or invalid."
 msgstr ""
 
-#: admin/class-admin.php:2979
+#: admin/class-admin.php:2997
 msgid "Failed to build test payload."
 msgstr ""
 
-#: admin/class-admin.php:3042
+#: admin/class-admin.php:3060
 msgid "Webhook URL must be a valid HTTPS URL."
 msgstr ""
 
@@ -5682,62 +5682,62 @@ msgstr ""
 msgid "Unknown device"
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:534
+#: includes/TwoFactor/TwoFactor.php:538
 msgid "Too many failed verification attempts. Please try again in 15 minutes."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:542
+#: includes/TwoFactor/TwoFactor.php:546
 msgid "Too many failed verification attempts from your network. Please try again later."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:697
+#: includes/TwoFactor/TwoFactor.php:704
 msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:698
+#: includes/TwoFactor/TwoFactor.php:705
 msgid "Your verification session expired or could not be found. Please sign in again to receive a new code."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:918
+#: includes/TwoFactor/TwoFactor.php:925
 msgid "Invalid verification code. Please try again."
 msgstr ""
 
 #. translators: %s: deadline date
-#: includes/TwoFactor/TwoFactor.php:953
+#: includes/TwoFactor/TwoFactor.php:960
 msgid "Two-factor authentication will be required for your account before %s."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:957
+#: includes/TwoFactor/TwoFactor.php:964
 msgid "Set up now"
 msgstr ""
 
-#: includes/class-breach-check.php:472
+#: includes/class-breach-check.php:508
 msgid "Login Armor — password breach notice"
 msgstr ""
 
 #. translators: %s: formatted number of appearances of the current password in public breach corpora.
-#: includes/class-breach-check.php:477
+#: includes/class-breach-check.php:513
 msgid "The password you are currently using appears in a public data breach corpus (seen %s time). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
 msgid_plural "The password you are currently using appears in a public data breach corpus (seen %s times). This does not mean your account has been compromised, but it does mean attackers already know this password. We recommend changing it below."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-breach-check.php:487
+#: includes/class-breach-check.php:523
 msgid "The password you are currently using appears in a public data breach corpus. We recommend changing it below."
 msgstr ""
 
-#: includes/class-breach-check.php:494
+#: includes/class-breach-check.php:530
 msgid "Login Armor — email breach notice"
 msgstr ""
 
 #. translators: %d: number of data breaches in which the user's email address appears.
-#: includes/class-breach-check.php:498
+#: includes/class-breach-check.php:534
 msgid "Your email address appears in %d publicly disclosed data breach. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
 msgid_plural "Your email address appears in %d publicly disclosed data breaches. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-breach-check.php:508
+#: includes/class-breach-check.php:544
 msgid "Breach sources:"
 msgstr ""
 
@@ -5861,30 +5861,30 @@ msgstr ""
 msgid "Log an activity entry and fire a notification whenever an account is created with, or promoted to, the administrator role — a common sign of compromise."
 msgstr ""
 
-#: includes/class-hardening.php:399
+#: includes/class-hardening.php:406
 msgid "The login information is incorrect."
 msgstr ""
 
-#: includes/class-hardening.php:926
+#: includes/class-hardening.php:946
 msgid "REST API access restricted to authenticated users."
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-hardening.php:1224
+#: includes/class-hardening.php:1244
 msgid "[%s] New administrator account detected"
 msgstr ""
 
 #. translators: 1: user login, 2: user email.
-#: includes/class-hardening.php:1231
+#: includes/class-hardening.php:1251
 msgid "The account \"%1$s\" (%2$s) was just promoted to the administrator role."
 msgstr ""
 
 #. translators: 1: user login, 2: user email.
-#: includes/class-hardening.php:1238
+#: includes/class-hardening.php:1258
 msgid "A new account \"%1$s\" (%2$s) was just created with the administrator role."
 msgstr ""
 
-#: includes/class-hardening.php:1244
+#: includes/class-hardening.php:1264
 msgid "If this was expected, no action is needed. If not, review the account immediately — unexpected administrator accounts are a common sign of compromise."
 msgstr ""
 
@@ -5897,88 +5897,88 @@ msgstr ""
 msgid "Forbidden"
 msgstr ""
 
-#: includes/class-hide-login.php:716
+#: includes/class-hide-login.php:786
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-hide-login.php:743
+#: includes/class-hide-login.php:813
 msgid "This slug cannot be used. Try Regenerate for a safe random slug."
 msgstr ""
 
-#: includes/class-hide-login.php:891
+#: includes/class-hide-login.php:961
 msgid "Method 1 — WP-CLI (recommended)"
 msgstr ""
 
-#: includes/class-hide-login.php:892
+#: includes/class-hide-login.php:962
 msgid "Run from your server shell. A fresh slug is generated on the next admin page load."
 msgstr ""
 
-#: includes/class-hide-login.php:896
+#: includes/class-hide-login.php:966
 msgid "Method 2 — Database (phpMyAdmin, Adminer)"
 msgstr ""
 
 #. translators: %s: database table prefix.
-#: includes/class-hide-login.php:899
+#: includes/class-hide-login.php:969
 msgid "Run this SQL query. Replace %s with your own prefix if different."
 msgstr ""
 
-#: includes/class-hide-login.php:908
+#: includes/class-hide-login.php:978
 msgid "Method 3 — FTP last resort"
 msgstr ""
 
-#: includes/class-hide-login.php:909
+#: includes/class-hide-login.php:979
 msgid "Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load."
 msgstr ""
 
-#: includes/class-hide-login.php:927
+#: includes/class-hide-login.php:997
 msgid "[%s] LoginArmor: your login URL was regenerated"
 msgstr ""
 
-#: includes/class-hide-login.php:929
+#: includes/class-hide-login.php:999
 msgid "[%s] LoginArmor: your login URL"
 msgstr ""
 
-#: includes/class-hide-login.php:933
+#: includes/class-hide-login.php:1003
 msgid "Your LoginArmor login URL was just regenerated."
 msgstr ""
 
-#: includes/class-hide-login.php:934
+#: includes/class-hide-login.php:1004
 msgid "Here is your current LoginArmor login URL."
 msgstr ""
 
-#: includes/class-hide-login.php:936
+#: includes/class-hide-login.php:1006
 msgid "Login URL:"
 msgstr ""
 
-#: includes/class-hide-login.php:939
+#: includes/class-hide-login.php:1009
 msgid "Bookmark this URL now. If you lose it, use one of these recovery methods:"
 msgstr ""
 
-#: includes/class-hide-login.php:949
+#: includes/class-hide-login.php:1019
 msgid "-- LoginArmor"
 msgstr ""
 
 #. translators: %d: Number of minutes remaining in lockout period.
-#: includes/class-limit-login.php:113
+#: includes/class-limit-login.php:119
 msgid "<strong>Error:</strong> Too many failed login attempts. Please try again in %d minutes."
 msgstr ""
 
-#: includes/class-limit-login.php:124
+#: includes/class-limit-login.php:130
 msgid "<strong>Access denied.</strong> Your network has been blocked by the site administrator."
 msgstr ""
 
 #. translators: %d: Number of login attempts remaining before lockout.
-#: includes/class-limit-login.php:236
+#: includes/class-limit-login.php:270
 msgid "<strong>%d attempt(s) remaining</strong> before your IP is temporarily locked."
 msgstr ""
 
 #. translators: %s: Site name.
-#: includes/class-limit-login.php:321
+#: includes/class-limit-login.php:355
 msgid "[%s] LoginArmor: Multiple lockouts detected"
 msgstr ""
 
 #. translators: 1: IP address, 2: Lockout count, 3: Site name.
-#: includes/class-limit-login.php:327
+#: includes/class-limit-login.php:361
 msgid ""
 "The IP address %1$s has been locked out %2$d times on %3$s.\n"
 "\n"
@@ -5986,31 +5986,31 @@ msgid ""
 "%4$s"
 msgstr ""
 
-#: includes/class-limit-login.php:756
+#: includes/class-limit-login.php:796
 msgid "<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled."
 msgstr ""
 
-#: includes/class-limit-login.php:818
+#: includes/class-limit-login.php:875
 msgid "<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity."
 msgstr ""
 
-#: includes/class-limit-login.php:919
+#: includes/class-limit-login.php:985
 msgid "Access to this endpoint is temporarily restricted due to suspicious activity from your IP."
 msgstr ""
 
-#: includes/class-login-armor.php:210
+#: includes/class-login-armor.php:215
 msgid "LoginArmor every 5 minutes"
 msgstr ""
 
-#: includes/class-login-armor.php:213
+#: includes/class-login-armor.php:218
 msgid "LoginArmor every minute"
 msgstr ""
 
-#: includes/class-login-armor.php:216
+#: includes/class-login-armor.php:221
 msgid "LoginArmor hourly"
 msgstr ""
 
-#: includes/class-login-armor.php:706
+#: includes/class-login-armor.php:721
 #: includes/AI/PostureAdvisor.php:215
 #: admin/views/page.php:26
 #: admin/views/tabs/protection.php:37
@@ -6164,29 +6164,29 @@ msgid "This password appears in public data breach records and is unsafe. Please
 msgstr ""
 
 #. translators: %d: minimum number of characters required in a password.
-#: includes/class-password-policy.php:396
+#: includes/class-password-policy.php:432
 msgid "At least %d character"
 msgid_plural "At least %d characters"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-password-policy.php:400
+#: includes/class-password-policy.php:436
 msgid "One lowercase letter"
 msgstr ""
 
-#: includes/class-password-policy.php:403
+#: includes/class-password-policy.php:439
 msgid "One uppercase letter"
 msgstr ""
 
-#: includes/class-password-policy.php:406
+#: includes/class-password-policy.php:442
 msgid "One number"
 msgstr ""
 
-#: includes/class-password-policy.php:409
+#: includes/class-password-policy.php:445
 msgid "One symbol"
 msgstr ""
 
-#: includes/class-password-policy.php:412
+#: includes/class-password-policy.php:448
 msgid "Not found in known data breaches"
 msgstr ""
 

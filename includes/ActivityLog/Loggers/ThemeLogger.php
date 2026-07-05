@@ -32,20 +32,30 @@ class ThemeLogger extends ActivityLogger {
 		add_action( 'upgrader_process_complete', [ $this, 'on_upgrader_complete' ], 10, 2 );
 	}
 
-	public function on_switch( string $new_name, \WP_Theme $new_theme, \WP_Theme $old_theme ): void {
+	// Callbacks untyped with defaults: theme-lifecycle hooks are re-fired
+	// by managers/updaters with degraded arity or types.
+
+	public function on_switch( $new_name = '', $new_theme = null, $old_theme = null ): void {
+		if ( ! is_string( $new_name ) || '' === $new_name ) {
+			return;
+		}
+		$old_label = $old_theme instanceof \WP_Theme ? $old_theme->get( 'Name' ) : 'unknown';
 		$this->log( 'theme_activated', 'theme', 0, $new_name,
-			sprintf( 'Theme switched from "%s" to "%s".', $old_theme->get( 'Name' ), $new_name ) );
+			sprintf( 'Theme switched from "%s" to "%s".', $old_label, $new_name ) );
 	}
 
-	public function on_deleted( string $stylesheet, bool $deleted ): void {
-		if ( ! $deleted ) {
+	public function on_deleted( $stylesheet = '', $deleted = false ): void {
+		if ( ! is_string( $stylesheet ) || '' === $stylesheet || ! $deleted ) {
 			return;
 		}
 		$this->log( 'theme_deleted', 'theme', 0, $stylesheet,
 			sprintf( 'Theme "%s" deleted.', $stylesheet ) );
 	}
 
-	public function on_upgrader_complete( \WP_Upgrader $upgrader, array $options ): void {
+	public function on_upgrader_complete( $upgrader = null, $options = array() ): void {
+		if ( ! $upgrader instanceof \WP_Upgrader || ! is_array( $options ) ) {
+			return;
+		}
 		if ( ( $options['type'] ?? '' ) !== 'theme' ) {
 			return;
 		}

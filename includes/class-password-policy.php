@@ -230,10 +230,17 @@ class PasswordPolicy {
 	 * by default, but custom/commerce registration forms add `pass1` — we
 	 * validate defensively when one is present.
 	 *
-	 * @param \WP_Error $errors Registration error object.
-	 * @return \WP_Error
+	 * Parameter untyped with a default: a third-party plugin filtering
+	 * `registration_errors` may pass fewer args or a non-WP_Error; we stay
+	 * transparent in that case.
+	 *
+	 * @param mixed $errors Registration error object (expected WP_Error).
+	 * @return mixed
 	 */
-	public function on_registration_errors( $errors ) {
+	public function on_registration_errors( $errors = null ) {
+		if ( ! $errors instanceof \WP_Error ) {
+			return $errors;
+		}
 		$password = self::candidate_password();
 		if ( '' === $password ) {
 			return $errors;
@@ -249,11 +256,17 @@ class PasswordPolicy {
 	/**
 	 * Profile / user-edit screen password change.
 	 *
-	 * @param \WP_Error $errors Error object passed by reference by core.
-	 * @param bool      $update Whether this is an existing-user update.
-	 * @param \stdClass $user   User object (raw) being saved.
+	 * Parameters untyped with defaults: `user_profile_update_errors` may be
+	 * re-fired by profile-editing plugins with degraded arity or types.
+	 *
+	 * @param mixed $errors Error object passed by reference by core (expected WP_Error).
+	 * @param mixed $update Whether this is an existing-user update (expected bool).
+	 * @param mixed $user   User object (raw) being saved (expected stdClass).
 	 */
-	public function on_profile_update_errors( $errors, $update, $user ): void {
+	public function on_profile_update_errors( $errors = null, $update = false, $user = null ): void {
+		if ( ! $errors instanceof \WP_Error ) {
+			return;
+		}
 		$password = self::candidate_password();
 		if ( '' === $password ) {
 			return;
@@ -267,10 +280,16 @@ class PasswordPolicy {
 	/**
 	 * Lost-password reset form.
 	 *
-	 * @param \WP_Error           $errors Error object to add to.
-	 * @param \WP_User|\WP_Error  $user   User if credentials matched, else WP_Error.
+	 * Parameters untyped with defaults: `validate_password_reset` is re-fired
+	 * by custom reset-form plugins, sometimes with degraded arity or types.
+	 *
+	 * @param mixed $errors Error object to add to (expected WP_Error).
+	 * @param mixed $user   User if credentials matched, else WP_Error.
 	 */
-	public function on_validate_password_reset( $errors, $user ): void {
+	public function on_validate_password_reset( $errors = null, $user = null ): void {
+		if ( ! $errors instanceof \WP_Error ) {
+			return;
+		}
 		$password = self::candidate_password();
 		if ( '' === $password ) {
 			return;
@@ -288,19 +307,34 @@ class PasswordPolicy {
 	/**
 	 * Record the password-set timestamp after a lost-password reset.
 	 *
-	 * @param \WP_User $user User whose password was reset.
+	 * Parameter untyped with a guard: WP core passes a WP_User here, but a
+	 * third-party plugin re-firing `after_password_reset` may pass a user ID
+	 * or null. A strict `WP_User` hint would fatal the reset flow.
+	 *
+	 * @param mixed $user User whose password was reset (expected WP_User).
 	 */
-	public function stamp_after_reset( \WP_User $user ): void {
+	public function stamp_after_reset( $user = null ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
 		update_user_meta( $user->ID, self::META_SET_AT, time() );
 	}
 
 	/**
 	 * Record the password-set timestamp when a profile update changed it.
 	 *
-	 * @param int      $user_id       Updated user ID.
-	 * @param \WP_User $old_user_data User object before the update.
+	 * Parameters untyped with defaults: `profile_update` is one of the most
+	 * re-fired hooks (imports, migration and sync plugins), often with a
+	 * single argument. Strict hints would fatal those flows.
+	 *
+	 * @param mixed $user_id       Updated user ID (expected int).
+	 * @param mixed $old_user_data User object before the update (expected WP_User).
 	 */
-	public function stamp_after_profile_update( int $user_id, \WP_User $old_user_data ): void {
+	public function stamp_after_profile_update( $user_id = 0, $old_user_data = null ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return;
+		}
 		if ( '' === self::candidate_password() ) {
 			return; // No password field submitted — nothing changed.
 		}
@@ -311,10 +345,12 @@ class PasswordPolicy {
 	 * On successful login, backfill the set-at stamp if missing so existing
 	 * accounts are measured from now rather than retro-expired.
 	 *
-	 * @param \WP_User|\WP_Error|null $user Result from earlier authenticate filters.
-	 * @return \WP_User|\WP_Error|null Untouched.
+	 * Parameter untyped with a default (`authenticate` is re-fired widely).
+	 *
+	 * @param mixed $user Result from earlier authenticate filters.
+	 * @return mixed Untouched.
 	 */
-	public function backfill_stamp_on_login( $user ) {
+	public function backfill_stamp_on_login( $user = null ) {
 		if ( $user instanceof \WP_User && '' === (string) get_user_meta( $user->ID, self::META_SET_AT, true ) ) {
 			update_user_meta( $user->ID, self::META_SET_AT, time() );
 		}

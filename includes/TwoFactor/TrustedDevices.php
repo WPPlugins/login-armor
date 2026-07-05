@@ -396,14 +396,21 @@ class TrustedDevices {
 		}
 	}
 
-	public static function on_password_reset( $user_or_id ): void {
+	public static function on_password_reset( $user_or_id = null ): void {
 		$user_id = $user_or_id instanceof \WP_User ? (int) $user_or_id->ID : (int) $user_or_id;
 		if ( $user_id > 0 ) {
 			self::revoke_all( $user_id, 'auto' );
 		}
 	}
 
-	public static function on_profile_update( int $user_id, \WP_User $old ): void {
+	public static function on_profile_update( $user_id = 0, $old = null ): void {
+		// Untyped defensively: `profile_update` is re-fired by import/sync
+		// plugins, often with a single argument. Without the old user object
+		// we cannot detect a password change, so we leave devices untouched.
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 || ! $old instanceof \WP_User ) {
+			return;
+		}
 		// Revoke only when the password actually changed.
 		$new = get_userdata( $user_id );
 		if ( ! $new instanceof \WP_User ) {
