@@ -1,7 +1,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.4.2\n"
+"Project-Id-Version: Login Armor 2.4.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
 "PO-Revision-Date: 2026-06-17 14:00:00+0000\n"
@@ -7635,6 +7635,27 @@ msgstr "Sélectionnez au moins une méthode à deux facteurs : sans elle, la co
 
 msgid "All users will sign in with their password alone. Per-user secrets, backup codes and trusted devices are preserved and restored when you re-enable."
 msgstr "Tous les utilisateurs et utilisatrices se connecteront avec leur seul mot de passe. Les secrets individuels, les codes de secours et les appareils de confiance sont conservés et restaurés à la réactivation."
+
+msgid "Restart 2FA grace"
+msgstr "Relancer le délai 2FA"
+
+msgid "You are not allowed to do this."
+msgstr "Vous n’êtes pas autorisé à effectuer cette action."
+
+msgid "Unknown user."
+msgstr "Utilisateur inconnu."
+
+msgid "Login Armor: the two-factor setup window has been reopened for this user."
+msgstr "Login Armor : la fenêtre de configuration de l’authentification à deux facteurs a été rouverte pour cet utilisateur."
+
+msgid "Webhook URL is not configured, invalid, or points to a private or reserved address."
+msgstr "L’URL du webhook n’est pas configurée, est invalide, ou pointe vers une adresse privée ou réservée."
+
+msgid "Webhook URL must be a valid HTTPS URL that does not point to a private or reserved address."
+msgstr "L’URL du webhook doit être une URL HTTPS valide qui ne pointe pas vers une adresse privée ou réservée."
+
+msgid "Two-factor authentication is required for your account and the setup deadline has passed. Please contact a site administrator to regain access."
+msgstr "L’authentification à deux facteurs est obligatoire pour votre compte et le délai de configuration est dépassé. Veuillez contacter un administrateur du site pour récupérer l’accès."
 
 #~ msgid "Apply safe baseline"
 #~ msgstr "Appliquer la base sûre"

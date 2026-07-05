@@ -100,6 +100,13 @@ class Admin {
 		add_action( 'show_user_profile', [ $this, 'render_2fa_profile_section' ] );
 		add_action( 'edit_user_profile', [ $this, 'render_2fa_profile_section' ] );
 
+		// 2.4.3 — Admin recovery for users hard-blocked by mandatory 2FA:
+		// a "restart 2FA grace" row action on the Users list + its handler, so an
+		// admin can re-open the setup window without needing WP-CLI.
+		add_filter( 'user_row_actions', [ $this, 'add_2fa_grace_row_action' ], 10, 2 );
+		add_action( 'admin_post_login_armor_restart_2fa_grace', [ $this, 'handle_restart_2fa_grace' ] );
+		add_action( 'admin_notices', [ $this, 'maybe_grace_reset_notice' ] );
+
 		// Lot 7 — Notifications AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_notifications', [ $this, 'ajax_save_notifications' ] );
 		add_action( 'wp_ajax_login_armor_test_notification', [ $this, 'ajax_test_notification' ] );
@@ -1917,7 +1924,13 @@ class Admin {
 			$encrypted_secret = (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
 			$secret           = TwoFactor\TOTP::decrypt_secret( $encrypted_secret );
 			if ( false !== $secret ) {
-				$valid = TwoFactor\TOTP::validate( $code, $secret );
+				$matched_step = null;
+				$valid        = TwoFactor\TOTP::validate( $code, $secret, $matched_step );
+				// Burn the enrolment code's time-step so it can't be replayed on the
+				// user's first real login (anti-replay parity with intercept_login).
+				if ( $valid && null !== $matched_step ) {
+					update_user_meta( $user_id, 'login_armor_2fa_last_totp_step', $matched_step );
+				}
 			}
 		} elseif ( 'email' === $method ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
@@ -1988,6 +2001,108 @@ class Admin {
 		do_action( 'login_armor_2fa_user_disabled', $user_id );
 
 		wp_send_json_success();
+	}
+
+	/**
+	 * Add a "Restart 2FA grace" row action on the Users list.
+	 *
+	 * Only shown for users whose role mandates 2FA but who have not enrolled —
+	 * i.e. those at risk of (or already) being hard-blocked at login once their
+	 * grace window expires. Clicking it re-opens a fresh grace window so the user
+	 * can sign in again and complete setup. Requires `edit_users`.
+	 *
+	 * Untyped params with defaults: `user_row_actions` is re-fired by user-table
+	 * plugins and its signature has historically varied.
+	 *
+	 * @param mixed $actions Existing row actions (expected array).
+	 * @param mixed $user    The user row object (expected WP_User).
+	 * @return array Filtered row actions.
+	 */
+	public function add_2fa_grace_row_action( $actions = [], $user = null ): array {
+		$actions = (array) $actions;
+
+		if ( ! $user instanceof \WP_User || ! current_user_can( 'edit_users', $user->ID ) ) {
+			return $actions;
+		}
+
+		// Only relevant when the 2FA module is active.
+		if ( ! get_option( 'login_armor_2fa_enabled', false ) ) {
+			return $actions;
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		// Enrolled users, or users whose role does not mandate 2FA, need nothing.
+		if ( TwoFactor\TwoFactor::is_user_enabled( $user->ID ) || ! TwoFactor\TwoFactor::is_required_for_user( $user->ID ) ) {
+			return $actions;
+		}
+
+		$url = wp_nonce_url(
+			add_query_arg(
+				[
+					'action' => 'login_armor_restart_2fa_grace',
+					'user'   => $user->ID,
+				],
+				admin_url( 'admin-post.php' )
+			),
+			'login_armor_restart_2fa_grace_' . $user->ID
+		);
+
+		$actions['login_armor_restart_2fa_grace'] = sprintf(
+			'<a href="%s">%s</a>',
+			esc_url( $url ),
+			esc_html__( 'Restart 2FA grace', 'login-armor' )
+		);
+
+		return $actions;
+	}
+
+	/**
+	 * Handle the "Restart 2FA grace" row action.
+	 *
+	 * Re-opens the 2FA setup window for a target user so an admin can un-block
+	 * someone locked out by mandatory-2FA enforcement, without WP-CLI. This does
+	 * NOT enrol or disable 2FA for the user — it only resets the deadline clock.
+	 */
+	public function handle_restart_2fa_grace(): void {
+		$user_id = isset( $_GET['user'] ) ? absint( $_GET['user'] ) : 0;
+
+		if ( ! current_user_can( 'edit_users', $user_id ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'login-armor' ), 403 );
+		}
+
+		check_admin_referer( 'login_armor_restart_2fa_grace_' . $user_id );
+
+		$target = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( ! $target ) {
+			wp_die( esc_html__( 'Unknown user.', 'login-armor' ), 400 );
+		}
+
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		TwoFactor\TwoFactor::set_grace_period( $user_id );
+
+		$redirect = add_query_arg(
+			[ 'login_armor_grace_reset' => 1 ],
+			wp_get_referer() ? wp_get_referer() : admin_url( 'users.php' )
+		);
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Success notice after an admin restarts a user's 2FA grace window.
+	 */
+	public function maybe_grace_reset_notice(): void {
+		if ( ! current_user_can( 'edit_users' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag, no state change; the state change already happened behind a nonce in handle_restart_2fa_grace().
+		if ( empty( $_GET['login_armor_grace_reset'] ) ) {
+			return;
+		}
+		printf(
+			'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+			esc_html__( 'Login Armor: the two-factor setup window has been reopened for this user.', 'login-armor' )
+		);
 	}
 
 	/**
@@ -3028,8 +3143,8 @@ class Admin {
 		$this->guard_admin_action();
 
 		$url = (string) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, '' );
-		if ( '' === $url || ! wp_http_validate_url( $url ) ) {
-			wp_send_json_error( [ 'message' => __( 'Webhook URL is not configured or invalid.', 'login-armor' ) ] );
+		if ( ! \LoginArmor\ActivityLog\WebhookDispatcher::is_safe_url( $url ) ) {
+			wp_send_json_error( [ 'message' => __( 'Webhook URL is not configured, invalid, or points to a private or reserved address.', 'login-armor' ) ] );
 		}
 
 		$current       = wp_get_current_user();
@@ -3113,8 +3228,8 @@ class Admin {
 		$url     = isset( $_POST['webhook_url'] ) ? esc_url_raw( wp_unslash( (string) $_POST['webhook_url'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		if ( $enabled && ( '' === $url || 0 !== stripos( $url, 'https://' ) || ! wp_http_validate_url( $url ) ) ) {
-			wp_send_json_error( [ 'message' => __( 'Webhook URL must be a valid HTTPS URL.', 'login-armor' ) ] );
+		if ( $enabled && ! \LoginArmor\ActivityLog\WebhookDispatcher::is_safe_url( $url ) ) {
+			wp_send_json_error( [ 'message' => __( 'Webhook URL must be a valid HTTPS URL that does not point to a private or reserved address.', 'login-armor' ) ] );
 		}
 
 		update_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_ENABLED, $enabled );

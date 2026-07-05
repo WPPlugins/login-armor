@@ -39,6 +39,7 @@ class TwoFactorLogger extends ActivityLogger {
 		add_action( 'login_armor_2fa_device_trusted', [ $this, 'on_device_trusted' ], 10, 2 );
 		add_action( 'login_armor_2fa_device_revoked', [ $this, 'on_device_revoked' ], 10, 3 );
 		add_action( 'login_armor_2fa_recovery_completed', [ $this, 'on_recovery_completed' ], 10, 2 );
+		add_action( 'login_armor_2fa_enforcement_blocked', [ $this, 'on_enforcement_blocked' ] );
 	}
 
 	/**
@@ -217,6 +218,30 @@ class TwoFactorLogger extends ActivityLogger {
 				$device['label'] ?? 'Unknown',
 				$source
 			),
+			$user_id
+		);
+	}
+
+	/**
+	 * A user was blocked at login for missing mandatory 2FA (grace expired).
+	 *
+	 * Fires from TwoFactor::intercept_login() before any auth cookie is set, so
+	 * the anonymous-context caveat applies — explicit user attribution required.
+	 *
+	 * @param int $user_id WordPress user ID that was blocked.
+	 */
+	public function on_enforcement_blocked( $user_id = 0 ): void {
+		$user_id = (int) $user_id;
+		$user    = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( ! $user ) {
+			return;
+		}
+		$this->log(
+			'2fa_enforcement_blocked',
+			'user',
+			$user_id,
+			$user->user_login,
+			'Login blocked: mandatory 2FA not set up before the deadline.',
 			$user_id
 		);
 	}

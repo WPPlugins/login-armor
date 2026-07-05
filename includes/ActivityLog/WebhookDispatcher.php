@@ -50,6 +50,60 @@ class WebhookDispatcher {
     }
 
     /**
+     * SSRF guard: is this URL safe to POST to from the server?
+     *
+     * `wp_http_validate_url()` alone only rejects a handful of literal IPv4
+     * private ranges in the URL; it lets through the cloud link-local range
+     * (169.254.0.0/16, e.g. metadata endpoints) and IPv6 literals such as
+     * `[::1]` or `[fd00::1]`. This tightens the check: HTTPS only, then resolve
+     * the host and reject any candidate IP in a private or reserved range
+     * (`FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE` — which covers
+     * 127/8, 169.254/16, 10/8, 172.16/12, 192.168/16, ::1, fc00::/7, fe80::/10).
+     *
+     * Fails closed: a host we cannot resolve to a vettable IP is treated as
+     * unsafe rather than dispatched blindly. Used at save time, on manual test,
+     * and at cron dispatch (a URL stored before this guard existed is still
+     * re-checked before every send).
+     *
+     * @param string $url Candidate webhook URL.
+     * @return bool True if safe to send.
+     */
+    public static function is_safe_url( $url = '' ): bool {
+        $url = (string) $url;
+        if ( '' === $url || 0 !== stripos( $url, 'https://' ) || ! wp_http_validate_url( $url ) ) {
+            return false;
+        }
+
+        $host = (string) wp_parse_url( $url, PHP_URL_HOST );
+        if ( '' === $host ) {
+            return false;
+        }
+        // A bracketed IPv6 literal arrives as "[::1]" — strip the brackets.
+        $host = trim( $host, '[]' );
+
+        $candidates = [];
+        if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
+            $candidates[] = $host;
+        } else {
+            $resolved = gethostbynamel( $host ); // IPv4 A records, or false.
+            if ( is_array( $resolved ) ) {
+                $candidates = $resolved;
+            }
+        }
+
+        if ( empty( $candidates ) ) {
+            return false; // Unresolvable / IPv6-only host we can't vet here: fail closed.
+        }
+
+        foreach ( $candidates as $ip ) {
+            if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+                return false; // Private or reserved target — refuse.
+            }
+        }
+        return true;
+    }
+
+    /**
      * Get or generate the webhook secret. Auto-generated on first access if missing.
      *
      * Stored as autoloaded option (read on every queued event for signing —
@@ -205,7 +259,7 @@ class WebhookDispatcher {
         global $wpdb;
         $table = $wpdb->prefix . 'login_armor_webhook_queue';
         $url   = (string) get_option( self::OPTION_URL, '' );
-        if ( '' === $url || ! wp_http_validate_url( $url ) ) {
+        if ( ! self::is_safe_url( $url ) ) {
             return;
         }
 

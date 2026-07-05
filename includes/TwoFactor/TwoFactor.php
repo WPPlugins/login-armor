@@ -458,6 +458,7 @@ class TwoFactor {
 		delete_user_meta( $user_id, 'login_armor_2fa_secret' );
 		delete_user_meta( $user_id, 'login_armor_2fa_confirmed' );
 		delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
+		delete_user_meta( $user_id, 'login_armor_2fa_last_totp_step' );
 		BackupCodes::delete( $user_id );
 
 		if ( $destroy_sessions ) {
@@ -519,14 +520,68 @@ class TwoFactor {
 
 		// Skip if user has no 2FA configured.
 		if ( ! self::is_user_enabled( $user->ID ) ) {
-			// Check if 2FA is required but not set up.
-			if ( self::is_required_for_user( $user->ID ) && ! self::is_in_grace_period( $user->ID ) ) {
-				// Force setup: redirect to profile after login.
-				// We still let them log in — the admin_notices hook will show the banner.
-				// But if grace has expired, we need to force the setup.
-				add_filter( 'login_redirect', static function () {
-					return admin_url( 'profile.php#login-armor-2fa' );
-				}, 999 );
+			// 2FA is required for this user's role but they have not enrolled.
+			if ( self::is_required_for_user( $user->ID ) ) {
+				$grace_until = (int) get_user_meta( $user->ID, 'login_armor_2fa_grace_until', true );
+
+				// Grace never started (e.g. the admin just turned enforcement on for
+				// an existing user): start the clock now and let this login through,
+				// so the user actually gets their configured window with the banner.
+				// Without this, the hard gate below would lock out every unenrolled
+				// user — including the admin who just enabled the option — instantly.
+				if ( 0 === $grace_until ) {
+					self::set_grace_period( $user->ID );
+					add_filter( 'login_redirect', static function () {
+						return admin_url( 'profile.php#login-armor-2fa' );
+					}, 999 );
+					return $user;
+				}
+
+				// Still within the grace window: allow login, the profile banner nags.
+				if ( self::is_in_grace_period( $user->ID ) ) {
+					add_filter( 'login_redirect', static function () {
+						return admin_url( 'profile.php#login-armor-2fa' );
+					}, 999 );
+					return $user;
+				}
+
+				// Grace has expired and the user never enrolled. Hard-enforce: block
+				// the login entirely so the second-factor requirement is a real gate,
+				// not a suggestion. Returning a WP_Error stops WordPress before the
+				// auth cookie is set. A site can restore the old soft behaviour via
+				// the filter below (e.g. a rollout that must never lock anyone out).
+				//
+				// No self-service enrolment from the login screen: anyone holding the
+				// password could enrol THEIR OWN 2FA on the account. Recovery is
+				// admin-mediated (WP-CLI `wp login-armor 2fa reset`, or the "restart
+				// 2FA grace" admin action, both of which re-open a fresh window).
+				/**
+				 * Filters whether expired-grace unenrolled users are hard-blocked.
+				 *
+				 * @param bool $hard    True to block the login (default). False falls
+				 *                       back to the pre-2.4.3 soft redirect behaviour.
+				 * @param int  $user_id WordPress user ID being enforced.
+				 */
+				$hard = (bool) apply_filters( 'login_armor_2fa_hard_enforcement', true, $user->ID );
+
+				if ( ! $hard ) {
+					add_filter( 'login_redirect', static function () {
+						return admin_url( 'profile.php#login-armor-2fa' );
+					}, 999 );
+					return $user;
+				}
+
+				/**
+				 * Fires when a user is blocked at login for missing mandatory 2FA.
+				 *
+				 * @param int $user_id WordPress user ID that was blocked.
+				 */
+				do_action( 'login_armor_2fa_enforcement_blocked', $user->ID );
+
+				return new \WP_Error(
+					'login_armor_2fa_setup_required',
+					__( 'Two-factor authentication is required for your account and the setup deadline has passed. Please contact a site administrator to regain access.', 'login-armor' )
+				);
 			}
 			return $user;
 		}
@@ -856,7 +911,22 @@ class TwoFactor {
 				 */
 				do_action( 'login_armor_2fa_totp_decrypt_failed', $user_id );
 			} else {
-				$valid = TOTP::validate( $code, $secret );
+				$matched_step = null;
+				$valid        = TOTP::validate( $code, $secret, $matched_step );
+
+				// Anti-replay (RFC 6238 §5.2): a TOTP code is mathematically valid
+				// for its whole time-step window, so the same code could otherwise
+				// satisfy a SECOND, distinct login within ~90s (e.g. an attacker
+				// replaying a code captured via a phishing proxy). Reject any code
+				// whose time-step is not strictly newer than the last one accepted
+				// for this user. Persisted only once the login is actually consumed
+				// (below), so a rejected/abandoned attempt does not burn the step.
+				if ( $valid && null !== $matched_step ) {
+					$last_step = (int) get_user_meta( $user_id, 'login_armor_2fa_last_totp_step', true );
+					if ( $matched_step <= $last_step ) {
+						$valid = false;
+					}
+				}
 			}
 		}
 
@@ -867,6 +937,13 @@ class TwoFactor {
 			if ( ! self::consume_token( $token ) ) {
 				wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
 				exit;
+			}
+
+			// Burn the TOTP time-step now that the login is truly accepted, so the
+			// same code cannot be replayed on a later login. Only set for the TOTP
+			// path (email OTP / backup codes are already single-use by deletion).
+			if ( isset( $matched_step ) && null !== $matched_step ) {
+				update_user_meta( $user_id, 'login_armor_2fa_last_totp_step', $matched_step );
 			}
 
 			// Pending cookie has done its job — discard so the browser doesn't

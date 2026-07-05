@@ -73,11 +73,20 @@ class TOTP {
 	 *
 	 * Allows a window of +/- 1 time step to account for clock drift.
 	 *
-	 * @param string $code   The 6-digit code entered by the user.
-	 * @param string $secret Base32-encoded secret.
+	 * The matched time-step counter is written to `$matched_step` (by reference)
+	 * on success so the caller can enforce single-use per time-step (RFC 6238
+	 * §5.2): a code stays mathematically valid for the whole window, so without
+	 * recording the last-accepted step the same code could be replayed on a
+	 * second login within ~90s. `$matched_step` is left null on failure.
+	 *
+	 * @param string   $code         The 6-digit code entered by the user.
+	 * @param string   $secret       Base32-encoded secret.
+	 * @param int|null $matched_step Out: the accepted time-step counter, or null.
 	 * @return bool True if the code is valid.
 	 */
-	public static function validate( string $code, string $secret ): bool {
+	public static function validate( string $code, string $secret, ?int &$matched_step = null ): bool {
+		$matched_step = null;
+
 		if ( ! preg_match( '/^\d{6}$/', $code ) ) {
 			return false;
 		}
@@ -95,6 +104,7 @@ class TOTP {
 			$time_counter = (int) floor( ( $timestamp / self::PERIOD ) + $offset );
 			$expected     = self::compute_otp( $binary_secret, $time_counter );
 			if ( hash_equals( str_pad( (string) $expected, 6, '0', STR_PAD_LEFT ), str_pad( (string) $code_int, 6, '0', STR_PAD_LEFT ) ) ) {
+				$matched_step = $time_counter;
 				return true;
 			}
 		}

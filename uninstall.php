@@ -182,6 +182,7 @@ function login_armor_uninstall_site(): void {
 		'login_armor_2fa_confirmed',
 		'login_armor_2fa_backup_codes',
 		'login_armor_2fa_grace_until',
+		'login_armor_2fa_last_totp_step',
 	];
 	foreach ( $la_2fa_meta_keys as $la_2fa_key ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of plugin-owned user meta.
