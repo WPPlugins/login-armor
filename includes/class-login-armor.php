@@ -55,6 +55,8 @@ class LoginArmor {
 	 * Load all plugin modules.
 	 */
 	private function load_modules(): void {
+		require_once LOGIN_ARMOR_DIR . 'includes/Support/Csv.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Support/SafeUrl.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-icons.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-security-score.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-hide-login.php';
@@ -729,6 +731,9 @@ class LoginArmor {
 				)
 			);
 		}
+
+		// Reap abandoned lockout-claim rows (P3 atomic-claim bookkeeping).
+		$deleted += LimitLogin::purge_claims();
 
 		return $deleted;
 	}

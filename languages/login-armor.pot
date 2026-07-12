@@ -1154,109 +1154,109 @@ msgid "Webhook URL must start with https://."
 msgstr ""
 
 #: admin/class-admin.php:2323
-msgid "Webhook URL must not point to a private or reserved IP address."
+msgid "Webhook URL must not point to a private, reserved or unresolvable address."
 msgstr ""
 
-#: admin/class-admin.php:2429
+#: admin/class-admin.php:2428
 msgid "Report URI must start with https://."
 msgstr ""
 
-#: admin/class-admin.php:2766
+#: admin/class-admin.php:2765
 msgid "Could not load the safe baseline."
 msgstr ""
 
-#: admin/class-admin.php:2798
+#: admin/class-admin.php:2797
 msgid "brute-force protection"
 msgstr ""
 
-#: admin/class-admin.php:2799
+#: admin/class-admin.php:2798
 msgid "firewall"
 msgstr ""
 
-#: admin/class-admin.php:2800
+#: admin/class-admin.php:2799
 msgid "two-factor authentication"
 msgstr ""
 
-#: admin/class-admin.php:2801
+#: admin/class-admin.php:2800
 msgid "login URL hiding"
 msgstr ""
 
-#: admin/class-admin.php:2802
+#: admin/class-admin.php:2801
 msgid "security headers"
 msgstr ""
 
-#: admin/class-admin.php:2803
+#: admin/class-admin.php:2802
 msgid "hardening"
 msgstr ""
 
-#: admin/class-admin.php:2804
+#: admin/class-admin.php:2803
 msgid "login rate-limiting"
 msgstr ""
 
-#: admin/class-admin.php:2841
+#: admin/class-admin.php:2840
 msgid "Login Armor — another security plugin overlaps with this one"
 msgstr ""
 
-#: admin/class-admin.php:2843
+#: admin/class-admin.php:2842
 msgid "Running two plugins for the same protection causes double lockouts, hidden-login clashes and duplicated headers. Enable each protection in only one plugin to avoid locking yourself out."
 msgstr ""
 
-#: admin/class-admin.php:2867
+#: admin/class-admin.php:2866
 msgid "Login Armor — caching plugin detected with Hide Login active"
 msgstr ""
 
 #. translators: %s: comma-separated list of cache plugin names.
-#: admin/class-admin.php:2871
+#: admin/class-admin.php:2870
 msgid "We detected: %s. Exclude your hidden login URL from the page cache, or visitors may get a cached 404 instead of the login form."
 msgstr ""
 
 #. translators: %s: comma-separated list of front-end login plugin names.
-#: admin/class-admin.php:2907
+#: admin/class-admin.php:2906
 msgid "Login Armor: front-end login plugin detected: %s"
 msgstr ""
 
-#: admin/class-admin.php:2911
+#: admin/class-admin.php:2910
 msgid "This plugin handles sign-in on your own pages, not wp-login.php. Login Armor's Two-Factor and Hide Login work on the WordPress login flow and are not compatible with it: a member could be locked out of the front-end login. Keep Two-Factor and Hide Login turned off while this plugin manages your logins. Brute-force protection, hardening, detection and the firewall are unaffected."
 msgstr ""
 
-#: admin/class-admin.php:2925
+#: admin/class-admin.php:2924
 #: includes/TwoFactor/Recovery.php:304
 #: includes/TwoFactor/Recovery.php:345
 msgid "Security check failed."
 msgstr ""
 
-#: admin/class-admin.php:2929
+#: admin/class-admin.php:2928
 msgid "Unauthorized access."
 msgstr ""
 
-#: admin/class-admin.php:3025
-#: admin/class-admin.php:3055
+#: admin/class-admin.php:3024
+#: admin/class-admin.php:3054
 msgid "Unauthorized."
 msgstr ""
 
-#: admin/class-admin.php:3033
+#: admin/class-admin.php:3032
 msgid "Invalid IP address."
 msgstr ""
 
 #. translators: %s: IP address that was unblocked.
-#: admin/class-admin.php:3041
+#: admin/class-admin.php:3040
 msgid "IP %s has been unblocked."
 msgstr ""
 
 #. translators: %d: Number of log entries deleted.
-#: admin/class-admin.php:3069
+#: admin/class-admin.php:3068
 msgid "%d log entries deleted."
 msgstr ""
 
-#: admin/class-admin.php:3147
+#: admin/class-admin.php:3146
 msgid "Webhook URL is not configured, invalid, or points to a private or reserved address."
 msgstr ""
 
-#: admin/class-admin.php:3169
+#: admin/class-admin.php:3168
 msgid "Failed to build test payload."
 msgstr ""
 
-#: admin/class-admin.php:3232
+#: admin/class-admin.php:3231
 msgid "Webhook URL must be a valid HTTPS URL that does not point to a private or reserved address."
 msgstr ""
 
@@ -5681,36 +5681,36 @@ msgstr ""
 msgid "Unknown device"
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:583
+#: includes/TwoFactor/TwoFactor.php:605
 msgid "Two-factor authentication is required for your account and the setup deadline has passed. Please contact a site administrator to regain access."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:593
+#: includes/TwoFactor/TwoFactor.php:615
 msgid "Too many failed verification attempts. Please try again in 15 minutes."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:601
+#: includes/TwoFactor/TwoFactor.php:623
 msgid "Too many failed verification attempts from your network. Please try again later."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:759
+#: includes/TwoFactor/TwoFactor.php:781
 msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:760
+#: includes/TwoFactor/TwoFactor.php:782
 msgid "Your verification session expired or could not be found. Please sign in again to receive a new code."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:1002
+#: includes/TwoFactor/TwoFactor.php:1024
 msgid "Invalid verification code. Please try again."
 msgstr ""
 
 #. translators: %s: deadline date
-#: includes/TwoFactor/TwoFactor.php:1037
+#: includes/TwoFactor/TwoFactor.php:1059
 msgid "Two-factor authentication will be required for your account before %s."
 msgstr ""
 
-#: includes/TwoFactor/TwoFactor.php:1041
+#: includes/TwoFactor/TwoFactor.php:1063
 msgid "Set up now"
 msgstr ""
 
@@ -5976,12 +5976,12 @@ msgid "<strong>%d attempt(s) remaining</strong> before your IP is temporarily lo
 msgstr ""
 
 #. translators: %s: Site name.
-#: includes/class-limit-login.php:368
+#: includes/class-limit-login.php:380
 msgid "[%s] LoginArmor: Multiple lockouts detected"
 msgstr ""
 
 #. translators: 1: IP address, 2: Lockout count, 3: Site name.
-#: includes/class-limit-login.php:374
+#: includes/class-limit-login.php:386
 msgid ""
 "The IP address %1$s has been locked out %2$d times on %3$s.\n"
 "\n"
@@ -5989,119 +5989,119 @@ msgid ""
 "%4$s"
 msgstr ""
 
-#: includes/class-limit-login.php:809
+#: includes/class-limit-login.php:930
 msgid "<strong>Error:</strong> Too many failed attempts from your IP. Password recovery is temporarily disabled."
 msgstr ""
 
-#: includes/class-limit-login.php:888
+#: includes/class-limit-login.php:1009
 msgid "<strong>Error:</strong> Registration is temporarily disabled for your IP due to suspicious activity."
 msgstr ""
 
-#: includes/class-limit-login.php:998
+#: includes/class-limit-login.php:1119
 msgid "Access to this endpoint is temporarily restricted due to suspicious activity from your IP."
 msgstr ""
 
-#: includes/class-login-armor.php:215
+#: includes/class-login-armor.php:217
 msgid "LoginArmor every 5 minutes"
 msgstr ""
 
-#: includes/class-login-armor.php:218
+#: includes/class-login-armor.php:220
 msgid "LoginArmor every minute"
 msgstr ""
 
-#: includes/class-login-armor.php:221
+#: includes/class-login-armor.php:223
 msgid "LoginArmor hourly"
 msgstr ""
 
-#: includes/class-login-armor.php:750
+#: includes/class-login-armor.php:755
 #: includes/AI/PostureAdvisor.php:215
 #: admin/views/page.php:26
 msgid "Settings"
 msgstr ""
 
-#: includes/class-overview.php:70
+#: includes/class-overview.php:74
 msgid "No login attempts in the last 24 hours."
 msgstr ""
 
 #. translators: 1: event count, 2: IP count.
-#: includes/class-overview.php:77
+#: includes/class-overview.php:81
 msgid "%1$d login attempt from %2$d IP"
 msgid_plural "%1$d login attempts from %2$d IPs"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of active incidents.
-#: includes/class-overview.php:90
+#: includes/class-overview.php:94
 msgid "%d active incident requires attention"
 msgid_plural "%d active incidents require attention"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-overview.php:99
+#: includes/class-overview.php:103
 msgid "no active incidents"
 msgstr ""
 
-#: includes/class-overview.php:122
+#: includes/class-overview.php:124
 msgid "UNDER ATTACK"
 msgstr ""
 
-#: includes/class-overview.php:125
+#: includes/class-overview.php:127
 msgid "ELEVATED"
 msgstr ""
 
-#: includes/class-overview.php:128
+#: includes/class-overview.php:130
 msgid "NORMAL"
 msgstr ""
 
-#: includes/class-overview.php:247
+#: includes/class-overview.php:249
 msgid "Turn on two-factor authentication"
 msgstr ""
 
-#: includes/class-overview.php:248
+#: includes/class-overview.php:250
 msgid "Stop credential-stuffing attacks even when passwords leak. LoginArmor includes TOTP apps, email codes and backup codes — no external service."
 msgstr ""
 
-#: includes/class-overview.php:250
+#: includes/class-overview.php:252
 msgid "Set up 2FA"
 msgstr ""
 
-#: includes/class-overview.php:257
+#: includes/class-overview.php:259
 msgid "Hide your login page"
 msgstr ""
 
-#: includes/class-overview.php:258
+#: includes/class-overview.php:260
 msgid "Move /wp-login.php to a private URL. Bots that scan for the default path get a 404 and move on."
 msgstr ""
 
-#: includes/class-overview.php:260
+#: includes/class-overview.php:262
 msgid "Configure Hide Login"
 msgstr ""
 
-#: includes/class-overview.php:267
+#: includes/class-overview.php:269
 msgid "Detect leaked passwords automatically"
 msgstr ""
 
-#: includes/class-overview.php:268
+#: includes/class-overview.php:270
 msgid "Quietly check each login password against the Have I Been Pwned corpus using a privacy-preserving lookup. Flagged users get a friendly warning on their profile — no one is locked out."
 msgstr ""
 
-#: includes/class-overview.php:270
+#: includes/class-overview.php:272
 msgid "Configure Breach Check"
 msgstr ""
 
-#: includes/class-overview.php:278
+#: includes/class-overview.php:280
 msgid "Get notified when something happens"
 msgstr ""
 
-#: includes/class-overview.php:279
+#: includes/class-overview.php:281
 msgid "Pipe LoginArmor events to email, Slack, Discord or a custom webhook. Never miss a brute-force attempt."
 msgstr ""
 
-#: includes/class-overview.php:281
+#: includes/class-overview.php:283
 msgid "Set up notifications"
 msgstr ""
 
-#: includes/class-overview.php:455
+#: includes/class-overview.php:457
 #: admin/views/widget-dashboard.php:68
 #: admin/views/tabs/activity.php:142
 #: admin/views/tabs/events.php:78
@@ -6109,7 +6109,7 @@ msgstr ""
 msgid "%ds ago"
 msgstr ""
 
-#: includes/class-overview.php:459
+#: includes/class-overview.php:461
 #: admin/views/widget-dashboard.php:71
 #: admin/views/tabs/activity.php:146
 #: admin/views/tabs/events.php:82
@@ -6117,7 +6117,7 @@ msgstr ""
 msgid "%dm ago"
 msgstr ""
 
-#: includes/class-overview.php:463
+#: includes/class-overview.php:465
 #: admin/views/widget-dashboard.php:74
 #: admin/views/tabs/activity.php:150
 #: admin/views/tabs/events.php:86
@@ -6125,7 +6125,7 @@ msgstr ""
 msgid "%dh ago"
 msgstr ""
 
-#: includes/class-overview.php:466
+#: includes/class-overview.php:468
 #: admin/views/widget-dashboard.php:77
 #: admin/views/widget-dashboard.php:327
 #: admin/views/tabs/activity.php:154

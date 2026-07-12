@@ -231,6 +231,38 @@ class Incident {
 	}
 
 	/**
+	 * Aggregate stats over EVERY active incident (not just a displayed subset).
+	 *
+	 * The dashboard shows only the 3 most-recent active incidents, but the
+	 * headline threat level and the "active incidents" counter must reflect the
+	 * whole active set: a lone CRITICAL incident that is older than three recent
+	 * LOW ones would otherwise fall out of the displayed list and silently drop
+	 * the dashboard back to "NORMAL" (finding P1). COUNT/MAX run server-side over
+	 * all active rows so the summary never depends on the display LIMIT.
+	 *
+	 * `severity` is a TINYINT UNSIGNED column, so MAX() is a true numeric
+	 * maximum (no lexical-ordering pitfall).
+	 *
+	 * @return array{count:int, max_severity:int}
+	 */
+	public static function get_active_summary(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, dashboard aggregate.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(*) AS active_count, COALESCE(MAX(severity), 0) AS max_severity FROM {$wpdb->prefix}login_armor_incidents WHERE status = %s",
+				self::STATUS_ACTIVE
+			)
+		);
+
+		return array(
+			'count'        => $row ? (int) $row->active_count : 0,
+			'max_severity' => $row ? (int) $row->max_severity : 0,
+		);
+	}
+
+	/**
 	 * Resolve an incident by id (mark it as resolved).
 	 */
 	public static function resolve( int $id ): bool {

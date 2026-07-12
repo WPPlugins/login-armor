@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.4.3
+Stable tag: 2.4.4
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -254,6 +254,9 @@ Developers can short-circuit the lookup with the `login_armor_geoip_lookup` filt
 
 == Changelog ==
 
+= 2.4.4 =
+Hardening release from an external code audit; five confirmed issues fixed and each verified end-to-end (real HTTP flow locally, re-run under PHP 8.4, and validated on a live WordPress 7.0 / PHP 8.3 install). The Overview dashboard now computes the threat level and active-incident count over every active incident, so an older critical incident can no longer drop the headline back to "Normal". A successful two-factor login now fires the canonical wp_login cycle, so failed-attempt counters reset, the login is logged, the single-session policy applies and third-party integrations run. Lockout escalation is now atomic under concurrency, so a burst of simultaneous failures can no longer turn a first offence into an immediate long ban. The Slack/Discord/generic notification webhooks are re-validated against private, reserved, link-local and IPv6-internal addresses before every send (SSRF), and CSV log exports neutralise spreadsheet formula injection from attacker-controlled fields. Plugin Check 0 ERROR.
+
 = 2.4.3 =
 Security release. Mandatory two-factor authentication is now a hard gate: a user in an enforced role who never enrolled and whose grace period has expired is blocked at login instead of being let in with only a redirect to their profile (reported by the WordPress Plugin Review Team). Existing users are never locked out unexpectedly - the grace window is started automatically the first time enforcement applies, and an admin can reopen it from the Users list ("Restart 2FA grace") or via WP-CLI. Hardened: TOTP codes can no longer be replayed within their validity window (single-use per time-step, RFC 6238); the Activity Log webhook URL is validated against private, reserved, link-local and IPv6-internal addresses (SSRF), matching the notification channels; attacker-submitted usernames are neutralised before entering the optional AI incident prompt. A filter (login_armor_2fa_hard_enforcement) restores the previous soft behaviour if needed.
 
@@ -330,6 +333,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.4.4 =
+Hardening release: the dashboard threat level no longer under-reports an older critical incident, two-factor logins now fire the canonical wp_login cycle (attempt reset, logging, single-session), lockout escalation is atomic under concurrency, notification webhooks are re-validated against SSRF before every send, and CSV exports neutralise formula injection. Verified locally and on a live WordPress 7.0 / PHP 8.3 install. Recommended for all installs.
 
 = 2.4.3 =
 Security fix: mandatory 2FA is now actually enforced at login for enrolled roles past their grace period (reported by the WordPress Plugin Review Team), without locking out existing users - an admin can reopen the setup window from the Users list. Also blocks TOTP code replay, tightens webhook SSRF checks, and neutralises AI-prompt input. Recommended for all installs.

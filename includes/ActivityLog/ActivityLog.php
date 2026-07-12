@@ -293,13 +293,13 @@ class ActivityLog {
 					[
 						(int) $row->id,
 						(string) $row->log_time,
-						(string) $row->user_login,
-						(string) $row->user_role,
-						(string) $row->action,
-						(string) $row->object_type,
+						\LoginArmor\Support\Csv::neutralize_field( $row->user_login ),
+						\LoginArmor\Support\Csv::neutralize_field( $row->user_role ),
+						\LoginArmor\Support\Csv::neutralize_field( $row->action ),
+						\LoginArmor\Support\Csv::neutralize_field( $row->object_type ),
 						(int) $row->object_id,
-						(string) $row->object_name,
-						(string) $row->description,
+						\LoginArmor\Support\Csv::neutralize_field( $row->object_name ),
+						\LoginArmor\Support\Csv::neutralize_field( $row->description ),
 						(string) $row->ip,
 					]
 				);

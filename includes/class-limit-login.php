@@ -296,6 +296,18 @@ class LimitLogin {
 	private function trigger_lockout( string $ip ): void {
 		global $wpdb;
 
+		// Serialize the "not-locked -> locked" transition. Several failures that
+		// race across the threshold at once would otherwise each insert a
+		// 'lockout' marker, and the escalation logic (count_lockouts) would read
+		// a burst of N markers as N separate offences — jumping a first lockout
+		// straight to the long ban (finding P3). An atomic per-IP claim lets
+		// exactly one request of the burst write the marker; the losers bail out
+		// (they are already effectively locked and will see the marker on their
+		// next request via is_ip_locked()).
+		if ( ! $this->claim_lockout( $ip ) ) {
+			return;
+		}
+
 		// Raise the request-scoped flag so LoginLogs::log_failure()
 		// knows the lockout was triggered in *this* request (the
 		// triggering attempt must still be logged as 'failed', not
@@ -540,6 +552,115 @@ class LimitLogin {
 				$since
 			)
 		);
+	}
+
+	/**
+	 * Seconds a lockout claim stays valid before it is considered abandoned.
+	 *
+	 * The claim only has to bridge the tiny window between "threshold crossed"
+	 * and "marker committed and visible to is_ip_locked()". A short TTL keeps a
+	 * crashed claimer from suppressing a genuinely separate later lockout — and
+	 * a legitimate next lockout can only happen after the short ban (minutes)
+	 * has already elapsed, comfortably longer than this TTL.
+	 */
+	private const LOCKOUT_CLAIM_TTL = 60;
+
+	/**
+	 * Non-reversible, per-site option name for an IP's lockout claim.
+	 *
+	 * The options table is per-blog, so the key is naturally site-scoped on
+	 * multisite. The raw IP is never stored: it is HMAC'd with the site auth
+	 * salt so wp_options never reveals which addresses were locked.
+	 *
+	 * @param string $ip IP address.
+	 * @return string Option name.
+	 */
+	private static function lockout_claim_key( string $ip ): string {
+		return 'login_armor_lockout_claim_' . substr( hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/**
+	 * Atomically claim the right to write the lockout marker for an IP.
+	 *
+	 * Uses `INSERT IGNORE` on the options table: the unique index on
+	 * option_name means exactly one concurrent INSERT affects a row (returns 1);
+	 * every other racer gets 0 and loses. A pre-existing claim older than
+	 * LOCKOUT_CLAIM_TTL is treated as abandoned (the previous winner crashed
+	 * before committing the marker) and taken over, so a stuck claim can never
+	 * suppress lockouts forever. The claim row is intentionally NOT deleted here:
+	 * removing it immediately would let a slightly-delayed request in the same
+	 * burst re-acquire it and write a second marker. It is reaped later by
+	 * purge_claims() / the daily purge.
+	 *
+	 * @param string $ip IP address.
+	 * @return bool True if this call won the claim.
+	 */
+	private function claim_lockout( string $ip ): bool {
+		global $wpdb;
+
+		$key = self::lockout_claim_key( $ip );
+		$now = time();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomic claim via unique option_name index; core options table.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				$key,
+				(string) $now
+			)
+		);
+
+		if ( $inserted ) {
+			return true;
+		}
+
+		// Claim already present — read the real stored timestamp straight from
+		// the DB (bypass the object cache, which may hold a stale miss).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh read of the claim we just failed to insert.
+		$claimed_at = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $key )
+		);
+
+		if ( $claimed_at > 0 && ( $now - $claimed_at ) > self::LOCKOUT_CLAIM_TTL ) {
+			// Take over the abandoned claim.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Re-arm abandoned claim.
+			$wpdb->update( $wpdb->options, [ 'option_value' => (string) $now ], [ 'option_name' => $key ] );
+			// Keep the object cache consistent with the row we just changed.
+			wp_cache_delete( $key, 'options' );
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Delete lockout-claim option rows older than the claim TTL.
+	 *
+	 * Claims are tiny, non-autoloaded rows keyed per IP; this reaps the ones
+	 * left behind after each lockout episode so wp_options does not accumulate
+	 * stale claims over time. Called from the daily purge.
+	 *
+	 * @return int Number of claim rows removed.
+	 */
+	public static function purge_claims(): int {
+		global $wpdb;
+
+		$cutoff = time() - self::LOCKOUT_CLAIM_TTL;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Maintenance cleanup of plugin claim rows.
+		$deleted = (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d",
+				$wpdb->esc_like( 'login_armor_lockout_claim_' ) . '%',
+				$cutoff
+			)
+		);
+
+		if ( $deleted > 0 ) {
+			wp_cache_flush_group( 'options' );
+		}
+
+		return $deleted;
 	}
 
 	/**

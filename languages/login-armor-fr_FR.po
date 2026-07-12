@@ -585,10 +585,11 @@ msgstr "Cela invalidera vos codes de secours actuels. Continuer ?"
 msgid "Webhook URL must start with https://."
 msgstr "L’URL du webhook doit commencer par https://."
 
-#: admin/class-admin.php:2169
-msgid "Webhook URL must not point to a private or reserved IP address."
+#: admin/class-admin.php:2323
+msgid "Webhook URL must not point to a private, reserved or unresolvable address."
 msgstr ""
-"L’URL du webhook ne doit pas pointer vers une adresse IP privée ou réservée."
+"L’URL du webhook ne doit pas pointer vers une adresse privée, réservée ou non "
+"résolvable."
 
 #: admin/class-admin.php:2275
 msgid "Report URI must start with https://."

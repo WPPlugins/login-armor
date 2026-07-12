@@ -507,8 +507,8 @@ class LoginLogs {
 						(string) $row->log_time,
 						(string) $row->status,
 						(string) $row->ip,
-						(string) $row->username,
-						(string) $row->user_agent,
+						\LoginArmor\Support\Csv::neutralize_field( $row->username ),
+						\LoginArmor\Support\Csv::neutralize_field( $row->user_agent ),
 					)
 				);
 			}

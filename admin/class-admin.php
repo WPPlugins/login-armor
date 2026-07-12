@@ -2316,12 +2316,11 @@ class Admin {
 				wp_send_json_error( [ 'message' => __( 'Webhook URL must start with https://.', 'login-armor' ) ] );
 			}
 
-			$host = wp_parse_url( $webhook_url, PHP_URL_HOST );
-			if ( $host ) {
-				$resolved = gethostbyname( $host );
-				if ( $resolved && false === filter_var( $resolved, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-					wp_send_json_error( [ 'message' => __( 'Webhook URL must not point to a private or reserved IP address.', 'login-armor' ) ] );
-				}
+			// Full SSRF policy (HTTPS + every A/AAAA record vetted, fail-closed).
+			// The same check runs again at each send, but rejecting here gives the
+			// admin immediate feedback instead of a silently-dropped notification.
+			if ( ! \LoginArmor\Support\SafeUrl::is_safe( $webhook_url ) ) {
+				wp_send_json_error( [ 'message' => __( 'Webhook URL must not point to a private, reserved or unresolvable address.', 'login-armor' ) ] );
 			}
 		}
 

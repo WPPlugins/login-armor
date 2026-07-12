@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$la_open_incidents = count( \LoginArmor\Overview::get_active_incidents( 99 ) );
+$la_open_incidents = \LoginArmor\Detection\Incident::get_active_summary()['count'];
 
 $la_tabs = array(
 	'overview'  => array( 'label' => __( 'Overview', 'login-armor' ) ),

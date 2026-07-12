@@ -124,6 +124,13 @@ function login_armor_uninstall_site(): void {
 		delete_option( $option );
 	}
 
+	// V2.4.4 — per-IP lockout claim rows (atomic-claim bookkeeping, one option
+	// per locked IP, non-autoloaded).
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options} WHERE option_name LIKE 'login_armor_lockout_claim_%'"
+	);
+
 	// Remove per-user theme preferences (v2.0.0).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of plugin-owned user meta.
 	$wpdb->query(

@@ -54,13 +54,20 @@ class GenericWebhookChannel implements ChannelInterface {
 	 * {@inheritDoc}
 	 */
 	public function send( array $event, string $url, bool $blocking = false ): bool {
+		// Re-validate at the egress point, not only at save time: DNS can be
+		// re-pointed to a private host after the URL was stored, and this is the
+		// last checkpoint before the request leaves the server (P8).
+		if ( ! \LoginArmor\Support\SafeUrl::is_safe( $url ) ) {
+			return false;
+		}
 		$payload  = $this->format( $event );
-		$response = wp_remote_post( $url, [
-			'timeout'   => 15,
-			'sslverify' => true,
-			'blocking'  => $blocking,
-			'headers'   => [ 'Content-Type' => 'application/json' ],
-			'body'      => wp_json_encode( $payload ),
+		$response = wp_safe_remote_post( $url, [
+			'timeout'     => 15,
+			'sslverify'   => true,
+			'blocking'    => $blocking,
+			'redirection' => 0,
+			'headers'     => [ 'Content-Type' => 'application/json' ],
+			'body'        => wp_json_encode( $payload ),
 		] );
 
 		if ( is_wp_error( $response ) ) {

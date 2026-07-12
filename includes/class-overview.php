@@ -37,11 +37,15 @@ class Overview {
 	public static function get_dashboard_data(): array {
 		$active_incidents = self::get_active_incidents( 3 );
 		$stats            = self::get_stats_24h();
-		$active_count     = count( $active_incidents );
+		// Count + max severity are computed over ALL active incidents, not just
+		// the 3 shown below, so an older CRITICAL incident cannot fall out of the
+		// display list and silently reset the threat level to NORMAL (P1).
+		$summary          = Incident::get_active_summary();
+		$active_count     = $summary['count'];
 		$all_quiet        = self::is_all_quiet( $stats, $active_count );
 
 		return array(
-			'threat'             => self::get_threat_level( $active_incidents, (int) $stats['events_24h'] ),
+			'threat'             => self::get_threat_level( $summary['max_severity'], $active_count, (int) $stats['events_24h'] ),
 			'stats'              => $stats,
 			'sparkline'          => self::get_hourly_activity(),
 			'active_incidents'   => self::serialize_incidents( $active_incidents ),
@@ -103,20 +107,18 @@ class Overview {
 	}
 
 	/**
-	 * Classify the global threat level from the list of active incidents.
+	 * Classify the global threat level from aggregate active-incident stats.
 	 *
-	 * @param Incident[] $incidents  Pre-fetched active incidents (any length).
-	 * @param int        $events_24h Total log events in the last 24 hours.
+	 * Takes the pre-computed maximum severity and count over ALL active
+	 * incidents (see Incident::get_active_summary()) rather than a display-
+	 * limited list, so the headline never under-reports the real threat (P1).
+	 *
+	 * @param int $max_severity Highest severity among all active incidents (0 if none).
+	 * @param int $active_count Total number of active incidents.
+	 * @param int $events_24h   Total log events in the last 24 hours.
 	 * @return array{level:string, label:string, active_count:int, events_24h:int}
 	 */
-	public static function get_threat_level( array $incidents, int $events_24h ): array {
-		$max_severity = 0;
-		foreach ( $incidents as $inc ) {
-			if ( $inc->severity > $max_severity ) {
-				$max_severity = $inc->severity;
-			}
-		}
-
+	public static function get_threat_level( int $max_severity, int $active_count, int $events_24h ): array {
 		if ( $max_severity >= Incident::SEVERITY_HIGH ) {
 			$level = self::THREAT_ATTACK;
 			$label = __( 'UNDER ATTACK', 'login-armor' );
@@ -131,7 +133,7 @@ class Overview {
 		return array(
 			'level'        => $level,
 			'label'        => $label,
-			'active_count' => count( $incidents ),
+			'active_count' => $active_count,
 			'events_24h'   => $events_24h,
 		);
 	}

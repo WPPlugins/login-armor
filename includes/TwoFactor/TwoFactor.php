@@ -403,6 +403,28 @@ class TwoFactor {
 	public static function complete_login( int $user_id, string $redirect_to = '', bool $remember = false ): void {
 		wp_set_auth_cookie( $user_id, $remember );
 
+		// Fire the canonical wp_login cycle. Our own authenticate interception
+		// mints the cookie here instead of letting wp_signon() finish, so
+		// wp_login never fired on the 2FA path — leaving failed-attempt counters
+		// unreset, the success unlogged, the single-session policy unenforced,
+		// and any third-party wp_login subscriber skipped (finding P2). Mirror
+		// wp_signon()'s order: cookie set, current user established, then
+		// wp_login, exactly once, with the same (login, WP_User) signature.
+		$user = get_user_by( 'id', $user_id );
+		if ( $user instanceof \WP_User ) {
+			wp_set_current_user( $user->ID, $user->user_login );
+			/**
+			 * Core login hook, re-fired for the Login Armor 2FA path so every
+			 * wp_login consumer (internal and third-party) runs as it would
+			 * after a password-only login.
+			 *
+			 * @param string   $user_login The authenticated user's login name.
+			 * @param \WP_User $user       The authenticated user object.
+			 */
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Intentionally re-firing the WordPress core wp_login hook, not defining a plugin hook.
+			do_action( 'wp_login', $user->user_login, $user );
+		}
+
 		$redirect_to = wp_validate_redirect( $redirect_to, admin_url() );
 
 		wp_safe_redirect( $redirect_to );
