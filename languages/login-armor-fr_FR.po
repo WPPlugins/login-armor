@@ -2919,10 +2919,38 @@ msgstr "Agent utilisateur"
 msgid "When"
 msgstr "Quand"
 
-#: admin/views/tabs/events.php:258 admin/views/tabs/incidents.php:617
-#: admin/views/tabs/overview.php:561
+#: includes/class-login-logs.php:135
 msgid "Wrong password"
 msgstr "Mot de passe incorrect"
+
+#: includes/class-login-logs.php:138
+msgid "Unknown account"
+msgstr "Compte inconnu"
+
+#: includes/class-login-logs.php:140
+msgid "Cookies blocked by the browser"
+msgstr "Cookies bloqués par le navigateur"
+
+#: includes/class-login-logs.php:146
+msgid "Blocked: too many failed 2FA checks"
+msgstr "Bloqué : trop d'échecs de vérification 2FA"
+
+#: includes/class-login-logs.php:148
+msgid "Blocked: mandatory 2FA not set up"
+msgstr "Bloqué : 2FA obligatoire non configurée"
+
+#: includes/class-login-logs.php:150
+msgid "Blocked: bot trap"
+msgstr "Bloqué : piège anti-robot"
+
+#: includes/class-login-logs.php:152
+msgid "Blocked: reserved username"
+msgstr "Bloqué : identifiant réservé"
+
+#. translators: %s: error code returned by a third-party plugin.
+#: includes/class-login-logs.php:157
+msgid "Refused by another plugin (%s)"
+msgstr "Refusé par une autre extension (%s)"
 
 #: admin/views/tabs/events.php:267 admin/views/tabs/overview.php:221
 msgid "Rate-limited"

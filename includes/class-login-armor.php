@@ -298,6 +298,18 @@ class LoginArmor {
 			self::create_tables();
 		}
 
+		// V2.4.5: add the `reason` column to login_armor_logs — the real error
+		// code behind a failed login (incorrect_password, invalid_username,
+		// test_cookie, or one of the plugin's own gate codes). Until 2.4.4 every
+		// failure was rendered as "Wrong password" regardless of cause, which
+		// made a 2FA lockout indistinguishable from an actually wrong password
+		// (reported by Jean-Pol, 2026-07-21). create_tables() is dbDelta-
+		// idempotent so re-running it just issues the ADD COLUMN. Existing rows
+		// keep reason = '' and fall back to the legacy generic label.
+		if ( version_compare( $stored, '2.4.5', '<' ) ) {
+			self::create_tables();
+		}
+
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
 	}
 
@@ -525,12 +537,19 @@ class LoginArmor {
 			log_time datetime NOT NULL,
 			status varchar(20) NOT NULL,
 			user_agent varchar(500) DEFAULT '',
+			reason varchar(50) NOT NULL DEFAULT '',
 			PRIMARY KEY (id),
 			KEY ip (ip),
 			KEY log_time (log_time),
 			KEY status (status)
 		) $charset_collate;";
 
+		// `vector` MUST stay backticked everywhere it appears in raw SQL: it is a
+		// reserved word since MariaDB 11.7 and MySQL 9.0 (the VECTOR data type).
+		// Unquoted, this CREATE TABLE is a syntax error, the incidents table is
+		// never created, and the whole Detection engine fails silently on modern
+		// database servers. Found on MariaDB 12.3 while testing 2.4.5. dbDelta
+		// strips the backticks before comparing columns, so this stays idempotent.
 		$sql_incidents = "CREATE TABLE {$wpdb->prefix}login_armor_incidents (
 			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
 			pattern varchar(32) NOT NULL,
@@ -544,7 +563,7 @@ class LoginArmor {
 			unique_ips int UNSIGNED NOT NULL DEFAULT 0,
 			unique_usernames int UNSIGNED NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'active',
-			vector varchar(20) NOT NULL DEFAULT 'login_form',
+			`vector` varchar(20) NOT NULL DEFAULT 'login_form',
 			PRIMARY KEY  (id),
 			KEY pattern (pattern),
 			KEY last_seen_at (last_seen_at),

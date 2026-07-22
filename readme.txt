@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.4.4
+Stable tag: 2.4.5
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -254,6 +254,9 @@ Developers can short-circuit the lookup with the `login_armor_geoip_lookup` filt
 
 == Changelog ==
 
+= 2.4.5 =
+Accuracy release from a user report. Login Armor's own blocks no longer count as failed passwords: a two-factor lockout, a two-factor rate limit, the mandatory-2FA gate, a honeypot catch and a reserved-username rejection each used to insert a brute-force attempt on top of their own sanction, so one mistyped 2FA code could push a legitimate user into the IP lockout while signing in with the correct password. Failed logins now record the real reason instead of always reporting "Wrong password": the Events tab, the incident timeline, the Overview live tail and the CSV export distinguish a wrong password from an unknown account, cookies blocked by the browser, each of the plugin's own gates, and a refusal coming from another plugin (shown with its code). Existing log rows keep the previous label. Also fixes a separate bug found while testing this release: the incidents table failed to create on MariaDB 11.7+/MySQL 9 because the `vector` column collided with a new reserved word, which silently disabled the whole Detection engine on those servers.
+
 = 2.4.4 =
 Hardening release from an external code audit; five confirmed issues fixed and each verified end-to-end (real HTTP flow locally, re-run under PHP 8.4, and validated on a live WordPress 7.0 / PHP 8.3 install). The Overview dashboard now computes the threat level and active-incident count over every active incident, so an older critical incident can no longer drop the headline back to "Normal". A successful two-factor login now fires the canonical wp_login cycle, so failed-attempt counters reset, the login is logged, the single-session policy applies and third-party integrations run. Lockout escalation is now atomic under concurrency, so a burst of simultaneous failures can no longer turn a first offence into an immediate long ban. The Slack/Discord/generic notification webhooks are re-validated against private, reserved, link-local and IPv6-internal addresses before every send (SSRF), and CSV log exports neutralise spreadsheet formula injection from attacker-controlled fields. Plugin Check 0 ERROR.
 
@@ -333,6 +336,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.4.5 =
+The plugin's own blocks (2FA lockout, honeypot, reserved username) no longer count as failed passwords, so a legitimate user is not locked out while using the correct one. Failed logins now show their real reason. Also fixes the incidents table failing to create on MariaDB 11.7+/MySQL 9.
 
 = 2.4.4 =
 Hardening release: the dashboard threat level no longer under-reports an older critical incident, two-factor logins now fire the canonical wp_login cycle (attempt reset, logging, single-session), lockout escalation is atomic under concurrency, notification webhooks are re-validated against SSRF before every send, and CSV exports neutralise formula injection. Verified locally and on a live WordPress 7.0 / PHP 8.3 install. Recommended for all installs.

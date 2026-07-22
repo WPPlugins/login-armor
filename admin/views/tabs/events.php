@@ -256,10 +256,14 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 
 				<?php
 				foreach ( $la_rows as $la_row ) :
+					$la_reason     = isset( $la_row->reason ) ? (string) $la_row->reason : '';
 					$la_pill_class = 'la-badge la-badge--fail';
 					$la_pill_txt   = __( 'FAIL', 'login-armor' );
 					$la_is_fail    = true;
-					$la_det_txt    = __( 'Wrong password', 'login-armor' );
+					// V2.4.5: the stored error code is authoritative. Only fall
+					// back to the username-based guess for pre-migration rows,
+					// which have no reason recorded.
+					$la_det_txt    = \LoginArmor\LoginLogs::failure_reason_label( $la_reason );
 					if ( 'success' === $la_row->status ) {
 						$la_pill_class = 'la-badge la-badge--ok';
 						$la_pill_txt   = __( 'OK', 'login-armor' );
@@ -269,7 +273,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 						$la_pill_class = 'la-badge la-badge--lock';
 						$la_pill_txt   = __( 'BLOCKED', 'login-armor' );
 						$la_det_txt    = __( 'Rate-limited', 'login-armor' );
-					} elseif ( '' === (string) $la_row->username ) {
+					} elseif ( '' === $la_reason && '' === (string) $la_row->username ) {
 						$la_det_txt = __( 'Unknown user', 'login-armor' );
 					}
 

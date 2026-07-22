@@ -42,7 +42,9 @@ class LoginLogs {
 		}
 
 		add_action( 'wp_login', [ $this, 'log_success' ], 10, 2 );
-		add_action( 'wp_login_failed', [ $this, 'log_failure' ] );
+		// Two args: WP 5.4+ passes the WP_Error as the second argument, which
+		// carries the only authoritative statement of WHY the login failed.
+		add_action( 'wp_login_failed', [ $this, 'log_failure' ], 10, 2 );
 		add_action( 'login_armor_ip_blocked', [ $this, 'log_blocked' ], 10, 2 );
 	}
 
@@ -69,15 +71,22 @@ class LoginLogs {
 	/**
 	 * Log a failed login attempt.
 	 *
-	 * Parameter untyped with a default: third-party plugins re-fire
-	 * `wp_login_failed` manually, sometimes with null.
+	 * Parameters untyped with defaults: third-party plugins re-fire
+	 * `wp_login_failed` manually, sometimes with null, sometimes with the
+	 * pre-WP-5.4 single-argument signature (no WP_Error). Both cases degrade
+	 * to an empty reason rather than fataling the login screen.
 	 *
 	 * @param mixed $username The attempted username (expected string).
+	 * @param mixed $error    The authentication error (expected WP_Error).
 	 */
-	public function log_failure( $username = '' ): void {
+	public function log_failure( $username = '', $error = null ): void {
 		if ( ! is_string( $username ) ) {
 			$username = '';
 		}
+
+		// V2.4.5: the real cause of the failure, straight from the WP_Error.
+		$reason = self::error_code( $error );
+
 		// When the `authenticate` filter has already short-circuited this
 		// request via `check_lockout()`/subnet block, `log_blocked()` has
 		// inserted a 'locked' row a few µs earlier — WordPress still fires
@@ -105,11 +114,80 @@ class LoginLogs {
 		// which misleads admins during incident triage.
 		$ip = LoginArmor::get_client_ip();
 		if ( LimitLogin::is_ip_locked( $ip ) && ! LimitLogin::was_lockout_just_triggered() ) {
-			$this->insert_log( $username, 'locked', $ip );
+			$this->insert_log( $username, 'locked', $ip, '' === $reason ? 'login_armor_locked_out' : $reason );
 			return;
 		}
 
-		$this->insert_log( $username, 'failed' );
+		$this->insert_log( $username, 'failed', null, $reason );
+	}
+
+	/**
+	 * Human label for the error code stored on a failed login row.
+	 *
+	 * Before 2.4.5 every failure was rendered "Wrong password" whatever the
+	 * cause, so a 2FA lockout or a browser blocking cookies looked exactly
+	 * like a bad credential — the user report that produced this method
+	 * (Jean-Pol, 2026-07-21). Rows written before the 2.4.5 migration carry an
+	 * empty reason and keep the legacy generic label.
+	 *
+	 * Lives on the module rather than in a view helper because three tabs
+	 * (Events, Overview, Incidents) render the same label and must not drift.
+	 * The return value is plain text — callers still escape it.
+	 *
+	 * @param string $reason Stored error code ('' for pre-2.4.5 rows).
+	 * @return string Translated label.
+	 */
+	public static function failure_reason_label( string $reason ): string {
+		switch ( $reason ) {
+			case '':
+			case 'incorrect_password':
+				return __( 'Wrong password', 'login-armor' );
+			case 'invalid_username':
+			case 'invalid_email':
+				return __( 'Unknown account', 'login-armor' );
+			case 'test_cookie':
+				return __( 'Cookies blocked by the browser', 'login-armor' );
+			case 'login_armor_locked_out':
+			case 'login_armor_subnet_blocked':
+				return __( 'Rate-limited', 'login-armor' );
+			case 'login_armor_2fa_lockout':
+			case 'login_armor_2fa_ip_lockout':
+				return __( 'Blocked: too many failed 2FA checks', 'login-armor' );
+			case 'login_armor_2fa_setup_required':
+				return __( 'Blocked: mandatory 2FA not set up', 'login-armor' );
+			case 'honeypot_caught':
+				return __( 'Blocked: bot trap', 'login-armor' );
+			case 'username_blacklisted':
+				return __( 'Blocked: reserved username', 'login-armor' );
+		}
+
+		return sprintf(
+			/* translators: %s: error code returned by a third-party plugin. */
+			__( 'Refused by another plugin (%s)', 'login-armor' ),
+			$reason
+		);
+	}
+
+	/**
+	 * Extract the error code from an authentication error, defensively.
+	 *
+	 * WordPress passes a WP_Error as the second argument of `wp_login_failed`
+	 * since 5.4, but third-party re-fires may pass nothing, null, or a string.
+	 * Anything we cannot read as a WP_Error yields an empty reason, which the
+	 * Events tab renders with the legacy generic label.
+	 *
+	 * @param mixed $error Expected WP_Error.
+	 * @return string Error code, or '' when unavailable.
+	 */
+	private static function error_code( $error = null ): string {
+		if ( ! $error instanceof \WP_Error ) {
+			return '';
+		}
+		$code = $error->get_error_code();
+		if ( ! is_string( $code ) ) {
+			return '';
+		}
+		return substr( $code, 0, 50 );
 	}
 
 	/**
@@ -120,7 +198,7 @@ class LoginLogs {
 	 */
 	public function log_blocked( string $ip, string $username ): void {
 		$this->blocked_this_request = true;
-		$this->insert_log( $username, 'locked', $ip );
+		$this->insert_log( $username, 'locked', $ip, 'login_armor_locked_out' );
 	}
 
 	/**
@@ -129,8 +207,9 @@ class LoginLogs {
 	 * @param string      $username Username attempted.
 	 * @param string      $status   Log status: success, failed, or locked.
 	 * @param string|null $ip       IP address override. Defaults to auto-detection.
+	 * @param string      $reason   Error code behind the failure ('' for successes).
 	 */
-	private function insert_log( string $username, string $status, ?string $ip = null ): void {
+	private function insert_log( string $username, string $status, ?string $ip = null, string $reason = '' ): void {
 		global $wpdb;
 
 		$ip = $ip ?? LoginArmor::get_client_ip();
@@ -145,10 +224,11 @@ class LoginLogs {
 			'log_time'   => current_time( 'mysql', true ),
 			'status'     => $status,
 			'user_agent' => $user_agent,
+			'reason'     => sanitize_key( $reason ),
 		];
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time audit log write.
-		$wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s' ] );
+		$wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s', '%s' ] );
 
 		// Attach the request vector AFTER the insert: the login_armor_logs table
 		// has no `vector` column (we don't widen the high-volume log table), but
@@ -404,7 +484,7 @@ class LoginLogs {
 		$params[] = $offset;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_logs_where(); all user values go through %s/%d placeholders in $params passed as array, Plugin Check cannot statically count them.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE {$where} ORDER BY log_time DESC LIMIT %d OFFSET %d", $params ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, ip, username, status, log_time, user_agent, reason FROM {$wpdb->prefix}login_armor_logs WHERE {$where} ORDER BY log_time DESC LIMIT %d OFFSET %d", $params ) );
 		return is_array( $rows ) ? $rows : array();
 	}
 
@@ -484,7 +564,7 @@ class LoginLogs {
 			return;
 		}
 
-		fputcsv( $handle, array( 'id', 'log_time_utc', 'status', 'ip', 'username', 'user_agent' ) );
+		fputcsv( $handle, array( 'id', 'log_time_utc', 'status', 'reason', 'ip', 'username', 'user_agent' ) );
 
 		$batch_size = 500;
 		$offset     = 0;
@@ -494,7 +574,7 @@ class LoginLogs {
 			$batch_params[] = $offset;
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where built from a validated whitelist in build_logs_where(); all user values go through %s/%d placeholders in $batch_params passed as array.
-			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, log_time, status, ip, username, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE {$where} ORDER BY log_time ASC LIMIT %d OFFSET %d", $batch_params ) );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, log_time, status, reason, ip, username, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE {$where} ORDER BY log_time ASC LIMIT %d OFFSET %d", $batch_params ) );
 
 			if ( empty( $rows ) ) {
 				break;
@@ -506,6 +586,7 @@ class LoginLogs {
 						(int) $row->id,
 						(string) $row->log_time,
 						(string) $row->status,
+						\LoginArmor\Support\Csv::neutralize_field( $row->reason ),
 						(string) $row->ip,
 						\LoginArmor\Support\Csv::neutralize_field( $row->username ),
 						\LoginArmor\Support\Csv::neutralize_field( $row->user_agent ),

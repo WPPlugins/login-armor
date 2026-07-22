@@ -614,7 +614,11 @@ if ( $la_incident_id > 0 ) :
 					$la_badge_cls = 'la-badge--lock';
 					$la_badge_txt = __( 'BLOCKED', 'login-armor' );
 				} else {
-					$la_ev_reason = __( 'Wrong password', 'login-armor' );
+					// V2.4.5: show the real error code recorded on the row, so a
+					// 2FA lockout is not read as a password guess during triage.
+					$la_ev_reason = \LoginArmor\LoginLogs::failure_reason_label(
+						isset( $la_ev->reason ) ? (string) $la_ev->reason : ''
+					);
 					$la_dot_cls   = 'la-inc-timeline__dot--fail';
 					$la_badge_cls = 'la-badge--fail';
 					$la_badge_txt = __( 'FAIL', 'login-armor' );

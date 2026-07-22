@@ -576,7 +576,8 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 				} elseif ( 'locked' === $la_status ) {
 					$la_action_label = __( 'Locked out', 'login-armor' );
 				} else {
-					$la_action_label = __( 'Wrong password', 'login-armor' );
+					// V2.4.5: real recorded error code, not a blanket assumption.
+					$la_action_label = \LoginArmor\LoginLogs::failure_reason_label( (string) ( $la_ev['reason'] ?? '' ) );
 				}
 				$la_ua_short = login_armor_short_ua( (string) ( $la_ev['user_agent'] ?? '' ) );
 				?>

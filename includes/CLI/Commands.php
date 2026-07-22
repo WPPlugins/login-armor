@@ -930,7 +930,8 @@ class Commands extends \WP_CLI_Command {
 			$values[] = $assoc_args['pattern'];
 		}
 
-		$sql = "SELECT id, pattern, vector, severity, status, ip, target_username, events_count, unique_ips, started_at, last_seen_at FROM {$wpdb->prefix}login_armor_incidents";
+		// `vector` backticked: reserved word since MariaDB 11.7 / MySQL 9.0.
+		$sql = "SELECT id, pattern, `vector`, severity, status, ip, target_username, events_count, unique_ips, started_at, last_seen_at FROM {$wpdb->prefix}login_armor_incidents";
 
 		if ( ! empty( $where ) ) {
 			$sql .= ' WHERE ' . implode( ' AND ', $where );

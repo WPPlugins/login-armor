@@ -372,7 +372,7 @@ class Overview {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, live tail.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT %d",
+				"SELECT id, ip, username, status, log_time, user_agent, reason FROM {$wpdb->prefix}login_armor_logs ORDER BY log_time DESC LIMIT %d",
 				$limit
 			)
 		);
@@ -381,14 +381,18 @@ class Overview {
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $row ) {
 				$out[] = array(
-					'id'         => (int) $row->id,
-					'ip'         => (string) $row->ip,
-					'username'   => (string) $row->username,
-					'status'     => (string) $row->status,
-					'log_time'   => (string) $row->log_time,
-					'user_agent' => (string) $row->user_agent,
-					'time_short' => self::short_time( (string) $row->log_time ),
-					'ago'        => self::time_ago( (string) $row->log_time ),
+					'id'           => (int) $row->id,
+					'ip'           => (string) $row->ip,
+					'username'     => (string) $row->username,
+					'status'       => (string) $row->status,
+					'log_time'     => (string) $row->log_time,
+					'user_agent'   => (string) $row->user_agent,
+					'reason'       => (string) $row->reason,
+					// Rendered label resolved server-side so the live-tail JS
+					// does not need a second copy of the code → text mapping.
+					'reason_label' => LoginLogs::failure_reason_label( (string) $row->reason ),
+					'time_short'   => self::short_time( (string) $row->log_time ),
+					'ago'          => self::time_ago( (string) $row->log_time ),
 				);
 			}
 		}
@@ -556,7 +560,8 @@ class Overview {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, dashboard advisory; freshness matters.
 		$count = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents WHERE vector = %s AND last_seen_at >= %s",
+				// `vector` backticked: reserved word since MariaDB 11.7 / MySQL 9.0.
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_incidents WHERE `vector` = %s AND last_seen_at >= %s",
 				'xmlrpc',
 				$since
 			)

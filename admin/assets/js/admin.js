@@ -127,7 +127,12 @@
 				const info      = statusInfo(ev.status);
 				const user      = (ev.username === '' || ev.username == null) ? '—' : ev.username;
 				const letter    = (user === '—') ? '—' : user.charAt(0).toUpperCase();
-				const action    = actionLabel(ev.status);
+				// V2.4.5: the server resolves the real failure reason (wrong
+				// password, 2FA lockout, blocked cookies…). Fall back to the
+				// generic status label for rows logged before the migration.
+				const action    = (ev.reason_label && ev.status !== 'success' && ev.status !== 'locked')
+					? ev.reason_label
+					: actionLabel(ev.status);
 				const uaShort   = shortUa(ev.user_agent || '');
 				const isFail    = info.cls === 'fail';
 				const smallCls  = isFail ? ' class="is-bad"' : '';

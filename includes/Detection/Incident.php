@@ -484,7 +484,7 @@ class Incident {
 		if ( '' !== $inc->ip ) {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND log_time BETWEEN DATE_SUB(%s, INTERVAL %d MINUTE) AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
+					"SELECT id, ip, username, status, log_time, user_agent, reason FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND log_time BETWEEN DATE_SUB(%s, INTERVAL %d MINUTE) AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
 					$inc->ip,
 					$inc->started_at,
 					$lookback,
@@ -495,7 +495,7 @@ class Incident {
 		} elseif ( '' !== $inc->target_username ) {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT id, ip, username, status, log_time, user_agent FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND log_time BETWEEN DATE_SUB(%s, INTERVAL %d MINUTE) AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
+					"SELECT id, ip, username, status, log_time, user_agent, reason FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND log_time BETWEEN DATE_SUB(%s, INTERVAL %d MINUTE) AND DATE_ADD(%s, INTERVAL 5 MINUTE) ORDER BY log_time ASC LIMIT %d",
 					$inc->target_username,
 					$inc->started_at,
 					$lookback,

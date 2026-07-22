@@ -36,6 +36,70 @@ class LimitLogin {
 	private static bool $lockout_just_triggered = false;
 
 	/**
+	 * Error codes emitted by Login Armor's own `authenticate` gates.
+	 *
+	 * WordPress fires `wp_login_failed` after ANY WP_Error returned from the
+	 * `authenticate` filter — including the ones this plugin returns itself.
+	 * Counting those as brute-force strikes is a pure double count: none of
+	 * them can be produced by guessing a password, and each already carries
+	 * its own sanction (the honeypot bans the IP outright, the 2FA gates have
+	 * their own counter and their own 15-minute lockout).
+	 *
+	 * The user-visible consequence of the missing exclusion, reported by
+	 * Jean-Pol on 2026-07-21: after a single mistyped 2FA code, his next three
+	 * logins with the CORRECT password were refused by the 2FA lockout, shown
+	 * as "Wrong password", and tripped the 20-minute IP lockout on top.
+	 *
+	 * @var string[]
+	 */
+	private const SELF_EMITTED_ERROR_CODES = [
+		'login_armor_locked_out',
+		'login_armor_subnet_blocked',
+		'login_armor_2fa_lockout',
+		'login_armor_2fa_ip_lockout',
+		'login_armor_2fa_setup_required',
+		'honeypot_caught',
+		'username_blacklisted',
+	];
+
+	/**
+	 * Whether an authentication error should count toward the brute-force
+	 * threshold.
+	 *
+	 * Everything counts by default — core codes (`incorrect_password`,
+	 * `invalid_username`) and unknown third-party codes alike, so an external
+	 * auth plugin's rejections keep protecting the site. Only the plugin's own
+	 * gate codes are excluded.
+	 *
+	 * @param mixed $error Expected WP_Error; anything else counts.
+	 * @return bool
+	 */
+	private static function counts_as_bruteforce( $error = null ): bool {
+		if ( ! $error instanceof \WP_Error ) {
+			return true;
+		}
+		$code = $error->get_error_code();
+		if ( ! is_string( $code ) || '' === $code ) {
+			return true;
+		}
+
+		/**
+		 * Filters the error codes that must NOT count as brute-force attempts.
+		 *
+		 * Lets a site exclude the rejection codes of a third-party
+		 * authentication plugin whose refusals are not password guesses.
+		 *
+		 * @param string[] $codes Error codes exempt from the failure counter.
+		 */
+		$exempt = apply_filters( 'login_armor_non_bruteforce_error_codes', self::SELF_EMITTED_ERROR_CODES );
+		if ( ! is_array( $exempt ) ) {
+			$exempt = self::SELF_EMITTED_ERROR_CODES;
+		}
+
+		return ! in_array( $code, array_map( 'strval', $exempt ), true );
+	}
+
+	/**
 	 * Whether trigger_lockout() has run in the current request.
 	 *
 	 * @return bool
@@ -53,7 +117,9 @@ class LimitLogin {
 		}
 
 		add_filter( 'authenticate', [ $this, 'check_lockout' ], 30, 3 );
-		add_action( 'wp_login_failed', [ $this, 'record_failed_attempt' ] );
+		// Two args: WP 5.4+ passes the WP_Error, which tells us whether the
+		// failure is a real credential guess or one of our own gates firing.
+		add_action( 'wp_login_failed', [ $this, 'record_failed_attempt' ], 10, 2 );
 		add_action( 'wp_login', [ $this, 'reset_on_success' ], 10, 2 );
 		add_filter( 'login_errors', [ $this, 'filter_login_errors' ] );
 
@@ -147,17 +213,27 @@ class LimitLogin {
 	/**
 	 * Record a failed login attempt and trigger lockout if threshold is reached.
 	 *
-	 * Parameter untyped with a default: third-party plugins re-fire
-	 * `wp_login_failed` manually, sometimes with null or nothing at all.
-	 * A strict `string` hint would fatal the failed-login path.
+	 * Parameters untyped with defaults: third-party plugins re-fire
+	 * `wp_login_failed` manually, sometimes with null or nothing at all, and
+	 * sometimes with the pre-WP-5.4 single-argument signature (no WP_Error).
+	 * A strict hint would fatal the failed-login path. A missing error object
+	 * degrades to "counts as brute force", the pre-2.4.5 behaviour.
 	 *
 	 * @param mixed $username The username that failed authentication (expected string).
+	 * @param mixed $error    The authentication error (expected WP_Error).
 	 */
-	public function record_failed_attempt( $username = '' ): void {
+	public function record_failed_attempt( $username = '', $error = null ): void {
 		global $wpdb;
 
 		if ( ! is_string( $username ) ) {
 			$username = '';
+		}
+
+		// V2.4.5: a block emitted by Login Armor itself is not a password
+		// guess. Recording it would move a legitimate user toward the lockout
+		// they are already serving, and label the event "Wrong password".
+		if ( ! self::counts_as_bruteforce( $error ) ) {
+			return;
 		}
 
 		$ip = LoginArmor::get_client_ip();
