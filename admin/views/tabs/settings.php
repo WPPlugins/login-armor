@@ -35,7 +35,9 @@ if ( '' === $la_slug ) {
 }
 
 $la_login_url     = \LoginArmor\HideLogin::build_login_url( '/' . $la_slug );
-$la_redirect_type = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_TYPE, 'notfound' );
+$la_redirect_type = \LoginArmor\HideLogin::normalize_redirect_type(
+	(string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_TYPE, \LoginArmor\HideLogin::REDIRECT_NOT_FOUND )
+);
 $la_redirect_url  = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_URL, '' );
 
 $la_hardening = \LoginArmor\Hardening::get_settings();

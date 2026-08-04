@@ -21,13 +21,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class HideLogin {
 
-	public const SLUG_LENGTH    = 8;
-	public const SLUG_ALPHABET  = 'abcdefghjkmnpqrstuvwxyz23456789';
+	public const SLUG_LENGTH          = 8;
+	public const SLUG_ALPHABET        = 'abcdefghjkmnpqrstuvwxyz23456789';
 	public const OPTION_ENABLED       = 'login_armor_hide_enabled';
 	public const OPTION_SLUG          = 'login_armor_hide_slug';
 	public const OPTION_REDIRECT_TYPE = 'login_armor_redirect_type';
 	public const OPTION_REDIRECT_URL  = 'login_armor_redirect_url';
 	public const OPTION_ACK           = 'login_armor_activation_acknowledged';
+	public const REDIRECT_NOT_FOUND   = 'notfound';
+	public const REDIRECT_URL         = 'url';
 
 	public const RESERVED_SLUGS = array(
 		'wp-admin', 'wp-content', 'wp-includes', 'wp-json', 'wp-login',
@@ -49,6 +51,9 @@ class HideLogin {
 
 	/** @var bool Flag set by intercept_request() when a wp-login.php request is trapped. */
 	private bool $wp_login_php = false;
+
+	/** @var bool Flag set when an anonymous wp-admin request is trapped. */
+	private bool $wp_admin_request = false;
 
 	/**
 	 * Constructor. Sets up hooks if a custom slug is configured.
@@ -166,6 +171,31 @@ class HideLogin {
 		// and www to the same WordPress without an HTTP-level 301.
 		if ( $this->is_intercepted_path( $raw_uri, $request ) ) {
 			$this->maybe_canonical_redirect();
+		}
+
+		/*
+		 * Prepare anonymous wp-admin requests as front-end requests before theme
+		 * setup and init. Waiting until wp_loaded leaves themes and block plugins
+		 * partially initialised in admin mode, which produces an incomplete 404.
+		 */
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- Read-only routing decision, not form processing.
+		$admin_action = sanitize_key( $_GET['action'] ?? $_POST['action'] ?? '' );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
+		if (
+			defined( 'WP_ADMIN' )
+			&& WP_ADMIN
+			&& ! is_user_logged_in()
+			&& ! defined( 'WP_CLI' )
+			&& ! defined( 'DOING_AJAX' )
+			&& ! defined( 'DOING_CRON' )
+			&& 'admin-post.php' !== $pagenow
+			&& 'enter_recovery_mode' !== $admin_action
+		) {
+			$this->wp_admin_request    = true;
+			$_SERVER['REQUEST_URI']    = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
+			$pagenow                   = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$this->set_front_screen();
+			return;
 		}
 
 		// Case 1: request targets wp-login.php directly.
@@ -425,7 +455,7 @@ class HideLogin {
 
 		// Block /wp-admin for unauthenticated, non-CLI, non-AJAX, non-cron.
 		if (
-			is_admin()
+			( $this->wp_admin_request || is_admin() )
 			&& ! is_user_logged_in()
 			&& ! defined( 'WP_CLI' )
 			&& ! defined( 'DOING_AJAX' )
@@ -480,6 +510,7 @@ class HideLogin {
 				}
 			}
 
+			$this->redirect_blocked_access();
 			$this->serve_404_template();
 			return;
 		}
@@ -800,6 +831,17 @@ class HideLogin {
 			$out .= $alphabet[ random_int( 0, $max ) ];
 		}
 		return $out;
+	}
+
+	/**
+	 * Normalize redirect option values used by current and legacy releases.
+	 *
+	 * @param string $redirect_type Stored redirect type.
+	 */
+	public static function normalize_redirect_type( string $redirect_type ): string {
+		return in_array( $redirect_type, array( self::REDIRECT_URL, 'custom' ), true )
+			? self::REDIRECT_URL
+			: self::REDIRECT_NOT_FOUND;
 	}
 
 	/**
@@ -1221,57 +1263,102 @@ class HideLogin {
 	 * on Astra Pro / FSE themes when /wp-admin/ was hit by an anon).
 	 */
 	private function block_access(): void {
-		$redirect_type = (string) get_option( self::OPTION_REDIRECT_TYPE, '404' );
-
-		if ( 'custom' === $redirect_type && '' !== $this->redirect_url ) {
-			wp_safe_redirect( $this->redirect_url, 302 );
-			exit;
-		}
-
+		$this->redirect_blocked_access();
 		$this->serve_404_template();
+	}
+
+	/**
+	 * Redirect a blocked login or admin request when the option is enabled.
+	 */
+	private function redirect_blocked_access(): void {
+		$redirect_type = self::normalize_redirect_type(
+			(string) get_option( self::OPTION_REDIRECT_TYPE, self::REDIRECT_NOT_FOUND )
+		);
+
+		if ( self::REDIRECT_URL === $redirect_type && '' !== $this->redirect_url ) {
+			if ( wp_safe_redirect( $this->redirect_url, 302 ) ) {
+				exit;
+			}
+		}
 	}
 
 	/**
 	 * Render a WordPress 404 page and terminate the request.
 	 *
-	 * REQUEST_URI was already rewritten to garbage by intercept_request().
-	 * Because wp-login.php bootstraps itself via wp-load.php (not through
-	 * wp-blog-header.php), the wp_loaded hook fires *inside* wp-login.php's
-	 * own execution. Returning here would let wp-login.php continue rendering
-	 * its login form on /wp-login.php — defeating the whole point of the
-	 * Hide Login feature. We must explicitly render a 404 and exit.
+	 * wp-login.php bootstraps itself via wp-load.php, while wp-admin enters
+	 * through the admin bootstrap. Neither path reaches the normal front-end
+	 * template loader after this wp_loaded callback, so the front query and
+	 * template hooks must run explicitly before the response is terminated.
 	 *
-	 * We use the standard template hierarchy via get_query_template( '404' ),
-	 * which only touches theme files — NOT core files. That's what WP.org
-	 * flagged in the previous implementation (a direct require of
-	 * wp-includes/template-loader.php); going through the theme's 404
-	 * template is the canonical, allowed pattern.
+	 * The standard 404 hierarchy and template_include filter are used without
+	 * directly requiring WordPress's core template loader.
 	 */
 	private function serve_404_template(): void {
-		global $wp_query, $pagenow;
+		global $pagenow, $wp_query;
 
-		$pagenow = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_SERVER['REQUEST_URI'] = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
+		$pagenow               = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		if ( ! defined( 'WP_USE_THEMES' ) ) {
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress core constant required for theme rendering.
 			define( 'WP_USE_THEMES', true );
 		}
 
-		if ( isset( $wp_query ) ) {
+		/*
+		 * WP_ADMIN cannot be undefined, but WordPress gives the current screen
+		 * precedence in is_admin(). A front screen lets theme, toolbar, and asset
+		 * logic behave as it would through index.php.
+		 */
+		$this->set_front_screen();
+
+		wp();
+		if ( $wp_query instanceof \WP_Query ) {
 			$wp_query->set_404();
 		}
-
 		status_header( 404 );
 		nocache_headers();
 
-		$template = get_query_template( '404' );
+		if ( defined( 'WP_ADMIN' ) && WP_ADMIN ) {
+			/*
+			 * Core registered the combined asset set while this was still an admin
+			 * request during init. Enqueue that public fallback explicitly so all
+			 * block styles used by the FSE 404 template are available.
+			 */
+			wp_enqueue_style( 'wp-block-library' );
+		}
+		show_admin_bar( false );
+
+		if ( wp_using_themes() ) {
+			/*
+			 * This request is intentionally a 404. Core must not guess a canonical
+			 * destination for the synthetic URI and redirect it to an existing page.
+			 */
+			remove_action( 'template_redirect', 'redirect_canonical' );
+			do_action( 'template_redirect' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- This invokes the WordPress core front-end lifecycle hook.
+		}
+
+		$template = get_404_template();
 		$body     = '';
-		if ( $template && file_exists( $template ) ) {
+		if ( $template ) {
+			$template = apply_filters( 'template_include', $template ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- This invokes the WordPress core template-selection filter.
+		}
+		if ( is_string( $template ) && is_file( $template ) && is_readable( $template ) ) {
 			ob_start();
 			include $template;
 			$body = (string) ob_get_clean();
 		}
 
 		\LoginArmor\LoginArmor::flush_response_and_exit( $body );
+	}
+
+	/**
+	 * Switch WordPress conditionals to a public screen for theme rendering.
+	 */
+	private function set_front_screen(): void {
+		if ( ! function_exists( 'set_current_screen' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+			require_once ABSPATH . 'wp-admin/includes/screen.php';
+		}
+		set_current_screen( 'front' );
 	}
 }

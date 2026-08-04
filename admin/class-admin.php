@@ -1271,7 +1271,7 @@ class Admin {
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$slug          = isset( $_POST['slug'] ) ? sanitize_title( wp_unslash( $_POST['slug'] ) ) : '';
-		$redirect_type = isset( $_POST['redirect_type'] ) ? sanitize_key( wp_unslash( $_POST['redirect_type'] ) ) : 'notfound';
+		$redirect_type = isset( $_POST['redirect_type'] ) ? sanitize_key( wp_unslash( $_POST['redirect_type'] ) ) : HideLogin::REDIRECT_NOT_FOUND;
 		$redirect_url  = isset( $_POST['redirect_url'] ) ? esc_url_raw( wp_unslash( $_POST['redirect_url'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -1286,20 +1286,20 @@ class Admin {
 			);
 		}
 
-		if ( ! in_array( $redirect_type, array( 'notfound', 'url' ), true ) ) {
-			$redirect_type = 'notfound';
+		if ( ! in_array( $redirect_type, array( HideLogin::REDIRECT_NOT_FOUND, HideLogin::REDIRECT_URL ), true ) ) {
+			$redirect_type = HideLogin::REDIRECT_NOT_FOUND;
 		}
 
 		update_option( HideLogin::OPTION_SLUG, $slug );
 		update_option( HideLogin::OPTION_REDIRECT_TYPE, $redirect_type );
-		update_option( HideLogin::OPTION_REDIRECT_URL, 'url' === $redirect_type ? $redirect_url : '' );
+		update_option( HideLogin::OPTION_REDIRECT_URL, HideLogin::REDIRECT_URL === $redirect_type ? $redirect_url : '' );
 
 		wp_send_json_success(
 			array(
 				'slug'          => $slug,
 				'url'           => HideLogin::build_login_url( '/' . $slug ),
 				'redirect_type' => $redirect_type,
-				'redirect_url'  => 'url' === $redirect_type ? $redirect_url : '',
+				'redirect_url'  => HideLogin::REDIRECT_URL === $redirect_type ? $redirect_url : '',
 			)
 		);
 	}

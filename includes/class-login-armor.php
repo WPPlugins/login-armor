@@ -604,6 +604,7 @@ class LoginArmor {
 	private static function set_default_options(): void {
 		$defaults = [
 			'login_armor_hide_slug'          => '',
+			'login_armor_redirect_type'      => 'notfound',
 			'login_armor_redirect_url'       => '',
 			'login_armor_limit_enabled'      => true,
 			'login_armor_allowed_retries'    => 4,
