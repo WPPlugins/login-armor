@@ -28,16 +28,7 @@ if ( ! headers_sent() ) {
 	header( 'Referrer-Policy: same-origin' );
 }
 
-$la_2fa_methods_available = [];
-if ( \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'totp' ) && get_user_meta( $la_2fa_user->ID, 'login_armor_2fa_secret', true ) ) {
-	$la_2fa_methods_available[] = 'totp';
-}
-if ( \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'email' ) ) {
-	$la_2fa_methods_available[] = 'email';
-}
-if ( \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'backup' ) && \LoginArmor\TwoFactor\BackupCodes::remaining( $la_2fa_user->ID ) > 0 ) {
-	$la_2fa_methods_available[] = 'backup';
-}
+$la_2fa_methods_available = \LoginArmor\TwoFactor\TwoFactor::get_available_methods_for_user( $la_2fa_user->ID );
 
 if ( ! isset( $la_2fa_resent ) ) {
 	$la_2fa_resent = false;

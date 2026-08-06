@@ -63,6 +63,7 @@ function login_armor_uninstall_site(): void {
 		'login_armor_activity_enabled',
 		'login_armor_activity_retention',
 		'login_armor_ip_method',
+		'login_armor_trusted_proxies',
 		'login_armor_hardening',
 		// Lot 14 — Hardening: Username Blacklist.
 		'login_armor_hardening_username_blacklist',
@@ -131,6 +132,12 @@ function login_armor_uninstall_site(): void {
 		"DELETE FROM {$wpdb->options} WHERE option_name LIKE 'login_armor_lockout_claim_%'"
 	);
 
+	// V2.4.7 - security rate-limit counters, one-time TOTP steps and recovery claims.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options} WHERE option_name LIKE 'login_armor_hibp_public_rate_%' OR option_name LIKE 'login_armor_2fa_recovery_claim_%' OR option_name LIKE 'login_armor_2fa_account_failures_%' OR option_name LIKE 'login_armor_2fa_ip_atomic_%' OR option_name LIKE 'login_armor_2fa_totp_step_%'"
+	);
+
 	// Remove per-user theme preferences (v2.0.0).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of plugin-owned user meta.
 	$wpdb->query(
@@ -146,6 +153,7 @@ function login_armor_uninstall_site(): void {
 		'login_armor_breach_password_count',
 		'login_armor_breach_email_flagged',
 		'login_armor_breach_email_breaches',
+		'login_armor_breach_email_last_check',
 		'login_armor_breach_last_check',
 		'login_armor_breach_force_reset_needed',
 	);
@@ -241,6 +249,7 @@ if ( is_multisite() ) {
 
 // Clear scheduled cron event.
 wp_clear_scheduled_hook( 'login_armor_purge_logs' );
+wp_clear_scheduled_hook( 'login_armor_security_counters_purge' );
 wp_clear_scheduled_hook( 'login_armor_activity_purge' );
 wp_clear_scheduled_hook( 'login_armor_2fa_trusted_devices_cleanup' );
 wp_clear_scheduled_hook( 'login_armor_cleanup_rate_key' );

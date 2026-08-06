@@ -158,7 +158,7 @@ class LimitLogin {
 		// '0.0.0.0' lockout row would block every subsequent visitor whose
 		// resolution also falls through to the placeholder. Skip the lockout
 		// check entirely when the IP cannot be resolved.
-		if ( '' === $ip || '0.0.0.0' === $ip ) {
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
 			return $user;
 		}
 
@@ -238,14 +238,11 @@ class LimitLogin {
 
 		$ip = LoginArmor::get_client_ip();
 
-		// Skip the unknown-IP placeholder. `LoginArmor::get_client_ip()` returns
-		// '0.0.0.0' when none of the configured headers carry a valid address —
-		// most commonly when an admin enabled `HTTP_X_FORWARDED_FOR` on a site
-		// without a proxy in front. Inserting attempts against the placeholder
-		// would let a single failed login lock out every subsequent visitor
-		// whose IP also resolves to '0.0.0.0' (self-DoS by misconfig). We also
-		// raise a transient flag so the admin can be alerted later.
-		if ( '' === $ip || '0.0.0.0' === $ip ) {
+		// Skip an unknown or loopback-only identity. Forwarding failures retain a
+		// valid TCP peer, but a server that exposes no usable peer must not group
+		// every visitor under the same placeholder. Raise a transient so an
+		// administrator can inspect the network and proxy configuration.
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
 			set_transient( 'login_armor_ip_method_misconfigured', time(), DAY_IN_SECONDS );
 			return;
 		}
@@ -301,6 +298,9 @@ class LimitLogin {
 		}
 
 		$ip = LoginArmor::get_client_ip();
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
+			return;
+		}
 
 		// Clear failed attempts for this IP.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time write, no cache layer.
@@ -344,6 +344,9 @@ class LimitLogin {
 		}
 
 		$ip = LoginArmor::get_client_ip();
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
+			return $errors;
+		}
 
 		if ( self::is_whitelisted( $ip ) || self::is_ip_locked( $ip ) ) {
 			return $errors;
@@ -478,6 +481,10 @@ class LimitLogin {
 	 * @param string $ip IP address.
 	 */
 	public static function is_ip_locked( string $ip ): bool {
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
+			return false;
+		}
+
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time read, no cache layer.
@@ -504,6 +511,10 @@ class LimitLogin {
 	 * @param string $ip IP address.
 	 */
 	public static function get_remaining_lockout_seconds( string $ip ): int {
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
+			return 0;
+		}
+
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time read, no cache layer.
@@ -581,6 +592,9 @@ class LimitLogin {
 	 * @return bool
 	 */
 	public static function is_locked_or_blacklisted( string $ip ): bool {
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
+			return false;
+		}
 		if ( self::is_whitelisted( $ip ) ) {
 			return false;
 		}
@@ -766,8 +780,13 @@ class LimitLogin {
 	 * @param string $ip IP address to check.
 	 */
 	public static function is_whitelisted( string $ip ): bool {
-		// Localhost is always whitelisted.
-		if ( in_array( $ip, [ '127.0.0.1', '::1' ], true ) ) {
+		// Localhost is automatically trusted only for a direct connection.
+		// When a forwarding header is selected, accepting a client-supplied
+		// loopback value here would bypass every brute-force counter. The IP
+		// resolver rejects forwarded loopback addresses too; this second guard
+		// keeps the security boundary explicit at the whitelist itself.
+		$ip_method = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
+		if ( 'REMOTE_ADDR' === $ip_method && in_array( $ip, [ '127.0.0.1', '::1' ], true ) ) {
 			return true;
 		}
 
@@ -792,7 +811,7 @@ class LimitLogin {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, manual admin action.
 		return (int) $wpdb->query(
 			$wpdb->prepare(
-				"DELETE FROM {$wpdb->prefix}login_armor_attempts WHERE ip = %s AND status IN ('lockout', 'failed')",
+				"DELETE FROM {$wpdb->prefix}login_armor_attempts WHERE ip = %s AND status IN ('lockout', 'failed', 'honeypot')",
 				$ip
 			)
 		);

@@ -54,6 +54,7 @@ $la_whitelist_ips    = (string) get_option( 'login_armor_whitelist_ips', '' );
 $la_notify_threshold = (int) get_option( 'login_armor_notify_threshold', 5 );
 $la_notify_email     = (string) get_option( 'login_armor_notify_email', '' );
 $la_ip_method        = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
+$la_trusted_proxies  = (string) get_option( 'login_armor_trusted_proxies', '' );
 
 // Lot 6 — Detection & Logs section.
 $la_detection_enabled = (bool) get_option( 'login_armor_detection_enabled', true );
@@ -94,15 +95,18 @@ $la_webhook_stats = wp_cache_get( 'login_armor_webhook_stats_7d', 'login-armor' 
 if ( false === $la_webhook_stats ) {
 	global $wpdb;
 	$la_queue_table = $wpdb->prefix . 'login_armor_webhook_queue';
-	$la_table_exists = (string) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $la_queue_table ) ) === $la_queue_table;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One cached schema guard for the plugin-owned queue table.
+	$la_table_exists = (string) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $la_queue_table ) ) ) === $la_queue_table;
 	if ( $la_table_exists ) {
 		$la_cutoff = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		// Cached for five minutes below; direct reads target only the plugin-owned queue table.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$la_webhook_stats = array(
-			'queued' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state IN ('new','sending') AND created_at >= %s", $la_cutoff ) ),
-			'sent'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='sent' AND created_at >= %s", $la_cutoff ) ),
-			'dead'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$la_queue_table} WHERE state='dead' AND created_at >= %s", $la_cutoff ) ),
+			'queued' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state IN (\'new\',\'sending\') AND created_at >= %s', $la_queue_table, $la_cutoff ) ),
+			'sent'   => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state=\'sent\' AND created_at >= %s', $la_queue_table, $la_cutoff ) ),
+			'dead'   => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state=\'dead\' AND created_at >= %s', $la_queue_table, $la_cutoff ) ),
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	} else {
 		// Fresh install without Activity Log → return zero counts.
 		$la_webhook_stats = array( 'queued' => 0, 'sent' => 0, 'dead' => 0 );

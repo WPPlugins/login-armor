@@ -65,6 +65,7 @@ class BreachCheck {
 	public const META_PASSWORD_COUNT      = 'login_armor_breach_password_count';
 	public const META_EMAIL_FLAGGED       = 'login_armor_breach_email_flagged';
 	public const META_EMAIL_BREACHES      = 'login_armor_breach_email_breaches';
+	public const META_EMAIL_LAST_CHECK    = 'login_armor_breach_email_last_check';
 	public const META_LAST_CHECK          = 'login_armor_breach_last_check';
 	public const META_FORCE_RESET_NEEDED  = 'login_armor_breach_force_reset_needed';
 
@@ -73,6 +74,24 @@ class BreachCheck {
 	public const REQUEST_TIMEOUT = 3; // seconds
 	public const CACHE_TTL       = DAY_IN_SECONDS; // 24 hours
 	public const USER_AGENT      = 'LoginArmor-BreachCheck/1.0';
+
+	/** Public, unauthenticated password-policy lookup context. */
+	public const CONTEXT_PUBLIC_REGISTRATION = 'public_registration';
+
+	/** Public password-reset validation context. */
+	public const CONTEXT_PASSWORD_RESET = 'password_reset';
+
+	/** Fixed rate-limit window in seconds. */
+	private const PUBLIC_RATE_WINDOW = 600;
+
+	/** Non-autoloaded option prefix used by public HIBP rate counters. */
+	private const PUBLIC_RATE_PREFIX = 'login_armor_hibp_public_rate_';
+
+	/** Short circuit after an upstream HIBP failure. */
+	private const HIBP_FAILURE_CIRCUIT = 'login_armor_hibp_failure_circuit';
+
+	/** HIBP failure circuit duration in seconds. */
+	private const HIBP_FAILURE_TTL = 300;
 
 	/**
 	 * Constructor. Registers the hooks only when the module is enabled.
@@ -92,6 +111,7 @@ class BreachCheck {
 
 		// Email check fires on new user creation and on email change.
 		add_action( 'user_register', array( $this, 'check_user_email' ), 10, 1 );
+		add_action( 'wp_login', array( $this, 'maybe_check_email_on_login' ), 10, 2 );
 		add_action( 'profile_update', array( $this, 'maybe_check_email_on_profile_update' ), 10, 2 );
 
 		// Password change events — re-check whenever a user changes their password.
@@ -279,11 +299,35 @@ class BreachCheck {
 		if ( ! self::is_email_check_enabled() ) {
 			return;
 		}
+		// Public self-registration must never trigger an anonymous outbound
+		// lookup. Administrative creation remains checked immediately; public
+		// accounts are checked after their first successful login instead.
+		if ( ! is_user_logged_in() || ! current_user_can( 'create_users' ) ) {
+			return;
+		}
 		$user = get_user_by( 'id', $user_id );
 		if ( ! $user instanceof \WP_User || '' === $user->user_email ) {
 			return;
 		}
 		$this->run_email_check( $user_id, $user->user_email );
+	}
+
+	/**
+	 * Check a public registrant's email only after WordPress authenticated them.
+	 *
+	 * @param mixed $user_login Authenticated login name.
+	 * @param mixed $user       Authenticated user object.
+	 */
+	public function maybe_check_email_on_login( $user_login = '', $user = null ): void {
+		unset( $user_login );
+		if ( ! $user instanceof \WP_User || ! self::is_email_check_enabled() || '' === (string) $user->user_email ) {
+			return;
+		}
+		$last = (int) get_user_meta( $user->ID, self::META_EMAIL_LAST_CHECK, true );
+		if ( $last > 0 && ( time() - $last ) < self::CACHE_TTL ) {
+			return;
+		}
+		$this->run_email_check( $user->ID, (string) $user->user_email );
 	}
 
 	/**
@@ -333,6 +377,7 @@ class BreachCheck {
 			delete_user_meta( $user_id, self::META_EMAIL_FLAGGED );
 			delete_user_meta( $user_id, self::META_EMAIL_BREACHES );
 		}
+		update_user_meta( $user_id, self::META_EMAIL_LAST_CHECK, time() );
 	}
 
 	/**
@@ -342,10 +387,15 @@ class BreachCheck {
 	 * the prefix; we do the local suffix comparison ourselves.
 	 *
 	 * @param string $password Plaintext password (lives in memory only).
+	 * @param string $context  Optional request context. Anonymous password-set
+	 *                         forms are deliberately never allowed to call out.
 	 * @return array{leaked:bool, count:int}|null `null` on API error (caller should treat as "not checked").
 	 */
-	public static function check_password( string $password ): ?array {
+	public static function check_password( string $password, string $context = '' ): ?array {
 		if ( '' === $password ) {
+			return null;
+		}
+		if ( in_array( $context, array( self::CONTEXT_PUBLIC_REGISTRATION, self::CONTEXT_PASSWORD_RESET ), true ) ) {
 			return null;
 		}
 		$hash   = strtoupper( sha1( $password ) );
@@ -357,6 +407,9 @@ class BreachCheck {
 		if ( false !== $cached && is_string( $cached ) ) {
 			return self::match_suffix( $cached, $suffix );
 		}
+		if ( false !== get_transient( self::HIBP_FAILURE_CIRCUIT ) ) {
+			return null;
+		}
 
 		$response = wp_remote_get(
 			self::HIBP_API . $prefix,
@@ -367,19 +420,48 @@ class BreachCheck {
 			)
 		);
 		if ( is_wp_error( $response ) ) {
+			set_transient( self::HIBP_FAILURE_CIRCUIT, 1, self::HIBP_FAILURE_TTL );
 			return null;
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( 200 !== $code ) {
+			set_transient( self::HIBP_FAILURE_CIRCUIT, 1, self::HIBP_FAILURE_TTL );
 			return null;
 		}
 		$body = (string) wp_remote_retrieve_body( $response );
 		if ( '' === $body ) {
+			set_transient( self::HIBP_FAILURE_CIRCUIT, 1, self::HIBP_FAILURE_TTL );
 			return null;
 		}
 
+		delete_transient( self::HIBP_FAILURE_CIRCUIT );
 		set_transient( $cache_key, $body, self::CACHE_TTL );
 		return self::match_suffix( $body, $suffix );
+	}
+
+	/**
+	 * Remove expired public HIBP rate counters.
+	 *
+	 * @return int Number of deleted option rows.
+	 */
+	public static function purge_public_rate_limits(): int {
+		global $wpdb;
+
+		$cutoff = time() - self::PUBLIC_RATE_WINDOW;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Maintenance cleanup of plugin-owned counters.
+		$deleted = (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < %d",
+				$wpdb->esc_like( self::PUBLIC_RATE_PREFIX ) . '%',
+				$cutoff
+			)
+		);
+
+		if ( $deleted > 0 ) {
+			wp_cache_flush_group( 'options' );
+		}
+
+		return $deleted;
 	}
 
 	/**

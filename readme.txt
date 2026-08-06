@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.4.6
+Stable tag: 2.4.7
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -128,7 +128,7 @@ No. Everything is lazy-loaded and indexed. On a normal login flow the extra SQL 
 
 = Is it compatible with Cloudflare / reverse proxies? =
 
-Yes. IP detection honors trusted `X-Forwarded-For` headers; you pick the header in Settings.
+Yes. Choose the proxy header in Settings and list the exact IP addresses or CIDR ranges of the proxies that are allowed to supply it. Forwarding headers are ignored when the immediate network peer is not explicitly trusted.
 
 = Does it work with multisite? =
 
@@ -192,7 +192,7 @@ The Activity Log uses WordPress core's `get_avatar()`. If avatars are enabled in
 
 = Have I Been Pwned (optional) =
 
-Breach Check and the optional compromised-password policy send only the first 5 characters of a password's SHA-1 hash to the Pwned Passwords API. The password and full hash never leave the site. Checks fail soft if the service is unavailable.
+Breach Check and the optional compromised-password policy send only the first 5 characters of a password's SHA-1 hash to the Pwned Passwords API. The password and full hash never leave the site. Checks fail soft if the service is unavailable. Public registration and password-reset validation do not call the service; authenticated checks remain active.
 
 * **Have I Been Pwned:** [Privacy](https://haveibeenpwned.com/Privacy) | [Acceptable Use](https://haveibeenpwned.com/AcceptableUse)
 
@@ -209,6 +209,9 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 * **ipwho.is:** [Service](https://ipwho.is/) | [Documentation](https://ipwhois.io/documentation)
 
 == Changelog ==
+
+= 2.4.7 =
+Security release following a private report. Proxy headers are accepted only from explicitly trusted proxies and resolved from right to left; unusable forwarding data falls back to the non-spoofable TCP peer so malformed headers and direct origin access cannot disable sanctions. Two-factor recovery requires a live signed challenge created after the correct primary password, with an atomic daily quota consumed on the dispatch attempt. Public registration and password-reset validation make no anonymous HIBP request; authenticated checks remain active. Additional hardening makes the honeypot threshold-based, retains audit events under chain-lock contention, preserves email-code cooldowns after mail failure, and protects 2FA setup, one-time codes, failure counters, trusted devices, incident counters and webhook delivery against replay or concurrency issues. Thanks to Shriyash Beohar and Artus KG for responsibly reporting the three original issues.
 
 = 2.4.6 =
 Hide Login correction from a user report. The custom blocked-access redirect now works for both `/wp-admin/` and `/wp-login.php`. FSE 404 templates reached through `/wp-admin/` now load the public block styles required by navigation and other core blocks. Legacy redirect values remain compatible.
@@ -296,6 +299,9 @@ Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide L
 
 == Upgrade Notice ==
 
+= 2.4.7 =
+Security update: closes proxy-header rate-limit bypass, unauthenticated 2FA recovery email amplification, and unauthenticated HIBP request amplification. Recommended for all installations.
+
 = 2.4.6 =
 Fixes the Hide Login custom redirect and restores FSE block styles on protected 404 responses.
 
@@ -303,10 +309,10 @@ Fixes the Hide Login custom redirect and restores FSE block styles on protected 
 The plugin's own blocks (2FA lockout, honeypot, reserved username) no longer count as failed passwords, so a legitimate user is not locked out while using the correct one. Failed logins now show their real reason. Also fixes the incidents table failing to create on MariaDB 11.7+/MySQL 9.
 
 = 2.4.4 =
-Hardening release: the dashboard threat level no longer under-reports an older critical incident, two-factor logins now fire the canonical wp_login cycle (attempt reset, logging, single-session), lockout escalation is atomic under concurrency, notification webhooks are re-validated against SSRF before every send, and CSV exports neutralise formula injection. Verified locally and on a live WordPress 7.0 / PHP 8.3 install. Recommended for all installs.
+Hardening: accurate dashboard threat level, canonical wp_login cycle after 2FA, atomic lockout escalation, SSRF validation before every webhook delivery, and CSV formula-injection neutralisation. Recommended for all installations.
 
 = 2.4.3 =
-Security fix: mandatory 2FA is now actually enforced at login for enrolled roles past their grace period (reported by the WordPress Plugin Review Team), without locking out existing users - an admin can reopen the setup window from the Users list. Also blocks TOTP code replay, tightens webhook SSRF checks, and neutralises AI-prompt input. Recommended for all installs.
+Security: mandatory 2FA is enforced after grace expiry, with an administrator recovery path. Also blocks TOTP replay, tightens webhook SSRF validation, and neutralises attacker input before AI incident analysis. Recommended for all installations.
 
 = 2.4.2 =
 Coherence release: cleaner deactivation and uninstall, a confirmation before disabling Two-Factor, faster brute-force lookups, and a heads-up when a front-end login plugin (e.g. Ultimate Member) is active. No behaviour change on standard installs. Recommended for all.

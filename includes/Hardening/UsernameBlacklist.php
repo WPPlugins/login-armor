@@ -306,10 +306,7 @@ class UsernameBlacklist {
 		$existing = Incident::find_active( Incident::PATTERN_RESERVED_USERNAME_PROBE, $ip, 'ip', 60 );
 
 		if ( $existing instanceof Incident ) {
-			$existing->last_seen_at = $now;
-			$existing->events_count = $existing->events_count + 1;
-			$existing->severity     = max( $existing->severity, Incident::SEVERITY_MEDIUM );
-			$existing->update();
+			$existing->increment_occurrence( Incident::SEVERITY_MEDIUM, 1, 1, 1 );
 			do_action( 'login_armor_incident_created', $existing, false );
 			return;
 		}

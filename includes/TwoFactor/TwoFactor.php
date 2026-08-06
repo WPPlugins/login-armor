@@ -67,11 +67,20 @@ class TwoFactor {
 	/** @var int Sliding window for per-IP failure counting, in seconds. */
 	private const IP_WINDOW = 900; // 15 minutes.
 
-	/** @var string Transient prefix for per-IP failure counters. */
-	private const IP_FAILURES_PREFIX = 'login_armor_2fa_ip_failures_';
+	/** @var string Atomic fixed-window counter prefix for one account. */
+	private const ACCOUNT_FAILURES_PREFIX = 'login_armor_2fa_account_failures_';
 
-	/** @var string Cache group used when a persistent object cache is present. */
-	private const CACHE_GROUP = 'login_armor_2fa';
+	/** @var string Atomic fixed-window counter prefix for one reliable IP. */
+	private const ATOMIC_IP_FAILURES_PREFIX = 'login_armor_2fa_ip_atomic_';
+
+	/** @var string Atomic accepted-TOTP-step option prefix. */
+	private const TOTP_STEP_PREFIX = 'login_armor_2fa_totp_step_';
+
+	/** @var string Transient prefix for the profile setup state machine. */
+	private const SETUP_PREFIX = 'login_armor_2fa_setup_';
+
+	/** @var int Setup state validity in seconds. */
+	private const SETUP_TTL = 900;
 
 	/**
 	 * Constructor. Bails early if disabled — zero overhead.
@@ -148,6 +157,22 @@ class TwoFactor {
 	}
 
 	/**
+	 * Return every verification method currently usable by one enrolled user.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return string[] Ordered method slugs.
+	 */
+	public static function get_available_methods_for_user( int $user_id ): array {
+		$available = array();
+		foreach ( array( 'totp', 'email', 'backup' ) as $method ) {
+			if ( self::is_method_available_for_user( $user_id, $method ) ) {
+				$available[] = $method;
+			}
+		}
+		return $available;
+	}
+
+	/**
 	 * Check if a user's role requires 2FA.
 	 *
 	 * @param int $user_id WordPress user ID.
@@ -213,6 +238,180 @@ class TwoFactor {
 	}
 
 	/**
+	 * Start an isolated profile setup transaction for one user.
+	 *
+	 * The active method and secret are not modified until complete_setup() has
+	 * consumed a server-side state that was marked verified.
+	 *
+	 * @return string Opaque setup token, or an empty string on storage failure.
+	 */
+	public static function begin_setup( int $user_id, string $method, string $encrypted_secret = '' ): string {
+		if ( $user_id <= 0 || ! in_array( $method, array( 'totp', 'email' ), true ) ) {
+			return '';
+		}
+		if ( ! self::acquire_setup_lock( $user_id ) ) {
+			return '';
+		}
+		try {
+			$token = bin2hex( random_bytes( 32 ) );
+			$state = array(
+				'user_id'          => $user_id,
+				'token'            => $token,
+				'method'           => $method,
+				'encrypted_secret' => $encrypted_secret,
+				'verified'         => false,
+				'backup_hashes'    => array(),
+				'created'          => time(),
+			);
+			return set_transient( self::setup_key( $user_id ), $state, self::SETUP_TTL ) ? $token : '';
+		} finally {
+			self::release_setup_lock( $user_id );
+		}
+	}
+
+	/**
+	 * Read a live setup transaction bound to the current user and token.
+	 *
+	 * @return array<string,mixed>|false
+	 */
+	public static function get_setup( int $user_id, string $token ): array|false {
+		if ( $user_id <= 0 || ! preg_match( '/^[a-f0-9]{64}$/', $token ) ) {
+			return false;
+		}
+		$state = get_transient( self::setup_key( $user_id ) );
+		if ( ! is_array( $state ) || (int) ( $state['user_id'] ?? 0 ) !== $user_id ) {
+			return false;
+		}
+		$stored = (string) ( $state['token'] ?? '' );
+		if ( 64 !== strlen( $stored ) || ! hash_equals( $stored, $token ) ) {
+			return false;
+		}
+		return $state;
+	}
+
+	/** Persist a verified setup state without changing the active 2FA data. */
+	public static function mark_setup_verified( int $user_id, string $token, array $backup_hashes, int $totp_step = 0 ): bool {
+		require_once __DIR__ . '/BackupCodes.php';
+		if ( count( $backup_hashes ) !== BackupCodes::CODE_COUNT || ! self::acquire_setup_lock( $user_id ) ) {
+			return false;
+		}
+		try {
+			$state = self::get_setup( $user_id, $token );
+			if ( false === $state ) {
+				return false;
+			}
+			$state['verified']      = true;
+			$state['backup_hashes'] = array_values( array_filter( $backup_hashes, 'is_string' ) );
+			$state['totp_step']     = max( 0, $totp_step );
+			return count( $state['backup_hashes'] ) === BackupCodes::CODE_COUNT
+				&& set_transient( self::setup_key( $user_id ), $state, self::SETUP_TTL );
+		} finally {
+			self::release_setup_lock( $user_id );
+		}
+	}
+
+	/** Cancel any unfinished profile setup transaction for a user. */
+	public static function cancel_setup( int $user_id ): void {
+		if ( ! self::acquire_setup_lock( $user_id ) ) {
+			return;
+		}
+		try {
+			delete_transient( self::setup_key( $user_id ) );
+		} finally {
+			self::release_setup_lock( $user_id );
+		}
+	}
+
+	/** Atomically consume a verified setup transaction. */
+	public static function consume_setup( int $user_id, string $token ): array|false {
+		if ( ! self::acquire_setup_lock( $user_id ) ) {
+			return false;
+		}
+		try {
+			$state = self::get_setup( $user_id, $token );
+			if ( false === $state || empty( $state['verified'] ) ) {
+				return false;
+			}
+			if ( ! delete_transient( self::setup_key( $user_id ) ) ) {
+				return false;
+			}
+			return $state;
+		} finally {
+			self::release_setup_lock( $user_id );
+		}
+	}
+
+	/**
+	 * Commit a verified setup while holding the per-user setup lock.
+	 *
+	 * @return array<string,mixed>|false The committed setup state.
+	 */
+	public static function activate_verified_setup( int $user_id, string $token ): array|false {
+		if ( ! self::acquire_setup_lock( $user_id ) ) {
+			return false;
+		}
+		try {
+			$state = self::get_setup( $user_id, $token );
+			if ( false === $state || empty( $state['verified'] ) || self::is_user_enabled( $user_id ) ) {
+				return false;
+			}
+			$method = (string) ( $state['method'] ?? '' );
+			if ( ! in_array( $method, array( 'totp', 'email' ), true ) || ! self::is_method_enabled( $method ) ) {
+				return false;
+			}
+
+			if ( 'totp' === $method ) {
+				require_once __DIR__ . '/TOTP.php';
+				$encrypted = (string) ( $state['encrypted_secret'] ?? '' );
+				if ( '' === $encrypted || false === TOTP::decrypt_secret( $encrypted ) ) {
+					return false;
+				}
+				if ( empty( $state['totp_claimed'] ) ) {
+					if ( ! self::claim_totp_step( $user_id, (int) ( $state['totp_step'] ?? 0 ) ) ) {
+						return false;
+					}
+					$state['totp_claimed'] = true;
+					if ( ! set_transient( self::setup_key( $user_id ), $state, self::SETUP_TTL ) ) {
+						return false;
+					}
+				}
+			}
+
+			require_once __DIR__ . '/BackupCodes.php';
+			if ( ! BackupCodes::store_hashes( $user_id, (array) ( $state['backup_hashes'] ?? array() ) ) ) {
+				return false;
+			}
+			update_user_meta( $user_id, 'login_armor_2fa_method', $method );
+			if ( 'totp' === $method ) {
+				update_user_meta( $user_id, 'login_armor_2fa_secret', (string) $state['encrypted_secret'] );
+			} else {
+				delete_user_meta( $user_id, 'login_armor_2fa_secret' );
+			}
+			update_user_meta( $user_id, 'login_armor_2fa_confirmed', true );
+			delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
+			// Commit marker last. Any interruption before this write leaves the
+			// verified setup retryable instead of exposing a half-enabled account.
+			update_user_meta( $user_id, 'login_armor_2fa_enabled', true );
+			$secret_ok = 'totp' !== $method
+				|| hash_equals(
+					(string) $state['encrypted_secret'],
+					(string) get_user_meta( $user_id, 'login_armor_2fa_secret', true )
+				);
+			if ( self::get_user_method( $user_id ) !== $method
+				|| ! $secret_ok
+				|| ! (bool) get_user_meta( $user_id, 'login_armor_2fa_confirmed', true )
+				|| ! self::is_user_enabled( $user_id ) ) {
+				return false;
+			}
+			delete_transient( self::setup_key( $user_id ) );
+
+			return $state;
+		} finally {
+			self::release_setup_lock( $user_id );
+		}
+	}
+
+	/**
 	 * Validate and retrieve a temporary login token.
 	 *
 	 * @param string $token Token string.
@@ -243,11 +442,11 @@ class TwoFactor {
 			return 0;
 		}
 
-		$data['failures']++;
-		set_transient( self::transient_key( $token ), $data, self::TOKEN_TTL );
+		$failures = self::record_account_failure( (int) $data['user_id'] );
 
-		// If max failures reached, delete the token and create a lockout.
-		if ( $data['failures'] >= self::MAX_FAILURES ) {
+		// If max failures reached, delete this token and create a lockout. Other
+		// pending tokens for the same account are rejected by is_locked_out().
+		if ( $failures >= self::MAX_FAILURES ) {
 			delete_transient( self::transient_key( $token ) );
 			set_transient(
 				'login_armor_2fa_lockout_' . $data['user_id'],
@@ -256,7 +455,7 @@ class TwoFactor {
 			);
 		}
 
-		return $data['failures'];
+		return $failures;
 	}
 
 	/**
@@ -267,10 +466,10 @@ class TwoFactor {
 	 */
 	public static function is_locked_out( int $user_id ): bool {
 		$lockout_until = get_transient( 'login_armor_2fa_lockout_' . $user_id );
-		if ( false === $lockout_until ) {
-			return false;
+		if ( false !== $lockout_until && time() < (int) $lockout_until ) {
+			return true;
 		}
-		return time() < (int) $lockout_until;
+		return self::read_fixed_window_counter( self::account_failure_key( $user_id ), self::IP_WINDOW ) >= self::MAX_FAILURES;
 	}
 
 	/**
@@ -283,48 +482,196 @@ class TwoFactor {
 	 */
 	public static function is_ip_rate_limited(): bool {
 		$ip = \LoginArmor\LoginArmor::get_client_ip();
-		if ( '' === $ip ) {
+		if ( ! \LoginArmor\LoginArmor::is_reliable_client_ip( $ip ) ) {
 			return false;
 		}
-		$key = self::IP_FAILURES_PREFIX . sha1( $ip );
-
-		if ( wp_using_ext_object_cache() ) {
-			$count = (int) wp_cache_get( $key, self::CACHE_GROUP );
-		} else {
-			$count = (int) get_transient( $key );
-		}
-
-		return $count >= self::IP_MAX_FAILURES;
+		return self::read_fixed_window_counter( self::ip_failure_key( $ip ), self::IP_WINDOW ) >= self::IP_MAX_FAILURES;
 	}
 
 	/**
 	 * Record a failed 2FA verification attempt for the current client IP.
 	 *
-	 * Uses atomic primitives (wp_cache_add + wp_cache_incr) when a persistent
-	 * object cache is available (Redis, Memcached). Falls back to a best-effort
-	 * transient read-modify-write on sites without persistent cache — precision
-	 * is ±N failures under extreme concurrency, which is acceptable given the
-	 * threshold of IP_MAX_FAILURES.
+	 * Uses the wp_options unique key and a conditional SQL update, so the count
+	 * stays atomic with or without a persistent object cache.
 	 */
 	public static function record_ip_failure(): void {
 		$ip = \LoginArmor\LoginArmor::get_client_ip();
-		if ( '' === $ip ) {
+		if ( ! \LoginArmor\LoginArmor::is_reliable_client_ip( $ip ) ) {
 			return;
 		}
-		$key = self::IP_FAILURES_PREFIX . sha1( $ip );
+		self::increment_fixed_window_counter( self::ip_failure_key( $ip ), self::IP_WINDOW, self::IP_MAX_FAILURES );
+	}
 
-		if ( wp_using_ext_object_cache() ) {
-			// wp_cache_add only sets the key if absent (atomic). If another
-			// process created it a tick earlier, add returns false and we
-			// fall through to the atomic incr.
-			if ( ! wp_cache_add( $key, 1, self::CACHE_GROUP, self::IP_WINDOW ) ) {
-				wp_cache_incr( $key, 1, self::CACHE_GROUP );
-			}
-			return;
+	/** Remove expired account and IP fixed-window counter rows. */
+	public static function purge_rate_counters(): int {
+		global $wpdb;
+		$cutoff = time() - self::IP_WINDOW;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Maintenance cleanup of plugin-owned counters.
+		$deleted = (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options}
+				WHERE (option_name LIKE %s OR option_name LIKE %s)
+				AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < %d",
+				$wpdb->esc_like( self::ACCOUNT_FAILURES_PREFIX ) . '%',
+				$wpdb->esc_like( self::ATOMIC_IP_FAILURES_PREFIX ) . '%',
+				$cutoff
+			)
+		);
+		if ( $deleted > 0 ) {
+			wp_cache_flush_group( 'options' );
 		}
+		return $deleted;
+	}
 
-		$count = (int) get_transient( $key );
-		set_transient( $key, $count + 1, self::IP_WINDOW );
+	/** Return the active account-level failure count. */
+	public static function get_account_failure_count( int $user_id ): int {
+		return self::read_fixed_window_counter( self::account_failure_key( $user_id ), self::IP_WINDOW );
+	}
+
+	/** Clear account failures after a successful second-factor verification. */
+	private static function clear_account_failures( int $user_id ): void {
+		$key = self::account_failure_key( $user_id );
+		delete_option( $key );
+		wp_cache_delete( $key, 'options' );
+	}
+
+	/** Record one failure shared by every pending token for the account. */
+	private static function record_account_failure( int $user_id ): int {
+		return self::increment_fixed_window_counter( self::account_failure_key( $user_id ), self::IP_WINDOW, self::MAX_FAILURES );
+	}
+
+	/** Non-reversible option key for an account counter. */
+	private static function account_failure_key( int $user_id ): string {
+		return self::ACCOUNT_FAILURES_PREFIX . substr( hash_hmac( 'sha256', (string) $user_id, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/** Non-reversible option key for a reliable client IP counter. */
+	private static function ip_failure_key( string $ip ): string {
+		return self::ATOMIC_IP_FAILURES_PREFIX . substr( hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/** Non-reversible option key for the last accepted TOTP step. */
+	private static function totp_step_key( int $user_id ): string {
+		return self::TOTP_STEP_PREFIX . substr( hash_hmac( 'sha256', (string) $user_id, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/** Fixed transient key for the latest profile setup transaction. */
+	private static function setup_key( int $user_id ): string {
+		return self::SETUP_PREFIX . substr( hash_hmac( 'sha256', (string) $user_id, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/** Acquire the database advisory lock that serializes one user's setup. */
+	private static function acquire_setup_lock( int $user_id ): bool {
+		global $wpdb;
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Short advisory lock for a security state transition.
+		return 1 === (int) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT GET_LOCK(%s, 2)', self::setup_lock_name( $user_id ) )
+		);
+	}
+
+	/** Release one user's setup advisory lock. */
+	private static function release_setup_lock( int $user_id ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Paired advisory lock release.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::setup_lock_name( $user_id ) ) );
+	}
+
+	/** Build a non-reversible advisory lock name within MySQL's 64-byte limit. */
+	private static function setup_lock_name( int $user_id ): string {
+		return 'la_2fa_setup_' . substr( hash_hmac( 'sha256', (string) $user_id, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/**
+	 * Claim a TOTP time step exactly once across every pending login token.
+	 */
+	public static function claim_totp_step( int $user_id, int $step ): bool {
+		global $wpdb;
+
+		if ( $user_id <= 0 || $step <= 0 ) {
+			return false;
+		}
+		$legacy = (int) get_user_meta( $user_id, 'login_armor_2fa_last_totp_step', true );
+		if ( $step <= $legacy ) {
+			return false;
+		}
+		$key = self::totp_step_key( $user_id );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomic claim via unique option_name.
+		$claimed = (int) $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				$key,
+				(string) $step
+			)
+		);
+		if ( 0 === $claimed ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare-and-swap on plugin-owned option.
+			$claimed = (int) $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) < %d",
+					(string) $step,
+					$key,
+					$step
+				)
+			);
+		}
+		if ( 1 !== $claimed ) {
+			return false;
+		}
+		wp_cache_delete( $key, 'options' );
+		update_user_meta( $user_id, 'login_armor_2fa_last_totp_step', $step );
+		return true;
+	}
+
+	/** Read a plugin-owned fixed-window counter directly from the database. */
+	private static function read_fixed_window_counter( string $key, int $window_seconds ): int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Security counter requires a current read.
+		$value = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $key ) );
+		list( $window, $count ) = array_pad( explode( '|', $value, 2 ), 2, '0' );
+		$current = (int) floor( time() / $window_seconds ) * $window_seconds;
+		return (int) $window === $current ? max( 0, (int) $count ) : 0;
+	}
+
+	/** Atomically increment and return a bounded fixed-window counter. */
+	private static function increment_fixed_window_counter( string $key, int $window_seconds, int $limit ): int {
+		global $wpdb;
+
+		$window = (int) floor( time() / $window_seconds ) * $window_seconds;
+		$value  = $window . '|1';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomic counter via unique option_name.
+		$inserted = (int) $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				$key,
+				$value
+			)
+		);
+		if ( 0 === $inserted ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomic fixed-window increment.
+			$wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->options}
+					SET option_value = IF(
+						CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) = %d,
+						CONCAT(%d, '|', LEAST(%d, CAST(SUBSTRING_INDEX(option_value, '|', -1) AS UNSIGNED) + 1)),
+						%s
+					)
+					WHERE option_name = %s",
+					$window,
+					$window,
+					$limit,
+					$value,
+					$key
+				)
+			);
+		}
+		wp_cache_delete( $key, 'options' );
+		return min( $limit, self::read_fixed_window_counter( $key, $window_seconds ) );
 	}
 
 	/**
@@ -471,10 +818,16 @@ class TwoFactor {
 	 * session alive — in that case the caller must invoke
 	 * wp_destroy_other_sessions() separately.
 	 *
-	 * @param int  $user_id          WordPress user ID.
-	 * @param bool $destroy_sessions When true, destroy every active session.
+	 * @param int    $user_id          WordPress user ID.
+	 * @param bool   $destroy_sessions When true, destroy every active session.
+	 * @param string $device_source    Trusted-device revocation source.
 	 */
-	public static function reset_user( int $user_id, bool $destroy_sessions = true ): void {
+	public static function reset_user( int $user_id, bool $destroy_sessions = true, string $device_source = 'auto' ): void {
+		// Revoke trusted-device metadata before clearing enrolment, then delete the
+		// row again as a fail-safe if the short advisory lock was unavailable.
+		require_once __DIR__ . '/TrustedDevices.php';
+		TrustedDevices::revoke_all( $user_id, $device_source );
+		delete_user_meta( $user_id, TrustedDevices::META_KEY );
 		delete_user_meta( $user_id, 'login_armor_2fa_enabled' );
 		delete_user_meta( $user_id, 'login_armor_2fa_method' );
 		delete_user_meta( $user_id, 'login_armor_2fa_secret' );
@@ -482,6 +835,12 @@ class TwoFactor {
 		delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
 		delete_user_meta( $user_id, 'login_armor_2fa_last_totp_step' );
 		BackupCodes::delete( $user_id );
+		delete_transient( self::setup_key( $user_id ) );
+		delete_transient( 'login_armor_2fa_lockout_' . $user_id );
+		delete_transient( 'login_armor_email_otp_' . $user_id );
+		delete_transient( 'login_armor_email_otp_cooldown_' . $user_id );
+		delete_option( self::account_failure_key( $user_id ) );
+		delete_option( self::totp_step_key( $user_id ) );
 
 		if ( $destroy_sessions ) {
 			\WP_Session_Tokens::get_instance( $user_id )->destroy_all();
@@ -639,6 +998,16 @@ class TwoFactor {
 			return $user;
 		}
 
+		// Fail closed with an actionable error if the account is marked as
+		// enrolled but every configured verification method has since become
+		// unavailable. Do not mint a pending session that can never complete.
+		if ( empty( self::get_available_methods_for_user( $user->ID ) ) ) {
+			return new \WP_Error(
+				'login_armor_2fa_unavailable',
+				__( 'No two-factor verification method is currently available for your account. Please contact a site administrator.', 'login-armor' )
+			);
+		}
+
 		// Determine redirect.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Reading redirect_to from login form, no state change.
 		$raw_redirect = isset( $_POST['redirect_to'] ) ? sanitize_url( wp_unslash( $_POST['redirect_to'] ) ) : '';
@@ -708,33 +1077,47 @@ class TwoFactor {
 			return;
 		}
 
-		$user_id = $token_data['user_id'];
+		$user_id = (int) $token_data['user_id'];
 		$user    = get_userdata( $user_id );
+		if ( ! $user ) {
+			self::consume_token( $token );
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
+			exit;
+		}
 
 		// Honour an explicit "Use a different method" switch. The links in the
 		// template carry ?method=<slug>; before 2.1.23 this param was ignored
 		// and every link re-rendered the same screen. Only accept a method the
 		// user can actually use (same rules as the template), else fall back to
 		// the stored method.
-		$stored_method = self::get_user_method( $user_id );
-		$method        = $stored_method;
+		$stored_method     = self::get_user_method( $user_id );
+		$available_methods = self::get_available_methods_for_user( $user_id );
+		if ( empty( $available_methods ) ) {
+			self::consume_token( $token );
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_unavailable', \LoginArmor\HideLogin::get_login_url() ) );
+			exit;
+		}
+		$method = in_array( $stored_method, $available_methods, true ) ? $stored_method : $available_methods[0];
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Method switch is gated by the validated pending cookie above; no state change beyond mailing the user their own code.
 		$requested = isset( $_GET['method'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['method'] ) ) : '';
-		if ( '' !== $requested && $requested !== $stored_method && self::is_method_available_for_user( $user_id, $requested ) ) {
+		if ( '' !== $requested && in_array( $requested, $available_methods, true ) ) {
 			$method = $requested;
+		}
 
-			// Switching TO email needs a code in the user's inbox — the initial
-			// intercept only mailed one when email was the stored method. Skip
-			// when a code is already pending so a refresh of the email screen
-			// inside the resend cooldown isn't mistaken for a delivery failure.
-			if ( 'email' === $method ) {
-				require_once __DIR__ . '/EmailOTP.php';
-				if ( ! EmailOTP::has_pending_code( $user_id ) ) {
-					$switch_send_failed        = ( false === EmailOTP::send_code( $user_id ) );
-					$token_data['resent']      = ! $switch_send_failed;
-					$token_data['send_failed'] = $switch_send_failed;
-					set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
+		// The initial intercept sends only when email is the stored method.
+		// Send here for a legitimate switch or for a safe fallback after the
+		// stored method became unavailable. A refresh never sends a second code
+		// while one is pending, and a recorded delivery failure is not retried
+		// automatically in a loop.
+		if ( 'email' === $method ) {
+			require_once __DIR__ . '/EmailOTP.php';
+			if ( ! EmailOTP::has_pending_code( $user_id ) && empty( $token_data['send_failed'] ) ) {
+				$switch_send_failed = ( false === EmailOTP::send_code( $user_id ) );
+				if ( $requested === $method && $method !== $stored_method ) {
+					$token_data['resent'] = ! $switch_send_failed;
 				}
+				$token_data['send_failed'] = $switch_send_failed;
+				set_transient( self::transient_key( $token ), $token_data, self::TOKEN_TTL );
 			}
 		}
 
@@ -742,7 +1125,7 @@ class TwoFactor {
 		$la_2fa_user         = $user;
 		$la_2fa_method       = $method;
 		$la_2fa_error        = '';
-		$la_2fa_failures     = $token_data['failures'];
+		$la_2fa_failures     = max( (int) ( $token_data['failures'] ?? 0 ), self::get_account_failure_count( (int) $user_id ) );
 		$la_2fa_resent       = ! empty( $token_data['resent'] );
 		$la_2fa_send_failed  = ! empty( $token_data['send_failed'] );
 
@@ -778,9 +1161,10 @@ class TwoFactor {
 		}
 
 		$text = match ( $code ) {
-			'2fa_lockout' => __( 'Too many incorrect verification codes. For your security, verification is locked for a few minutes — please wait, then sign in again.', 'login-armor' ),
-			'2fa_expired' => __( 'Your verification session expired or could not be found. Please sign in again to receive a new code.', 'login-armor' ),
-			default       => '',
+			'2fa_lockout'   => __( 'Too many incorrect verification codes. For your security, verification is locked for a few minutes. Please wait, then sign in again.', 'login-armor' ),
+			'2fa_expired'   => __( 'Your verification session expired or could not be found. Please sign in again to receive a new code.', 'login-armor' ),
+			'2fa_unavailable' => __( 'No two-factor verification method is currently available for your account. Please contact a site administrator.', 'login-armor' ),
+			default         => '',
 		};
 
 		if ( '' === $text ) {
@@ -870,6 +1254,7 @@ class TwoFactor {
 		$user_id = $token_data['user_id'];
 		$code    = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
 		$method  = isset( $_POST['method'] ) ? sanitize_text_field( wp_unslash( $_POST['method'] ) ) : self::get_user_method( $user_id );
+		$method_available = self::is_method_available_for_user( (int) $user_id, $method );
 
 		// Reject submissions from IPs that exceeded the sliding-window failure threshold.
 		if ( self::is_ip_rate_limited() ) {
@@ -878,7 +1263,7 @@ class TwoFactor {
 		}
 
 		// Handle resend request for email method.
-		if ( isset( $_POST['resend'] ) && 'email' === $method ) {
+		if ( isset( $_POST['resend'] ) && 'email' === $method && $method_available ) {
 			require_once __DIR__ . '/EmailOTP.php';
 			$sent = EmailOTP::send_code( $user_id );
 
@@ -901,7 +1286,7 @@ class TwoFactor {
 		// Validate the code.
 		$valid = false;
 
-		if ( 'backup' === $method ) {
+		if ( $method_available && 'backup' === $method ) {
 			require_once __DIR__ . '/BackupCodes.php';
 			$valid = BackupCodes::validate( $user_id, $code );
 
@@ -917,11 +1302,10 @@ class TwoFactor {
 				 */
 				do_action( 'login_armor_2fa_backup_used', $user_id, $remaining );
 			}
-		} elseif ( 'email' === $method ) {
+		} elseif ( $method_available && 'email' === $method ) {
 			require_once __DIR__ . '/EmailOTP.php';
 			$valid = EmailOTP::validate( $user_id, $code );
-		} else {
-			// Default: TOTP.
+		} elseif ( $method_available && 'totp' === $method ) {
 			require_once __DIR__ . '/TOTP.php';
 			$encrypted_secret = (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
 			$secret           = TOTP::decrypt_secret( $encrypted_secret );
@@ -936,19 +1320,12 @@ class TwoFactor {
 				$matched_step = null;
 				$valid        = TOTP::validate( $code, $secret, $matched_step );
 
-				// Anti-replay (RFC 6238 §5.2): a TOTP code is mathematically valid
-				// for its whole time-step window, so the same code could otherwise
-				// satisfy a SECOND, distinct login within ~90s (e.g. an attacker
-				// replaying a code captured via a phishing proxy). Reject any code
-				// whose time-step is not strictly newer than the last one accepted
-				// for this user. Persisted only once the login is actually consumed
-				// (below), so a rejected/abandoned attempt does not burn the step.
-				if ( $valid && null !== $matched_step ) {
-					$last_step = (int) get_user_meta( $user_id, 'login_armor_2fa_last_totp_step', true );
-					if ( $matched_step <= $last_step ) {
-						$valid = false;
+					// Claim the accepted step through an atomic option compare-and-swap.
+					// This is account-scoped, so two distinct pending login tokens cannot
+					// both consume the same mathematically valid TOTP window.
+					if ( $valid && null !== $matched_step ) {
+						$valid = self::claim_totp_step( (int) $user_id, $matched_step );
 					}
-				}
 			}
 		}
 
@@ -961,12 +1338,7 @@ class TwoFactor {
 				exit;
 			}
 
-			// Burn the TOTP time-step now that the login is truly accepted, so the
-			// same code cannot be replayed on a later login. Only set for the TOTP
-			// path (email OTP / backup codes are already single-use by deletion).
-			if ( isset( $matched_step ) && null !== $matched_step ) {
-				update_user_meta( $user_id, 'login_armor_2fa_last_totp_step', $matched_step );
-			}
+			self::clear_account_failures( (int) $user_id );
 
 			// Pending cookie has done its job — discard so the browser doesn't
 			// replay it on the next login attempt.
@@ -1018,9 +1390,16 @@ class TwoFactor {
 		// Keep the user on the method they just attempted (not the stored default),
 		// so a TOTP user who switched to e-mail and mistyped the code doesn't get
 		// silently snapped back to the authenticator screen.
+		$available_methods = self::get_available_methods_for_user( (int) $user_id );
+		if ( empty( $available_methods ) ) {
+			self::consume_token( $token );
+			PendingCookie::clear();
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_unavailable', \LoginArmor\HideLogin::get_login_url() ) );
+			exit;
+		}
 		$la_2fa_token    = $token;
 		$la_2fa_user     = $user;
-		$la_2fa_method   = self::is_method_available_for_user( $user_id, $method ) ? $method : self::get_user_method( $user_id );
+		$la_2fa_method   = in_array( $method, $available_methods, true ) ? $method : $available_methods[0];
 		$la_2fa_error    = __( 'Invalid verification code. Please try again.', 'login-armor' );
 		$la_2fa_failures = $failures;
 		$la_2fa_resent   = false;

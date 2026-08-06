@@ -69,38 +69,10 @@ class WebhookDispatcher {
      * @return bool True if safe to send.
      */
     public static function is_safe_url( $url = '' ): bool {
-        $url = (string) $url;
-        if ( '' === $url || 0 !== stripos( $url, 'https://' ) || ! wp_http_validate_url( $url ) ) {
-            return false;
-        }
-
-        $host = (string) wp_parse_url( $url, PHP_URL_HOST );
-        if ( '' === $host ) {
-            return false;
-        }
-        // A bracketed IPv6 literal arrives as "[::1]" — strip the brackets.
-        $host = trim( $host, '[]' );
-
-        $candidates = [];
-        if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
-            $candidates[] = $host;
-        } else {
-            $resolved = gethostbynamel( $host ); // IPv4 A records, or false.
-            if ( is_array( $resolved ) ) {
-                $candidates = $resolved;
-            }
-        }
-
-        if ( empty( $candidates ) ) {
-            return false; // Unresolvable / IPv6-only host we can't vet here: fail closed.
-        }
-
-        foreach ( $candidates as $ip ) {
-            if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-                return false; // Private or reserved target — refuse.
-            }
-        }
-        return true;
+		if ( ! class_exists( '\LoginArmor\Support\SafeUrl' ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/Support/SafeUrl.php';
+		}
+		return \LoginArmor\Support\SafeUrl::is_safe( $url );
     }
 
     /**
@@ -246,8 +218,8 @@ class WebhookDispatcher {
      * **Atomic claim (B8 review I-2):** instead of the racy
      * SELECT-then-per-row-UPDATE pattern, this dispatcher claims rows by
      * an atomic UPDATE-with-LIMIT (transitions 'new' -> 'sending' in one
-     * statement) then SELECTs only the rows that match the claim
-     * timestamp. Two parallel cron runners cannot pick the same rows:
+     * statement) then SELECTs only the rows that match its random claim
+     * token. Two parallel cron runners cannot pick the same rows:
      * MySQL serializes UPDATEs row-by-row, the second runner finds no
      * rows in 'new' state and exits cleanly.
      */
@@ -270,26 +242,31 @@ class WebhookDispatcher {
         $stuck_cutoff = gmdate( 'Y-m-d H:i:s', time() - self::STUCK_SENDING_RECLAIM_SECONDS );
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query( $wpdb->prepare(
-            "UPDATE {$table} SET state='new', last_error='reclaimed: stuck in sending' WHERE state='sending' AND last_attempt_at < %s",
+			'UPDATE %i SET state=\'new\', last_error=\'reclaimed: stuck in sending\' WHERE state=\'sending\' AND last_attempt_at < %s',
+			$table,
             $stuck_cutoff
         ) );
 
-        // Atomic claim (B8 review I-2): UPDATE first, SELECT second by claim ts.
-        // attempts is incremented here (was per-row in B8 v1). MySQL row-locks
-        // each updated row, so two parallel runners can't claim the same set.
+		// Atomic claim: UPDATE first, then select with a cryptographically unique
+		// claim token. A timestamp has only one-second precision and can overlap
+		// between independent cron runners.
         $claim_ts = gmdate( 'Y-m-d H:i:s' );
+		$claim_token = 'claim:' . bin2hex( random_bytes( 16 ) );
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $claimed = (int) $wpdb->query( $wpdb->prepare(
-            "UPDATE {$table} SET state='sending', last_attempt_at=%s, attempts=attempts+1 WHERE state='new' ORDER BY id ASC LIMIT 50",
-            $claim_ts
+			'UPDATE %i SET state=\'sending\', last_attempt_at=%s, last_error=%s, attempts=attempts+1 WHERE state=\'new\' ORDER BY id ASC LIMIT 50',
+			$table,
+			$claim_ts,
+			$claim_token
         ) );
         if ( 0 === $claimed ) {
             return;
         }
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $rows = $wpdb->get_results( $wpdb->prepare(
-            "SELECT id, payload, signature, attempts FROM {$table} WHERE state='sending' AND last_attempt_at = %s ORDER BY id ASC",
-            $claim_ts
+			'SELECT id, payload, signature, attempts FROM %i WHERE state=\'sending\' AND last_error = %s ORDER BY id ASC',
+			$table,
+			$claim_token
         ) );
         if ( empty( $rows ) ) {
             return;
@@ -299,7 +276,7 @@ class WebhookDispatcher {
         $had_failure = false;
 
         foreach ( $rows as $row ) {
-            $response = wp_remote_post( $url, [
+			$response = wp_safe_remote_post( $url, [
                 'timeout'     => self::POST_TIMEOUT,
                 'redirection' => 0,
                 'blocking'    => true,
@@ -400,9 +377,8 @@ class WebhookDispatcher {
     /**
      * If DEAD_NOTICE_THRESHOLD+ rows are 'dead', log a meta-event into ActivityLog.
      *
-     * The meta-event is INSERTed directly with NULL hashes; the repair_chain
-     * cron (B6) heals it on the next 5-min tick. This avoids re-entering log()
-     * which would re-fire the dispatcher (infinite loop). Idempotent via
+     * The meta-event uses the normal signed writer but suppresses webhook
+     * dispatch, which avoids re-entering the queue. Idempotent via
      * login_armor_webhook_last_dead_notice -- only re-emits when the dead
      * count grows past the previously-seen threshold.
      */
@@ -411,36 +387,20 @@ class WebhookDispatcher {
         $table = $wpdb->prefix . 'login_armor_webhook_queue';
 
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-        $dead_count  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE state='dead'" );
+		$dead_count  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state=\'dead\'', $table ) );
         $last_notice = (int) get_option( 'login_armor_webhook_last_dead_notice', 0 );
 
-        if ( $dead_count >= self::DEAD_NOTICE_THRESHOLD && $dead_count > $last_notice ) {
-            $row = [
-                'user_id'     => 0,
-                'user_login'  => 'system',
-                'user_role'   => 'system',
-                'action'      => 'webhook_dispatch_failed',
-                'object_type' => 'system',
-                'object_id'   => 0,
-                'object_name' => 'webhook_queue',
-                'description' => sprintf(
-                    /* translators: %d: count of dead webhook events */
-                    __( '%d webhook event(s) marked dead after retries. Check the queue stats in Activity -> Webhook.', 'login-armor' ),
-                    $dead_count
-                ),
-                'ip'          => '',
-                'log_time'    => gmdate( 'Y-m-d H:i:s' ),
-                'prev_hash'   => null,
-                'row_hash'    => null,
-            ];
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-            $wpdb->insert(
-                $wpdb->prefix . 'login_armor_activity',
-                $row,
-                [ '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ]
-            );
-            // Bypass chain finalize on this meta-event -- repair_chain cron (B6) heals it.
-            update_option( 'login_armor_webhook_last_dead_notice', $dead_count, false );
+		if ( $dead_count >= self::DEAD_NOTICE_THRESHOLD && $dead_count > $last_notice ) {
+			ActivityLogger::log_system(
+				'webhook_dispatch_failed',
+				'webhook_queue',
+				sprintf(
+					/* translators: %d: count of dead webhook events */
+					__( '%d webhook event(s) marked dead after retries. Check the queue stats in Activity -> Webhook.', 'login-armor' ),
+					$dead_count
+				)
+			);
+			update_option( 'login_armor_webhook_last_dead_notice', $dead_count, false );
         }
     }
 }

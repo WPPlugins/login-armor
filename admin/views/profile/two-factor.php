@@ -24,6 +24,7 @@ $la_2fa_user_confirmed = (bool) get_user_meta( $la_2fa_profile_user->ID, 'login_
 $la_2fa_backup_remaining = \LoginArmor\TwoFactor\BackupCodes::remaining( $la_2fa_profile_user->ID );
 $la_2fa_totp_available = \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'totp' );
 $la_2fa_email_available = \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'email' );
+$la_2fa_required = \LoginArmor\TwoFactor\TwoFactor::is_required_for_user( $la_2fa_profile_user->ID );
 ?>
 
 <div class="la-2fa-profile" id="login-armor-2fa">
@@ -128,13 +129,18 @@ $la_2fa_email_available = \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'e
 
 			<?php if ( $la_2fa_is_own_profile ) : ?>
 				<div class="la-2fa-profile__actions">
-					<button type="button" class="la-2fa-profile__btn la-2fa-profile__btn--danger" data-la-2fa-action="disable">
-						<?php esc_html_e( 'Disable 2FA', 'login-armor' ); ?>
-					</button>
+					<?php if ( ! $la_2fa_required ) : ?>
+						<button type="button" class="la-2fa-profile__btn la-2fa-profile__btn--danger" data-la-2fa-action="disable">
+							<?php esc_html_e( 'Disable 2FA', 'login-armor' ); ?>
+						</button>
+					<?php endif; ?>
 					<button type="button" class="la-2fa-profile__btn" data-la-2fa-action="regenerate-codes">
 						<?php esc_html_e( 'Regenerate backup codes', 'login-armor' ); ?>
 					</button>
 				</div>
+				<?php if ( $la_2fa_required ) : ?>
+					<p class="la-2fa-profile__info"><?php esc_html_e( 'Two-factor authentication is required for your role. A site administrator must authorize any reset.', 'login-armor' ); ?></p>
+				<?php endif; ?>
 			<?php elseif ( current_user_can( 'manage_options' ) ) : ?>
 				<div class="la-2fa-profile__actions">
 					<button type="button" class="la-2fa-profile__btn la-2fa-profile__btn--danger" data-la-2fa-action="admin-reset" data-user-id="<?php echo esc_attr( $la_2fa_profile_user->ID ); ?>">
@@ -145,24 +151,29 @@ $la_2fa_email_available = \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'e
 
 		<?php else : ?>
 			<!-- Setup View -->
-			<p class="la-2fa-profile__info">
-				<?php esc_html_e( 'Protect your account with a second factor. Choose your preferred method:', 'login-armor' ); ?>
-			</p>
+			<?php if ( $la_2fa_is_own_profile ) : ?>
+				<p class="la-2fa-profile__info">
+					<?php esc_html_e( 'Protect your account with a second factor. Choose your preferred method:', 'login-armor' ); ?>
+				</p>
 
-			<div class="la-2fa-profile__actions">
-				<?php if ( $la_2fa_totp_available ) : ?>
-					<button type="button" class="la-2fa-profile__btn la-2fa-profile__btn--primary" data-la-2fa-action="start-totp">
-						<?php esc_html_e( 'Set up Authenticator App', 'login-armor' ); ?>
-					</button>
-				<?php endif; ?>
-				<?php if ( $la_2fa_email_available ) : ?>
-					<button type="button" class="la-2fa-profile__btn" data-la-2fa-action="start-email">
-						<?php esc_html_e( 'Set up Email', 'login-armor' ); ?>
-					</button>
-				<?php endif; ?>
-			</div>
+				<div class="la-2fa-profile__actions">
+					<?php if ( $la_2fa_totp_available ) : ?>
+						<button type="button" class="la-2fa-profile__btn la-2fa-profile__btn--primary" data-la-2fa-action="start-totp">
+							<?php esc_html_e( 'Set up Authenticator App', 'login-armor' ); ?>
+						</button>
+					<?php endif; ?>
+					<?php if ( $la_2fa_email_available ) : ?>
+						<button type="button" class="la-2fa-profile__btn" data-la-2fa-action="start-email">
+							<?php esc_html_e( 'Set up Email', 'login-armor' ); ?>
+						</button>
+					<?php endif; ?>
+				</div>
+			<?php else : ?>
+				<p class="la-2fa-profile__info"><?php esc_html_e( 'This user has not configured two-factor authentication.', 'login-armor' ); ?></p>
+			<?php endif; ?>
 		<?php endif; ?>
 
+		<?php if ( $la_2fa_is_own_profile ) : ?>
 		<!-- Setup Wizard (hidden by default, shown via JS) -->
 		<div id="la-2fa-wizard" class="la-2fa-wizard" hidden>
 			<!-- Step 0: QR Code (TOTP only) -->
@@ -210,5 +221,6 @@ $la_2fa_email_available = \LoginArmor\TwoFactor\TwoFactor::is_method_enabled( 'e
 				<div class="la-2fa-wizard__error" role="alert" aria-live="polite"></div>
 			</div>
 		</div>
+		<?php endif; ?>
 	</div>
 </div>

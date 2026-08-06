@@ -42,15 +42,11 @@ abstract class ActivityLogger {
 	/**
 	 * Record an activity log entry.
 	 *
-	 * Chain-by-id INSERT path (V2.1.1+):
-	 *   1. INSERT placeholder row (prev_hash + row_hash NULL).
-	 *   2. Fetch prev row's row_hash by id (orphan-tolerant SELECT).
-	 *   3. Compute row_hash = HMAC-SHA256(prev_hash || canonical_payload).
-	 *   4. UPDATE row with computed hashes.
-	 *   5. Fire `login_armor_activity_logged` hook for WebhookDispatcher (B7).
-	 *
-	 * Brief NULL window between INSERT and UPDATE is closed by the
-	 * repair_chain cron (Task B6). Spec §3.1.
+	 * The shared chain service persists the row before finalizing its hashes.
+	 * Under normal load it is signed in the same request. Under lock contention
+	 * it remains as a visible orphan for the repair cron instead of being lost.
+	 * The `login_armor_activity_logged` hook notifies WebhookDispatcher only
+	 * after this request has observed the finalized hashes.
 	 *
 	 * @since 2.1.0
 	 * @since 2.1.16 Added `$explicit_user_id` parameter. Loggers can now
@@ -80,8 +76,6 @@ abstract class ActivityLogger {
 		string $description = '',
 		?int $explicit_user_id = null
 	): void {
-		global $wpdb;
-
 		if ( null !== $explicit_user_id && $explicit_user_id > 0 ) {
 			$user = get_userdata( $explicit_user_id );
 			if ( ! $user ) {
@@ -102,8 +96,6 @@ abstract class ActivityLogger {
 			$user_role  = ! empty( $roles ) ? reset( $roles ) : '';
 		}
 
-		$table = $wpdb->prefix . 'login_armor_activity';
-
 		$row_data = [
 			'user_id'     => $user_id,
 			'user_login'  => $user_login,
@@ -118,58 +110,51 @@ abstract class ActivityLogger {
 			'prev_hash'   => null,
 			'row_hash'    => null,
 		];
+		self::append_row( $row_data, true );
+	}
 
-		// Step 1 — INSERT placeholder row (prev_hash + row_hash NULL).
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin table, no caching needed.
-		$wpdb->insert(
-			$table,
-			$row_data,
-			[ '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ]
+	/**
+	 * Append an internal system event without enqueueing another webhook.
+	 */
+	public static function log_system( string $action, string $object_name, string $description ): void {
+		$row_data = array(
+			'user_id'     => 0,
+			'user_login'  => 'system',
+			'user_role'   => 'system',
+			'action'      => $action,
+			'object_type' => 'system',
+			'object_id'   => 0,
+			'object_name' => mb_substr( $object_name, 0, 255 ),
+			'description' => $description,
+			'ip'          => '',
+			'log_time'    => gmdate( 'Y-m-d H:i:s' ),
+			'prev_hash'   => null,
+			'row_hash'    => null,
 		);
-		$new_id = (int) $wpdb->insert_id;
+		self::append_row( $row_data, false );
+	}
 
-		if ( $new_id <= 0 ) {
-			return; // INSERT failed, skip chain finalization.
-		}
-
-		// Step 2 — fetch prev row's row_hash by id (chain-by-id, not by query).
-		// Orphan-tolerant: skips rows whose own UPDATE hasn't landed yet (race window).
-		$chain_start_id = ActivityLog::get_chain_start_id();
-		$prev_hash      = ActivityLog::CHAIN_GENESIS_HASH;
-		if ( $new_id > $chain_start_id && $chain_start_id > 0 ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- prepared below; custom plugin table, no caching needed.
-			$fetched = $wpdb->get_var( $wpdb->prepare(
-				"SELECT row_hash FROM {$table} WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1",
-				$new_id
-			) );
-			if ( ! empty( $fetched ) ) {
-				$prev_hash = (string) $fetched;
-			}
-		}
-
-		// Step 3 — compute row_hash.
-		$canonical = ActivityLog::canonical_payload( $row_data );
-		if ( false === $canonical ) {
-			// wp_json_encode failure (extremely unlikely on scalar/null DB primitives).
-			// Leave row with NULL hashes; repair_chain (B6) will recompute or flag it.
+	/**
+	 * Persist and append one activity row.
+	 *
+	 * ActivityLog::append_row() orders placeholder insertion before chain work.
+	 * A process that cannot acquire the lock still records its row at the tail,
+	 * where the repair cron can sign it without creating a fork.
+	 *
+	 * @param array<string,mixed> $row_data Canonical activity columns.
+	 * @param bool                $dispatch Whether to notify the webhook queue.
+	 */
+	private static function append_row( array $row_data, bool $dispatch ): void {
+		$stored = ActivityLog::append_row( $row_data );
+		if ( false === $stored ) {
 			return;
 		}
-		$row_hash = hash_hmac( 'sha256', $prev_hash . $canonical, ActivityLog::get_chain_secret() );
-
-		// Step 4 — UPDATE row with computed hashes.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin table, no caching needed.
-		$wpdb->update(
-			$table,
-			[ 'prev_hash' => $prev_hash, 'row_hash' => $row_hash ],
-			[ 'id'        => $new_id ],
-			[ '%s', '%s' ],
-			[ '%d' ]
-		);
-
-		// Step 5 — fire hook for WebhookDispatcher (Task B7 will subscribe).
-		$row_data['id']        = $new_id;
-		$row_data['prev_hash'] = $prev_hash;
-		$row_data['row_hash']  = $row_hash;
-		do_action( 'login_armor_activity_logged', $row_data );
+		if ( empty( $stored['row_hash'] ) || empty( $stored['prev_hash'] ) ) {
+			do_action( 'login_armor_activity_log_contention', $stored );
+			return;
+		}
+		if ( $dispatch ) {
+			do_action( 'login_armor_activity_logged', $stored );
+		}
 	}
 }

@@ -150,9 +150,10 @@ class PasswordPolicy {
 	 *
 	 * @param string $password Candidate plaintext password.
 	 * @param string $username Optional username/login to forbid inside the password.
+	 * @param string $context  Optional breach-check request context.
 	 * @return array<int, string> Human-readable error messages (empty when valid).
 	 */
-	public static function validate( string $password, string $username = '' ): array {
+	public static function validate( string $password, string $username = '', string $context = '' ): array {
 		$errors = [];
 		if ( '' === $password ) {
 			return $errors;
@@ -196,7 +197,7 @@ class PasswordPolicy {
 		// lookup. Only rejects on a CONFIRMED leak; a null result (API down)
 		// is fail-soft and lets the password through.
 		if ( ! empty( $s['block_compromised'] ) && class_exists( '\LoginArmor\BreachCheck' ) ) {
-			$result = BreachCheck::check_password( $password );
+			$result = BreachCheck::check_password( $password, $context );
 			if ( is_array( $result ) && ! empty( $result['leaked'] ) ) {
 				$errors[] = __( 'This password appears in public data breach records and is unsafe. Please choose a different one.', 'login-armor' );
 			}
@@ -247,7 +248,7 @@ class PasswordPolicy {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- registration form nonce verified by core before this filter.
 		$login = isset( $_POST['user_login'] ) ? sanitize_user( wp_unslash( (string) $_POST['user_login'] ) ) : '';
-		foreach ( self::validate( $password, $login ) as $message ) {
+		foreach ( self::validate( $password, $login, BreachCheck::CONTEXT_PUBLIC_REGISTRATION ) as $message ) {
 			$errors->add( 'login_armor_password_policy', $message );
 		}
 		return $errors;
@@ -295,7 +296,7 @@ class PasswordPolicy {
 			return;
 		}
 		$login = ( $user instanceof \WP_User ) ? (string) $user->user_login : '';
-		foreach ( self::validate( $password, $login ) as $message ) {
+		foreach ( self::validate( $password, $login, BreachCheck::CONTEXT_PASSWORD_RESET ) as $message ) {
 			$errors->add( 'login_armor_password_policy', $message );
 		}
 	}

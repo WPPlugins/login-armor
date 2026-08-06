@@ -17,6 +17,7 @@
  * @var int    $la_notify_threshold Lockouts before email notification (0 = disabled).
  * @var string $la_notify_email     Notification email (empty = admin email).
  * @var string $la_ip_method        IP detection method (REMOTE_ADDR, HTTP_CF_CONNECTING_IP, etc.).
+ * @var string $la_trusted_proxies  Newline-separated exact proxy IPs/CIDRs.
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
@@ -115,7 +116,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 							</select>
 						</div>
 					</div>
-					<p class="la-field__help"><?php esc_html_e( 'Wrong setting? Brute force protection may be bypassed. If unsure, keep "Direct connection".', 'login-armor' ); ?></p>
+					<p class="la-field__help"><?php esc_html_e( 'Forwarding headers are ignored unless the immediate network peer is listed below. If unsure, keep "Direct connection".', 'login-armor' ); ?></p>
+				</div>
+
+				<div class="la-inner-sep"></div>
+
+				<!-- Field: Trusted Proxies -->
+				<div class="la-field">
+					<h4 class="la-field__label"><?php esc_html_e( 'Trusted Proxy IPs', 'login-armor' ); ?></h4>
+					<p class="la-field__desc"><?php esc_html_e( 'Required when a proxy header is selected. Enter the immediate proxy IPs or CIDR ranges, one per line. Never enter 0.0.0.0/0 or ::/0.', 'login-armor' ); ?></p>
+					<textarea class="la-textarea" name="trusted_proxies" placeholder="127.0.0.1&#10;10.0.0.0/24&#10;2001:db8::/48"><?php echo esc_textarea( $la_trusted_proxies ); ?></textarea>
 				</div>
 
 				<div class="la-inner-sep"></div>
@@ -175,7 +185,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<!-- Group 2: IP Safelist -->
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'IP Safelist', 'login-armor' ); ?></h4>
-					<p class="la-field__desc"><?php esc_html_e( 'These IPs will never be locked out. One per line. Localhost (127.0.0.1, ::1) is always safe.', 'login-armor' ); ?></p>
+					<p class="la-field__desc"><?php esc_html_e( 'These client IPs will never be locked out. One per line. Localhost is automatically safe only in direct-connection mode.', 'login-armor' ); ?></p>
 
 					<textarea class="la-textarea" name="whitelist_ips" placeholder="192.168.1.100&#10;203.0.113.50"><?php echo esc_textarea( $la_whitelist_ips ); ?></textarea>
 

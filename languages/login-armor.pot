@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.0.0\n"
+"Project-Id-Version: Login Armor 2.4.7\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-04-18T21:00:00+00:00\n"
+"POT-Creation-Date: 2026-08-06T08:00:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: Login Armor build-pot.py\n"
 "X-Domain: login-armor\n"
@@ -2264,11 +2264,19 @@ msgstr ""
 msgid "Behind Nginx proxy"
 msgstr ""
 
-#: admin/views/sections/limit-login.php:118
-msgid "Wrong setting? Brute force protection may be bypassed. If unsure, keep \"Direct connection\"."
+#: admin/views/sections/limit-login.php:119
+msgid "Forwarding headers are ignored unless the immediate network peer is listed below. If unsure, keep \"Direct connection\"."
 msgstr ""
 
-#: admin/views/sections/limit-login.php:125
+#: admin/views/sections/limit-login.php:126
+msgid "Trusted Proxy IPs"
+msgstr ""
+
+#: admin/views/sections/limit-login.php:127
+msgid "Required when a proxy header is selected. Enter the immediate proxy IPs or CIDR ranges, one per line. Never enter 0.0.0.0/0 or ::/0."
+msgstr ""
+
+#: admin/views/sections/limit-login.php:135
 msgid "Lockout Rules"
 msgstr ""
 
@@ -2316,8 +2324,8 @@ msgstr ""
 msgid "IP Safelist"
 msgstr ""
 
-#: admin/views/sections/limit-login.php:178
-msgid "These IPs will never be locked out. One per line. Localhost (127.0.0.1, ::1) is always safe."
+#: admin/views/sections/limit-login.php:188
+msgid "These client IPs will never be locked out. One per line. Localhost is automatically safe only in direct-connection mode."
 msgstr ""
 
 #: admin/views/sections/limit-login.php:184
@@ -3789,11 +3797,6 @@ msgstr ""
 msgid "Blocked"
 msgstr ""
 
-#: admin/views/tabs/events.php:216
-#: admin/views/tabs/activity.php:523
-msgid "IP"
-msgstr ""
-
 #: admin/views/tabs/events.php:221
 msgid "Username"
 msgstr ""
@@ -4419,6 +4422,8 @@ msgstr[1] ""
 
 #: admin/views/tabs/incidents.php:990
 #: admin/views/tabs/overview.php:420
+#: admin/views/tabs/events.php:216
+#: admin/views/tabs/activity.php:523
 msgid "IP"
 msgid_plural "IPs"
 msgstr[0] ""
@@ -5009,19 +5014,11 @@ msgstr ""
 msgid "Request 2FA reset"
 msgstr ""
 
-#: admin/views/two-factor-recovery-request.php:33
-msgid "If you lost access to every second factor, request a reset. A site administrator will be emailed and must authorize the operation. Every request is recorded in the activity log."
+#: admin/views/two-factor-recovery-request.php:31
+msgid "If you lost access to every second factor, request a reset for the account whose password you just confirmed. A site administrator will be emailed and must authorize the operation. Every successful request is recorded in the activity log."
 msgstr ""
 
-#: admin/views/two-factor-recovery-request.php:36
-msgid "Your username or email"
-msgstr ""
-
-#: admin/views/two-factor-recovery-request.php:39
-msgid "Your account email (must match)"
-msgstr ""
-
-#: admin/views/two-factor-recovery-request.php:42
+#: admin/views/two-factor-recovery-request.php:34
 msgid "Request reset"
 msgstr ""
 
@@ -6321,4 +6318,68 @@ msgstr ""
 #. translators: %s: module name.
 #: includes/class-security-score.php:225
 msgid "Enable %s →"
+msgstr ""
+
+#: admin/class-admin.php:1817
+msgid "Two-factor authentication is not available."
+msgstr ""
+
+#: admin/class-admin.php:1820
+msgid "Two-factor authentication is already configured for this account."
+msgstr ""
+
+#: admin/class-admin.php:1825
+msgid "This two-factor method is not enabled by the site administrator."
+msgstr ""
+
+#: admin/class-admin.php:1840 admin/class-admin.php:1854
+msgid "Unable to start the two-factor setup. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:1935
+msgid "This setup session is not available."
+msgstr ""
+
+#: admin/class-admin.php:1943
+msgid "This setup session has expired. Please start again."
+msgstr ""
+
+#: admin/class-admin.php:1948
+msgid "This two-factor method is no longer enabled."
+msgstr ""
+
+#: admin/class-admin.php:1977
+msgid "Unable to save the verified setup state. Please start again."
+msgstr ""
+
+#: admin/class-admin.php:1994
+msgid "This verified setup session is invalid, expired, or already completed."
+msgstr ""
+
+#: admin/class-admin.php:2019
+msgid "Two-factor authentication is required for your role and can only be reset by an administrator."
+msgstr ""
+
+#: admin/class-admin.php:2041
+msgid "You are not allowed to reset two-factor authentication for this user."
+msgstr ""
+
+#: admin/views/profile/two-factor.php:142
+msgid "Two-factor authentication is required for your role. A site administrator must authorize any reset."
+msgstr ""
+
+#: admin/views/profile/two-factor.php:172
+msgid "This user has not configured two-factor authentication."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:973 includes/TwoFactor/TwoFactor.php:1132
+msgid "No two-factor verification method is currently available for your account. Please contact a site administrator."
+msgstr ""
+
+#: includes/TwoFactor/TwoFactor.php:1130
+msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes. Please wait, then sign in again."
+msgstr ""
+
+#: admin/class-admin.php
+msgid "Login Armor could not determine a reliable visitor IP. Per-client lockouts and security quotas are paused to avoid blocking every visitor. Verify the IP detection method and trusted proxy list in Login Armor settings."
 msgstr ""

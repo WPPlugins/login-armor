@@ -92,6 +92,7 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_complete_2fa_setup', [ $this, 'ajax_complete_2fa_setup' ] );
 		add_action( 'wp_ajax_login_armor_2fa_email_test', [ $this, 'ajax_2fa_email_test' ] );
 		add_action( 'wp_ajax_login_armor_disable_user_2fa', [ $this, 'ajax_disable_user_2fa' ] );
+		add_action( 'wp_ajax_login_armor_admin_reset_user_2fa', [ $this, 'ajax_admin_reset_user_2fa' ] );
 		add_action( 'wp_ajax_login_armor_regenerate_backup_codes', [ $this, 'ajax_regenerate_backup_codes' ] );
 		add_action( 'wp_ajax_login_armor_2fa_revoke_trusted_device', [ $this, 'ajax_2fa_revoke_trusted_device' ] );
 		add_action( 'wp_ajax_login_armor_2fa_revoke_all_trusted_devices', [ $this, 'ajax_2fa_revoke_all_trusted_devices' ] );
@@ -168,6 +169,7 @@ class Admin {
 
 		add_action( 'admin_notices', [ $this, 'conflict_notice' ] );
 		add_action( 'admin_notices', [ $this, 'htaccess_write_failed_notice' ] );
+		add_action( 'admin_notices', [ $this, 'ip_identity_notice' ] );
 
 		// LoginArmor admin page isolation.
 		add_action( 'in_admin_header', [ $this, 'maybe_suppress_admin_notices' ] );
@@ -753,6 +755,7 @@ class Admin {
 			// on this page. Re-register them after the purge.
 			add_action( 'admin_notices', [ $this, 'maybe_render_conflict_notice' ] );
 			add_action( 'admin_notices', [ $this, 'htaccess_write_failed_notice' ] );
+			add_action( 'admin_notices', [ $this, 'ip_identity_notice' ] );
 		}
 	}
 
@@ -864,6 +867,18 @@ class Admin {
 				esc_html__( 'Login Armor could not write to %s. Verify the file permissions, then re-toggle the affected hardening rule.', 'login-armor' ),
 				'<code>' . esc_html( (string) $path ) . '</code>'
 			)
+		);
+	}
+
+	/** Show when proxy settings prevent a safe per-client identity. */
+	public function ip_identity_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) || false === get_transient( 'login_armor_ip_method_misconfigured' ) ) {
+			return;
+		}
+		delete_transient( 'login_armor_ip_method_misconfigured' );
+		printf(
+			'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+			esc_html__( 'Login Armor could not determine a reliable visitor IP. Per-client lockouts and security quotas are paused to avoid blocking every visitor. Verify the IP detection method and trusted proxy list in Login Armor settings.', 'login-armor' )
 		);
 	}
 
@@ -1463,6 +1478,7 @@ class Admin {
 		$notify_threshold = isset( $_POST['notify_threshold'] ) ? absint( wp_unslash( $_POST['notify_threshold'] ) ) : 5;
 		$notify_email     = isset( $_POST['notify_email'] ) ? sanitize_email( wp_unslash( $_POST['notify_email'] ) ) : '';
 		$whitelist_ips    = isset( $_POST['whitelist_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['whitelist_ips'] ) ) : '';
+		$trusted_proxies  = isset( $_POST['trusted_proxies'] ) ? sanitize_textarea_field( wp_unslash( $_POST['trusted_proxies'] ) ) : '';
 		// sanitize_key() would lowercase the value and break the allowlist match below — compare uppercased raw input against the allowlist instead.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$ip_method        = isset( $_POST['ip_method'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ip_method'] ) ) ) : 'REMOTE_ADDR';
@@ -1472,6 +1488,7 @@ class Admin {
 		if ( ! in_array( $ip_method, $allowed_methods, true ) ) {
 			$ip_method = 'REMOTE_ADDR';
 		}
+		$trusted_proxies = LoginArmor::normalize_trusted_proxies( $trusted_proxies );
 
 		// Clamp values.
 		$allowed_retries  = max( 1, min( 20, $allowed_retries ) );
@@ -1489,6 +1506,8 @@ class Admin {
 		update_option( 'login_armor_notify_email', $notify_email );
 		update_option( 'login_armor_whitelist_ips', $whitelist_ips );
 		update_option( 'login_armor_ip_method', $ip_method );
+		update_option( 'login_armor_trusted_proxies', $trusted_proxies, false );
+		LoginArmor::reset_client_ip_cache();
 
 		wp_send_json_success( array( 'saved' => true ) );
 	}
@@ -1809,8 +1828,17 @@ class Admin {
 		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
 
 		$user_id = get_current_user_id();
+		if ( $user_id <= 0 || ! TwoFactor\TwoFactor::is_enabled() ) {
+			wp_send_json_error( [ 'message' => __( 'Two-factor authentication is not available.', 'login-armor' ) ], 403 );
+		}
+		if ( TwoFactor\TwoFactor::is_user_enabled( $user_id ) ) {
+			wp_send_json_error( [ 'message' => __( 'Two-factor authentication is already configured for this account.', 'login-armor' ) ], 409 );
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 		$method  = isset( $_POST['method'] ) ? sanitize_text_field( wp_unslash( $_POST['method'] ) ) : 'totp';
+		if ( ! in_array( $method, array( 'totp', 'email' ), true ) || ! TwoFactor\TwoFactor::is_method_enabled( $method ) ) {
+			wp_send_json_error( [ 'message' => __( 'This two-factor method is not enabled by the site administrator.', 'login-armor' ) ], 400 );
+		}
 
 		if ( 'totp' === $method ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
@@ -1822,18 +1850,24 @@ class Admin {
 				wp_send_json_error( [ 'message' => __( 'Unable to encrypt the TOTP secret. Contact the site administrator.', 'login-armor' ) ], 500 );
 			}
 
-			// Store encrypted secret temporarily (not confirmed yet).
-			update_user_meta( $user_id, 'login_armor_2fa_secret', $encrypted );
-			update_user_meta( $user_id, 'login_armor_2fa_method', 'totp' );
+			$setup_token = TwoFactor\TwoFactor::begin_setup( $user_id, 'totp', $encrypted );
+			if ( '' === $setup_token ) {
+				wp_send_json_error( [ 'message' => __( 'Unable to start the two-factor setup. Please try again.', 'login-armor' ) ], 500 );
+			}
 
 			$uri = TwoFactor\TOTP::build_uri( $secret, wp_get_current_user()->user_login );
 
 			wp_send_json_success( [
 				'secret'       => $secret,
 				'otpauth_uri'  => $uri,
+				'setup_token'  => $setup_token,
 			] );
 		} elseif ( 'email' === $method ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
+			$setup_token = TwoFactor\TwoFactor::begin_setup( $user_id, 'email' );
+			if ( '' === $setup_token ) {
+				wp_send_json_error( [ 'message' => __( 'Unable to start the two-factor setup. Please try again.', 'login-armor' ) ], 500 );
+			}
 
 			// Send the verification code first. Only persist the method
 			// choice if delivery succeeds: a failed wp_mail() must not
@@ -1841,14 +1875,14 @@ class Admin {
 			// committed until the code reaches them.
 			$sent = TwoFactor\EmailOTP::send_code( $user_id );
 			if ( ! $sent ) {
+				TwoFactor\TwoFactor::cancel_setup( $user_id );
 				wp_send_json_error(
 					[ 'message' => __( 'Unable to send the verification code email. Check your site email configuration, then try again.', 'login-armor' ) ],
 					500
 				);
 			}
 
-			update_user_meta( $user_id, 'login_armor_2fa_method', 'email' );
-			wp_send_json_success();
+			wp_send_json_success( [ 'setup_token' => $setup_token ] );
 		} else {
 			wp_send_json_error( [ 'message' => 'invalid_method' ], 400 );
 		}
@@ -1912,25 +1946,34 @@ class Admin {
 		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
 
 		$user_id = get_current_user_id();
+		if ( $user_id <= 0 || TwoFactor\TwoFactor::is_user_enabled( $user_id ) ) {
+			wp_send_json_error( [ 'message' => __( 'This setup session is not available.', 'login-armor' ) ], 409 );
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 		$code   = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
-		$method = isset( $_POST['method'] ) ? sanitize_text_field( wp_unslash( $_POST['method'] ) ) : 'totp';
+		$setup_token = isset( $_POST['setup_token'] ) ? sanitize_text_field( wp_unslash( $_POST['setup_token'] ) ) : '';
+		$state       = TwoFactor\TwoFactor::get_setup( $user_id, $setup_token );
+		if ( false === $state ) {
+			wp_send_json_error( [ 'message' => __( 'This setup session has expired. Please start again.', 'login-armor' ) ], 403 );
+		}
+		$method = (string) ( $state['method'] ?? '' );
+		if ( ! TwoFactor\TwoFactor::is_method_enabled( $method ) ) {
+			TwoFactor\TwoFactor::cancel_setup( $user_id );
+			wp_send_json_error( [ 'message' => __( 'This two-factor method is no longer enabled.', 'login-armor' ) ], 403 );
+		}
 
-		$valid = false;
+		$valid        = false;
+		$matched_step = 0;
 
 		if ( 'totp' === $method ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TOTP.php';
-			$encrypted_secret = (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
+			$encrypted_secret = (string) ( $state['encrypted_secret'] ?? '' );
 			$secret           = TwoFactor\TOTP::decrypt_secret( $encrypted_secret );
 			if ( false !== $secret ) {
-				$matched_step = null;
-				$valid        = TwoFactor\TOTP::validate( $code, $secret, $matched_step );
-				// Burn the enrolment code's time-step so it can't be replayed on the
-				// user's first real login (anti-replay parity with intercept_login).
-				if ( $valid && null !== $matched_step ) {
-					update_user_meta( $user_id, 'login_armor_2fa_last_totp_step', $matched_step );
-				}
+				$step  = null;
+				$valid = TwoFactor\TOTP::validate( $code, $secret, $step );
+				$matched_step = null === $step ? 0 : (int) $step;
 			}
 		} elseif ( 'email' === $method ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
@@ -1941,18 +1984,15 @@ class Admin {
 			wp_send_json_error( [ 'message' => __( 'Invalid code. Please try again.', 'login-armor' ) ] );
 		}
 
-		// Generate backup codes.
+		// Prepare backup codes without replacing the active recovery data. The
+		// hashes are committed only by the verified completion transaction.
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
-		$backup_codes = TwoFactor\BackupCodes::generate( $user_id );
+		$prepared = TwoFactor\BackupCodes::prepare();
+		if ( ! TwoFactor\TwoFactor::mark_setup_verified( $user_id, $setup_token, $prepared['hashes'], $matched_step ) ) {
+			wp_send_json_error( [ 'message' => __( 'Unable to save the verified setup state. Please start again.', 'login-armor' ) ], 500 );
+		}
 
-		// Not yet fully confirmed (awaiting "I saved my codes"): ensure the
-		// flag does not exist instead of writing a falsy value. update_user_meta
-		// with `false` stores an empty string, which creates an ambiguous ghost
-		// row and is redundant with the absence of the meta. ajax_complete_2fa_setup
-		// writes the flag to `true` when the user confirms.
-		delete_user_meta( $user_id, 'login_armor_2fa_confirmed' );
-
-		wp_send_json_success( [ 'backup_codes' => $backup_codes ] );
+		wp_send_json_success( [ 'backup_codes' => $prepared['codes'] ] );
 	}
 
 	/**
@@ -1962,12 +2002,13 @@ class Admin {
 		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
 
 		$user_id = get_current_user_id();
-
-		update_user_meta( $user_id, 'login_armor_2fa_enabled', true );
-		update_user_meta( $user_id, 'login_armor_2fa_confirmed', true );
-
-		// Clear grace period if set.
-		delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$setup_token = isset( $_POST['setup_token'] ) ? sanitize_text_field( wp_unslash( $_POST['setup_token'] ) ) : '';
+		$state = TwoFactor\TwoFactor::activate_verified_setup( $user_id, $setup_token );
+		if ( false === $state ) {
+			wp_send_json_error( [ 'message' => __( 'This verified setup session is invalid, expired, or already completed.', 'login-armor' ) ], 409 );
+		}
+		$method = (string) $state['method'];
 
 		/**
 		 * Fires when a user enables 2FA.
@@ -1975,7 +2016,7 @@ class Admin {
 		 * @param int    $user_id WordPress user ID.
 		 * @param string $method  The configured method.
 		 */
-		do_action( 'login_armor_2fa_user_enabled', $user_id, get_user_meta( $user_id, 'login_armor_2fa_method', true ) );
+		do_action( 'login_armor_2fa_user_enabled', $user_id, $method );
 
 		wp_send_json_success();
 	}
@@ -1989,8 +2030,11 @@ class Admin {
 		$user_id = get_current_user_id();
 
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		if ( TwoFactor\TwoFactor::is_required_for_user( $user_id ) ) {
+			wp_send_json_error( [ 'message' => __( 'Two-factor authentication is required for your role and can only be reset by an administrator.', 'login-armor' ) ], 403 );
+		}
 		// Keep the current session alive (user is mid-action), but invalidate every other session.
-		TwoFactor\TwoFactor::reset_user( $user_id, false );
+		TwoFactor\TwoFactor::reset_user( $user_id, false, 'user' );
 		wp_destroy_other_sessions();
 
 		/**
@@ -2000,6 +2044,23 @@ class Admin {
 		 */
 		do_action( 'login_armor_2fa_user_disabled', $user_id );
 
+		wp_send_json_success();
+	}
+
+	/** AJAX: Reset another user's 2FA as an administrator. */
+	public function ajax_admin_reset_user_2fa(): void {
+		check_ajax_referer( 'login_armor_2fa_profile', 'nonce' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$user_id = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
+		if ( $user_id <= 0 || $user_id === get_current_user_id() || ! current_user_can( 'edit_user', $user_id ) || ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => __( 'You are not allowed to reset two-factor authentication for this user.', 'login-armor' ) ], 403 );
+		}
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		TwoFactor\TwoFactor::reset_user( $user_id, true, 'admin' );
+		if ( TwoFactor\TwoFactor::is_required_for_user( $user_id ) ) {
+			TwoFactor\TwoFactor::set_grace_period( $user_id );
+		}
+		do_action( 'login_armor_2fa_user_reset_by_admin', $user_id, get_current_user_id() );
 		wp_send_json_success();
 	}
 
@@ -2258,9 +2319,10 @@ class Admin {
 			],
 		] );
 		wp_localize_script( 'login-armor-2fa', 'la2faData', [
-			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-			'nonce'   => wp_create_nonce( 'login_armor_2fa_profile' ),
-			'method'  => '',
+			'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+			'nonce'      => wp_create_nonce( 'login_armor_2fa_profile' ),
+			'method'     => '',
+			'setupToken' => '',
 		] );
 		wp_localize_script( 'login-armor-2fa', 'la2faStrings', [
 			'useOther'          => __( 'Use a different method', 'login-armor' ),
@@ -3169,7 +3231,7 @@ class Admin {
 		}
 		$signature = \LoginArmor\ActivityLog\WebhookDispatcher::sign( $payload );
 
-		$response = wp_remote_post(
+		$response = wp_safe_remote_post(
 			$url,
 			[
 				'timeout'     => 10,

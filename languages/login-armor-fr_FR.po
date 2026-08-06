@@ -1,10 +1,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Armor 2.4.3\n"
+"Project-Id-Version: Login Armor 2.4.7\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/login-armor\n"
 "POT-Creation-Date: 2026-04-29 09:00:00+0000\n"
-"PO-Revision-Date: 2026-06-17 14:00:00+0000\n"
+"PO-Revision-Date: 2026-08-06 08:00:00+0000\n"
 "Last-Translator: Fabrice Ducarme <wibeweb@gmail.com>\n"
 "Language-Team: French (France) <fr@wpformation.com>\n"
 "Language: fr_FR\n"
@@ -1440,15 +1440,27 @@ msgstr "Derrière un proxy inverse"
 msgid "Behind Nginx proxy"
 msgstr "Derrière un proxy Nginx"
 
-#: admin/views/sections/limit-login.php:118
+#: admin/views/sections/limit-login.php:119
 msgid ""
-"Wrong setting? Brute force protection may be bypassed. If unsure, keep "
-"\"Direct connection\"."
+"Forwarding headers are ignored unless the immediate network peer is listed "
+"below. If unsure, keep \"Direct connection\"."
 msgstr ""
-"Mauvais réglage ? La protection force brute peut être contournée. En cas de "
-"doute, conservez « Connexion directe »."
+"Les en-têtes de transfert sont ignorés si le pair réseau immédiat ne figure "
+"pas dans la liste ci-dessous. En cas de doute, conservez « Connexion directe »."
 
-#: admin/views/sections/limit-login.php:125
+#: admin/views/sections/limit-login.php:126
+msgid "Trusted Proxy IPs"
+msgstr "IP des proxies de confiance"
+
+#: admin/views/sections/limit-login.php:127
+msgid ""
+"Required when a proxy header is selected. Enter the immediate proxy IPs or "
+"CIDR ranges, one per line. Never enter 0.0.0.0/0 or ::/0."
+msgstr ""
+"Requis lorsqu’un en-tête de proxy est sélectionné. Saisissez les IP ou plages "
+"CIDR des proxies immédiats, une par ligne. Ne saisissez jamais 0.0.0.0/0 ni ::/0."
+
+#: admin/views/sections/limit-login.php:135
 msgid "Lockout Rules"
 msgstr "Règles de verrouillage"
 
@@ -1504,13 +1516,13 @@ msgstr ""
 msgid "IP Safelist"
 msgstr "Liste blanche IP"
 
-#: admin/views/sections/limit-login.php:178
+#: admin/views/sections/limit-login.php:188
 msgid ""
-"These IPs will never be locked out. One per line. Localhost (127.0.0.1, ::1)"
-" is always safe."
+"These client IPs will never be locked out. One per line. Localhost is "
+"automatically safe only in direct-connection mode."
 msgstr ""
-"Ces IP ne seront jamais verrouillées. Une par ligne. Localhost (127.0.0.1, "
-"::1) est toujours en liste blanche."
+"Ces IP clientes ne seront jamais verrouillées. Une par ligne. L’hôte local "
+"est automatiquement protégé uniquement en mode connexion directe."
 
 #: admin/views/sections/limit-login.php:184
 msgid "Add my current IP"
@@ -3855,26 +3867,20 @@ msgstr "Récupération A2F"
 msgid "Request 2FA reset"
 msgstr "Demander la réinitialisation A2F"
 
-#: admin/views/two-factor-recovery-request.php:33
+#: admin/views/two-factor-recovery-request.php:31
 msgid ""
-"If you lost access to every second factor, request a reset. A site "
-"administrator will be emailed and must authorize the operation. Every "
-"request is recorded in the activity log."
+"If you lost access to every second factor, request a reset for the account "
+"whose password you just confirmed. A site administrator will be emailed and "
+"must authorize the operation. Every successful request is recorded in the "
+"activity log."
 msgstr ""
 "Si vous avez perdu l’accès à tous vos seconds facteurs, demandez une "
-"réinitialisation. Un administrateur ou une administratrice du site sera "
-"contacté·e par e-mail et devra autoriser l’opération. Chaque demande est "
-"consignée dans le journal d’activité."
+"réinitialisation pour le compte dont vous venez de confirmer le mot de passe. "
+"Un administrateur ou une administratrice du site sera contacté·e par e-mail "
+"et devra autoriser l’opération. Chaque demande envoyée est consignée dans le "
+"journal d’activité."
 
-#: admin/views/two-factor-recovery-request.php:36
-msgid "Your username or email"
-msgstr "Votre identifiant ou votre e-mail"
-
-#: admin/views/two-factor-recovery-request.php:39
-msgid "Your account email (must match)"
-msgstr "L’e-mail de votre compte (doit correspondre)"
-
-#: admin/views/two-factor-recovery-request.php:42
+#: admin/views/two-factor-recovery-request.php:34
 msgid "Request reset"
 msgstr "Demander la réinitialisation"
 
@@ -7686,6 +7692,70 @@ msgstr "L’URL du webhook doit être une URL HTTPS valide qui ne pointe pas ver
 msgid "Two-factor authentication is required for your account and the setup deadline has passed. Please contact a site administrator to regain access."
 msgstr "L’authentification à deux facteurs est obligatoire pour votre compte et le délai de configuration est dépassé. Veuillez contacter un administrateur du site pour récupérer l’accès."
 
+#: admin/class-admin.php:1817
+msgid "Two-factor authentication is not available."
+msgstr "L’authentification à deux facteurs n’est pas disponible."
+
+#: admin/class-admin.php:1820
+msgid "Two-factor authentication is already configured for this account."
+msgstr "L’authentification à deux facteurs est déjà configurée pour ce compte."
+
+#: admin/class-admin.php:1825
+msgid "This two-factor method is not enabled by the site administrator."
+msgstr "Cette méthode d’authentification à deux facteurs n’est pas activée par l’administrateur du site."
+
+#: admin/class-admin.php:1840 admin/class-admin.php:1854
+msgid "Unable to start the two-factor setup. Please try again."
+msgstr "Impossible de démarrer la configuration de l’authentification à deux facteurs. Veuillez réessayer."
+
+#: admin/class-admin.php:1935
+msgid "This setup session is not available."
+msgstr "Cette session de configuration n’est pas disponible."
+
+#: admin/class-admin.php:1943
+msgid "This setup session has expired. Please start again."
+msgstr "Cette session de configuration a expiré. Veuillez recommencer."
+
+#: admin/class-admin.php:1948
+msgid "This two-factor method is no longer enabled."
+msgstr "Cette méthode d’authentification à deux facteurs n’est plus activée."
+
+#: admin/class-admin.php:1977
+msgid "Unable to save the verified setup state. Please start again."
+msgstr "Impossible d’enregistrer l’état vérifié de la configuration. Veuillez recommencer."
+
+#: admin/class-admin.php:1994
+msgid "This verified setup session is invalid, expired, or already completed."
+msgstr "Cette session de configuration vérifiée est invalide, expirée ou déjà terminée."
+
+#: admin/class-admin.php:2019
+msgid "Two-factor authentication is required for your role and can only be reset by an administrator."
+msgstr "L’authentification à deux facteurs est obligatoire pour votre rôle et ne peut être réinitialisée que par un administrateur."
+
+#: admin/class-admin.php:2041
+msgid "You are not allowed to reset two-factor authentication for this user."
+msgstr "Vous n’êtes pas autorisé à réinitialiser l’authentification à deux facteurs pour cet utilisateur."
+
+#: admin/views/profile/two-factor.php:142
+msgid "Two-factor authentication is required for your role. A site administrator must authorize any reset."
+msgstr "L’authentification à deux facteurs est obligatoire pour votre rôle. Un administrateur du site doit autoriser toute réinitialisation."
+
+#: admin/views/profile/two-factor.php:172
+msgid "This user has not configured two-factor authentication."
+msgstr "Cet utilisateur n’a pas configuré l’authentification à deux facteurs."
+
+#: includes/TwoFactor/TwoFactor.php:973 includes/TwoFactor/TwoFactor.php:1132
+msgid "No two-factor verification method is currently available for your account. Please contact a site administrator."
+msgstr "Aucune méthode de vérification à deux facteurs n’est actuellement disponible pour votre compte. Veuillez contacter un administrateur du site."
+
+#: includes/TwoFactor/TwoFactor.php:1130
+msgid "Too many incorrect verification codes. For your security, verification is locked for a few minutes. Please wait, then sign in again."
+msgstr "Trop de codes de vérification incorrects. Pour votre sécurité, la vérification est verrouillée pendant quelques minutes. Patientez, puis reconnectez-vous."
+
+#: admin/class-admin.php
+msgid "Login Armor could not determine a reliable visitor IP. Per-client lockouts and security quotas are paused to avoid blocking every visitor. Verify the IP detection method and trusted proxy list in Login Armor settings."
+msgstr "Login Armor ne peut pas déterminer une adresse IP visiteur fiable. Les verrouillages et quotas par client sont suspendus pour éviter de bloquer tous les visiteurs. Vérifiez la méthode de détection IP et la liste des proxies de confiance dans les réglages de Login Armor."
+
 #~ msgid "Apply safe baseline"
 #~ msgstr "Appliquer la base sûre"
 
@@ -7828,24 +7898,3 @@ msgstr "L’authentification à deux facteurs est obligatoire pour votre compte 
 #~ "blocages, conflits de connexion masquée, duplication d’en-têtes). N’activez "
 #~ "chaque protection que dans une seule extension pour éviter de vous "
 #~ "verrouiller dehors."
-
-#~ msgid ""
-#~ "Eight surfaces, one click each. Enable what applies, skip what doesn't. Most"
-#~ " sites run well with 5 of 8 active."
-#~ msgstr ""
-#~ "Huit surfaces, un clic chacune. Activez ce qui s’applique, ignorez le reste."
-#~ " La plupart des sites fonctionnent bien avec 5 des 8 modules actifs."
-
-#~ msgid ""
-#~ "%1$d of %2$d modules are active. Enabling %3$s and %4$s would raise your "
-#~ "score to %5$d."
-#~ msgstr ""
-#~ "%1$d des %2$d modules sont actifs. Activer %3$s et %4$s ferait monter votre "
-#~ "score à %5$d."
-
-#~ msgid ""
-#~ "%1$d of %2$d modules are active. Enabling %3$s would raise your score to "
-#~ "%4$d."
-#~ msgstr ""
-#~ "%1$d des %2$d modules sont actifs. Activer %3$s ferait monter votre score à "
-#~ "%4$d."

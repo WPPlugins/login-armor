@@ -74,6 +74,43 @@ class TrustedDevices {
 		return $raw;
 	}
 
+	/** Acquire the per-user mutation lock for the serialized device list. */
+	private static function acquire_user_lock( int $user_id ): bool {
+		global $wpdb;
+		$database  = defined( 'DB_NAME' ) ? (string) DB_NAME : '';
+		$lock_name = substr( 'login_armor_devices_' . md5( $database . '|' . $wpdb->prefix . '|' . $user_id ), 0, 64 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock for serialized user-meta mutation.
+		return 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 2)', $lock_name ) );
+	}
+
+	/** Release the per-user trusted-device mutation lock. */
+	private static function release_user_lock( int $user_id ): void {
+		global $wpdb;
+		$database  = defined( 'DB_NAME' ) ? (string) DB_NAME : '';
+		$lock_name = substr( 'login_armor_devices_' . md5( $database . '|' . $wpdb->prefix . '|' . $user_id ), 0, 64 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Paired advisory-lock release.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+	}
+
+	/** Filter malformed and expired records without writing user meta. */
+	private static function live_devices( mixed $raw ): array {
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$now  = time();
+		$live = array();
+		foreach ( $raw as $device ) {
+			if ( ! is_array( $device ) || empty( $device['id'] ) || empty( $device['expires_at'] ) ) {
+				continue;
+			}
+			if ( (int) $device['expires_at'] <= $now ) {
+				continue;
+			}
+			$live[] = $device;
+		}
+		return $live;
+	}
+
 	/**
 	 * List trusted devices for a user (expired entries filtered out AND pruned).
 	 *
@@ -81,25 +118,15 @@ class TrustedDevices {
 	 */
 	public static function list_for_user( int $user_id ): array {
 		$raw = get_user_meta( $user_id, self::META_KEY, true );
-		if ( ! is_array( $raw ) ) {
-			return [];
-		}
-		$now   = time();
-		$live  = [];
-		$dirty = false;
-		foreach ( $raw as $device ) {
-			if ( ! is_array( $device ) || empty( $device['id'] ) || empty( $device['expires_at'] ) ) {
-				$dirty = true;
-				continue;
+		$live = self::live_devices( $raw );
+		if ( is_array( $raw ) && count( $live ) !== count( $raw ) && self::acquire_user_lock( $user_id ) ) {
+			try {
+				$fresh = get_user_meta( $user_id, self::META_KEY, true );
+				$live  = self::live_devices( $fresh );
+				update_user_meta( $user_id, self::META_KEY, $live );
+			} finally {
+				self::release_user_lock( $user_id );
 			}
-			if ( (int) $device['expires_at'] <= $now ) {
-				$dirty = true;
-				continue;
-			}
-			$live[] = $device;
-		}
-		if ( $dirty ) {
-			update_user_meta( $user_id, self::META_KEY, $live );
 		}
 		return $live;
 	}
@@ -225,14 +252,21 @@ class TrustedDevices {
 			'last_seen_at' => time(),
 		];
 
-		// Enforce max 5 devices: oldest-first eviction.
-		$devices = self::list_for_user( $user_id );
-		if ( count( $devices ) >= self::MAX_DEVICES_PER_USER ) {
-			usort( $devices, static fn( $a, $b ) => (int) $a['granted_at'] <=> (int) $b['granted_at'] );
-			$devices = array_slice( $devices, -( self::MAX_DEVICES_PER_USER - 1 ) );
+		if ( ! self::acquire_user_lock( $user_id ) ) {
+			return;
 		}
-		$devices[] = $device;
-		update_user_meta( $user_id, self::META_KEY, $devices );
+		try {
+			// Enforce max 5 devices: oldest-first eviction on the latest row.
+			$devices = self::live_devices( get_user_meta( $user_id, self::META_KEY, true ) );
+			if ( count( $devices ) >= self::MAX_DEVICES_PER_USER ) {
+				usort( $devices, static fn( $a, $b ) => (int) $a['granted_at'] <=> (int) $b['granted_at'] );
+				$devices = array_slice( $devices, -( self::MAX_DEVICES_PER_USER - 1 ) );
+			}
+			$devices[] = $device;
+			update_user_meta( $user_id, self::META_KEY, $devices );
+		} finally {
+			self::release_user_lock( $user_id );
+		}
 
 		// Mint the cookie.
 		$signature = self::sign( $user_id, $device_id, $expires_at );
@@ -292,22 +326,29 @@ class TrustedDevices {
 			return false;
 		}
 
-		// Device must still exist in user_meta (not revoked).
-		$devices = self::list_for_user( $user_id );
-		$index   = null;
-		foreach ( $devices as $i => $device ) {
-			if ( hash_equals( (string) $device['id'], $parsed['device_id'] ) ) {
-				$index = $i;
-				break;
-			}
-		}
-		if ( null === $index ) {
+		if ( ! self::acquire_user_lock( $user_id ) ) {
 			return false;
 		}
-
-		// Touch last_seen_at (best-effort — failure does not revoke trust).
-		$devices[ $index ]['last_seen_at'] = time();
-		update_user_meta( $user_id, self::META_KEY, $devices );
+		$found = false;
+		try {
+			// Device must still exist in the latest user-meta value (not revoked).
+			$devices = self::live_devices( get_user_meta( $user_id, self::META_KEY, true ) );
+			foreach ( $devices as $i => $device ) {
+				if ( hash_equals( (string) $device['id'], $parsed['device_id'] ) ) {
+					$devices[ $i ]['last_seen_at'] = time();
+					$found = true;
+					break;
+				}
+			}
+			if ( $found ) {
+				update_user_meta( $user_id, self::META_KEY, $devices );
+			}
+		} finally {
+			self::release_user_lock( $user_id );
+		}
+		if ( ! $found ) {
+			return false;
+		}
 
 		return true;
 	}
@@ -316,20 +357,30 @@ class TrustedDevices {
 	 * Revoke a single device by id. Fires login_armor_2fa_device_revoked.
 	 */
 	public static function revoke_device( int $user_id, string $device_id ): bool {
-		$devices = self::list_for_user( $user_id );
+		if ( ! self::acquire_user_lock( $user_id ) ) {
+			return false;
+		}
+		$devices = array();
 		$kept    = [];
 		$removed = null;
-		foreach ( $devices as $device ) {
-			if ( hash_equals( (string) $device['id'], $device_id ) ) {
-				$removed = $device;
-				continue;
+		try {
+			$devices = self::live_devices( get_user_meta( $user_id, self::META_KEY, true ) );
+			foreach ( $devices as $device ) {
+				if ( hash_equals( (string) $device['id'], $device_id ) ) {
+					$removed = $device;
+					continue;
+				}
+				$kept[] = $device;
 			}
-			$kept[] = $device;
+			if ( null !== $removed ) {
+				update_user_meta( $user_id, self::META_KEY, $kept );
+			}
+		} finally {
+			self::release_user_lock( $user_id );
 		}
 		if ( null === $removed ) {
 			return false;
 		}
-		update_user_meta( $user_id, self::META_KEY, $kept );
 
 		/**
 		 * Fires after a trusted device has been revoked.
@@ -348,11 +399,18 @@ class TrustedDevices {
 	 * 2FA disable).
 	 */
 	public static function revoke_all( int $user_id, string $source = 'user' ): int {
-		$devices = self::list_for_user( $user_id );
+		if ( ! self::acquire_user_lock( $user_id ) ) {
+			return 0;
+		}
+		try {
+			$devices = self::live_devices( get_user_meta( $user_id, self::META_KEY, true ) );
+			delete_user_meta( $user_id, self::META_KEY );
+		} finally {
+			self::release_user_lock( $user_id );
+		}
 		if ( [] === $devices ) {
 			return 0;
 		}
-		delete_user_meta( $user_id, self::META_KEY );
 		foreach ( $devices as $device ) {
 			do_action( 'login_armor_2fa_device_revoked', $user_id, $device, $source );
 		}

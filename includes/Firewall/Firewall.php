@@ -342,10 +342,7 @@ final class Firewall {
 		$existing = Incident::find_active( Incident::PATTERN_FIREWALL_BLOCK, $ip, 'ip', 60 );
 
 		if ( $existing instanceof Incident ) {
-			$existing->last_seen_at = $now;
-			$existing->events_count = $existing->events_count + 1;
-			$existing->severity     = max( $existing->severity, $severity );
-			$existing->update();
+			$existing->increment_occurrence( $severity, 1, 1, 0 );
 			do_action( 'login_armor_incident_created', $existing, false );
 			return;
 		}

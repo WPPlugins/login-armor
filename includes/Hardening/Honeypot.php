@@ -2,8 +2,9 @@
 /**
  * Login Honeypot — an invisible form field that only a bot would fill in.
  *
- * A hit is treated as bot-certain: the IP is banned through the existing
- * LimitLogin lockout table and a high-severity incident is recorded.
+ * A hit is treated as a strong bot signal and recorded. A reliable client IP
+ * is banned only after repeated hits inside a short window, avoiding a
+ * one-request availability sanction against a shared or forged identity.
  * The error message returned to the browser is intentionally generic so
  * bots cannot tell a honeypot trip from a wrong password.
  *
@@ -14,6 +15,7 @@
 namespace LoginArmor\Hardening;
 
 use LoginArmor\Detection\Incident;
+use LoginArmor\LimitLogin;
 use LoginArmor\LoginArmor;
 
 // Exit if accessed directly.
@@ -25,6 +27,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Deterministic-per-site login honeypot.
  */
 class Honeypot {
+
+	/** Number of catches required before an IP lockout is written. */
+	private const LOCK_THRESHOLD = 3;
+
+	/** Sliding window for the honeypot threshold. */
+	private const LOCK_WINDOW = 600;
 
 	/**
 	 * Derive a stable honeypot field name for the current site.
@@ -184,7 +192,8 @@ class Honeypot {
 
 	/**
 	 * Short-circuit authentication with a generic error when the honeypot
-	 * field has been filled in. Bans the IP and records an incident first.
+	 * field has been filled in. Records the signal and applies the configured
+	 * lockout only after the repeated-hit threshold.
 	 *
 	 * @param \WP_User|\WP_Error|null $user     Current auth result.
 	 * @param string                  $username Submitted username.
@@ -202,12 +211,46 @@ class Honeypot {
 
 		do_action( 'login_armor_honeypot_caught', $ip, (string) $username );
 
-		self::ban_ip( $ip, (string) $username );
+		$hits = self::record_hit( $ip, (string) $username );
+		if ( $hits >= self::LOCK_THRESHOLD ) {
+			self::ban_ip( $ip, (string) $username );
+		}
 		self::record_incident( $ip, (string) $username );
 
 		return new \WP_Error(
 			'honeypot_caught',
 			esc_html__( 'Authentication failed.', 'login-armor' )
+		);
+	}
+
+	/**
+	 * Persist a honeypot signal and return the recent count for this IP.
+	 */
+	private static function record_hit( string $ip, string $username ): int {
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
+			return 0;
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom security event table.
+		$wpdb->insert(
+			$wpdb->prefix . 'login_armor_attempts',
+			array(
+				'ip'           => $ip,
+				'username'     => sanitize_user( $username ),
+				'attempt_time' => current_time( 'mysql', true ),
+				'status'       => 'honeypot',
+			),
+			array( '%s', '%s', '%s', '%s' )
+		);
+
+		$since = gmdate( 'Y-m-d H:i:s', time() - self::LOCK_WINDOW );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Current threshold count.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_attempts WHERE ip = %s AND status = 'honeypot' AND attempt_time > %s",
+				$ip,
+				$since
+			)
 		);
 	}
 
@@ -223,26 +266,41 @@ class Honeypot {
 	 * @param string $username Attempted username ('' when unknown).
 	 */
 	private static function ban_ip( string $ip, string $username = '' ): void {
-		if ( '' === $ip || '0.0.0.0' === $ip ) {
+		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
 			return;
 		}
 
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time write.
-		$wpdb->insert(
-			$wpdb->prefix . 'login_armor_attempts',
-			array(
-				'ip'           => $ip,
-				'username'     => '',
-				'attempt_time' => current_time( 'mysql', true ),
-				'status'       => 'lockout',
-			),
-			array( '%s', '%s', '%s', '%s' )
-		);
+		$lock_name = substr( 'login_armor_honeypot_' . md5( $wpdb->prefix . '|' . $ip ), 0, 64 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock serializes the lockout marker.
+		$acquired = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 2)', $lock_name ) );
+		if ( 1 !== $acquired ) {
+			return;
+		}
 
-		// V2.4.2 canonical signature: attempted username 2nd (used to pass the
-		// literal 'honeypot' here), gate identifier in the context array 3rd.
-		do_action( 'login_armor_ip_blocked', $ip, $username, [ 'source' => 'honeypot' ] );
+		try {
+			if ( LimitLogin::is_ip_locked( $ip ) ) {
+				return;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time write.
+			$wpdb->insert(
+				$wpdb->prefix . 'login_armor_attempts',
+				array(
+					'ip'           => $ip,
+					'username'     => '',
+					'attempt_time' => current_time( 'mysql', true ),
+					'status'       => 'lockout',
+				),
+				array( '%s', '%s', '%s', '%s' )
+			);
+
+			// V2.4.2 canonical signature: attempted username 2nd (used to pass the
+			// literal 'honeypot' here), gate identifier in the context array 3rd.
+			do_action( 'login_armor_ip_blocked', $ip, $username, [ 'source' => 'honeypot' ] );
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Release this connection's advisory lock.
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		}
 	}
 
 	/**
@@ -260,10 +318,7 @@ class Honeypot {
 		$existing = Incident::find_active( Incident::PATTERN_BOT_HONEYPOT_CAUGHT, $ip, 'ip', 60 );
 
 		if ( $existing instanceof Incident ) {
-			$existing->last_seen_at = $now;
-			$existing->events_count = $existing->events_count + 1;
-			$existing->severity     = max( $existing->severity, Incident::SEVERITY_HIGH );
-			$existing->update();
+			$existing->increment_occurrence( Incident::SEVERITY_HIGH, 1, 1, 1 );
 			do_action( 'login_armor_incident_created', $existing, false );
 			return;
 		}

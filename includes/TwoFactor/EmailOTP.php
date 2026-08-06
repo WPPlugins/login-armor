@@ -44,13 +44,10 @@ class EmailOTP {
 		$code_key     = 'login_armor_email_otp_' . $user_id;
 		$cooldown_key = 'login_armor_email_otp_cooldown_' . $user_id;
 
-		// The cooldown exists to stop a user hammering the "Resend code"
-		// button, not to block a fresh login. Only refuse when a valid
-		// code is still pending AND the cooldown is active. Once the
-		// previous code was validated (transient deleted) or expired,
-		// a new login flow must be able to request a new code even if
-		// the 60-second cooldown has not elapsed.
-		if ( get_transient( $cooldown_key ) && false !== get_transient( $code_key ) ) {
+		// Every dispatch attempt consumes the cooldown, including a mail
+		// transport failure. Otherwise an unavailable transport lets a caller
+		// hammer wp_mail() continuously because the pending code is deleted.
+		if ( get_transient( $cooldown_key ) ) {
 			return false;
 		}
 
@@ -79,7 +76,11 @@ class EmailOTP {
 			self::CODE_TTL / 60
 		);
 
-		return wp_mail( $user->user_email, $subject, $message );
+		$sent = wp_mail( $user->user_email, $subject, $message );
+		if ( ! $sent ) {
+			delete_transient( $code_key );
+		}
+		return (bool) $sent;
 	}
 
 	/**
@@ -107,10 +108,9 @@ class EmailOTP {
 			return false;
 		}
 
-		// Single-use: delete after successful validation.
-		delete_transient( $code_key );
-
-		return true;
+		// Single-use: only the request that actually deletes the pending value
+		// succeeds. A concurrent validation of the same code is rejected.
+		return (bool) delete_transient( $code_key );
 	}
 
 	/**

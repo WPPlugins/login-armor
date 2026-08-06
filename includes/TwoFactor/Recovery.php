@@ -42,6 +42,9 @@ class Recovery {
 	/** @var int Rate-limit window in seconds. */
 	private const RATE_WINDOW = DAY_IN_SECONDS;
 
+	/** @var string Per-account atomic rate-limit option prefix. */
+	private const CLAIM_PREFIX = 'login_armor_2fa_recovery_claim_';
+
 	public static function is_feature_enabled(): bool {
 		return (bool) get_option( self::OPTION_ENABLED, true );
 	}
@@ -50,8 +53,122 @@ class Recovery {
 	 * True when the user has requested a recovery in the last RATE_WINDOW.
 	 */
 	public static function is_rate_limited( int $user_id ): bool {
+		global $wpdb;
+
 		$last = (int) get_user_meta( $user_id, self::META_SENT_AT, true );
+		$key  = self::claim_key( $user_id );
+
+		// Read directly so a cached pre-claim miss cannot let a concurrent request through.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Security rate limit requires the current atomic-claim row.
+		$claimed_at = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $key )
+		);
+		$last = max( $last, $claimed_at );
+
 		return ( time() - $last ) < self::RATE_WINDOW;
+	}
+
+	/**
+	 * Return the account from the signed pending-2FA session.
+	 *
+	 * The cookie is minted only after WordPress has accepted the primary
+	 * password. Requiring both its HMAC and the matching live transient removes
+	 * the public username/email recovery trigger entirely.
+	 */
+	public static function get_pending_user_id(): int {
+		require_once __DIR__ . '/PendingCookie.php';
+
+		$pending = PendingCookie::read();
+		if ( ! is_array( $pending ) || empty( $pending['user_id'] ) || empty( $pending['token'] ) ) {
+			return 0;
+		}
+
+		$token_data = TwoFactor::get_token( (string) $pending['token'] );
+		if ( ! is_array( $token_data ) || empty( $token_data['user_id'] ) ) {
+			return 0;
+		}
+
+		$user_id = (int) $pending['user_id'];
+		if ( $user_id <= 0 || $user_id !== (int) $token_data['user_id'] || ! TwoFactor::is_user_enabled( $user_id ) ) {
+			return 0;
+		}
+
+		return $user_id;
+	}
+
+	/**
+	 * Non-reversible per-account option name for the recovery quota.
+	 */
+	private static function claim_key( int $user_id ): string {
+		return self::CLAIM_PREFIX . substr( hash_hmac( 'sha256', (string) $user_id, wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/**
+	 * Atomically reserve this account's one recovery email per day.
+	 */
+	private static function acquire_claim( int $user_id ): int|false {
+		global $wpdb;
+
+		$key    = self::claim_key( $user_id );
+		$now    = time();
+		$cutoff = $now - self::RATE_WINDOW;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomic claim via the unique option_name index.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				$key,
+				(string) $now
+			)
+		);
+
+		if ( $inserted ) {
+			wp_cache_delete( $key, 'options' );
+			return $now;
+		}
+
+		// A single conditional update lets only one racer replace an expired claim.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomic compare-and-swap on plugin-owned option.
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) <= %d",
+				(string) $now,
+				$key,
+				$cutoff
+			)
+		);
+
+		if ( $updated ) {
+			wp_cache_delete( $key, 'options' );
+			return $now;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Remove expired per-account recovery claims.
+	 *
+	 * @return int Number of deleted option rows.
+	 */
+	public static function purge_claims(): int {
+		global $wpdb;
+
+		$cutoff = time() - self::RATE_WINDOW;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Maintenance cleanup of plugin-owned claims.
+		$deleted = (int) $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) <= %d",
+				$wpdb->esc_like( self::CLAIM_PREFIX ) . '%',
+				$cutoff
+			)
+		);
+
+		if ( $deleted > 0 ) {
+			wp_cache_flush_group( 'options' );
+		}
+
+		return $deleted;
 	}
 
 	/**
@@ -173,21 +290,19 @@ class Recovery {
 	 * user exists, whether 2FA was on, or whether a rate-limit was hit. Silent
 	 * second-request behavior per the spec.
 	 *
-	 * @param string $login User-submitted login (or email).
-	 * @param string $email User-submitted email.
+	 * @param int $user_id Account bound to the signed pending-2FA session.
 	 */
-	public static function handle_request( string $login, string $email ): void {
+	public static function handle_request( int $user_id ): void {
 		if ( ! self::is_feature_enabled() ) {
 			self::render_sent_screen();
 			return;
 		}
-
-		$user = is_email( $login ) ? get_user_by( 'email', $login ) : get_user_by( 'login', $login );
-		// Secondary match on email — either field must hit, AND email must match the user's address.
-		if ( $user instanceof \WP_User && '' !== $email && strtolower( $user->user_email ) !== strtolower( $email ) ) {
-			$user = null;
+		if ( $user_id <= 0 || $user_id !== self::get_pending_user_id() ) {
+			self::render_sent_screen();
+			return;
 		}
 
+		$user = get_userdata( $user_id );
 		if ( ! $user instanceof \WP_User ) {
 			self::render_sent_screen();
 			return;
@@ -207,7 +322,15 @@ class Recovery {
 			return;
 		}
 
-		update_user_meta( $user->ID, self::META_SENT_AT, time() );
+		$claimed_at = self::acquire_claim( $user->ID );
+		if ( false === $claimed_at ) {
+			self::render_sent_screen();
+			return;
+		}
+		// Consumed on dispatch attempt, not on reported delivery. wp_mail() only
+		// confirms that WordPress handed the message to its mail transport; false
+		// is not a safe reason to reopen an otherwise atomic daily quota.
+		update_user_meta( $user->ID, self::META_SENT_AT, $claimed_at );
 
 		$token = self::mint_token( $user->ID );
 
@@ -225,7 +348,12 @@ class Recovery {
 			isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_USER_AGENT'] ) ), 0, 255 ) : '',
 			$token['url']
 		);
-		wp_mail( $admin->user_email, $subject, $body );
+		$mail_sent = wp_mail( $admin->user_email, $subject, $body );
+		if ( ! $mail_sent ) {
+			delete_transient( self::TOKEN_PREFIX . $token['nonce'] );
+			self::render_sent_screen();
+			return;
+		}
 
 		/**
 		 * Fires after a 2FA recovery request has been emailed to the admin.
@@ -240,9 +368,7 @@ class Recovery {
 			$existing = \LoginArmor\Detection\Incident::find_active( \LoginArmor\Detection\Incident::PATTERN_2FA_RECOVERY_REQUESTED, $ip, 'ip', 60 );
 			$now = current_time( 'mysql', true );
 			if ( $existing instanceof \LoginArmor\Detection\Incident ) {
-				$existing->last_seen_at = $now;
-				$existing->events_count = $existing->events_count + 1;
-				$existing->update();
+				$existing->increment_occurrence( \LoginArmor\Detection\Incident::SEVERITY_LOW, 1, 1, 1 );
 				do_action( 'login_armor_incident_created', $existing, false );
 			} else {
 				$incident                   = new \LoginArmor\Detection\Incident();
@@ -308,7 +434,6 @@ class Recovery {
 			}
 
 			TwoFactor::reset_user( $payload['user_id'] );
-			TrustedDevices::revoke_all( $payload['user_id'], 'auto' );
 
 			/**
 			 * Fires after a 2FA recovery has been completed (user is back to pre-2FA state).
@@ -340,13 +465,17 @@ class Recovery {
 		$verb = sanitize_key( wp_unslash( (string) $_GET[ TwoFactor::VERIFY_PARAM ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Same as above; nonces are checked before side effects.
 
 		if ( self::PARAM_REQUEST === $verb ) {
+			$user_id = self::get_pending_user_id();
+			if ( $user_id <= 0 ) {
+				wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_expired', \LoginArmor\HideLogin::get_login_url() ) );
+				exit;
+			}
+
 			if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
 				if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'login_armor_2fa_recovery_request' ) ) {
 					wp_die( esc_html__( 'Security check failed.', 'login-armor' ), 403 );
 				}
-				$login = isset( $_POST['user_login'] ) ? sanitize_user( wp_unslash( $_POST['user_login'] ), true ) : '';
-				$email = isset( $_POST['user_email'] ) ? sanitize_email( wp_unslash( $_POST['user_email'] ) ) : '';
-				self::handle_request( $login, $email );
+				self::handle_request( $user_id );
 				return;
 			}
 			require LOGIN_ARMOR_DIR . 'admin/views/two-factor-recovery-request.php';

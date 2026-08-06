@@ -204,6 +204,54 @@ class Incident {
 	}
 
 	/**
+	 * Atomically record one additional occurrence on an existing incident.
+	 *
+	 * @param int    $severity      Minimum severity after the update.
+	 * @param int    $events_floor  Minimum event count from current metrics.
+	 * @param int    $ips_floor     Minimum unique IP count.
+	 * @param int    $users_floor   Minimum unique username count.
+	 * @param string $vector        Current entry vector.
+	 */
+	public function increment_occurrence( int $severity, int $events_floor = 0, int $ips_floor = 0, int $users_floor = 0, string $vector = '' ): bool {
+		global $wpdb;
+		if ( $this->id <= 0 ) {
+			return false;
+		}
+		$now    = current_time( 'mysql', true );
+		$vector = '' === $vector ? $this->vector : $vector;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic incident aggregation.
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}login_armor_incidents
+				SET last_seen_at = %s,
+					events_count = GREATEST(events_count + 1, %d),
+					unique_ips = GREATEST(unique_ips, %d),
+					unique_usernames = GREATEST(unique_usernames, %d),
+					severity = GREATEST(severity, %d),
+					`vector` = %s
+				WHERE id = %d",
+				$now,
+				max( 0, $events_floor ),
+				max( 0, $ips_floor ),
+				max( 0, $users_floor ),
+				$severity,
+				$vector,
+				$this->id
+			)
+		);
+		if ( false === $updated ) {
+			return false;
+		}
+		$this->last_seen_at     = $now;
+		$this->events_count     = max( $this->events_count + 1, $events_floor );
+		$this->unique_ips       = max( $this->unique_ips, $ips_floor );
+		$this->unique_usernames = max( $this->unique_usernames, $users_floor );
+		$this->severity         = max( $this->severity, $severity );
+		$this->vector           = $vector;
+		return true;
+	}
+
+	/**
 	 * Get all active incidents, optionally filtered.
 	 *
 	 * @param int $limit Max rows to return.

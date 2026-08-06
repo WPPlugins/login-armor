@@ -1670,6 +1670,8 @@
 				if (whitelistEl) { limitPayload.whitelist_ips = whitelistEl.value; }
 				var ipMethodEl = limitForm.querySelector('[name="ip_method"]');
 				if (ipMethodEl) { limitPayload.ip_method = ipMethodEl.value; }
+				var trustedProxiesEl = limitForm.querySelector('[name="trusted_proxies"]');
+				if (trustedProxiesEl) { limitPayload.trusted_proxies = trustedProxiesEl.value; }
 				promises.push(postAction('login_armor_save_limit_settings', limitPayload));
 			}
 

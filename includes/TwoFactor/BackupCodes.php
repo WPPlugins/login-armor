@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class BackupCodes {
 
 	/** @var int Number of backup codes to generate. */
-	private const CODE_COUNT = 8;
+	public const CODE_COUNT = 8;
 
 	/** @var string Characters used for code generation (lowercase + digits, no ambiguous). */
 	private const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -39,6 +39,17 @@ class BackupCodes {
 	 * @return array<int,string> Array of 8 plain-text codes (format: xxxx-xxxx).
 	 */
 	public static function generate( int $user_id ): array {
+		$prepared = self::prepare();
+		self::store_hashes( $user_id, $prepared['hashes'] );
+		return $prepared['codes'];
+	}
+
+	/**
+	 * Prepare a code set without mutating the user's active recovery data.
+	 *
+	 * @return array{codes:array<int,string>,hashes:array<int,string>}
+	 */
+	public static function prepare(): array {
 		$plain_codes  = [];
 		$hashed_codes = [];
 
@@ -48,9 +59,25 @@ class BackupCodes {
 			$hashed_codes[] = wp_hash_password( self::normalize( $code ) );
 		}
 
-		update_user_meta( $user_id, self::META_KEY, $hashed_codes );
+		return array( 'codes' => $plain_codes, 'hashes' => $hashed_codes );
+	}
 
-		return $plain_codes;
+	/** Persist a previously prepared set of hashes. */
+	public static function store_hashes( int $user_id, array $hashed_codes ): bool {
+		$hashed_codes = array_values(
+			array_filter(
+				$hashed_codes,
+				static fn( $hash ) => is_string( $hash ) && '' !== $hash
+			)
+		);
+		if ( $user_id <= 0 || self::CODE_COUNT !== count( $hashed_codes ) ) {
+			return false;
+		}
+		$current = get_user_meta( $user_id, self::META_KEY, true );
+		if ( is_array( $current ) && array_values( $current ) === $hashed_codes ) {
+			return true;
+		}
+		return false !== update_user_meta( $user_id, self::META_KEY, $hashed_codes );
 	}
 
 	/**
@@ -63,7 +90,24 @@ class BackupCodes {
 	 * @return bool True if the code is valid and was consumed.
 	 */
 	public static function validate( int $user_id, string $code ): bool {
-		$hashed_codes = get_user_meta( $user_id, self::META_KEY, true );
+		global $wpdb;
+
+		// Read the exact serialized row so consuming a code can use a database
+		// compare-and-swap. Two concurrent requests may validate the same hash,
+		// but only one can replace this exact old value.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic single-use recovery code.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT umeta_id, meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s ORDER BY umeta_id ASC LIMIT 1",
+				$user_id,
+				self::META_KEY
+			)
+		);
+		if ( ! $row ) {
+			return false;
+		}
+		$raw          = (string) $row->meta_value;
+		$hashed_codes = maybe_unserialize( $raw );
 		if ( ! is_array( $hashed_codes ) || empty( $hashed_codes ) ) {
 			return false;
 		}
@@ -71,12 +115,25 @@ class BackupCodes {
 		$normalized = self::normalize( $code );
 
 		foreach ( $hashed_codes as $index => $hash ) {
-			if ( wp_check_password( $normalized, $hash ) ) {
+			if ( is_string( $hash ) && wp_check_password( $normalized, $hash ) ) {
 				// Consume the code.
 				unset( $hashed_codes[ $index ] );
 				$hashed_codes = array_values( $hashed_codes );
-				update_user_meta( $user_id, self::META_KEY, $hashed_codes );
-				return true;
+				$new_raw      = maybe_serialize( $hashed_codes );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Conditional update is the single-use primitive.
+				$consumed = (int) $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->usermeta} SET meta_value = %s WHERE umeta_id = %d AND BINARY meta_value = %s",
+						$new_raw,
+						(int) $row->umeta_id,
+						$raw
+					)
+				);
+				if ( 1 === $consumed ) {
+					clean_user_cache( $user_id );
+					return true;
+				}
+				return false;
 			}
 		}
 

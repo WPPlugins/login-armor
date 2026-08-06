@@ -20,8 +20,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class LoginArmor {
 
+	/** Stable sentinel returned when no safe per-client identity can be derived. */
+	public const UNKNOWN_CLIENT_IP = '0.0.0.0';
+
 	/** @var self|null Singleton instance. */
 	private static ?self $instance = null;
+
+	/** @var string|null Request-scoped client identity cache. */
+	private static ?string $client_ip_cache = null;
 
 	/**
 	 * Get singleton instance.
@@ -158,6 +164,7 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/EmailOTP.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/Recovery.php';
 
 		if ( get_option( 'login_armor_2fa_enabled', false ) ) {
 			new \LoginArmor\TwoFactor\TwoFactor();
@@ -179,6 +186,7 @@ class LoginArmor {
 
 		// Schedule log purge cron.
 		add_action( 'login_armor_purge_logs', [ self::class, 'purge_old_data' ] );
+		add_action( 'login_armor_security_counters_purge', [ self::class, 'purge_security_counters' ] );
 
 		// V2.1.1 — register custom cron intervals (B6 chain repair + B8 webhook).
 		// Static callback so the same filter handler is reachable from the
@@ -310,6 +318,12 @@ class LoginArmor {
 			self::create_tables();
 		}
 
+		// V2.4.7: ephemeral security counters must be reaped independently of
+		// the administrator's log-retention preference.
+		if ( version_compare( $stored, '2.4.7', '<' ) && ! wp_next_scheduled( 'login_armor_security_counters_purge' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'login_armor_security_counters_purge' );
+		}
+
 		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION, false );
 	}
 
@@ -337,67 +351,72 @@ class LoginArmor {
 		if ( ! \LoginArmor\ActivityLog\ActivityLog::is_enabled() ) {
 			return;  // Module not on — initialize on first enable instead.
 		}
-
-		global $wpdb;
-		$table = $wpdb->prefix . 'login_armor_activity';
-
-		$row_data = [
-			'user_id'     => 0,
-			'user_login'  => 'system',
-			'user_role'   => 'system',
-			'action'      => 'chain_initialized',
-			'object_type' => 'system',
-			'object_id'   => 0,
-			'object_name' => 'login-armor',
-			'description' => 'Activity Log integrity chain initialized at upgrade to V2.1.1',
-			'ip'          => '',
-			'log_time'    => gmdate( 'Y-m-d H:i:s' ),
-			'prev_hash'   => \LoginArmor\ActivityLog\ActivityLog::CHAIN_GENESIS_HASH,
-			'row_hash'    => null,
-		];
-
-		$canonical = \LoginArmor\ActivityLog\ActivityLog::canonical_payload( $row_data );
-		if ( false === $canonical ) {
-			return;  // JSON encoding failed — bail, the function is idempotent and will retry next request.
-		}
-		$row_hash = hash_hmac(
-			'sha256',
-			$row_data['prev_hash'] . $canonical,
-			\LoginArmor\ActivityLog\ActivityLog::get_chain_secret()
-		);
-		$row_data['row_hash'] = $row_hash;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, one-shot upgrade insert.
-		$wpdb->insert(
-			$table,
-			$row_data,
-			[ '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ]
-		);
-		$new_id = (int) $wpdb->insert_id;
-
-		// On INSERT failure, return WITHOUT setting the sentinel — the function
-		// is idempotent and will retry on the next request (e.g. transient DB
-		// issue resolved). Setting the sentinel here would permanently block
-		// re-attempts and leave chain_start_id at 0, poisoning the chain
-		// silently for the lifetime of the install (audit B4 review I-2).
-		if ( $new_id <= 0 ) {
+		if ( ! \LoginArmor\ActivityLog\ActivityLog::acquire_chain_lock( 2 ) ) {
 			return;
 		}
 
-		// OPTION_CHAIN_START_ID stays autoloaded (read on every logger INSERT
-		// via get_chain_start_id() — autoload locality matters here).
-		update_option( \LoginArmor\ActivityLog\ActivityLog::OPTION_CHAIN_START_ID, $new_id );
+		try {
+			// Another request may have initialized the chain while this request
+			// was waiting for the shared writer lock.
+			if ( get_option( 'login_armor_v211_chain_initialized', 0 ) ) {
+				return;
+			}
 
-		// V2.1.20 — record the current security-key fingerprint as the trusted
-		// baseline so a later key rotation (migration / restored backup) is
-		// recognised as such instead of surfacing a red "TAMPERED" alarm.
-		\LoginArmor\ActivityLog\ActivityLog::store_salt_fingerprint();
+			global $wpdb;
+			$table = $wpdb->prefix . 'login_armor_activity';
 
-		// One-shot sentinels — autoload=false (read once during the lifetime
-		// of the install via the early-return guards above; alloptions weight
-		// would otherwise be permanent for two booleans).
-		update_option( 'login_armor_v211_chain_initialized', 1, false );
-		update_option( 'login_armor_v211_show_chain_init_notice', 1, false );
+			$row_data = [
+				'user_id'     => 0,
+				'user_login'  => 'system',
+				'user_role'   => 'system',
+				'action'      => 'chain_initialized',
+				'object_type' => 'system',
+				'object_id'   => 0,
+				'object_name' => 'login-armor',
+				'description' => 'Activity Log integrity chain initialized at upgrade to V2.1.1',
+				'ip'          => '',
+				'log_time'    => gmdate( 'Y-m-d H:i:s' ),
+				'prev_hash'   => \LoginArmor\ActivityLog\ActivityLog::CHAIN_GENESIS_HASH,
+				'row_hash'    => null,
+			];
+
+			$canonical = \LoginArmor\ActivityLog\ActivityLog::canonical_payload( $row_data );
+			if ( false === $canonical ) {
+				return; // Retry on the next request after an encoding failure.
+			}
+			$row_hash = hash_hmac(
+				'sha256',
+				$row_data['prev_hash'] . $canonical,
+				\LoginArmor\ActivityLog\ActivityLog::get_chain_secret()
+			);
+			$row_data['row_hash'] = $row_hash;
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, one-shot upgrade insert.
+			$wpdb->insert(
+				$table,
+				$row_data,
+				[ '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ]
+			);
+			$new_id = (int) $wpdb->insert_id;
+
+			// Keep the sentinel unset after an insert failure so a later request
+			// can retry without leaving the chain permanently uninitialized.
+			if ( $new_id <= 0 ) {
+				return;
+			}
+
+			// This option is read for every activity insert.
+			update_option( \LoginArmor\ActivityLog\ActivityLog::OPTION_CHAIN_START_ID, $new_id );
+
+			// Record the current security-key fingerprint as the trusted baseline.
+			\LoginArmor\ActivityLog\ActivityLog::store_salt_fingerprint();
+
+			// These one-shot sentinels do not need to be autoloaded.
+			update_option( 'login_armor_v211_chain_initialized', 1, false );
+			update_option( 'login_armor_v211_show_chain_init_notice', 1, false );
+		} finally {
+			\LoginArmor\ActivityLog\ActivityLog::release_chain_lock();
+		}
 	}
 
 	/**
@@ -438,6 +457,9 @@ class LoginArmor {
 		// Schedule daily purge if auto-purge is enabled.
 		if ( (bool) get_option( 'login_armor_auto_purge', true ) && ! wp_next_scheduled( 'login_armor_purge_logs' ) ) {
 			wp_schedule_event( time(), 'daily', 'login_armor_purge_logs' );
+		}
+		if ( ! wp_next_scheduled( 'login_armor_security_counters_purge' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'login_armor_security_counters_purge' );
 		}
 
 		// V2.1.1 — schedule chain repair (every 5 min) + auto-verify (daily).
@@ -502,6 +524,7 @@ class LoginArmor {
 	 */
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'login_armor_purge_logs' );
+		wp_clear_scheduled_hook( 'login_armor_security_counters_purge' );
 		wp_clear_scheduled_hook( 'login_armor_chain_repair' );
 		wp_clear_scheduled_hook( 'login_armor_chain_auto_verify' );
 		wp_clear_scheduled_hook( 'login_armor_webhook_dispatch' );
@@ -627,6 +650,7 @@ class LoginArmor {
 			'login_armor_activity_enabled'   => false,
 			'login_armor_activity_retention' => 90,
 			'login_armor_ip_method'          => 'REMOTE_ADDR',
+			'login_armor_trusted_proxies'    => '',
 			'login_armor_2fa_enabled'        => false,
 			'login_armor_2fa_methods'        => [ 'totp', 'email', 'backup' ],
 			'login_armor_2fa_enforce_roles'  => [],
@@ -692,6 +716,19 @@ class LoginArmor {
 	}
 
 	/**
+	 * Purge short-lived security coordination rows independently of log retention.
+	 *
+	 * @return int Total number of deleted option rows.
+	 */
+	public static function purge_security_counters(): int {
+		$deleted  = LimitLogin::purge_claims();
+		$deleted += BreachCheck::purge_public_rate_limits();
+		$deleted += \LoginArmor\TwoFactor\Recovery::purge_claims();
+		$deleted += \LoginArmor\TwoFactor\TwoFactor::purge_rate_counters();
+		return $deleted;
+	}
+
+	/**
 	 * Execute the purge logic. Called by cron (via purge_old_data) and manual purge AJAX.
 	 *
 	 * @param int|null $days Override retention days. Null = use configured option.
@@ -752,8 +789,7 @@ class LoginArmor {
 			);
 		}
 
-		// Reap abandoned lockout-claim rows (P3 atomic-claim bookkeeping).
-		$deleted += LimitLogin::purge_claims();
+		$deleted += self::purge_security_counters();
 
 		return $deleted;
 	}
@@ -841,35 +877,241 @@ class LoginArmor {
 	}
 
 	/**
-	 * Get the real client IP address.
+	 * Normalize a trusted-proxy allowlist.
 	 *
-	 * The trusted header is configurable to prevent IP spoofing.
-	 * Default: REMOTE_ADDR (direct connection, safest).
+	 * Entries accept one exact IPv4/IPv6 address or CIDR per line. A /0 is
+	 * rejected because it would make every internet host a trusted proxy and
+	 * recreate the forwarding-header spoofing vulnerability this list closes.
 	 */
-	public static function get_client_ip(): string {
-		$method = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
-
-		$headers_map = [
-			'REMOTE_ADDR'           => [ 'REMOTE_ADDR' ],
-			'HTTP_CF_CONNECTING_IP' => [ 'HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR' ],
-			'HTTP_X_FORWARDED_FOR'  => [ 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR' ],
-			'HTTP_X_REAL_IP'        => [ 'HTTP_X_REAL_IP', 'REMOTE_ADDR' ],
-		];
-
-		$headers = $headers_map[ $method ] ?? [ 'REMOTE_ADDR' ];
-
-		foreach ( $headers as $header ) {
-			if ( ! empty( $_SERVER[ $header ] ) ) {
-				// HTTP_X_FORWARDED_FOR may contain multiple IPs: client, proxy1, proxy2.
-				$ip = strtok( sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) ), ',' );
-				$ip = trim( $ip );
-
-				if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-					return $ip;
-				}
-			}
+	public static function normalize_trusted_proxies( string $raw ): string {
+		$entries = preg_split( '/[\r\n,]+/', $raw );
+		if ( ! is_array( $entries ) ) {
+			return '';
 		}
 
-		return '0.0.0.0';
+		$valid = array();
+		foreach ( $entries as $entry ) {
+			$entry = trim( $entry );
+			if ( '' === $entry ) {
+				continue;
+			}
+			if ( false === strpos( $entry, '/' ) ) {
+				if ( filter_var( $entry, FILTER_VALIDATE_IP ) ) {
+					$valid[] = $entry;
+				}
+				continue;
+			}
+
+			list( $subnet, $bits_raw ) = array_pad( explode( '/', $entry, 2 ), 2, '' );
+			$subnet                   = trim( $subnet );
+			$bits_raw                 = trim( $bits_raw );
+			$packed                   = @inet_pton( $subnet ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid admin input is discarded below.
+			if ( false === $packed || ! ctype_digit( $bits_raw ) ) {
+				continue;
+			}
+			$bits     = (int) $bits_raw;
+			$max_bits = strlen( $packed ) * 8;
+			if ( $bits <= 0 || $bits > $max_bits ) {
+				continue;
+			}
+			$valid[] = $subnet . '/' . $bits;
+		}
+
+		return implode( "\n", array_values( array_unique( $valid ) ) );
+	}
+
+	/**
+	 * Match an IP against an exact address or CIDR allowlist entry.
+	 */
+	private static function ip_matches_proxy_entry( string $ip, string $entry ): bool {
+		if ( '' === $entry ) {
+			return false;
+		}
+		if ( false === strpos( $entry, '/' ) ) {
+			$ip_packed    = @inet_pton( $ip );    // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid request input fails closed.
+			$entry_packed = @inet_pton( $entry ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Normalized admin input, defensive guard below.
+			return false !== $ip_packed
+				&& false !== $entry_packed
+				&& strlen( $ip_packed ) === strlen( $entry_packed )
+				&& hash_equals( $entry_packed, $ip_packed );
+		}
+
+		list( $subnet, $bits_raw ) = array_pad( explode( '/', $entry, 2 ), 2, '' );
+		$ip_packed                 = @inet_pton( $ip );     // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid request input fails closed.
+		$subnet_packed             = @inet_pton( $subnet ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Normalized admin input, defensive guard below.
+		if ( false === $ip_packed || false === $subnet_packed || strlen( $ip_packed ) !== strlen( $subnet_packed ) ) {
+			return false;
+		}
+
+		$bits = (int) $bits_raw;
+		if ( $bits <= 0 || $bits > strlen( $ip_packed ) * 8 ) {
+			return false;
+		}
+		$whole_bytes = intdiv( $bits, 8 );
+		$rem_bits    = $bits % 8;
+		if ( $whole_bytes > 0 && substr( $ip_packed, 0, $whole_bytes ) !== substr( $subnet_packed, 0, $whole_bytes ) ) {
+			return false;
+		}
+		if ( 0 === $rem_bits ) {
+			return true;
+		}
+		$mask = 0xff << ( 8 - $rem_bits ) & 0xff;
+		return ( ord( $ip_packed[ $whole_bytes ] ) & $mask ) === ( ord( $subnet_packed[ $whole_bytes ] ) & $mask );
+	}
+
+	/**
+	 * Whether an address is an explicitly trusted immediate proxy.
+	 *
+	 * @param string   $ip      Candidate proxy IP.
+	 * @param string[] $entries Normalized exact IP/CIDR entries.
+	 */
+	private static function is_trusted_proxy( string $ip, array $entries ): bool {
+		foreach ( $entries as $entry ) {
+			if ( self::ip_matches_proxy_entry( $ip, $entry ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Forwarded loopback/unspecified addresses can never be real remote clients.
+	 */
+	private static function is_safe_forwarded_client( string $ip ): bool {
+		return self::is_reliable_client_ip( $ip );
+	}
+
+	/**
+	 * Normalize an IP token received from a proxy header.
+	 *
+	 * Some proxies append the source port to IPv4 addresses and use bracketed
+	 * IPv6 literals with a port. The port is transport metadata, not part of the
+	 * client identity. Unbracketed IPv6 remains untouched so its final hextet is
+	 * never mistaken for a port.
+	 */
+	private static function normalize_forwarded_ip( string $candidate ): string {
+		$candidate = trim( $candidate );
+		if ( preg_match( '/^\[([^\]]+)\](?::([0-9]{1,5}))?$/', $candidate, $matches ) ) {
+			if ( isset( $matches[2] ) && (int) $matches[2] > 65535 ) {
+				return '';
+			}
+			$candidate = $matches[1];
+		} elseif ( preg_match( '/^((?:[0-9]{1,3}\.){3}[0-9]{1,3}):([0-9]{1,5})$/', $candidate, $matches ) ) {
+			if ( (int) $matches[2] > 65535 ) {
+				return '';
+			}
+			$candidate = $matches[1];
+		}
+
+		$packed = @inet_pton( $candidate ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid request input is rejected below.
+		return false === $packed ? '' : (string) inet_ntop( $packed );
+	}
+
+	/**
+	 * Whether an IP can safely identify one client for sanctions or quotas.
+	 *
+	 * Activity logging may retain UNKNOWN_CLIENT_IP, but lockouts and counters
+	 * must ignore the unknown and loopback identities that cannot distinguish a
+	 * remote client. Forwarding failures with a valid TCP peer are handled by
+	 * get_client_ip(), which deliberately falls back to that non-spoofable peer.
+	 */
+	public static function is_reliable_client_ip( string $ip ): bool {
+		if ( '' === $ip || self::UNKNOWN_CLIENT_IP === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			return false;
+		}
+		$packed = inet_pton( $ip );
+		if ( false === $packed || $packed === inet_pton( '::' ) || $packed === inet_pton( '::1' ) ) {
+			return false;
+		}
+		if ( 4 === strlen( $packed ) ) {
+			return 127 !== ord( $packed[0] );
+		}
+		// IPv4-mapped IPv6 loopback, for example ::ffff:127.0.0.1.
+		$mapped_prefix = str_repeat( "\0", 10 ) . "\xff\xff";
+		return ! ( str_starts_with( $packed, $mapped_prefix ) && 127 === ord( $packed[12] ) );
+	}
+
+	/**
+	 * Clear the request-scoped identity cache after an in-request settings edit.
+	 */
+	public static function reset_client_ip_cache(): void {
+		self::$client_ip_cache = null;
+	}
+
+	/**
+	 * Get the real client IP address without trusting attacker-controlled headers.
+	 *
+	 * Forwarding headers are accepted only when the immediate network peer
+	 * (REMOTE_ADDR) matches the explicit trusted-proxy allowlist. X-Forwarded-For
+	 * is walked from right to left: trusted hops are removed until the nearest
+	 * untrusted client is found. Attacker-controlled values farther left are not
+	 * parsed once that boundary is found. If forwarding data cannot be used, the
+	 * non-spoofable TCP peer remains the sanction identity. A direct request to
+	 * an origin therefore cannot opt out of rate limits merely because the site
+	 * is configured for a CDN or reverse proxy.
+	 */
+	public static function get_client_ip(): string {
+		if ( null !== self::$client_ip_cache ) {
+			return self::$client_ip_cache;
+		}
+
+		$peer_raw = isset( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+		$peer     = self::normalize_forwarded_ip( $peer_raw );
+		if ( '' === $peer ) {
+			self::$client_ip_cache = self::UNKNOWN_CLIENT_IP;
+			return self::$client_ip_cache;
+		}
+
+		$method  = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
+		$allowed = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' );
+		if ( ! in_array( $method, $allowed, true ) ) {
+			self::$client_ip_cache = $peer;
+			return self::$client_ip_cache;
+		}
+
+		$raw_trusted = (string) get_option( 'login_armor_trusted_proxies', '' );
+		/**
+		 * Filters the trusted proxy IP/CIDR list after admin normalization.
+		 *
+		 * @param string $raw_trusted Newline-separated exact IP/CIDR entries.
+		 */
+		$raw_trusted = (string) apply_filters( 'login_armor_trusted_proxies', $raw_trusted );
+		$normalized  = self::normalize_trusted_proxies( $raw_trusted );
+		$trusted     = '' === $normalized ? array() : explode( "\n", $normalized );
+		if ( empty( $trusted ) || ! self::is_trusted_proxy( $peer, $trusted ) ) {
+			self::$client_ip_cache = $peer;
+			return self::$client_ip_cache;
+		}
+
+		if ( empty( $_SERVER[ $method ] ) ) {
+			self::$client_ip_cache = $peer;
+			return self::$client_ip_cache;
+		}
+		$raw_header = sanitize_text_field( wp_unslash( (string) $_SERVER[ $method ] ) );
+
+		if ( 'HTTP_X_FORWARDED_FOR' !== $method ) {
+			$candidate             = self::normalize_forwarded_ip( $raw_header );
+			self::$client_ip_cache = self::is_safe_forwarded_client( $candidate ) ? $candidate : $peer;
+			return self::$client_ip_cache;
+		}
+
+		$chain = explode( ',', $raw_header );
+		for ( $index = count( $chain ) - 1; $index >= 0; --$index ) {
+			$candidate = self::normalize_forwarded_ip( $chain[ $index ] );
+			if ( '' === $candidate ) {
+				self::$client_ip_cache = $peer;
+				return self::$client_ip_cache;
+			}
+			if ( self::is_trusted_proxy( $candidate, $trusted ) ) {
+				continue;
+			}
+			self::$client_ip_cache = self::is_safe_forwarded_client( $candidate ) ? $candidate : $peer;
+			return self::$client_ip_cache;
+		}
+
+		self::$client_ip_cache = $peer;
+		return self::$client_ip_cache;
 	}
 }

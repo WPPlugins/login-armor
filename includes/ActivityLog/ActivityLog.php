@@ -447,12 +447,14 @@ class ActivityLog {
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows_covered = (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$table} WHERE id >= %d",
+			'SELECT COUNT(*) FROM %i WHERE id >= %d',
+			$table,
 			$chain_start_id
 		) );
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows_pre_chain = (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$table} WHERE id < %d",
+			'SELECT COUNT(*) FROM %i WHERE id < %d',
+			$table,
 			$chain_start_id
 		) );
 
@@ -503,6 +505,76 @@ class ActivityLog {
 		return wp_json_encode( $ordered, JSON_UNESCAPED_SLASHES );
 	}
 
+	/** Acquire the database advisory lock shared by every chain writer. */
+	public static function acquire_chain_lock( int $timeout = 2 ): bool {
+		global $wpdb;
+		$database  = defined( 'DB_NAME' ) ? (string) DB_NAME : '';
+		$lock_name = substr( 'login_armor_activity_' . md5( $database . '|' . $wpdb->prefix ), 0, 64 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock for integrity-chain serialization.
+		return 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock_name, max( 0, $timeout ) ) );
+	}
+
+	/** Release this connection's activity-chain advisory lock. */
+	public static function release_chain_lock(): void {
+		global $wpdb;
+		$database  = defined( 'DB_NAME' ) ? (string) DB_NAME : '';
+		$lock_name = substr( 'login_armor_activity_' . md5( $database . '|' . $wpdb->prefix ), 0, 64 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Paired advisory-lock release.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+	}
+
+	/**
+	 * Persist one activity row and finalize every pending tail row when possible.
+	 *
+	 * The placeholder is inserted before any chain computation. If this request
+	 * owns the advisory lock, concurrent lock losers can only append higher IDs,
+	 * so they cannot appear between the predecessor read and this row. A loser
+	 * still inserts its unsigned row, preserving the audit event for the regular
+	 * repair cron instead of silently dropping it.
+	 *
+	 * @param array<string,mixed> $row_data Canonical activity columns.
+	 * @return array<string,mixed>|false Stored row with ID and hashes, or false on insert failure.
+	 */
+	public static function append_row( array $row_data ) {
+		global $wpdb;
+
+		$table  = $wpdb->prefix . 'login_armor_activity';
+		$locked = self::acquire_chain_lock( 2 );
+		try {
+			$row_data['prev_hash'] = null;
+			$row_data['row_hash']  = null;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin table, durable audit write.
+			$inserted = $wpdb->insert(
+				$table,
+				$row_data,
+				[ '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ]
+			);
+			$new_id = false === $inserted ? 0 : (int) $wpdb->insert_id;
+			if ( $new_id <= 0 ) {
+				return false;
+			}
+			$row_data['id'] = $new_id;
+
+			if ( ! $locked ) {
+				return $row_data;
+			}
+
+			self::repair_chain_rows_without_lock();
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned table and prepared row ID.
+			$stored = $wpdb->get_row( $wpdb->prepare( 'SELECT prev_hash, row_hash FROM %i WHERE id = %d', $table, $new_id ) );
+			if ( $stored ) {
+				$row_data['prev_hash'] = $stored->prev_hash;
+				$row_data['row_hash']  = $stored->row_hash;
+			}
+
+			return $row_data;
+		} finally {
+			if ( $locked ) {
+				self::release_chain_lock();
+			}
+		}
+	}
+
 	/**
 	 * Verify the integrity of the Activity Log HMAC chain.
 	 *
@@ -541,7 +613,7 @@ class ActivityLog {
 		$chain_start_id = self::get_chain_start_id();
 		$from           = $from ?? max( 1, $chain_start_id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$latest_id      = (int) $wpdb->get_var( "SELECT MAX(id) FROM {$table}" );
+		$latest_id      = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(id) FROM %i', $table ) );
 		$to             = $to ?? $latest_id;
 
 		if ( $to < $from ) {
@@ -559,7 +631,8 @@ class ActivityLog {
 		if ( $from > $chain_start_id ) {
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$seed = $wpdb->get_var( $wpdb->prepare(
-				"SELECT row_hash FROM {$table} WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1",
+				'SELECT row_hash FROM %i WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1',
+				$table,
 				$from
 			) );
 			if ( ! empty( $seed ) ) {
@@ -571,7 +644,8 @@ class ActivityLog {
 			$batch_end = min( $offset + $batch_size - 1, $to );
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$table} WHERE id BETWEEN %d AND %d ORDER BY id ASC",
+				'SELECT * FROM %i WHERE id BETWEEN %d AND %d ORDER BY id ASC',
+				$table,
 				$offset,
 				$batch_end
 			) );
@@ -638,25 +712,54 @@ class ActivityLog {
 	}
 
 	/**
-	 * Recompute row_hash for orphan rows (row_hash IS NULL) where prev row is signed.
+	 * Recompute row_hash for unsigned rows at the current chain tail.
 	 *
-	 * Used to fix crash recovery between INSERT and UPDATE in ActivityLogger::log().
-	 * Iterates orphans in id ASC order so each orphan's prev row is already
-	 * finalized (or another orphan we just fixed in this same pass).
+	 * Retained for legacy rows, interrupted upgrades and new rows preserved
+	 * during temporary chain-lock contention.
 	 *
 	 * @return int Number of rows repaired.
 	 */
 	public static function repair_chain(): int {
+		if ( ! self::acquire_chain_lock( 2 ) ) {
+			return 0;
+		}
+		try {
+			return self::repair_chain_rows_without_lock();
+		} finally {
+			self::release_chain_lock();
+		}
+	}
+
+	/**
+	 * Sign pending rows while the caller owns the shared chain lock.
+	 */
+	private static function repair_chain_rows_without_lock(): int {
 		global $wpdb;
 		$table = $wpdb->prefix . 'login_armor_activity';
 
-		// Single SELECT * fetches all orphan rows up-front — at typical
-		// description payloads (~500 B/row) 1000 orphans = ~500 KB transient,
-		// safe on default 64 MB PHP limits. LIMIT 5000 caps unbounded passes.
+		$chain_start_id = max( 1, self::get_chain_start_id() );
+		// Never re-sign an orphan that already has a signed successor. Such a
+		// legacy middle orphan is evidence and inserting it into the chain would
+		// invalidate that successor. Only the unsigned suffix after the latest
+		// signed row is safe to finalize automatically.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$last_signed = $wpdb->get_row( $wpdb->prepare(
+			'SELECT id, row_hash FROM %i WHERE id >= %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1',
+			$table,
+			$chain_start_id
+		) );
+		$tail_after = $last_signed ? (int) $last_signed->id : $chain_start_id - 1;
+		$prev_hash = $last_signed
+			? (string) $last_signed->row_hash
+			: self::CHAIN_GENESIS_HASH;
+
+		// New rows appended after this snapshot have higher IDs and remain a safe
+		// tail for the next repair pass.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$orphans = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$table} WHERE row_hash IS NULL AND id >= %d ORDER BY id ASC LIMIT 5000",
-			max( 1, self::get_chain_start_id() )
+			'SELECT * FROM %i WHERE row_hash IS NULL AND id > %d ORDER BY id ASC LIMIT 5000',
+			$table,
+			$tail_after
 		) );
 		if ( empty( $orphans ) ) {
 			return 0;
@@ -664,19 +767,7 @@ class ActivityLog {
 
 		$repaired = 0;
 		$secret   = self::get_chain_secret();
-
 		foreach ( $orphans as $row ) {
-			// Mirror ActivityLogger::log() prev-hash lookup pattern (file:117) —
-			// explicit empty check then string cast, instead of fragile ?:
-			// idiom. Returns CHAIN_GENESIS_HASH for the first chain row or when
-			// every prior row is also an orphan (mass-NULL recovery scenario).
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$fetched   = $wpdb->get_var( $wpdb->prepare(
-				"SELECT row_hash FROM {$table} WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1",
-				$row->id
-			) );
-			$prev_hash = ! empty( $fetched ) ? (string) $fetched : self::CHAIN_GENESIS_HASH;
-
 			$row_data = [
 				'user_id'     => (int) $row->user_id,
 				'user_login'  => (string) $row->user_login,
@@ -691,19 +782,23 @@ class ActivityLog {
 			];
 			$canonical = self::canonical_payload( $row_data );
 			if ( false === $canonical ) {
-				continue;  // Skip — orphan stays NULL, next pass may succeed.
+				break;
 			}
-			$row_hash  = hash_hmac( 'sha256', $prev_hash . $canonical, $secret );
+			$row_hash = hash_hmac( 'sha256', $prev_hash . $canonical, $secret );
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->update(
+			$updated = $wpdb->update(
 				$table,
 				[ 'prev_hash' => $prev_hash, 'row_hash' => $row_hash ],
 				[ 'id' => $row->id ],
 				[ '%s', '%s' ],
 				[ '%d' ]
 			);
-			$repaired++;
+			if ( false === $updated ) {
+				break;
+			}
+			$prev_hash = $row_hash;
+			++$repaired;
 		}
 
 		return $repaired;
@@ -730,6 +825,10 @@ class ActivityLog {
 	 * @return array{rows:int,chain_start_id:int}
 	 */
 	public static function reset_chain(): array {
+		if ( ! self::acquire_chain_lock( 5 ) ) {
+			return [ 'rows' => 0, 'chain_start_id' => self::get_chain_start_id() ];
+		}
+		try {
 		global $wpdb;
 		$table = $wpdb->prefix . 'login_armor_activity';
 
@@ -801,6 +900,9 @@ class ActivityLog {
 		self::store_salt_fingerprint();
 
 		return [ 'rows' => $rows_done, 'chain_start_id' => $min_id ];
+		} finally {
+			self::release_chain_lock();
+		}
 	}
 
 	/**

@@ -123,6 +123,7 @@
 			body.append('nonce', la2faData.nonce);
 			body.append('code', code);
 			body.append('method', la2faData.method);
+			body.append('setup_token', la2faData.setupToken || '');
 
 			fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
 				.then(function (r) { return r.json(); })
@@ -197,6 +198,7 @@
 			var body = new URLSearchParams();
 			body.append('action', 'login_armor_complete_2fa_setup');
 			body.append('nonce', la2faData.nonce);
+			body.append('setup_token', la2faData.setupToken || '');
 
 			fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
 				.then(function (r) { return r.json(); })
@@ -242,6 +244,7 @@
 							secretEl.textContent = json.data.secret;
 						}
 						la2faData.method = 'totp';
+						la2faData.setupToken = json.data.setup_token || '';
 						showStep(0);
 						wizardEl.hidden = false;
 					} else {
@@ -281,6 +284,7 @@
 				btn.disabled = false;
 				if (json && json.success) {
 					la2faData.method = 'email';
+					la2faData.setupToken = (json.data && json.data.setup_token) || '';
 					showStep(1); // Skip QR step, go to verify.
 					wizardEl.hidden = false;
 				} else {
@@ -342,6 +346,44 @@
 						} else {
 							btn.disabled = false;
 						}
+					});
+			});
+		});
+	});
+
+	// Administrator reset for another user's profile.
+	document.querySelectorAll('[data-la-2fa-action="admin-reset"]').forEach(function (btn) {
+		btn.addEventListener('click', function () {
+			var userId = btn.getAttribute('data-user-id') || '';
+			if (!userId) { return; }
+			LA.confirm({
+				title: 'Reset 2FA for this user?',
+				body: 'The user will lose every active 2FA method, backup code and trusted device. Their active sessions will be closed.',
+				variant: 'danger',
+				confirmLabel: 'Reset 2FA',
+				cancelLabel: 'Cancel'
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				var body = new URLSearchParams();
+				body.append('action', 'login_armor_admin_reset_user_2fa');
+				body.append('nonce', la2faData.nonce);
+				body.append('user_id', userId);
+				fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+					.then(function (r) { return r.json(); })
+					.then(function (json) {
+						if (json && json.success) {
+							window.location.reload();
+							return;
+						}
+						btn.disabled = false;
+						if (window.LA && window.LA.toast) {
+							window.LA.toast((json && json.data && json.data.message) || 'Reset failed.', 'error');
+						}
+					})
+					.catch(function () {
+						btn.disabled = false;
+						if (window.LA && window.LA.toast) { window.LA.toast(la2faStrings.networkError, 'error'); }
 					});
 			});
 		});

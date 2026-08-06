@@ -402,13 +402,13 @@ class Classifier {
 		$now      = current_time( 'mysql', true );
 
 		if ( $existing instanceof Incident ) {
-			$existing->last_seen_at     = $now;
-			$existing->events_count     = max( $existing->events_count + 1, $metrics['ip_total'] );
-			$existing->unique_ips       = max( $existing->unique_ips, $metrics['distinct_ips_on_username'], 1 );
-			$existing->unique_usernames = max( $existing->unique_usernames, $metrics['ip_unique_usernames'], 1 );
-			$existing->severity         = max( $existing->severity, $severity );
-			$existing->vector           = $this->current_vector;
-			$existing->update();
+			$existing->increment_occurrence(
+				$severity,
+				$metrics['ip_total'],
+				max( $metrics['distinct_ips_on_username'], 1 ),
+				max( $metrics['ip_unique_usernames'], 1 ),
+				$this->current_vector
+			);
 			/**
 			 * Fires after an incident has been created or updated.
 			 *
