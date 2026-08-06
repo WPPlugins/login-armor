@@ -480,11 +480,9 @@ class ActivityLog {
 	 *
 	 * @param array<string,scalar|null> $row_data Row columns keyed by column name.
 	 * @return string|false Canonical JSON-encoded payload, or false if
-	 *                     wp_json_encode failed (e.g. broken UTF-8 in a
-	 *                     varchar column). Callers MUST handle the false
-	 *                     case — see ActivityLogger::log() for the
-	 *                     orphan-tolerant pattern (leave row with NULL
-	 *                     hashes, repair_chain cron picks it up later).
+	 *                     wp_json_encode failed. Invalid UTF-8 bytes are
+	 *                     replaced deterministically so one damaged field
+	 *                     cannot freeze every later unsigned row.
 	 */
 	public static function canonical_payload( array $row_data ) {
 		$ordered = [];
@@ -502,7 +500,7 @@ class ActivityLog {
 			}
 			$ordered[ $col ] = $row_data[ $col ] ?? '';
 		}
-		return wp_json_encode( $ordered, JSON_UNESCAPED_SLASHES );
+		return wp_json_encode( $ordered, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE );
 	}
 
 	/** Acquire the database advisory lock shared by every chain writer. */
@@ -538,8 +536,10 @@ class ActivityLog {
 	public static function append_row( array $row_data ) {
 		global $wpdb;
 
-		$table  = $wpdb->prefix . 'login_armor_activity';
-		$locked = self::acquire_chain_lock( 2 );
+		$table         = $wpdb->prefix . 'login_armor_activity';
+		$locked        = self::acquire_chain_lock( 2 );
+		$new_id        = 0;
+		$dispatch_rows = array();
 		try {
 			$row_data['prev_hash'] = null;
 			$row_data['row_hash']  = null;
@@ -559,20 +559,25 @@ class ActivityLog {
 				return $row_data;
 			}
 
-			self::repair_chain_rows_without_lock();
+			self::repair_chain_rows_without_lock( $dispatch_rows );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned table and prepared row ID.
 			$stored = $wpdb->get_row( $wpdb->prepare( 'SELECT prev_hash, row_hash FROM %i WHERE id = %d', $table, $new_id ) );
 			if ( $stored ) {
 				$row_data['prev_hash'] = $stored->prev_hash;
 				$row_data['row_hash']  = $stored->row_hash;
 			}
-
-			return $row_data;
 		} finally {
 			if ( $locked ) {
 				self::release_chain_lock();
 			}
 		}
+
+		// Webhook callbacks may write their own system events. Run them only
+		// after releasing the chain lock and let ActivityLogger dispatch the
+		// row created by this request exactly once.
+		self::dispatch_repaired_rows( $dispatch_rows, $new_id );
+
+		return $row_data;
 	}
 
 	/**
@@ -723,17 +728,26 @@ class ActivityLog {
 		if ( ! self::acquire_chain_lock( 2 ) ) {
 			return 0;
 		}
+		$dispatch_rows = array();
+		$repaired      = 0;
 		try {
-			return self::repair_chain_rows_without_lock();
+			$repaired = self::repair_chain_rows_without_lock( $dispatch_rows );
 		} finally {
 			self::release_chain_lock();
 		}
+
+		self::dispatch_repaired_rows( $dispatch_rows );
+		return $repaired;
 	}
 
 	/**
 	 * Sign pending rows while the caller owns the shared chain lock.
+	 *
+	 * @param array<int,array<string,mixed>> $dispatch_rows Repaired rows whose
+	 *                                                      webhook hook must run
+	 *                                                      after lock release.
 	 */
-	private static function repair_chain_rows_without_lock(): int {
+	private static function repair_chain_rows_without_lock( array &$dispatch_rows ): int {
 		global $wpdb;
 		$table = $wpdb->prefix . 'login_armor_activity';
 
@@ -797,11 +811,33 @@ class ActivityLog {
 			if ( false === $updated ) {
 				break;
 			}
+			$row_data['id']        = (int) $row->id;
+			$row_data['prev_hash'] = $prev_hash;
+			$row_data['row_hash']  = $row_hash;
+			if ( 'system' !== $row_data['object_type'] ) {
+				$dispatch_rows[] = $row_data;
+			}
 			$prev_hash = $row_hash;
 			++$repaired;
 		}
 
 		return $repaired;
+	}
+
+	/**
+	 * Notify external consumers about non-system rows finalized by repair.
+	 *
+	 * @param array<int,array<string,mixed>> $rows             Repaired rows.
+	 * @param int                            $skip_activity_id Row dispatched by
+	 *                                                        its ActivityLogger.
+	 */
+	private static function dispatch_repaired_rows( array $rows, int $skip_activity_id = 0 ): void {
+		foreach ( $rows as $row ) {
+			if ( $skip_activity_id > 0 && (int) $row['id'] === $skip_activity_id ) {
+				continue;
+			}
+			do_action( 'login_armor_activity_logged', $row );
+		}
 	}
 
 	/**

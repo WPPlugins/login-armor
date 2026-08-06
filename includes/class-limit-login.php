@@ -238,10 +238,10 @@ class LimitLogin {
 
 		$ip = LoginArmor::get_client_ip();
 
-		// Skip an unknown or loopback-only identity. Forwarding failures retain a
-		// valid TCP peer, but a server that exposes no usable peer must not group
-		// every visitor under the same placeholder. Raise a transient so an
-		// administrator can inspect the network and proxy configuration.
+		// Skip an unknown or loopback-only identity. A direct TCP peer remains a
+		// valid client, but an unusable forwarding header from a declared shared
+		// proxy must not group every visitor under one address. Raise a transient
+		// so an administrator can inspect the network and proxy configuration.
 		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
 			set_transient( 'login_armor_ip_method_misconfigured', time(), DAY_IN_SECONDS );
 			return;

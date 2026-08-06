@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.4.7
+Stable tag: 2.4.8
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -210,6 +210,9 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 
 == Changelog ==
 
+= 2.4.8 =
+Security follow-up. When a declared reverse proxy omits or corrupts the selected client-IP header, Login Armor now pauses per-client sanctions and raises an administrator warning instead of treating the shared proxy address as one visitor and potentially locking everyone out. Direct connections to the origin remain sanctionable by their TCP peer. Activity events retained during database-lock contention now reach the external webhook after repair, and malformed UTF-8 in one retained event can no longer block the later audit tail from being signed.
+
 = 2.4.7 =
 Security release following a private report. Proxy headers are accepted only from explicitly trusted proxies and resolved from right to left; unusable forwarding data falls back to the non-spoofable TCP peer so malformed headers and direct origin access cannot disable sanctions. Two-factor recovery requires a live signed challenge created after the correct primary password, with an atomic daily quota consumed on the dispatch attempt. Public registration and password-reset validation make no anonymous HIBP request; authenticated checks remain active. Additional hardening makes the honeypot threshold-based, retains audit events under chain-lock contention, preserves email-code cooldowns after mail failure, and protects 2FA setup, one-time codes, failure counters, trusted devices, incident counters and webhook delivery against replay or concurrency issues. Thanks to Shriyash Beohar and Artus KG for responsibly reporting the three original issues.
 
@@ -298,6 +301,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.4.8 =
+Security follow-up: prevents a misconfigured trusted proxy from becoming a shared lockout identity and completes reliable webhook delivery for audit rows retained under contention.
 
 = 2.4.7 =
 Security update: closes proxy-header rate-limit bypass, unauthenticated 2FA recovery email amplification, and unauthenticated HIBP request amplification. Recommended for all installations.

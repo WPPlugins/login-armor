@@ -136,7 +136,7 @@ class WebhookDispatcher {
             // bumps don't leave a stale literal here (audit B7 review I-2).
             'plugin_version' => defined( 'LOGIN_ARMOR_VERSION' ) ? LOGIN_ARMOR_VERSION : '2.1.1',
         ];
-        $json = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES );
+        $json = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE );
         return false === $json ? '' : $json;
     }
 

@@ -1012,8 +1012,9 @@ class LoginArmor {
 	 *
 	 * Activity logging may retain UNKNOWN_CLIENT_IP, but lockouts and counters
 	 * must ignore the unknown and loopback identities that cannot distinguish a
-	 * remote client. Forwarding failures with a valid TCP peer are handled by
-	 * get_client_ip(), which deliberately falls back to that non-spoofable peer.
+	 * remote client. get_client_ip() keeps a peer outside the declared proxy
+	 * list as a direct client, but marks a declared shared proxy unreliable when
+	 * its forwarding data cannot identify one visitor.
 	 */
 	public static function is_reliable_client_ip( string $ip ): bool {
 		if ( '' === $ip || self::UNKNOWN_CLIENT_IP === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
@@ -1039,16 +1040,32 @@ class LoginArmor {
 	}
 
 	/**
+	 * Cache an unusable identity reported by an explicitly trusted proxy.
+	 *
+	 * The TCP peer is shared infrastructure in this branch, not a visitor. It
+	 * must therefore never drive a lockout or security quota. The transient
+	 * surfaces the configuration problem to administrators without writing on
+	 * every request while the warning is already pending.
+	 */
+	private static function cache_unreliable_proxy_identity(): string {
+		self::$client_ip_cache = self::UNKNOWN_CLIENT_IP;
+		if ( false === get_transient( 'login_armor_ip_method_misconfigured' ) ) {
+			set_transient( 'login_armor_ip_method_misconfigured', time(), DAY_IN_SECONDS );
+		}
+		return self::$client_ip_cache;
+	}
+
+	/**
 	 * Get the real client IP address without trusting attacker-controlled headers.
 	 *
 	 * Forwarding headers are accepted only when the immediate network peer
 	 * (REMOTE_ADDR) matches the explicit trusted-proxy allowlist. X-Forwarded-For
 	 * is walked from right to left: trusted hops are removed until the nearest
 	 * untrusted client is found. Attacker-controlled values farther left are not
-	 * parsed once that boundary is found. If forwarding data cannot be used, the
-	 * non-spoofable TCP peer remains the sanction identity. A direct request to
-	 * an origin therefore cannot opt out of rate limits merely because the site
-	 * is configured for a CDN or reverse proxy.
+	 * parsed once that boundary is found. A peer outside the declared proxy list
+	 * is a direct client and remains sanctionable. A peer inside that list is
+	 * shared infrastructure, so missing or unusable forwarding data returns an
+	 * explicitly unreliable identity instead of locking every visitor.
 	 */
 	public static function get_client_ip(): string {
 		if ( null !== self::$client_ip_cache ) {
@@ -1086,14 +1103,16 @@ class LoginArmor {
 		}
 
 		if ( empty( $_SERVER[ $method ] ) ) {
-			self::$client_ip_cache = $peer;
-			return self::$client_ip_cache;
+			return self::cache_unreliable_proxy_identity();
 		}
 		$raw_header = sanitize_text_field( wp_unslash( (string) $_SERVER[ $method ] ) );
 
 		if ( 'HTTP_X_FORWARDED_FOR' !== $method ) {
 			$candidate             = self::normalize_forwarded_ip( $raw_header );
-			self::$client_ip_cache = self::is_safe_forwarded_client( $candidate ) ? $candidate : $peer;
+			if ( ! self::is_safe_forwarded_client( $candidate ) ) {
+				return self::cache_unreliable_proxy_identity();
+			}
+			self::$client_ip_cache = $candidate;
 			return self::$client_ip_cache;
 		}
 
@@ -1101,17 +1120,18 @@ class LoginArmor {
 		for ( $index = count( $chain ) - 1; $index >= 0; --$index ) {
 			$candidate = self::normalize_forwarded_ip( $chain[ $index ] );
 			if ( '' === $candidate ) {
-				self::$client_ip_cache = $peer;
-				return self::$client_ip_cache;
+				return self::cache_unreliable_proxy_identity();
 			}
 			if ( self::is_trusted_proxy( $candidate, $trusted ) ) {
 				continue;
 			}
-			self::$client_ip_cache = self::is_safe_forwarded_client( $candidate ) ? $candidate : $peer;
+			if ( ! self::is_safe_forwarded_client( $candidate ) ) {
+				return self::cache_unreliable_proxy_identity();
+			}
+			self::$client_ip_cache = $candidate;
 			return self::$client_ip_cache;
 		}
 
-		self::$client_ip_cache = $peer;
-		return self::$client_ip_cache;
+		return self::cache_unreliable_proxy_identity();
 	}
 }
