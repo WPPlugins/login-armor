@@ -7898,3 +7898,119 @@ msgstr "Login Armor ne peut pas déterminer une adresse IP visiteur fiable. Les 
 #~ "blocages, conflits de connexion masquée, duplication d’en-têtes). N’activez "
 #~ "chaque protection que dans une seule extension pour éviter de vous "
 #~ "verrouiller dehors."
+
+# --- V2.5.0 : Bot Challenge (Proof-of-Work) ---
+
+msgid "(Monitor mode: these were counted, not blocked.)"
+msgstr "(Mode surveillance : comptées, non bloquées.)"
+
+msgid "A fraction of a second in any modern browser. The right balance for almost every site."
+msgstr "Une fraction de seconde dans tout navigateur moderne. Le bon équilibre pour presque tous les sites."
+
+msgid "A login was submitted without a valid proof-of-work: the invisible computation every real browser solves automatically. Almost always an automated client (bot, script) posting credentials directly. Repeated hits from one IP are aggregated into this single incident."
+msgstr "Une connexion a été soumise sans preuve de calcul valide : le calcul invisible que tout vrai navigateur résout automatiquement. Presque toujours un client automatisé (bot, script) envoyant les identifiants directement. Les tentatives répétées d’une même IP sont regroupées dans cet incident unique."
+
+msgid "A login was submitted without solving the invisible proof-of-work challenge."
+msgstr "Une connexion a été soumise sans résoudre le défi de preuve de calcul invisible."
+
+msgid "A proof-of-work is an invisible alternative to a CAPTCHA: instead of asking humans to click on bicycles, the browser silently solves a small cryptographic puzzle before the login form is accepted. A real visitor never notices: it takes a fraction of a second. A botnet hammering thousands of passwords has to pay that computation on every single attempt, which makes the attack slow and expensive."
+msgstr "Une preuve de calcul est une alternative invisible au CAPTCHA : au lieu de demander aux humains de cliquer sur des vélos, le navigateur résout silencieusement un petit défi cryptographique avant que le formulaire de connexion ne soit accepté. Un visiteur réel ne remarque rien : cela prend une fraction de seconde. Un botnet qui teste des milliers de mots de passe doit payer ce calcul à chaque tentative, ce qui rend l’attaque lente et coûteuse."
+
+msgid "Blocked: bot challenge not solved"
+msgstr "Bloqué : défi anti-bot non résolu"
+
+msgid "Bot Challenge"
+msgstr "Défi anti-bot"
+
+msgid "Bot challenge disabled."
+msgstr "Défi anti-bot désactivé."
+
+msgid "Bot challenge enabled in monitor mode."
+msgstr "Défi anti-bot activé en mode surveillance."
+
+msgid "Bot challenge failed"
+msgstr "Échec du défi anti-bot"
+
+msgid "Bot challenge settings saved."
+msgstr "Réglages du défi anti-bot enregistrés."
+
+msgid "Could not disable the bot challenge."
+msgstr "Impossible de désactiver le défi anti-bot."
+
+msgid "Could not enable the bot challenge."
+msgstr "Impossible d’activer le défi anti-bot."
+
+msgid "Counts submissions without a valid proof without blocking anything. Zero risk of locking out a real user."
+msgstr "Compte les soumissions sans preuve valide sans rien bloquer. Zéro risque de bloquer un utilisateur réel."
+
+msgid "Difficulty"
+msgstr "Difficulté"
+
+msgid "Disable the bot challenge?"
+msgstr "Désactiver le défi anti-bot ?"
+
+msgid "Enable Bot Challenge (monitor mode)"
+msgstr "Activer le défi anti-bot (mode surveillance)"
+
+msgid "Every login must carry an invisible proof-of-work solved by the browser."
+msgstr "Chaque connexion doit porter une preuve de calcul invisible résolue par le navigateur."
+
+msgid "Every login submission must carry an invisible proof-of-work solved by the browser."
+msgstr "Chaque soumission de connexion doit porter une preuve de calcul invisible résolue par le navigateur."
+
+msgid "Everything runs on your own site: no external service, no account, no data sent anywhere. Enabling starts in monitor mode: submissions without a valid proof are counted but never blocked, so you can verify real users are unaffected before enforcing. Note: login flows without JavaScript (or custom login plugins) cannot solve the challenge; monitor mode will reveal them."
+msgstr "Tout fonctionne sur votre propre site : aucun service externe, aucun compte, aucune donnée envoyée où que ce soit. L’activation démarre en mode surveillance : les soumissions sans preuve valide sont comptées mais jamais bloquées, afin de vérifier que vos utilisateurs réels ne sont pas affectés avant de passer en blocage. Note : les connexions sans JavaScript (ou via des extensions de connexion personnalisées) ne peuvent pas résoudre le défi ; le mode surveillance les révélera."
+
+msgid "How much computation each login costs the sender. Higher hurts botnets more but takes slightly longer on very old devices. Standard suits almost every site."
+msgstr "La quantité de calcul que chaque connexion coûte à l’expéditeur. Plus élevé pénalise davantage les botnets mais prend un peu plus de temps sur les appareils très anciens. Standard convient à presque tous les sites."
+
+msgid "Lightest cost. For sites with visitors on very old phones or computers."
+msgstr "Coût le plus léger. Pour les sites dont les visiteurs utilisent des téléphones ou ordinateurs très anciens."
+
+msgid "Login submissions will no longer have to solve the invisible proof-of-work. Your mode and difficulty are preserved and restored when you re-enable."
+msgstr "Les soumissions de connexion n’auront plus à résoudre la preuve de calcul invisible. Votre mode et votre difficulté sont conservés et restaurés à la réactivation."
+
+msgid "Make every login attempt cost CPU time: invisible to humans, expensive for botnets."
+msgstr "Faites payer chaque tentative de connexion en temps CPU : invisible pour les humains, coûteux pour les botnets."
+
+msgid "Make every login attempt cost the sender CPU time: invisible to humans, expensive for botnets."
+msgstr "Faites payer à l’expéditeur chaque tentative de connexion en temps CPU : invisible pour les humains, coûteux pour les botnets."
+
+msgid "Maximum cost for attackers. May take a second or two on older devices."
+msgstr "Coût maximal pour les attaquants. Peut prendre une seconde ou deux sur les appareils anciens."
+
+msgid "Monitoring submissions without a valid proof, not blocking yet. Review, then enforce."
+msgstr "Surveillance des soumissions sans preuve valide, sans blocage pour l’instant. Vérifiez, puis passez en blocage."
+
+msgid "No login submission without a valid proof in the current 7-day window."
+msgstr "Aucune soumission de connexion sans preuve valide sur la fenêtre de 7 jours en cours."
+
+msgid "Nothing to do for bots: the challenge is doing its job. If a real user reports being blocked, check that their browser runs JavaScript, or temporarily switch the bot challenge back to monitor mode."
+msgstr "Rien à faire pour les bots : le défi fait son travail. Si un utilisateur réel signale un blocage, vérifiez que son navigateur exécute JavaScript, ou repassez temporairement le défi anti-bot en mode surveillance."
+
+msgid "Proof-of-work"
+msgstr "Preuve de calcul"
+
+msgid "Rejects logins without a valid proof, even with correct credentials. Requires JavaScript on the login page."
+msgstr "Rejette les connexions sans preuve valide, même avec des identifiants corrects. Nécessite JavaScript sur la page de connexion."
+
+msgid "Start in Monitor to confirm your real users pass the challenge. Switch to Enforce once the counter above stays at bot-only levels."
+msgstr "Commencez en Surveillance pour confirmer que vos utilisateurs réels passent le défi. Passez en Blocage une fois que le compteur ci-dessus ne reflète plus que des bots."
+
+msgid "Your browser could not complete the security check. Please make sure JavaScript is enabled, then try again."
+msgstr "Votre navigateur n’a pas pu terminer la vérification de sécurité. Vérifiez que JavaScript est activé, puis réessayez."
+
+msgid "counts submissions without a valid proof without blocking. Always start here."
+msgstr "compte les soumissions sans preuve valide, sans blocage. Commencez toujours ici."
+
+msgid "how much CPU each attempt costs the sender. Standard suits almost every site."
+msgstr "la quantité de CPU que chaque tentative coûte à l’expéditeur. Standard convient à presque tous les sites."
+
+msgid "login submissions without a valid proof in the current 7-day window."
+msgstr "soumissions de connexion sans preuve valide sur la fenêtre de 7 jours en cours."
+
+msgid "rejects logins without a valid proof, even with correct credentials. Requires JavaScript on the login page."
+msgstr "rejette les connexions sans preuve valide, même avec des identifiants corrects. Nécessite JavaScript sur la page de connexion."
+
+msgid "the browser silently solves a small cryptographic puzzle before the login form is accepted. An invisible CAPTCHA with no external service."
+msgstr "le navigateur résout silencieusement un petit défi cryptographique avant que le formulaire de connexion ne soit accepté. Un CAPTCHA invisible sans service externe."

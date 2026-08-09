@@ -124,6 +124,12 @@ class LoginArmor {
 		// gated by the enable option and performed lazily on admin render.
 		require_once LOGIN_ARMOR_DIR . 'includes/class-geoip.php';
 
+		// Bot Challenge (Proof-of-Work) — class file always required so the
+		// AJAX settings handler can statically reference it on a fresh
+		// install. Constructor early-returns when off; zero-overhead contract.
+		require_once LOGIN_ARMOR_DIR . 'includes/class-pow-challenge.php';
+		new PowChallenge();
+
 		if ( is_admin() ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/Setup/SafeBaseline.php';
 			require_once LOGIN_ARMOR_DIR . 'admin/class-admin.php';
@@ -725,6 +731,7 @@ class LoginArmor {
 		$deleted += BreachCheck::purge_public_rate_limits();
 		$deleted += \LoginArmor\TwoFactor\Recovery::purge_claims();
 		$deleted += \LoginArmor\TwoFactor\TwoFactor::purge_rate_counters();
+		$deleted += PowChallenge::purge_rate_counters();
 		return $deleted;
 	}
 

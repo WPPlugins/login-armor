@@ -60,6 +60,7 @@ class LimitLogin {
 		'login_armor_2fa_setup_required',
 		'honeypot_caught',
 		'username_blacklisted',
+		'login_armor_pow_failed',
 	];
 
 	/**

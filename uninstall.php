@@ -116,6 +116,9 @@ function login_armor_uninstall_site(): void {
 		// V2.4.0 — Request Firewall + onboarding flag (added in V2.4.2 cleanup).
 		'login_armor_firewall',
 		'login_armor_onboarded',
+		// V2.5.0 — Bot Challenge (Proof-of-Work) settings + soft-failure counter.
+		'login_armor_pow',
+		'login_armor_pow_softfails',
 		// Legacy pre-release option name for the hardening toggles (superseded
 		// by login_armor_hardening; still present on very early installs).
 		'login_armor_hardening_options',
@@ -136,6 +139,12 @@ function login_armor_uninstall_site(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
 	$wpdb->query(
 		"DELETE FROM {$wpdb->options} WHERE option_name LIKE 'login_armor_hibp_public_rate_%' OR option_name LIKE 'login_armor_2fa_recovery_claim_%' OR option_name LIKE 'login_armor_2fa_account_failures_%' OR option_name LIKE 'login_armor_2fa_ip_atomic_%' OR option_name LIKE 'login_armor_2fa_totp_step_%'"
+	);
+
+	// V2.5.0 - Bot Challenge per-IP issuance rate-limit counters.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options} WHERE option_name LIKE 'login_armor_pow_rl_%'"
 	);
 
 	// Remove per-user theme preferences (v2.0.0).

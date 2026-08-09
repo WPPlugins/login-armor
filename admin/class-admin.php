@@ -144,6 +144,11 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_disable_firewall', [ $this, 'ajax_disable_firewall' ] );
 		add_action( 'wp_ajax_login_armor_save_firewall', [ $this, 'ajax_save_firewall' ] );
 
+		// Bot Challenge (Proof-of-Work).
+		add_action( 'wp_ajax_login_armor_enable_pow', [ $this, 'ajax_enable_pow' ] );
+		add_action( 'wp_ajax_login_armor_disable_pow', [ $this, 'ajax_disable_pow' ] );
+		add_action( 'wp_ajax_login_armor_save_pow', [ $this, 'ajax_save_pow' ] );
+
 		// Onboarding wizard + safe baseline.
 		add_action( 'wp_ajax_login_armor_onboard', [ $this, 'ajax_onboard' ] );
 		add_action( 'wp_ajax_login_armor_apply_safe_baseline', [ $this, 'ajax_apply_safe_baseline' ] );
@@ -677,6 +682,19 @@ class Admin {
 				'disableFailed'  => __( 'Could not disable the request firewall.', 'login-armor' ),
 				'ipAdded'        => __( 'Added your current IP to the allowlist.', 'login-armor' ),
 				'ipDetectFailed' => __( 'Could not detect your IP.', 'login-armor' ),
+			],
+			'powOff'            => [
+				'title'        => __( 'Disable the bot challenge?', 'login-armor' ),
+				'body'         => __( 'Login submissions will no longer have to solve the invisible proof-of-work. Your mode and difficulty are preserved and restored when you re-enable.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
+			'pow'               => [
+				'enabled'       => __( 'Bot challenge enabled in monitor mode.', 'login-armor' ),
+				'disabled'      => __( 'Bot challenge disabled.', 'login-armor' ),
+				'saved'         => __( 'Bot challenge settings saved.', 'login-armor' ),
+				'enableFailed'  => __( 'Could not enable the bot challenge.', 'login-armor' ),
+				'disableFailed' => __( 'Could not disable the bot challenge.', 'login-armor' ),
 			],
 			'safeBaseline'      => [
 				'title'        => __( 'Apply the safe baseline?', 'login-armor' ),
@@ -2757,6 +2775,58 @@ class Admin {
 		\LoginArmor\Firewall\Firewall::save_settings( $input );
 
 		$settings = \LoginArmor\Firewall\Firewall::get_settings();
+		wp_send_json_success(
+			[
+				'saved' => true,
+				'mode'  => $settings['mode'],
+			]
+		);
+	}
+
+	// ── Bot Challenge (Proof-of-Work) AJAX handlers ────────
+
+	/**
+	 * AJAX: enable the Bot Challenge. Always starts in monitor (log-only)
+	 * mode: the challenge never begins rejecting logins the instant it is
+	 * switched on; the admin must consciously flip it to enforce.
+	 */
+	public function ajax_enable_pow(): void {
+		$this->guard_admin_action();
+		\LoginArmor\PowChallenge::set_enabled( true );
+		wp_send_json_success(
+			[
+				'enabled' => true,
+				'mode'    => \LoginArmor\PowChallenge::get_mode(),
+			]
+		);
+	}
+
+	/**
+	 * AJAX: disable the Bot Challenge.
+	 */
+	public function ajax_disable_pow(): void {
+		$this->guard_admin_action();
+		\LoginArmor\PowChallenge::set_enabled( false );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * AJAX: save the Bot Challenge mode and difficulty. Does not touch the
+	 * master enabled flag (that is enable/disable only).
+	 */
+	public function ajax_save_pow(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$input = [
+			'mode'       => isset( $_POST['pow_mode'] ) ? sanitize_key( wp_unslash( $_POST['pow_mode'] ) ) : 'log_only',
+			'difficulty' => isset( $_POST['pow_difficulty'] ) ? sanitize_key( wp_unslash( $_POST['pow_difficulty'] ) ) : 'standard',
+		];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		\LoginArmor\PowChallenge::save_settings( $input );
+
+		$settings = \LoginArmor\PowChallenge::get_settings();
 		wp_send_json_success(
 			[
 				'saved' => true,

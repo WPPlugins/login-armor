@@ -38,6 +38,7 @@ if ( ! function_exists( 'login_armor_incident_pattern_label' ) ) {
 			case 'bot_honeypot_caught':     return __( 'Bot caught (honeypot)', 'login-armor' );
 			case '2fa_recovery_requested':  return __( '2FA recovery requested', 'login-armor' );
 			case 'firewall_block':          return __( 'Request firewall', 'login-armor' );
+			case 'pow_failed':              return __( 'Bot challenge failed', 'login-armor' );
 			default:                        return ucwords( str_replace( '_', ' ', $pattern ) );
 		}
 	}
@@ -59,6 +60,7 @@ if ( ! function_exists( 'login_armor_incident_pattern_desc' ) ) {
 			case 'bot_honeypot_caught':     return __( 'An automated bot filled the hidden honeypot field.', 'login-armor' );
 			case '2fa_recovery_requested':  return __( 'A two-factor recovery or bypass was requested.', 'login-armor' );
 			case 'firewall_block':          return __( 'A request matched a firewall rule (bad query string, path, method, agent or referrer).', 'login-armor' );
+			case 'pow_failed':              return __( 'A login was submitted without solving the invisible proof-of-work challenge.', 'login-armor' );
 			default:                        return '';
 		}
 	}
@@ -302,6 +304,11 @@ if ( $la_incident_id > 0 ) :
 			'title' => __( 'Request firewall', 'login-armor' ),
 			'desc'  => __( 'A request matched the 8G-inspired request firewall — a malicious query string, path, HTTP method, user agent or referrer. Repeated hits from one IP are aggregated into this single incident.', 'login-armor' ),
 			'todo'  => __( 'In monitor mode this was logged, not blocked — review the matches, then switch the firewall to enforce. If a legitimate request was matched, add its IP or path to the firewall allowlist.', 'login-armor' ),
+		),
+		'pow_failed' => array(
+			'title' => __( 'Bot challenge failed', 'login-armor' ),
+			'desc'  => __( 'A login was submitted without a valid proof-of-work: the invisible computation every real browser solves automatically. Almost always an automated client (bot, script) posting credentials directly. Repeated hits from one IP are aggregated into this single incident.', 'login-armor' ),
+			'todo'  => __( 'Nothing to do for bots: the challenge is doing its job. If a real user reports being blocked, check that their browser runs JavaScript, or temporarily switch the bot challenge back to monitor mode.', 'login-armor' ),
 		),
 	);
 
@@ -861,6 +868,7 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 					<option value="bot_honeypot_caught" <?php selected( $la_pattern, 'bot_honeypot_caught' ); ?>><?php esc_html_e( 'Bot honeypot', 'login-armor' ); ?></option>
 					<option value="2fa_recovery_requested" <?php selected( $la_pattern, '2fa_recovery_requested' ); ?>><?php esc_html_e( '2FA recovery requested', 'login-armor' ); ?></option>
 					<option value="firewall_block" <?php selected( $la_pattern, 'firewall_block' ); ?>><?php esc_html_e( 'Request firewall', 'login-armor' ); ?></option>
+					<option value="pow_failed" <?php selected( $la_pattern, 'pow_failed' ); ?>><?php esc_html_e( 'Bot challenge failed', 'login-armor' ); ?></option>
 				</select>
 			</div>
 

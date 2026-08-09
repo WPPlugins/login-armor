@@ -159,6 +159,8 @@ class LoginLogs {
 				return __( 'Blocked: bot trap', 'login-armor' );
 			case 'username_blacklisted':
 				return __( 'Blocked: reserved username', 'login-armor' );
+			case 'login_armor_pow_failed':
+				return __( 'Blocked: bot challenge not solved', 'login-armor' );
 		}
 
 		return sprintf(

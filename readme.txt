@@ -4,20 +4,20 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.0
-Stable tag: 2.4.8
+Stable tag: 2.5.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Twelve security modules + AI briefing: hide login, request firewall, brute force, 2FA, password policy, sessions, hardening, audit log. No upsells.
+Thirteen security modules + AI briefing: hide login, request firewall, brute force, 2FA, password policy, sessions, hardening, audit log. No upsells.
 
 == Description ==
 
 🇫🇷 **Fully translated into French. Interface et documentation intégralement disponibles en français.**
 
-**Twelve security modules. One lightweight plugin. No premium tier.**
+**Thirteen security modules. One lightweight plugin. No premium tier.**
 
-Login Armor protects WordPress login, accounts and administration with twelve independent modules. It is built for agencies, freelancers and site owners who want practical security, clear evidence and safe defaults without a remote dashboard, bundled telemetry or upsells.
+Login Armor protects WordPress login, accounts and administration with thirteen independent modules. It is built for agencies, freelancers and site owners who want practical security, clear evidence and safe defaults without a remote dashboard, bundled telemetry or upsells.
 
 = Why Login Armor =
 
@@ -26,7 +26,7 @@ Login Armor protects WordPress login, accounts and administration with twelve in
 * **Private by default:** data stays on your site. Optional external calls are disabled until you enable the related feature.
 * **Ready for real sites:** multisite support, reverse-proxy controls, WP-CLI commands and production-safe defaults.
 
-= Twelve security modules =
+= Thirteen security modules =
 
 1. **Hide Login:** replace `wp-login.php` with a private slug and return a 404 or redirect blocked visitors to a chosen URL.
 2. **Brute Force Protection:** escalating lockouts, subnet blocking, trusted proxy headers and coverage for login, password recovery, registration, XML-RPC and REST users.
@@ -40,6 +40,7 @@ Login Armor protects WordPress login, accounts and administration with twelve in
 10. **Session Management:** idle timeout, maximum lifetime, optional single-device access and one-click revocation of other sessions.
 11. **IP Geolocation:** cached country lookup for IPs shown in Incidents and Events, with private ranges excluded.
 12. **Request Firewall:** optional, monitor-first filtering of malicious paths, query strings and HTTP methods, with administrator exclusions and IP/path allowlists.
+13. **Bot Challenge:** an invisible proof-of-work the browser solves before the login form is accepted, an alternative to CAPTCHAs with no external service; monitor-first, then enforce.
 
 = Additional tools =
 
@@ -51,9 +52,9 @@ GPL forever. PHP 8.1+. WordPress 6.8+. Zero dependencies.
 
 ---
 
-**Douze modules de sécurité. Une seule extension légère. Aucune version premium.**
+**Treize modules de sécurité. Une seule extension légère. Aucune version premium.**
 
-Login Armor protège la connexion, les comptes et l'administration de WordPress grâce à douze modules indépendants. L'extension s'adresse aux agences, freelances et propriétaires de sites qui veulent une sécurité concrète, des preuves lisibles et des réglages sûrs, sans tableau de bord distant, télémétrie imposée ni upsell.
+Login Armor protège la connexion, les comptes et l'administration de WordPress grâce à treize modules indépendants. L'extension s'adresse aux agences, freelances et propriétaires de sites qui veulent une sécurité concrète, des preuves lisibles et des réglages sûrs, sans tableau de bord distant, télémétrie imposée ni upsell.
 
 = Pourquoi Login Armor =
 
@@ -62,7 +63,7 @@ Login Armor protège la connexion, les comptes et l'administration de WordPress 
 * **Privé par défaut :** les données restent sur votre site. Les appels externes optionnels sont désactivés tant que vous n'activez pas la fonction concernée.
 * **Prêt pour la production :** multisite, reverse proxies, commandes WP-CLI et réglages par défaut sécurisés.
 
-= Douze modules de sécurité =
+= Treize modules de sécurité =
 
 1. **Masquer la connexion :** remplace `wp-login.php` par un slug privé et renvoie une 404 ou redirige les visiteurs bloqués vers l'URL choisie.
 2. **Protection contre la force brute :** verrouillages progressifs, blocage de sous-réseaux, proxies de confiance et protection de la connexion, récupération, inscription, XML-RPC et REST users.
@@ -76,6 +77,7 @@ Login Armor protège la connexion, les comptes et l'administration de WordPress 
 10. **Gestion des sessions :** délai d'inactivité, durée maximale, accès limité à un appareil et révocation des autres sessions.
 11. **Géolocalisation IP :** pays des IP affichées dans Incidents et Événements, avec cache et exclusion des plages privées.
 12. **Pare-feu de requêtes :** filtrage optionnel, d'abord en surveillance, des chemins, requêtes et méthodes HTTP malveillants, avec exclusion des administrateurs et listes d'autorisation IP/chemins.
+13. **Défi anti-bot :** une preuve de calcul invisible résolue par le navigateur avant validation du formulaire de connexion, alternative aux CAPTCHA sans service externe ; d'abord en surveillance, puis en blocage.
 
 = Outils complémentaires =
 
@@ -210,6 +212,11 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 
 == Changelog ==
 
+= 2.5.0 =
+Feature release - Bot Challenge (invisible proof-of-work).
+
+* New - **Bot Challenge** (optional, off by default): the login page silently asks the browser to solve a small SHA-256 proof-of-work before the form is accepted. Invisible to humans (a fraction of a second), expensive for botnets that must pay the CPU cost on every attempt. An alternative to CAPTCHAs with no external service, no account and no data sent anywhere: everything runs on your site in vanilla JavaScript. Starts in monitor mode (counts submissions without a valid proof, blocks nothing); the admin reviews the counter, then switches to enforce. Challenges are single-use, short-lived, bound to the client IP and rate-limited per IP; XML-RPC, REST, cron, WP-CLI and AJAX login flows are exempt, and a rejected proof never counts toward the brute-force lockout, so a visitor with broken JavaScript cannot be locked out. Three difficulty presets and developer filters (difficulty, IP binding, verification skip). Enforced rejections aggregate into one incident per IP per hour. Suggested by a user; thank you.
+
 = 2.4.8 =
 Security follow-up. When a declared reverse proxy omits or corrupts the selected client-IP header, Login Armor now pauses per-client sanctions and raises an administrator warning instead of treating the shared proxy address as one visitor and potentially locking everyone out. Direct connections to the origin remain sanctionable by their TCP peer. Activity events retained during database-lock contention now reach the external webhook after repair, and malformed UTF-8 in one retained event can no longer block the later audit tail from being signed.
 
@@ -301,6 +308,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.5.0 =
+New optional Bot Challenge module: an invisible proof-of-work on the login form, a CAPTCHA alternative with no external service. Off by default; enabling starts in monitor mode. Existing sites unchanged.
 
 = 2.4.8 =
 Security follow-up: prevents a misconfigured trusted proxy from becoming a shared lockout identity and completes reliable webhook delivery for audit rows retained under contention.

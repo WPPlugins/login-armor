@@ -1557,6 +1557,52 @@
 			return;
 		}
 
+		/* ---------- Bot Challenge (Proof-of-Work) actions ---------- */
+
+		if (action === 'pow-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_pow', {}).then(function (json) {
+				if (json && json.success) {
+					toast(s('pow').enabled || 'Bot challenge enabled in monitor mode.', 'success');
+					setTimeout(function () { window.location.reload(); }, 700);
+				} else {
+					btn.disabled = false;
+					toast(s('pow').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'pow-disable') {
+			var powOff = s('powOff');
+			LA.confirm({
+				title: powOff.title,
+				body: powOff.body,
+				variant: 'danger',
+				confirmLabel: powOff.confirmLabel,
+				cancelLabel: powOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_pow', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('pow').disabled || 'Bot challenge disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 600);
+					} else {
+						btn.disabled = false;
+						toast(s('pow').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
 		if (action === 'firewall-add-ip') {
 			btn.disabled = true;
 			postAction('login_armor_get_current_ip', {}).then(function (json) {
@@ -1780,6 +1826,17 @@
 					firewall_request_uri_aggressive: fwChk('request_uri_aggressive'),
 					firewall_allow_ips:              fwIpsEl ? fwIpsEl.value : '',
 					firewall_allow_paths:            fwPathsEl ? fwPathsEl.value : ''
+				}));
+			}
+
+			// Save Bot Challenge (Proof-of-Work) settings if the form exists.
+			var powFormSaveAll = document.querySelector('[data-la-pow-form]');
+			if (powFormSaveAll) {
+				var powModeEl = powFormSaveAll.querySelector('[name="pow_mode"]:checked');
+				var powDiffEl = powFormSaveAll.querySelector('[name="pow_difficulty"]:checked');
+				promises.push(postAction('login_armor_save_pow', {
+					pow_mode:       powModeEl ? powModeEl.value : 'log_only',
+					pow_difficulty: powDiffEl ? powDiffEl.value : 'standard'
 				}));
 			}
 
@@ -2149,15 +2206,21 @@
 		});
 	})();
 
-	/* ---------- Radio card selection (Hide Login redirect type) ---------- */
+	/* ---------- Radio card selection (Hide Login redirect type, firewall
+	   and bot-challenge modes). Active state is cleared per radio GROUP so
+	   two groups in the same section never fight each other's highlight. */
 	document.querySelectorAll('.la-radio-opt').forEach(function(card) {
 		card.addEventListener('click', function() {
+			var radio = this.querySelector('input[type="radio"]');
+			var groupName = radio ? radio.name : '';
 			document.querySelectorAll('.la-radio-opt').forEach(function(c) {
-				c.classList.remove('la-radio-opt--active');
+				var r = c.querySelector('input[type="radio"]');
+				if (!groupName || (r && r.name === groupName)) {
+					c.classList.remove('la-radio-opt--active');
+				}
 			});
 			this.classList.add('la-radio-opt--active');
 			// Sync the hidden radio input
-			var radio = this.querySelector('input[type="radio"]');
 			if (radio) {
 				radio.checked = true;
 				// Update the redirect note text
@@ -2199,6 +2262,7 @@
 			'[data-la-2fa-settings-form] input, [data-la-2fa-settings-form] select, ' +
 			'[data-la-login-headers-form] input, ' +
 			'[data-la-firewall-form] input, [data-la-firewall-form] textarea, ' +
+			'[data-la-pow-form] input, ' +
 			'[data-la-breach-check-form] input, ' +
 			'[data-la-password-policy-form] input, ' +
 			'[data-la-session-form] input, ' +

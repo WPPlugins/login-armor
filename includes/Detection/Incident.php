@@ -29,6 +29,7 @@ class Incident {
 	public const PATTERN_BOT_HONEYPOT_CAUGHT       = 'bot_honeypot_caught';
 	public const PATTERN_2FA_RECOVERY_REQUESTED    = '2fa_recovery_requested';
 	public const PATTERN_FIREWALL_BLOCK            = 'firewall_block';
+	public const PATTERN_POW_FAILED                = 'pow_failed';
 
 	public const SEVERITY_LOW      = 1;
 	public const SEVERITY_MEDIUM   = 2;
@@ -466,6 +467,7 @@ class Incident {
 			self::PATTERN_BOT_HONEYPOT_CAUGHT,
 			self::PATTERN_2FA_RECOVERY_REQUESTED,
 			self::PATTERN_FIREWALL_BLOCK,
+			self::PATTERN_POW_FAILED,
 		);
 
 		if ( ! empty( $filters['status'] ) && in_array( $filters['status'], $allowed_status, true ) ) {

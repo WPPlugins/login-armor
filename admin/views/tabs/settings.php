@@ -240,6 +240,14 @@ $la_fw_server   = $la_fw_class ? \LoginArmor\Firewall\Firewall::detect_server() 
 $la_fw_blocks30 = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Firewall::count_blocks( '30d' ) : 0;
 $la_fw_recent   = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Firewall::recent_blocks( 5 ) : array();
 
+// Bot Challenge (Proof-of-Work) section state.
+$la_pow_class      = class_exists( '\LoginArmor\PowChallenge' );
+$la_pow_enabled    = $la_pow_class && \LoginArmor\PowChallenge::is_enabled();
+$la_pow_mode       = $la_pow_class ? \LoginArmor\PowChallenge::get_mode() : 'log_only';
+$la_pow_settings   = $la_pow_class ? \LoginArmor\PowChallenge::get_settings() : array();
+$la_pow_difficulty = isset( $la_pow_settings['difficulty'] ) ? (string) $la_pow_settings['difficulty'] : 'standard';
+$la_pow_softfails  = ( $la_pow_enabled && $la_pow_class ) ? \LoginArmor\PowChallenge::get_softfail_count() : 0;
+
 // AI Assistant section state (WP7 native AI Client).
 $la_ai_native_ok = \LoginArmor\AI\Client::is_available();
 $la_ai_state     = $la_ai_native_ok ? 'on' : 'off';
@@ -362,6 +370,22 @@ $la_sections = array(
 		'disable_action' => 'firewall-disable',
 	),
 	array(
+		'id'     => 'pow',
+		'file'   => 'pow.php',
+		'icon'   => 'circle-slash',
+		'label'  => __( 'Bot Challenge', 'login-armor' ),
+		'desc'   => $la_pow_enabled
+			? ( 'enforce' === $la_pow_mode
+				? __( 'Every login must carry an invisible proof-of-work solved by the browser.', 'login-armor' )
+				: __( 'Monitoring submissions without a valid proof, not blocking yet. Review, then enforce.', 'login-armor' ) )
+			: __( 'Make every login attempt cost CPU time: invisible to humans, expensive for botnets.', 'login-armor' ),
+		'state'  => $la_pow_enabled ? ( 'enforce' === $la_pow_mode ? 'on' : 'warn' ) : 'off',
+		'pill'   => $la_pow_enabled
+			? ( 'enforce' === $la_pow_mode ? __( 'Enforcing', 'login-armor' ) : __( 'Monitoring', 'login-armor' ) )
+			: __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'pow-disable',
+	),
+	array(
 		'id'     => 'activity-log',
 		'file'   => 'activity-settings.php',
 		'icon'   => 'pulse',
@@ -417,6 +441,7 @@ $la_sections = array(
 $la_cat_of = array(
 	'hide-login'      => 'access',
 	'limit-login'     => 'access',
+	'pow'             => 'access',
 	'two-factor'      => 'access',
 	'detection-logs'  => 'detection',
 	'activity-log'    => 'detection',

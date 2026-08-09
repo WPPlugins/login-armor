@@ -118,6 +118,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 </details>
 
 <details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Bot Challenge', 'login-armor' ); ?></summary>
+	<ul class="la-sidebar__list">
+		<li><strong><?php esc_html_e( 'Proof-of-work', 'login-armor' ); ?></strong>: <?php esc_html_e( 'the browser silently solves a small cryptographic puzzle before the login form is accepted. An invisible CAPTCHA with no external service.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Monitor', 'login-armor' ); ?></strong>: <?php esc_html_e( 'counts submissions without a valid proof without blocking. Always start here.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Enforce', 'login-armor' ); ?></strong>: <?php esc_html_e( 'rejects logins without a valid proof, even with correct credentials. Requires JavaScript on the login page.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'Difficulty', 'login-armor' ); ?></strong>: <?php esc_html_e( 'how much CPU each attempt costs the sender. Standard suits almost every site.', 'login-armor' ); ?></li>
+	</ul>
+</details>
+
+<details class="la-sidebar__section">
 	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Notifications', 'login-armor' ); ?></summary>
 	<p class="la-sidebar__text"><?php esc_html_e( 'Get alerted via Slack, Discord, or a custom webhook when attacks reach a threshold. Use the Test button to verify your URL.', 'login-armor' ); ?></p>
 </details>
