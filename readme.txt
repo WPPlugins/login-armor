@@ -3,8 +3,8 @@ Contributors: wpformation
 Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
-Tested up to: 7.0
-Stable tag: 2.5.0
+Tested up to: 7.1
+Stable tag: 2.5.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -212,6 +212,12 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 
 == Changelog ==
 
+= 2.5.1 =
+Compatibility release - the firewall no longer blocks your site calling itself, and REST API exceptions are editable from the settings screen.
+
+* Fixed - **The request firewall no longer inspects the requests your site makes to itself.** WordPress loops back on itself constantly (cron, Site Health, updates) and plugins do too: SEOPress fetches a post's own public page to build its content analysis. Those requests arrive anonymous, like any visitor. Only `127.0.0.1` was exempt, which covers local development but not a live site, where the call leaves and comes back through the server's public address. A site blocking itself breaks features for no security gain. The check compares the TCP peer with the server address, both supplied by the web server, so a forged `X-Forwarded-For` header cannot buy the exemption. Note for shared hosting: the public address is common to the whole machine, so neighbouring sites are exempt too.
+* Improved - **Restrict REST API** no longer forces a choice between "restricted" and "compatible with my plugins". A new field under the toggle lists the REST namespaces that must stay public (one per line, for example `seopress/v1`), on top of the built-in oEmbed, Contact Form 7 and Site Health entries. Until now that list could only be extended with the PHP filter `login_armor_rest_public_namespaces`, which is out of reach for most site owners. The field accepts what people actually paste (`seopress/v1`, `/wp-json/seopress/v1/`, a full REST URL) and normalises it. Entries are matched as a namespace prefix, so allowing `seopress/v1` never opens `seopress/v1000`, and a single segment such as `wp` is refused outright since it would reopen every core route. Any entry under `wp/` raises a warning, because that undoes the very protection the toggle provides. The `login_armor_rest_public_namespaces` filter keeps working and still has the final say.
+
 = 2.5.0 =
 Feature release - Bot Challenge (invisible proof-of-work).
 
@@ -308,6 +314,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.5.1 =
+Compatibility release. The firewall no longer blocks the requests your site makes to itself, which could break plugins such as SEOPress. Restrict REST API now has an exceptions field, so a plugin needing public REST access no longer requires custom PHP.
 
 = 2.5.0 =
 New optional Bot Challenge module: an invisible proof-of-work on the login form, a CAPTCHA alternative with no external service. Off by default; enabling starts in monitor mode. Existing sites unchanged.

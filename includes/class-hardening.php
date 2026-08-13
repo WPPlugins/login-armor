@@ -27,6 +27,28 @@ class Hardening {
 	public const OPTION_KEY = 'login_armor_hardening';
 
 	/**
+	 * Admin-defined REST namespaces that stay public when `restrict_rest_api` is on.
+	 *
+	 * Stored outside OPTION_KEY (which only ever holds booleans), like the
+	 * reserved-usernames blacklist.
+	 *
+	 * @since 2.5.1
+	 */
+	public const OPTION_REST_NAMESPACES = 'login_armor_hardening_rest_namespaces';
+
+	/**
+	 * REST namespaces kept public out of the box, whatever the admin types.
+	 *
+	 * @since 2.5.1
+	 *
+	 * @var string[]
+	 */
+	public const DEFAULT_REST_NAMESPACES = [ 'oembed/', 'contact-form-7/', 'wp-site-health/' ];
+
+	/** @var int Upper bound on stored namespaces - a guard against a pasted file. */
+	private const MAX_REST_NAMESPACES = 50;
+
+	/**
 	 * Default values for all toggles (all off).
 	 *
 	 * @var array<string, bool>
@@ -873,6 +895,124 @@ class Hardening {
 	}
 
 	/**
+	 * Normalize a raw textarea of REST namespaces into the internal form.
+	 *
+	 * Users type what they see, so accept `seopress/v1`, `/wp-json/seopress/v1/`
+	 * or `wp-json/seopress/v1` and store the single canonical form `seopress/v1/`.
+	 * The trailing slash is mandatory: matching is a prefix comparison, so a bare
+	 * `seopress/v1` would also open `seopress/v1000/`.
+	 *
+	 * @since 2.5.1
+	 *
+	 * @param string $raw Raw textarea content, one namespace per line.
+	 * @return array<int, string> Normalized namespaces, deduplicated and capped.
+	 */
+	public static function normalize_rest_namespaces( string $raw ): array {
+		$lines = preg_split( '/[\r\n,]+/', $raw );
+		if ( ! is_array( $lines ) ) {
+			return [];
+		}
+
+		$clean = [];
+		foreach ( $lines as $line ) {
+			$entry = strtolower( trim( (string) $line ) );
+			if ( '' === $entry ) {
+				continue;
+			}
+
+			// Strip a pasted full REST URL or a leading /wp-json/ prefix.
+			$parsed = wp_parse_url( $entry, PHP_URL_PATH );
+			if ( is_string( $parsed ) && '' !== $parsed ) {
+				$entry = $parsed;
+			}
+			$entry       = trim( $entry, '/' );
+			$rest_prefix = trim( (string) rest_get_url_prefix(), '/' );
+			if ( '' !== $rest_prefix && 0 === strpos( $entry, $rest_prefix . '/' ) ) {
+				$entry = substr( $entry, strlen( $rest_prefix ) + 1 );
+			}
+
+			// Keep only characters a REST namespace can legitimately contain. The
+			// dot matters: core ships `oembed/1.0`, and dropping it would turn a
+			// correct entry into a silently inert `oembed/10`.
+			$entry = preg_replace( '#[^a-z0-9_.\-/]#', '', (string) $entry );
+			$entry = trim( (string) $entry, '/' );
+			if ( '' === $entry || false !== strpos( $entry, '..' ) ) {
+				continue;
+			}
+
+			// A REST namespace is always vendor + version (`wp/v2`, `oembed/1.0`,
+			// `seopress/v1`). Refusing a single segment is what stops a half-typed
+			// `wp` from being auto-saved as `wp/`, which would open every core
+			// route to anonymous callers.
+			if ( substr_count( $entry, '/' ) < 1 ) {
+				continue;
+			}
+
+			$clean[] = $entry . '/';
+		}
+
+		return array_slice( array_values( array_unique( $clean ) ), 0, self::MAX_REST_NAMESPACES );
+	}
+
+	/**
+	 * The admin-defined REST namespaces allowed without authentication.
+	 *
+	 * @since 2.5.1
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_rest_namespaces(): array {
+		$stored = get_option( self::OPTION_REST_NAMESPACES, [] );
+
+		return is_array( $stored ) ? array_values( array_filter( $stored, 'is_string' ) ) : [];
+	}
+
+	/**
+	 * The entries that reopen WordPress core routes to anonymous callers.
+	 *
+	 * Anything under the `wp/` namespace is core content and accounts, which is
+	 * exactly what this toggle exists to close. Computed server-side so the UI
+	 * warning cannot drift from what the gate actually allows.
+	 *
+	 * @since 2.5.1
+	 *
+	 * @param array<int, string>|null $list Namespaces to inspect; stored ones when null.
+	 * @return array<int, string> The risky entries, without their trailing slash.
+	 */
+	public static function risky_rest_namespaces( ?array $list = null ): array {
+		$list   = null === $list ? self::get_rest_namespaces() : $list;
+		$risky  = [];
+
+		foreach ( $list as $namespace ) {
+			if ( ! is_string( $namespace ) ) {
+				continue;
+			}
+			if ( 0 === strpos( $namespace, 'wp/' ) ) {
+				$risky[] = rtrim( $namespace, '/' );
+			}
+		}
+
+		return $risky;
+	}
+
+	/**
+	 * The stored namespaces rendered back into textarea form.
+	 *
+	 * The trailing slash is an implementation detail of the prefix match, so it is
+	 * hidden from the field the admin reads and edits.
+	 *
+	 * @since 2.5.1
+	 */
+	public static function get_rest_namespaces_textarea(): string {
+		$lines = [];
+		foreach ( self::get_rest_namespaces() as $namespace ) {
+			$lines[] = rtrim( $namespace, '/' );
+		}
+
+		return implode( "\n", $lines );
+	}
+
+	/**
 	 * Return a WP_Error for unauthenticated REST requests, with an allowlist.
 	 *
 	 * @param \WP_Error|null|true $result Current authentication result.
@@ -916,9 +1056,10 @@ class Hardening {
 			/**
 			 * Filter the list of REST API namespaces allowed for unauthenticated access.
 			 *
-			 * Default: oembed/, contact-form-7/, wp-site-health/. Admins running other
-			 * forms or analytics plugins (Gravity Forms, WPForms, Forminator, Fluent
-			 * Forms, etc.) can extend the list without editing plugin code.
+			 * The list passed in is the built-in set (oembed/, contact-form-7/,
+			 * wp-site-health/) plus whatever the admin entered in the Hardening
+			 * section. Since 2.5.1 that field covers the common case, so this filter
+			 * is only needed to compute the list dynamically or to remove an entry.
 			 *
 			 * Example:
 			 *     add_filter( 'login_armor_rest_public_namespaces', function ( $list ) {
@@ -932,11 +1073,20 @@ class Hardening {
 			 */
 			$public_namespaces = apply_filters(
 				'login_armor_rest_public_namespaces',
-				[ 'oembed/', 'contact-form-7/', 'wp-site-health/' ]
+				array_values(
+					array_unique(
+						array_merge( self::DEFAULT_REST_NAMESPACES, self::get_rest_namespaces() )
+					)
+				)
 			);
-			foreach ( $public_namespaces as $namespace ) {
-				if ( 0 === strpos( $route, $namespace ) ) {
-					return $result;
+			if ( is_array( $public_namespaces ) ) {
+				foreach ( $public_namespaces as $namespace ) {
+					if ( ! is_string( $namespace ) || '' === $namespace ) {
+						continue;
+					}
+					if ( 0 === strpos( $route, $namespace ) ) {
+						return $result;
+					}
 				}
 			}
 		}

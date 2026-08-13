@@ -398,7 +398,69 @@ final class Firewall {
 		if ( $this->is_rest_request() ) {
 			return true;
 		}
+		if ( self::is_self_request() ) {
+			return true;
+		}
 		return false;
+	}
+
+	/**
+	 * Whether the site is calling itself.
+	 *
+	 * WordPress loops back constantly (cron, Site Health, updates), and plugins
+	 * do too: SEOPress fetches a post's own public page to build its content
+	 * analysis. Those requests arrive anonymous, like any visitor. Only
+	 * 127.0.0.1 was exempt, which covers local development but not production,
+	 * where the call leaves and re-enters through the server's public address
+	 * (hairpin NAT). A site blocking itself breaks features for no security
+	 * gain, and the prime directive is never to break a legitimate site.
+	 *
+	 * Both sides of the comparison come from the web server, never from a
+	 * client-controlled header: LoginArmor::get_client_ip() must NOT be used
+	 * here, since a site configured to trust X-Forwarded-For would then let an
+	 * attacker skip the whole firewall by forging the server's own address.
+	 *
+	 * Known trade-off: on shared hosting the public address is common to every
+	 * site on the machine, so neighbours on that address are exempt too. That is
+	 * a narrow exposure (an attacker must already be hosted alongside the site)
+	 * against a breakage that is otherwise certain and silent.
+	 *
+	 * @since 2.5.1
+	 */
+	public static function is_self_request(): bool {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Both values come from the web server, not the client, and inet_pton() below rejects anything that is not a well-formed address.
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( sanitize_text_field( (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) ) : '';
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Same rationale.
+		$server = isset( $_SERVER['SERVER_ADDR'] ) ? trim( sanitize_text_field( (string) wp_unslash( $_SERVER['SERVER_ADDR'] ) ) ) : '';
+
+		if ( '' === $remote || '' === $server ) {
+			return false;
+		}
+
+		// Normalise the IPv4-mapped IPv6 form so ::ffff:203.0.113.10 and
+		// 203.0.113.10 are recognised as the same host: inet_pton() returns 16
+		// bytes for the mapped form and 4 for the plain one, which would never
+		// compare equal on their own.
+		$normalize = static function ( string $ip ): string {
+			$packed = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Malformed input must yield false, not a notice.
+			if ( false === $packed ) {
+				return '';
+			}
+			$mapped_prefix = str_repeat( "\0", 10 ) . "\xff\xff";
+			if ( 16 === strlen( $packed ) && 0 === strncmp( $packed, $mapped_prefix, 12 ) ) {
+				$packed = substr( $packed, 12 );
+			}
+			return $packed;
+		};
+
+		$remote_packed = $normalize( $remote );
+		$server_packed = $normalize( $server );
+
+		if ( '' === $remote_packed || '' === $server_packed ) {
+			return false;
+		}
+
+		return hash_equals( $server_packed, $remote_packed );
 	}
 
 	/**

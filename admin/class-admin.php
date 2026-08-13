@@ -61,6 +61,9 @@ class Admin {
 		// Lot 14 — Username blacklist inline save.
 		add_action( 'wp_ajax_login_armor_save_username_blacklist', [ $this, 'ajax_save_username_blacklist' ] );
 
+		// 2.5.1 - Public REST namespaces inline save.
+		add_action( 'wp_ajax_login_armor_save_rest_namespaces', [ $this, 'ajax_save_rest_namespaces' ] );
+
 		// Lot 6 — Limit Login AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_limit_settings', [ $this, 'ajax_save_limit_settings' ] );
 		add_action( 'wp_ajax_login_armor_enable_limit', [ $this, 'ajax_enable_limit' ] );
@@ -1456,6 +1459,31 @@ class Admin {
 		Hardening::sync_htaccess();
 
 		wp_send_json_success( array( 'saved' => true ) );
+	}
+
+	/**
+	 * AJAX: persist the public REST namespaces allowlist (2.5.1).
+	 *
+	 * Normalizes the textarea content, stores the resulting array, and returns
+	 * the new count plus the normalized text so the field can echo back what
+	 * was actually saved.
+	 */
+	public function ajax_save_rest_namespaces(): void {
+		$this->guard_admin_action();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$raw = isset( $_POST['namespaces'] ) ? sanitize_textarea_field( wp_unslash( $_POST['namespaces'] ) ) : '';
+
+		$list = Hardening::normalize_rest_namespaces( $raw );
+		update_option( Hardening::OPTION_REST_NAMESPACES, $list, false );
+
+		wp_send_json_success(
+			array(
+				'count'      => count( $list ),
+				'normalized' => Hardening::get_rest_namespaces_textarea(),
+				'risky'      => Hardening::risky_rest_namespaces( $list ),
+			)
+		);
 	}
 
 	/**

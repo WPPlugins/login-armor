@@ -2170,6 +2170,83 @@
 		});
 	})();
 
+	/* ---------- 2.5.1 - Public REST namespaces inline save + reveal ---------- */
+	(function initRestNamespaces() {
+		var panel = document.querySelector('[data-la-restns-panel]');
+		if (!panel) { return; }
+
+		var toggle = document.querySelector('[data-la-hardening-form] input[name="restrict_rest_api"]');
+		var input  = panel.querySelector('[data-la-restns-input]');
+		var count  = panel.querySelector('[data-la-restns-count]');
+		var warn   = panel.querySelector('[data-la-restns-warning]');
+
+		function reveal(on) {
+			if (on) {
+				panel.removeAttribute('hidden');
+			} else {
+				panel.setAttribute('hidden', '');
+			}
+		}
+
+		// The server decides what counts as risky and returns the offending
+		// entries: duplicating that rule here would let the two drift apart.
+		var warnList = panel.querySelector('[data-la-restns-warning-list]');
+
+		function showWarning(risky) {
+			if (!warn) { return; }
+			if (Array.isArray(risky) && risky.length) {
+				if (warnList) { warnList.textContent = risky.join(', '); }
+				warn.removeAttribute('hidden');
+			} else {
+				warn.setAttribute('hidden', '');
+			}
+		}
+
+		if (toggle) {
+			reveal(toggle.checked);
+			toggle.addEventListener('change', function () { reveal(toggle.checked); });
+		}
+
+		if (!input) { return; }
+
+		var timer = null;
+		input.addEventListener('input', function () {
+			if (timer) { clearTimeout(timer); }
+			timer = setTimeout(function () {
+				if (!adminNonce) { return; }
+				var body = new URLSearchParams();
+				body.append('action', 'login_armor_save_rest_namespaces');
+				body.append('nonce', adminNonce);
+				body.append('namespaces', input.value);
+				fetch(ajaxUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: body.toString()
+				}).then(function (r) { return r.json(); }).then(function (json) {
+					if (!json || !json.success || !json.data) { return; }
+					if (count) { count.textContent = String(json.data.count || 0); }
+					showWarning(json.data.risky);
+					// Echo back exactly what was stored, so the admin never reads a
+					// value the gate does not use. Skip while the field has focus,
+					// to avoid rewriting text under the cursor mid-typing.
+					if (typeof json.data.normalized === 'string'
+						&& document.activeElement !== input
+						&& input.value !== json.data.normalized) {
+						input.value = json.data.normalized;
+					}
+					if (window.LA && window.LA.toast) {
+						window.LA.toast('Saved', 'success');
+					}
+				}).catch(function () {
+					if (window.LA && window.LA.toast) {
+						window.LA.toast('Network error.', 'error');
+					}
+				});
+			}, 500);
+		});
+	})();
+
 	/* ---------- Slug input: real-time normalization ---------- */
 	(function initSlugNormalize() {
 		var slugInput = document.getElementById('la-hide-slug');

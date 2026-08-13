@@ -5689,7 +5689,7 @@ msgstr "Sélectionner cet incident pour les actions groupées"
 
 #: admin/views/tabs/incidents.php:963
 msgid "Attack entry point — bypasses the hidden login URL"
-msgstr "Point d’entrée de l’attaque — contourne l’URL de connexion cachée"
+msgstr "Point d’entrée de l’attaque : contourne l’URL de connexion cachée"
 
 #: admin/views/tabs/incidents.php:966
 msgid "via %s"
@@ -5726,7 +5726,7 @@ msgstr "Clés de sécurité modifiées depuis la dernière référence"
 
 #: admin/views/tabs/activity.php:421
 msgid "Security keys changed — not tampering."
-msgstr "Clés de sécurité modifiées — aucune falsification."
+msgstr "Clés de sécurité modifiées, aucune falsification."
 
 #: admin/views/tabs/activity.php:422
 msgid ""
@@ -5887,7 +5887,7 @@ msgstr "Votre IP d’administration"
 
 #: includes/AI/PostureAdvisor.php:177
 msgid "Not whitelisted — risk of locking yourself out."
-msgstr "Pas en liste blanche — risque de vous bloquer vous-même."
+msgstr "Pas en liste blanche : risque de vous bloquer vous-même."
 
 #: includes/AI/PostureAdvisor.php:183
 msgid "Two-factor authentication"
@@ -6950,7 +6950,7 @@ msgstr "limitation des tentatives de connexion"
 
 #: admin/class-admin.php:2687
 msgid "Login Armor — another security plugin overlaps with this one"
-msgstr "Login Armor — une autre extension de sécurité chevauche celle-ci"
+msgstr "Login Armor : une autre extension de sécurité chevauche celle-ci"
 
 #: admin/class-admin.php:2689
 msgid ""
@@ -8014,3 +8014,15 @@ msgstr "rejette les connexions sans preuve valide, même avec des identifiants c
 
 msgid "the browser silently solves a small cryptographic puzzle before the login form is accepted. An invisible CAPTCHA with no external service."
 msgstr "le navigateur résout silencieusement un petit défi cryptographique avant que le formulaire de connexion ne soit accepté. Un CAPTCHA invisible sans service externe."
+
+msgid "REST API exceptions"
+msgstr "Exceptions de l’API REST"
+
+msgid "Some plugins need part of the REST API to stay public. List one namespace per line, exactly as it appears after /wp-json/, for example seopress/v1. Changes auto-save."
+msgstr "Certaines extensions ont besoin qu’une partie de l’API REST reste publique. Indiquez un espace de noms par ligne, exactement tel qu’il apparaît après /wp-json/, par exemple seopress/v1. Les modifications sont enregistrées automatiquement."
+
+msgid "namespace(s) kept public, on top of the built-in ones:"
+msgstr "espace(s) de noms laissés publics, en plus de ceux intégrés :"
+
+msgid "reopens WordPress core routes, including your content and your list of accounts, to anyone. That is exactly what this option prevents. Remove it unless you know one of your plugins needs it."
+msgstr "rouvre les routes du cœur de WordPress, dont vos contenus et votre liste de comptes, à n’importe qui. C’est précisément ce que cette option empêche. Retirez-le, sauf si vous savez qu’une de vos extensions en a besoin."

@@ -67,6 +67,8 @@ function login_armor_uninstall_site(): void {
 		'login_armor_hardening',
 		// Lot 14 — Hardening: Username Blacklist.
 		'login_armor_hardening_username_blacklist',
+		// 2.5.1 : Hardening, public REST namespaces allowlist.
+		'login_armor_hardening_rest_namespaces',
 		'login_armor_activation_acknowledged',
 		// V2.1.1 — Activity Log integrity chain (added in V2.1.5 cleanup).
 		'login_armor_v211_chain_initialized',

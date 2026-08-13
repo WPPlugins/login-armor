@@ -74,6 +74,20 @@ $la_blacklist          = \LoginArmor\Hardening\UsernameBlacklist::get_blacklist(
 $la_blacklist_matches  = \LoginArmor\Hardening\UsernameBlacklist::existing_matching_users();
 $la_blacklist_textarea = implode( "\n", $la_blacklist );
 
+// Public REST namespaces (2.5.1). Rendered under the Request filtering group,
+// beside the restrict_rest_api toggle it qualifies. Restricting the REST API is
+// all-or-nothing otherwise, and a third-party plugin whose namespace must stay
+// public used to require a PHP filter.
+$la_rest_ns_visible = ! empty( $la_hardening['restrict_rest_api'] );
+$la_rest_ns_text    = \LoginArmor\Hardening::get_rest_namespaces_textarea();
+$la_rest_ns_count   = count( \LoginArmor\Hardening::get_rest_namespaces() );
+$la_rest_ns_risky   = \LoginArmor\Hardening::risky_rest_namespaces();
+$la_rest_ns_default = [];
+foreach ( \LoginArmor\Hardening::DEFAULT_REST_NAMESPACES as $la_ns ) {
+	$la_rest_ns_default[] = rtrim( $la_ns, '/' );
+}
+$la_rest_ns_default = implode( ', ', $la_rest_ns_default );
+
 ?>
 <section class="la-card la-card--section" id="hardening" data-la-section="hardening">
 	<div class="la-card-body la-harden-body">
@@ -123,6 +137,40 @@ $la_blacklist_textarea = implode( "\n", $la_blacklist );
 							</div>
 						<?php endforeach; ?>
 					</div>
+					<?php if ( in_array( 'restrict_rest_api', $la_group['keys'], true ) ) : ?>
+						<div class="la-sub-panel" data-la-restns-panel<?php echo $la_rest_ns_visible ? '' : ' hidden'; ?>>
+							<div class="la-sub-panel__head">
+								<h3 class="la-sub-panel__title"><?php esc_html_e( 'REST API exceptions', 'login-armor' ); ?></h3>
+								<p class="la-sub-panel__desc">
+									<?php esc_html_e( 'Some plugins need part of the REST API to stay public. List one namespace per line, exactly as it appears after /wp-json/, for example seopress/v1. Changes auto-save.', 'login-armor' ); ?>
+								</p>
+							</div>
+							<label class="la-field">
+								<textarea
+									rows="4"
+									cols="40"
+									class="la-input la-input--mono"
+									name="rest_public_namespaces"
+									placeholder="seopress/v1"
+									data-la-restns-input
+								><?php echo esc_textarea( $la_rest_ns_text ); ?></textarea>
+							</label>
+							<p class="la-muted la-sub-panel__counter">
+								<span data-la-restns-count><?php echo (int) $la_rest_ns_count; ?></span>
+								<?php esc_html_e( 'namespace(s) kept public, on top of the built-in ones:', 'login-armor' ); ?>
+								<code><?php echo esc_html( $la_rest_ns_default ); ?></code>
+							</p>
+							<div class="la-warning-banner" data-la-restns-warning<?php echo empty( $la_rest_ns_risky ) ? ' hidden' : ''; ?>>
+								<span class="la-warning-banner__icon" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+								</span>
+								<span>
+									<strong data-la-restns-warning-list><?php echo esc_html( implode( ', ', $la_rest_ns_risky ) ); ?></strong>
+									<?php esc_html_e( 'reopens WordPress core routes, including your content and your list of accounts, to anyone. That is exactly what this option prevents. Remove it unless you know one of your plugins needs it.', 'login-armor' ); ?>
+								</span>
+							</div>
+						</div>
+					<?php endif; ?>
 					<?php if ( in_array( 'block_reserved_usernames', $la_group['keys'], true ) ) : ?>
 						<div class="la-sub-panel" data-la-blacklist-panel<?php echo $la_blacklist_visible ? '' : ' hidden'; ?>>
 							<div class="la-sub-panel__head">
