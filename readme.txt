@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 2.5.1
+Stable tag: 2.5.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -212,6 +212,11 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 
 == Changelog ==
 
+= 2.5.2 =
+Fix from a user report - the password reset link could fail every time when Hide Login was enabled.
+
+* Fixed - **The password reset link no longer loses the account it points to.** WordPress puts the account name inside the reset link, so an e-mail address appears there percent-encoded (`jean%40example.com`). When rebuilding that link, Hide Login used a WordPress function that deletes every percent-encoded sequence from a value: correct for a form field, destructive for a URL. `jean%40example.com` became `jeanexample.com`, WordPress could no longer match the account, and the visitor was sent back to "this key is no longer valid" on every attempt, with no way out except disabling the plugin. Sites whose usernames are e-mail addresses were affected as soon as the trailing slash of the clicked address did not match the site's permalink structure, which happens whenever a server, a CDN or a mail client normalises the link. An encoded `redirect_to` was corrupted the same way after a normal login. The rebuilt query string now keeps its encoding intact, while NUL bytes and carriage returns, raw or encoded, are still stripped so no response header can be forged. Reported by Damien NICOU; thank you.
+
 = 2.5.1 =
 Compatibility release - the firewall no longer blocks your site calling itself, and REST API exceptions are editable from the settings screen.
 
@@ -314,6 +319,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.5.2 =
+Fixes password reset links failing with "this key is no longer valid" when Hide Login is enabled and usernames are e-mail addresses. Recommended for every site using Hide Login.
 
 = 2.5.1 =
 Compatibility release. The firewall no longer blocks the requests your site makes to itself, which could break plugins such as SEOPress. Restrict REST API now has an exceptions field, so a plugin needing public REST access no longer requires custom PHP.

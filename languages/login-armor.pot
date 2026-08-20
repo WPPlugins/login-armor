@@ -6135,64 +6135,64 @@ msgstr ""
 msgid "Forbidden"
 msgstr ""
 
-#: includes/class-hide-login.php:817
+#: includes/class-hide-login.php:850
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-hide-login.php:855
+#: includes/class-hide-login.php:888
 msgid "This slug cannot be used. Try Regenerate for a safe random slug."
 msgstr ""
 
-#: includes/class-hide-login.php:1003
+#: includes/class-hide-login.php:1036
 msgid "Method 1 — WP-CLI (recommended)"
 msgstr ""
 
-#: includes/class-hide-login.php:1004
+#: includes/class-hide-login.php:1037
 msgid "Run from your server shell. A fresh slug is generated on the next admin page load."
 msgstr ""
 
-#: includes/class-hide-login.php:1008
+#: includes/class-hide-login.php:1041
 msgid "Method 2 — Database (phpMyAdmin, Adminer)"
 msgstr ""
 
 #. translators: %s: database table prefix.
-#: includes/class-hide-login.php:1011
+#: includes/class-hide-login.php:1044
 msgid "Run this SQL query. Replace %s with your own prefix if different."
 msgstr ""
 
-#: includes/class-hide-login.php:1020
+#: includes/class-hide-login.php:1053
 msgid "Method 3 — FTP last resort"
 msgstr ""
 
-#: includes/class-hide-login.php:1021
+#: includes/class-hide-login.php:1054
 msgid "Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load."
 msgstr ""
 
-#: includes/class-hide-login.php:1039
+#: includes/class-hide-login.php:1072
 msgid "[%s] LoginArmor: your login URL was regenerated"
 msgstr ""
 
-#: includes/class-hide-login.php:1041
+#: includes/class-hide-login.php:1074
 msgid "[%s] LoginArmor: your login URL"
 msgstr ""
 
-#: includes/class-hide-login.php:1045
+#: includes/class-hide-login.php:1078
 msgid "Your LoginArmor login URL was just regenerated."
 msgstr ""
 
-#: includes/class-hide-login.php:1046
+#: includes/class-hide-login.php:1079
 msgid "Here is your current LoginArmor login URL."
 msgstr ""
 
-#: includes/class-hide-login.php:1048
+#: includes/class-hide-login.php:1081
 msgid "Login URL:"
 msgstr ""
 
-#: includes/class-hide-login.php:1051
+#: includes/class-hide-login.php:1084
 msgid "Bookmark this URL now. If you lose it, use one of these recovery methods:"
 msgstr ""
 
-#: includes/class-hide-login.php:1061
+#: includes/class-hide-login.php:1094
 msgid "-- LoginArmor"
 msgstr ""
 

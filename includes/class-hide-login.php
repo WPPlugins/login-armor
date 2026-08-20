@@ -422,6 +422,37 @@ class HideLogin {
 		exit;
 	}
 
+	/**
+	 * Sanitise a raw QUERY_STRING for reuse in a redirect target or in a
+	 * rebuilt `$_SERVER['REQUEST_URI']`.
+	 *
+	 * `sanitize_text_field()` must NEVER be used for this. It strips every
+	 * percent-encoded sequence from the value (`%40`, `%20`, `%C3%A9`...),
+	 * which silently corrupts any encoded parameter. On the password-reset
+	 * flow that turns `login=jean%40client.fr` into `login=jeanclient.fr`,
+	 * so `check_password_reset_key()` can no longer resolve the account and
+	 * the user is bounced to `?action=lostpassword&error=invalidkey`: the
+	 * "this link is no longer valid" dead end, on every single attempt,
+	 * for every site whose logins are e-mail addresses. Same damage on
+	 * `redirect_to=https%3A%2F%2F...` after a normal login.
+	 *
+	 * Percent-encoding is therefore preserved verbatim. Only what could
+	 * corrupt the response is removed: NUL bytes and CR/LF, raw or encoded,
+	 * the header-injection vectors. On the redirect paths `wp_safe_redirect()`
+	 * additionally applies core's `wp_sanitize_redirect()`, which enforces a
+	 * character allow-list while keeping `%XX` intact.
+	 *
+	 * @since 2.5.2
+	 *
+	 * @param string $query Raw query string (already unslashed).
+	 * @return string Safe query string, percent-encoding preserved.
+	 */
+	private function sanitize_query_string( string $query ): string {
+		$query = wp_kses_no_null( $query );
+		$query = str_replace( array( "\r", "\n", "\t" ), '', $query );
+		return (string) _deep_replace( array( '%0d', '%0a', '%0D', '%0A' ), $query );
+	}
+
 	private function use_trailing_slashes(): bool {
 		return '/' === substr( (string) get_option( 'permalink_structure' ), -1, 1 );
 	}
@@ -477,7 +508,8 @@ class HideLogin {
 			&& get_option( 'permalink_structure' )
 		) {
 			$query = ! empty( $_SERVER['QUERY_STRING'] )
-				? '?' . sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_query_string() is the sanitiser here; sanitize_text_field() would strip every %XX sequence and corrupt the query.
+				? '?' . $this->sanitize_query_string( wp_unslash( $_SERVER['QUERY_STRING'] ) )
 				: '';
 			wp_safe_redirect( $this->user_trailingslashit( $this->new_login_url() ) . $query );
 			exit;
@@ -502,7 +534,8 @@ class HideLogin {
 						&& in_array( $result->get_error_code(), array( 'already_active', 'blog_taken' ), true )
 					) {
 						$query = ! empty( $_SERVER['QUERY_STRING'] )
-							? '?' . sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
+							// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- See sanitize_query_string(): percent-encoding must survive.
+							? '?' . $this->sanitize_query_string( wp_unslash( $_SERVER['QUERY_STRING'] ) )
 							: '';
 						wp_safe_redirect( $this->new_login_url() . $query );
 						exit;
@@ -1242,7 +1275,8 @@ class HideLogin {
 		}
 
 		$query = isset( $_SERVER['QUERY_STRING'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) )
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- See sanitize_query_string(): percent-encoding must survive.
+			? $this->sanitize_query_string( wp_unslash( $_SERVER['QUERY_STRING'] ) )
 			: '';
 		if ( $query !== '' ) {
 			$sep   = str_contains( $path, '?' ) ? '&' : '?';
