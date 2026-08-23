@@ -60,15 +60,30 @@
 		});
 	}
 
-	// Auto-submit when 6 digits are entered.
+	/*
+	 * Auto-submit when 6 digits are entered, but ONLY when the "trust this
+	 * device" checkbox is absent from the form. That checkbox sits after the
+	 * code field, so submitting on the 6th keystroke left no window at all to
+	 * tick it (reported by a user: "pas le temps de cocher la case"). The
+	 * listener is on `input`, so paste and one-time-code autofill fired it too.
+	 * Losing a reachable feature costs more than the saved click; when the box
+	 * is on screen the visitor uses the Verify button.
+	 */
 	var codeInput = document.querySelector('.la-2fa-input:not(.la-2fa-input--backup)');
 	var form = document.getElementById('la-2fa-form');
 	if (codeInput && form) {
+		var trustBox = form.querySelector('input[name="la_trust_device"]');
 		codeInput.addEventListener('input', function () {
 			// Strip non-digits.
 			this.value = this.value.replace(/\D/g, '');
-			if (this.value.length === 6) {
-				form.submit();
+			if (this.value.length === 6 && !trustBox) {
+				// requestSubmit() keeps HTML5 validation and submit listeners
+				// alive, unlike submit(); fall back for older browsers.
+				if (typeof form.requestSubmit === 'function') {
+					form.requestSubmit();
+				} else {
+					form.submit();
+				}
 			}
 		});
 	}

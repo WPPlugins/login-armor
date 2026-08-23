@@ -525,10 +525,28 @@ class Incident {
 		 * appeared to "lie" (5 attempts / 2 usernames stored but only 3 /
 		 * 1 visible). Mirror the Classifier's window so stats and timeline
 		 * live in the same universe — Lot 18 V10.14.
+		 *
+		 * The window is per-pattern, because the Classifier does not use one:
+		 * post_compromise counts failures over WINDOW_MINUTES_COMPROMISE and
+		 * distributed counts IPs over WINDOW_MINUTES_LONG. Pinning every
+		 * timeline to WINDOW_MINUTES_SHORT reintroduced the exact bug this
+		 * comment describes on those two patterns: a user-reported incident
+		 * announced "success after numerous failures" while showing a single
+		 * failure, the others sitting 10 to 60 minutes before `started_at`.
 		 */
-		$lookback = class_exists( '\LoginArmor\Detection\Classifier' )
-			? (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_SHORT
-			: 10;
+		$lookback = 10;
+		if ( class_exists( '\LoginArmor\Detection\Classifier' ) ) {
+			switch ( $inc->pattern ) {
+				case self::PATTERN_POST_COMPROMISE:
+					$lookback = (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_COMPROMISE;
+					break;
+				case self::PATTERN_DISTRIBUTED:
+					$lookback = (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_LONG;
+					break;
+				default:
+					$lookback = (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_SHORT;
+			}
+		}
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, drill-down timeline.
 		if ( '' !== $inc->ip ) {

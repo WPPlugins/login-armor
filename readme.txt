@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 2.5.2
+Stable tag: 2.5.3
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -212,6 +212,13 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 
 == Changelog ==
 
+= 2.5.3 =
+Two fixes from a user report - the trusted-device checkbox could not be ticked, and incident timelines hid the very events that raised the incident.
+
+* Fixed - **The "trust this device" checkbox can be ticked again.** On the two-factor screen, the form was submitted the instant a sixth digit appeared in the code field. The checkbox sits below that field, so there was no moment left in which to tick it: the option existed but was out of reach. Pasting a code, or letting the browser fill it in automatically, triggered the same immediate submit. The code field no longer submits on its own while that checkbox is on screen; use the Verify button instead. Nothing changes when trusted devices are switched off, or when a backup code is used. Reported by Jean-Pol Dupont; thank you.
+
+* Fixed - **An incident timeline now shows the events that raised it.** Each detection rule watches its own span of time: sixty minutes for a successful login preceded by failures, thirty for a single account attacked from many addresses, ten minutes for the others. The drill-down timeline queried ten minutes for all of them. A critical "post-compromise activity" incident could therefore announce a login preceded by numerous failures while listing a single one, the rest having happened between ten and sixty minutes earlier. The timeline, its counters and the AI threat analysis now read the same span of time as the rule that created the incident.
+
 = 2.5.2 =
 Fix from a user report - the password reset link could fail every time when Hide Login was enabled.
 
@@ -319,6 +326,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.5.3 =
+Fixes the "trust this device" checkbox, which could not be ticked because the code field submitted itself on the sixth digit. Incident timelines now show every event that raised the incident, instead of the last ten minutes only.
 
 = 2.5.2 =
 Fixes password reset links failing with "this key is no longer valid" when Hide Login is enabled and usernames are e-mail addresses. Recommended for every site using Hide Login.
