@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 2.5.3
+Stable tag: 2.6.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -144,9 +144,9 @@ Yes, but disable overlapping modules on one side to avoid double lockouts.
 
 Three custom tables in your own database: events, incidents, activity. Nothing leaves your server.
 
-= How do I migrate my configuration? =
+= How do I copy my configuration to another site? =
 
-Settings are plain WordPress options. Export/import via WP-CLI or any standard options-sync tool.
+Settings > Export downloads every setting as a JSON file (webhook URLs only if you tick the box; the SIEM signing secret and users' two-factor enrolments never leave the site). On the other site, Settings > Import shows you every change first and applies nothing until you confirm. From the command line: `wp login-armor settings export --file=model.json`, then `wp login-armor settings import model.json --dry-run` and `--yes`. One invalid value refuses the whole file, and a firewall or bot challenge switched on by import always starts in monitor mode.
 
 = Is there a pro version? =
 
@@ -211,6 +211,14 @@ IP Geolocation sends a displayed public IP address to ipwho.is when an administr
 * **ipwho.is:** [Service](https://ipwho.is/) | [Documentation](https://ipwhois.io/documentation)
 
 == Changelog ==
+
+= 2.6.0 =
+Two requests from a user rolling Login Armor out to sixty client sites - export your settings and replay them everywhere, and make the two-factor entry findable in a long authenticator list.
+
+* Added - **Export and import your settings.** Settings > Export downloads every setting as a JSON file, grouped by module. On another site, Settings > Import shows you each change before anything is written and applies nothing until you confirm. One invalid value refuses the whole file, so a site is never half-configured; the resulting login URL is shown in clear and the import is recorded in the activity log. Webhook URLs (Slack, Discord, SIEM) carry an access token and travel only if you tick the box; a key absent from the file leaves that setting untouched. The webhook signing secret, counters, integrity fingerprints and users' two-factor enrolments never leave the site. A firewall or bot challenge switched on by import always starts in monitor mode, whatever the file says: "never blocks the moment it is enabled" is a promise made site by site. A blocked subnet that contains the importing admin's own address is refused.
+* Added - **WP-CLI:** `wp login-armor settings export [--file=<path>] [--include-webhooks]` and `wp login-armor settings import <file> [--dry-run] [--yes] [--format=table|json]`. Exit codes: 0 applied or dry run, 1 file refused, 2 file unreadable. Fleet rollout: `for s in $(cat sites.txt); do wp --ssh=$s login-armor settings import model.json --yes; done`.
+* Added - Hook `login_armor_settings_imported` (summary array, user id) after a file is applied.
+* Changed - **Two-factor entries are searchable by domain.** The entry created in your authenticator app was "Site name: login", with no domain: two sites with similar names were indistinguishable and searching by domain found nothing. The account is now `login@domain`; the issuer stays the site name. Only new enrolments are affected, secrets and TOTP parameters do not change. Filters: `login_armor_totp_issuer`, `login_armor_totp_account_label`. Push notifications from the authenticator, as asked, cannot exist with the TOTP standard: no server can reach the app; passkeys are the long-term answer and are on the roadmap.
 
 = 2.5.3 =
 Two fixes from a user report - the trusted-device checkbox could not be ticked, and incident timelines hid the very events that raised the incident.
@@ -326,6 +334,9 @@ Fix: silent 2FA failure on non-trailing-slash permalinks (e.g. /%postname%) - th
 Bug fixes, security hardening and i18n across the 2.1.x and 2.0.x series (Hide Login host-awareness, CSP, lockout delivery, REST scope, IPv6, HTTP/2, Activity Log integrity), through the initial 2.0.0 release. Full per-version notes: CHANGELOG.md in the plugin folder.
 
 == Upgrade Notice ==
+
+= 2.6.0 =
+Export your settings as JSON and replay them on your other sites, from the Settings tab or with wp login-armor settings import. Two-factor entries in authenticator apps now carry the site domain, so a long list stays searchable.
 
 = 2.5.3 =
 Fixes the "trust this device" checkbox, which could not be ticked because the code field submitted itself on the sixth digit. Incident timelines now show every event that raised the incident, instead of the last ten minutes only.

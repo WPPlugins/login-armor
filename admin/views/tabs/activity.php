@@ -230,6 +230,7 @@ if ( ! function_exists( 'login_armor_object_label' ) ) {
 			case 'menu':    return __( 'MENU', 'login-armor' );
 			case 'role':    return __( 'ROLE', 'login-armor' );
 			case 'device':  return __( 'DEVICE', 'login-armor' );
+			case 'settings': return __( 'SETTINGS', 'login-armor' );
 			case '':        return '';
 			default:        return strtoupper( $kind );
 		}
@@ -477,6 +478,7 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 					<option value="plugin" <?php selected( $la_act_type, 'plugin' ); ?>><?php esc_html_e( 'Plugins', 'login-armor' ); ?></option>
 					<option value="theme" <?php selected( $la_act_type, 'theme' ); ?>><?php esc_html_e( 'Themes', 'login-armor' ); ?></option>
 					<option value="option" <?php selected( $la_act_type, 'option' ); ?>><?php esc_html_e( 'Options', 'login-armor' ); ?></option>
+					<option value="settings" <?php selected( $la_act_type, 'settings' ); ?>><?php esc_html_e( 'Settings imports', 'login-armor' ); ?></option>
 				</select>
 			</div>
 

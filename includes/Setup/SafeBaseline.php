@@ -96,13 +96,7 @@ final class SafeBaseline {
 			return;
 		}
 
-		$class::create_table();
-		update_option( 'login_armor_activity_enabled', true );
-
-		$hook = $class::CRON_HOOK;
-		if ( '' !== $hook && ! wp_next_scheduled( $hook ) ) {
-			wp_schedule_event( time(), 'daily', $hook );
-		}
+		$class::enable();
 	}
 
 	/**

@@ -318,6 +318,117 @@
 		}).then(function (r) { return r.json(); });
 	}
 
+
+	// Same as postAction() but lets the browser set the multipart boundary,
+	// for the settings-file upload.
+	function postMultipart(actionName, formData) {
+		if (!adminNonce) {
+			toast('Missing nonce, reload the page.', 'error');
+			return Promise.reject(new Error('no-nonce'));
+		}
+		formData.append('action', actionName);
+		formData.append('nonce', adminNonce);
+		return fetch(ajaxUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			body: formData
+		}).then(function (r) { return r.json(); });
+	}
+
+	/* ---------- Settings transfer helpers (DOM APIs only) ---------- */
+	var laTransferText = '';
+
+	function laEl(tag, className, text) {
+		var el = document.createElement(tag);
+		if (className) { el.className = className; }
+		if (text !== undefined && text !== null) { el.textContent = String(text); }
+		return el;
+	}
+
+	function laTransferList(container, title, items, className) {
+		if (!items || !items.length) { return; }
+		container.appendChild(laEl('p', 'la-transfer__list-title ' + (className || ''), title));
+		var ul = laEl('ul', 'la-transfer__list ' + (className || ''));
+		items.forEach(function (item) {
+			var text = (typeof item === 'string') ? item : ((item.path ? item.path + ': ' : '') + (item.message || ''));
+			ul.appendChild(laEl('li', '', text));
+		});
+		container.appendChild(ul);
+	}
+
+	function laRenderTransferPlan(container, data, isError) {
+		var st = s('settingsTransfer');
+		while (container.firstChild) { container.removeChild(container.firstChild); }
+		container.hidden = false;
+
+		if (data.message) {
+			container.appendChild(laEl('p', 'la-transfer__msg ' + (isError ? 'la-transfer__msg--error' : ''), data.message));
+		}
+		if (data.source && data.source.host) {
+			container.appendChild(laEl('p', 'la-transfer__source', fmt(st.source || 'Exported from %1$s (Login Armor %2$s, %3$s)', data.source.host, data.source.version, data.source.exported_at)));
+		}
+		laTransferList(container, st.errorsTitle || 'Errors:', data.errors, 'la-transfer__list--error');
+
+		var counts = data.counts || { change: 0, same: 0 };
+		var rows = (data.rows || []).filter(function (r) { return r.status === 'change'; });
+		if (!data.errors || !data.errors.length) {
+			if (!rows.length) {
+				container.appendChild(laEl('p', 'la-transfer__msg', st.noChanges || 'Nothing to apply.'));
+			} else {
+				container.appendChild(laEl('p', 'la-transfer__msg', fmt(st.summary || '%1$s setting(s) will change, %2$s already match.', counts.change, counts.same)));
+				var table = laEl('table', 'la-transfer__diff');
+				var thead = laEl('thead');
+				var hr = laEl('tr');
+				[st.colModule || 'Module', st.colSetting || 'Setting', st.colCurrent || 'On this site', st.colIncoming || 'In the file'].forEach(function (h) {
+					hr.appendChild(laEl('th', '', h));
+				});
+				thead.appendChild(hr);
+				table.appendChild(thead);
+				var tbody = laEl('tbody');
+				rows.forEach(function (r) {
+					var tr = laEl('tr');
+					tr.appendChild(laEl('td', 'la-transfer__module', r.module));
+					tr.appendChild(laEl('td', 'la-transfer__setting', r.setting));
+					tr.appendChild(laEl('td', 'la-transfer__current', r.current));
+					tr.appendChild(laEl('td', 'la-transfer__incoming', r.incoming));
+					tbody.appendChild(tr);
+				});
+				table.appendChild(tbody);
+				var wrap = laEl('div', 'la-transfer__diff-wrap');
+				wrap.appendChild(table);
+				container.appendChild(wrap);
+			}
+		}
+		if (data.login_url_after) {
+			container.appendChild(laEl('p', 'la-transfer__url', fmt(st.loginUrlAfter || 'The login URL will become: %s', data.login_url_after)));
+		}
+		laTransferList(container, st.warningsTitle || 'Please read before applying:', data.warnings, 'la-transfer__list--warn');
+		laTransferList(container, st.unknownTitle || 'Ignored:', data.unknown, 'la-transfer__list--muted');
+
+		return !isError && rows.length > 0;
+	}
+
+	function laRenderTransferReport(container, data) {
+		var st = s('settingsTransfer');
+		while (container.firstChild) { container.removeChild(container.firstChild); }
+		container.hidden = false;
+		container.appendChild(laEl('p', 'la-transfer__msg la-transfer__msg--ok', fmt(st.applied || 'Settings imported: %1$s applied, %2$s unchanged.', (data.applied || []).length, (data.unchanged || []).length)));
+		laTransferList(container, st.failedTitle || 'Could not apply:', data.errors, 'la-transfer__list--error');
+		laTransferList(container, st.warningsTitle || 'Please read:', data.warnings, 'la-transfer__list--warn');
+		if (data.login_url) {
+			var p = laEl('p', 'la-transfer__url la-transfer__url--final');
+			p.appendChild(laEl('span', '', (st.loginUrlNow || 'Your login URL is now:') + ' '));
+			var a = laEl('a', '', data.login_url);
+			a.href = data.login_url;
+			p.appendChild(a);
+			container.appendChild(p);
+		}
+		var reload = laEl('button', 'la-btn la-btn--secondary la-transfer__reload', st.reloadLabel || 'Reload the page');
+		reload.type = 'button';
+		reload.addEventListener('click', function () { window.location.assign(window.location.href); });
+		container.appendChild(reload);
+	}
+
 	var updateHardeningScoreGlobal = null;
 
 	function doSubnetOrUnblock(act, ip, btn) {
@@ -1649,6 +1760,96 @@
 					} else {
 						btn.disabled = false;
 						toast(sb.failed || 'Could not apply the safe baseline.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
+		/* ---------- Settings transfer (export / import) ---------- */
+
+		if (action === 'settings-export') {
+			var exportOptin = document.querySelector('#la-settings-transfer input[name="include_webhooks"]');
+			var exportUrl = ajaxUrl + '?action=login_armor_settings_export&nonce=' + encodeURIComponent(adminNonce)
+				+ (exportOptin && exportOptin.checked ? '&include_webhooks=1' : '');
+			window.location.assign(exportUrl);
+			return;
+		}
+
+		if (action === 'settings-preview') {
+			var stp = s('settingsTransfer');
+			var fileInput = document.getElementById('la-transfer-file');
+			var resultBox = document.querySelector('[data-la-transfer-result]');
+			var applyBtn = document.querySelector('[data-la-action="settings-apply"]');
+			if (!fileInput || !fileInput.files || !fileInput.files.length) {
+				toast(stp.noFile || 'Choose a settings file first.', 'error');
+				return;
+			}
+			var file = fileInput.files[0];
+			if (file.size > 262144) {
+				toast(stp.fileTooLarge || 'This file is too large.', 'error');
+				return;
+			}
+			btn.disabled = true;
+			if (applyBtn) { applyBtn.hidden = true; }
+			var reader = new FileReader();
+			reader.onerror = function () {
+				btn.disabled = false;
+				toast(stp.readFailed || 'Could not read the file.', 'error');
+			};
+			reader.onload = function () {
+				laTransferText = String(reader.result || '');
+				var fd = new FormData();
+				fd.append('mode', 'preview');
+				fd.append('file', file, file.name);
+				postMultipart('login_armor_settings_import', fd).then(function (json) {
+					btn.disabled = false;
+					var data = (json && json.data) || {};
+					var canApply = laRenderTransferPlan(resultBox, data, !(json && json.success));
+					if (applyBtn) { applyBtn.hidden = !canApply; applyBtn.disabled = false; }
+					if (!json || (!json.success && !data.errors)) {
+						toast((data && data.message) || stp.previewFailed || 'Could not preview this file.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			};
+			reader.readAsText(file);
+			return;
+		}
+
+		if (action === 'settings-apply') {
+			var sta = s('settingsTransfer');
+			var resultBoxA = document.querySelector('[data-la-transfer-result]');
+			var urlAfterEl = resultBoxA ? resultBoxA.querySelector('.la-transfer__url') : null;
+			var changeCount = resultBoxA ? resultBoxA.querySelectorAll('.la-transfer__diff tbody tr').length : 0;
+			if (!laTransferText) {
+				toast(sta.noFile || 'Choose a settings file first.', 'error');
+				return;
+			}
+			LA.confirm({
+				title: sta.confirmTitle || 'Apply the imported settings?',
+				body: fmt(sta.confirmBody || '%1$s setting(s) will change. The login URL will be %2$s.', changeCount, urlAfterEl ? urlAfterEl.textContent.replace(/^.*?:\s*/, '') : window.location.origin),
+				variant: 'primary',
+				confirmLabel: sta.confirmLabel || 'Apply',
+				cancelLabel: sta.cancelLabel || 'Cancel'
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_settings_import', { mode: 'apply', payload: laTransferText }).then(function (json) {
+					var data = (json && json.data) || {};
+					if (json && json.success) {
+						laTransferText = '';
+						btn.hidden = true;
+						laRenderTransferReport(resultBoxA, data);
+					} else {
+						btn.disabled = false;
+						if (data.rows || data.errors) { laRenderTransferPlan(resultBoxA, data, true); }
+						toast(data.message || sta.applyFailed || 'Import failed.', 'error');
 					}
 				}).catch(function () {
 					btn.disabled = false;

@@ -136,3 +136,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<summary class="la-sidebar__section-title"><?php esc_html_e( 'AI Assistant', 'login-armor' ); ?></summary>
 	<p class="la-sidebar__text"><?php esc_html_e( 'Optional analysis layer on the WordPress 7 native AI client. Explains incidents in plain language and advises on hardening. Minimized by default — only deterministic, local facts are shared and no API key is stored. Needs a WordPress 7 AI connector to activate.', 'login-armor' ); ?></p>
 </details>
+
+<details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Export / Import', 'login-armor' ); ?></summary>
+	<p class="la-sidebar__text"><?php esc_html_e( 'Copy your setup to other sites: export a JSON file here, import it there with a preview first. Webhook URLs travel only if you tick the box; the signing secret and users’ two-factor enrolments never do. The same file works with WP-CLI: wp login-armor settings import file.json --dry-run.', 'login-armor' ); ?></p>
+</details>

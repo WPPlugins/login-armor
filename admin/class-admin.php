@@ -156,6 +156,10 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_onboard', [ $this, 'ajax_onboard' ] );
 		add_action( 'wp_ajax_login_armor_apply_safe_baseline', [ $this, 'ajax_apply_safe_baseline' ] );
 
+		// 2.6.0: settings transfer (export / import).
+		add_action( 'wp_ajax_login_armor_settings_export', [ $this, 'ajax_settings_export' ] );
+		add_action( 'wp_ajax_login_armor_settings_import', [ $this, 'ajax_settings_import' ] );
+
 		// V2.1.1 B10 — Activity Log integrity + Webhook AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_activity_verify_chain', [ $this, 'ajax_activity_verify_chain' ] );
 		add_action( 'wp_ajax_login_armor_activity_repair_chain', [ $this, 'ajax_activity_repair_chain' ] );
@@ -706,6 +710,37 @@ class Admin {
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
 				'applied'      => __( 'Safe baseline applied.', 'login-armor' ),
 				'failed'       => __( 'Could not apply the safe baseline.', 'login-armor' ),
+			],
+			'settingsTransfer'  => [
+				'noFile'        => __( 'Choose a settings file first.', 'login-armor' ),
+				'fileTooLarge'  => __( 'This file is too large to be a Login Armor settings export.', 'login-armor' ),
+				'readFailed'    => __( 'Could not read the file.', 'login-armor' ),
+				'previewFailed' => __( 'Could not preview this file.', 'login-armor' ),
+				'applyFailed'   => __( 'Import failed. Nothing was changed.', 'login-armor' ),
+				/* translators: 1: source host, 2: plugin version, 3: export date. */
+				'source'        => __( 'Exported from %1$s (Login Armor %2$s, %3$s)', 'login-armor' ),
+				'noChanges'     => __( 'This site already matches the file: nothing to apply.', 'login-armor' ),
+				/* translators: 1: number of changes, 2: number of unchanged settings. */
+				'summary'       => __( '%1$s setting(s) will change, %2$s already match.', 'login-armor' ),
+				'colModule'     => __( 'Module', 'login-armor' ),
+				'colSetting'    => __( 'Setting', 'login-armor' ),
+				'colCurrent'    => __( 'On this site', 'login-armor' ),
+				'colIncoming'   => __( 'In the file', 'login-armor' ),
+				'errorsTitle'   => __( 'Errors (the file is refused as a whole):', 'login-armor' ),
+				'warningsTitle' => __( 'Please read before applying:', 'login-armor' ),
+				'unknownTitle'  => __( 'Ignored (unknown to this version):', 'login-armor' ),
+				/* translators: %s: login URL. */
+				'loginUrlAfter' => __( 'The login URL will become: %s', 'login-armor' ),
+				'confirmTitle'  => __( 'Apply the imported settings?', 'login-armor' ),
+				/* translators: 1: number of changes, 2: login URL after import. */
+				'confirmBody'   => __( '%1$s setting(s) will change on this site. After the import the login URL will be %2$s. Write it down before confirming.', 'login-armor' ),
+				'confirmLabel'  => __( 'Apply', 'login-armor' ),
+				'cancelLabel'   => __( 'Cancel', 'login-armor' ),
+				/* translators: 1: applied count, 2: unchanged count. */
+				'applied'       => __( 'Settings imported: %1$s applied, %2$s unchanged.', 'login-armor' ),
+				'failedTitle'   => __( 'Could not apply:', 'login-armor' ),
+				'loginUrlNow'   => __( 'Your login URL is now:', 'login-armor' ),
+				'reloadLabel'   => __( 'Reload the page', 'login-armor' ),
 			],
 			'toasts'            => [
 				'saveFailed'     => __( 'Save failed.', 'login-armor' ),
@@ -1901,7 +1936,7 @@ class Admin {
 				wp_send_json_error( [ 'message' => __( 'Unable to start the two-factor setup. Please try again.', 'login-armor' ) ], 500 );
 			}
 
-			$uri = TwoFactor\TOTP::build_uri( $secret, wp_get_current_user()->user_login );
+			$uri = TwoFactor\TOTP::build_uri( $secret, wp_get_current_user()->user_login, '', $user_id );
 
 			wp_send_json_success( [
 				'secret'       => $secret,
@@ -3394,5 +3429,168 @@ class Admin {
 		update_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_ENABLED, $enabled );
 		update_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, $url );
 		wp_send_json_success();
+	}
+
+	// ── Settings transfer (export / import), 2.6.0 ────────
+
+	/**
+	 * AJAX (GET): download every setting as a JSON attachment.
+	 *
+	 * Webhook URLs are included only when the admin ticked the opt-in box;
+	 * the SIEM signing secret and per-user 2FA enrolments never leave.
+	 */
+	public function ajax_settings_export(): void {
+		$this->guard_admin_action();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified in guard_admin_action().
+		$include_webhooks = ! empty( $_GET['include_webhooks'] );
+
+		$json = \LoginArmor\Settings\Exporter::to_json( \LoginArmor\Settings\Exporter::build( $include_webhooks ) );
+
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . \LoginArmor\Settings\Exporter::filename() . '"' );
+		header( 'Content-Length: ' . strlen( $json ) );
+
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+
+		echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON attachment produced by wp_json_encode(), not HTML.
+		exit;
+	}
+
+	/**
+	 * AJAX: preview (mode=preview, the default) or apply (mode=apply) a
+	 * settings file. Stateless on purpose: both modes re-run parse + plan on
+	 * the text the browser sends, so nothing "pre-validated" is trusted and
+	 * no transient bridges the two clicks.
+	 */
+	public function ajax_settings_import(): void {
+		$this->guard_admin_action();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$mode     = isset( $_POST['mode'] ) && 'apply' === $_POST['mode'] ? 'apply' : 'preview';
+		$json     = '';
+		// tmp_name is a server-generated path, only ever handed to is_uploaded_file():
+		// unslashing would corrupt Windows paths and sanitizing a path is meaningless.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+		$tmp_name = isset( $_FILES['file']['tmp_name'] ) && is_string( $_FILES['file']['tmp_name'] ) ? $_FILES['file']['tmp_name'] : '';
+		$tmp_size = isset( $_FILES['file']['size'] ) ? absint( wp_unslash( $_FILES['file']['size'] ) ) : 0;
+		if ( '' !== $tmp_name && is_uploaded_file( $tmp_name ) ) {
+			if ( $tmp_size > \LoginArmor\Settings\Importer::MAX_BYTES ) {
+				wp_send_json_error( array( 'message' => __( 'This file is too large to be a Login Armor settings export.', 'login-armor' ) ), 413 );
+			}
+			$json = (string) file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Size-capped PHP upload verified by is_uploaded_file(); WP_Filesystem does not cover tmp uploads.
+		} elseif ( isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ) {
+			// Raw JSON document: sanitize_text_field() would corrupt it. It is
+			// vetted structurally by Importer::parse() and value by value by
+			// Importer::plan(); nothing from it is echoed unescaped.
+			$json = wp_unslash( $_POST['payload'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( strlen( $json ) > \LoginArmor\Settings\Importer::MAX_BYTES ) {
+			wp_send_json_error( array( 'message' => __( 'This file is too large to be a Login Armor settings export.', 'login-armor' ) ), 413 );
+		}
+
+		$parsed = \LoginArmor\Settings\Importer::parse( $json );
+		if ( is_wp_error( $parsed ) ) {
+			wp_send_json_error( array( 'message' => $parsed->get_error_message(), 'errors' => array() ), 400 );
+		}
+
+		$context = array(
+			'source'    => 'admin',
+			'user_id'   => get_current_user_id(),
+			'client_ip' => LoginArmor::get_client_ip(),
+		);
+		$plan    = \LoginArmor\Settings\Importer::plan( $parsed, $context );
+		$payload = self::settings_plan_payload( $plan );
+
+		if ( 'preview' === $mode ) {
+			if ( ! empty( $plan['errors'] ) ) {
+				$payload['message'] = __( 'This file cannot be imported. Fix the errors below and try again; nothing was changed.', 'login-armor' );
+				wp_send_json_error( $payload, 400 );
+			}
+			wp_send_json_success( $payload );
+		}
+
+		if ( ! empty( $plan['errors'] ) ) {
+			$payload['message'] = __( 'This file cannot be imported. Nothing was changed.', 'login-armor' );
+			wp_send_json_error( $payload, 400 );
+		}
+
+		$report = \LoginArmor\Settings\Importer::apply( $plan, $context );
+		if ( is_wp_error( $report ) ) {
+			wp_send_json_error( array( 'message' => $report->get_error_message(), 'errors' => array() ), 400 );
+		}
+
+		wp_send_json_success(
+			array(
+				'applied'   => $report['applied'],
+				'unchanged' => $report['unchanged'],
+				'warnings'  => $report['warnings'],
+				'errors'    => $report['errors'],
+				'login_url' => $report['login_url'],
+			)
+		);
+	}
+
+	/**
+	 * Plan -> JSON-friendly rows for the preview table.
+	 *
+	 * @param array<string,mixed> $plan
+	 * @return array<string,mixed>
+	 */
+	private static function settings_plan_payload( array $plan ): array {
+		$rows = array();
+		foreach ( $plan['entries'] as $row ) {
+			$rows[] = array(
+				'module'   => (string) $row['group'],
+				'setting'  => (string) $row['path'],
+				'current'  => self::settings_value_label( $row['current'] ),
+				'incoming' => self::settings_value_label( $row['incoming'] ),
+				'status'   => (string) $row['status'],
+			);
+		}
+		usort( $rows, static fn( array $a, array $b ): int => strcmp( $a['status'], $b['status'] ) ?: strcmp( $a['setting'], $b['setting'] ) );
+
+		return array(
+			'source'           => array(
+				'host'        => (string) ( $plan['envelope']['source']['host'] ?? '' ),
+				'version'     => (string) ( $plan['envelope']['plugin_version'] ?? '' ),
+				'exported_at' => (string) ( $plan['envelope']['exported_at'] ?? '' ),
+			),
+			'rows'             => $rows,
+			'counts'           => $plan['counts'],
+			'warnings'         => $plan['warnings'],
+			'errors'           => $plan['errors'],
+			'unknown'          => $plan['unknown'],
+			'login_url_before' => $plan['login_url_before'],
+			'login_url_after'  => $plan['login_url_after'],
+		);
+	}
+
+	/**
+	 * One-line, human-readable rendering of a setting value for the diff.
+	 */
+	private static function settings_value_label( mixed $value ): string {
+		if ( is_bool( $value ) ) {
+			return $value ? __( 'on', 'login-armor' ) : __( 'off', 'login-armor' );
+		}
+		if ( is_array( $value ) ) {
+			if ( array_is_list( $value ) ) {
+				return empty( $value ) ? __( '(empty)', 'login-armor' ) : implode( ', ', array_map( 'strval', $value ) );
+			}
+			$parts = array();
+			foreach ( $value as $k => $v ) {
+				$parts[] = $k . '=' . self::settings_value_label( $v );
+			}
+			return implode( ' ', $parts );
+		}
+		if ( '' === $value || null === $value ) {
+			return __( '(empty)', 'login-armor' );
+		}
+		return (string) $value;
 	}
 }

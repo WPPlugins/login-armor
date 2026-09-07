@@ -1125,4 +1125,263 @@ class Commands extends \WP_CLI_Command {
 		\WP_CLI::line( 'Field name: ' . Honeypot::field_name() );
 		\WP_CLI::line( 'Enabled:    ' . ( $enabled ? 'yes' : 'no' ) );
 	}
+
+	/**
+	 * Export or import every Login Armor setting as JSON (2.6.0).
+	 *
+	 * Export writes a self-describing JSON document. Webhook URLs (Slack,
+	 * Discord, SIEM) carry an access token and are only included with
+	 * --include-webhooks; the SIEM signing secret and users' two-factor
+	 * enrolments never leave the site. Import validates the whole file
+	 * first: one invalid value and nothing is applied. Switching the firewall
+	 * or the bot challenge on by import always lands in monitor mode.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : export | import
+	 *
+	 * [<file>]
+	 * : import: path to the JSON file ("-" reads stdin).
+	 *
+	 * [--file=<path>]
+	 * : export: write to this path instead of stdout.
+	 *
+	 * [--include-webhooks]
+	 * : export: include the notification and activity webhook URLs.
+	 *
+	 * [--dry-run]
+	 * : import: show what would change, change nothing.
+	 *
+	 * [--yes]
+	 * : import: skip the confirmation prompt.
+	 *
+	 * [--format=<format>]
+	 * : import: diff output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # Export the model site
+	 *     wp login-armor settings export --file=model.json
+	 *
+	 *     # Preview on another site, then apply
+	 *     wp login-armor settings import model.json --dry-run
+	 *     wp login-armor settings import model.json --yes
+	 *
+	 *     # Roll out to a fleet
+	 *     for s in $(cat sites.txt); do wp --ssh=$s login-armor settings import model.json --yes; done
+	 *
+	 * Exit codes (import): 0 applied or dry-run; 1 the file was refused
+	 * (validation errors, unsupported schema); 2 the file could not be read.
+	 *
+	 * @param array<int,string>    $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	public function settings( array $args, array $assoc_args ): void {
+		$action = $args[0] ?? '';
+
+		match ( $action ) {
+			'export' => $this->do_settings_export( $assoc_args ),
+			'import' => $this->do_settings_import( $args[1] ?? '', $assoc_args ),
+			default  => \WP_CLI::error( "Unknown settings action '{$action}'. Use 'export' or 'import'." ),
+		};
+	}
+
+	/**
+	 * @param array<string,string> $assoc_args
+	 */
+	private function do_settings_export( array $assoc_args ): void {
+		$json = \LoginArmor\Settings\Exporter::to_json(
+			\LoginArmor\Settings\Exporter::build( ! empty( $assoc_args['include-webhooks'] ) )
+		);
+
+		if ( isset( $assoc_args['file'] ) && '' !== (string) $assoc_args['file'] ) {
+			$path    = (string) $assoc_args['file'];
+			$written = file_put_contents( $path, $json ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- WP-CLI operator-chosen path; WP_Filesystem is not initialised in CLI.
+			if ( false === $written ) {
+				\WP_CLI::error( sprintf( 'Could not write %s.', $path ) );
+			}
+			\WP_CLI::success( sprintf( 'Settings written to %s (%d bytes).', $path, $written ) );
+			return;
+		}
+
+		\WP_CLI::line( rtrim( $json, "\n" ) );
+	}
+
+	/**
+	 * @param array<string,string> $assoc_args
+	 */
+	private function do_settings_import( string $file, array $assoc_args ): void {
+		if ( '' === $file ) {
+			\WP_CLI::error( 'Please provide the path to a settings JSON file (or "-" for stdin).' );
+		}
+		$source = '-' === $file ? 'php://stdin' : $file;
+		if ( '-' !== $file && ! is_readable( $file ) ) {
+			\WP_CLI::warning( sprintf( 'Cannot read %s.', $file ) );
+			\WP_CLI::halt( 2 );
+		}
+		$json = file_get_contents( $source ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- WP-CLI operator-chosen local file.
+		if ( false === $json ) {
+			\WP_CLI::warning( sprintf( 'Cannot read %s.', $file ) );
+			\WP_CLI::halt( 2 );
+		}
+
+		$parsed = \LoginArmor\Settings\Importer::parse( (string) $json );
+		if ( is_wp_error( $parsed ) ) {
+			\WP_CLI::error( $parsed->get_error_message() );
+		}
+
+		$context = array(
+			'source'    => 'cli',
+			'user_id'   => get_current_user_id(),
+			'client_ip' => '',
+		);
+		$plan    = \LoginArmor\Settings\Importer::plan( $parsed, $context );
+		$format  = isset( $assoc_args['format'] ) && 'json' === $assoc_args['format'] ? 'json' : 'table';
+		$dry_run = ! empty( $assoc_args['dry-run'] );
+
+		if ( 'json' === $format ) {
+			$payload = array(
+				'source'          => $plan['envelope']['source'] ?? array(),
+				'counts'          => $plan['counts'],
+				'changes'         => $this->settings_diff_rows( $plan, true ),
+				'warnings'        => $plan['warnings'],
+				'errors'          => $plan['errors'],
+				'unknown'         => $plan['unknown'],
+				'login_url_after' => $plan['login_url_after'],
+				'dry_run'         => $dry_run,
+			);
+		} else {
+			$rows = $this->settings_diff_rows( $plan, false );
+			\WP_CLI::log( sprintf( 'Source: %s (Login Armor %s, exported %s)', (string) ( $plan['envelope']['source']['host'] ?? '?' ), (string) ( $plan['envelope']['plugin_version'] ?? '?' ), (string) ( $plan['envelope']['exported_at'] ?? '?' ) ) );
+			if ( empty( $rows ) ) {
+				\WP_CLI::log( 'No difference with this site.' );
+			} else {
+				\WP_CLI\Utils\format_items( 'table', $rows, array( 'module', 'setting', 'current', 'incoming' ) );
+			}
+			foreach ( $plan['unknown'] as $unknown ) {
+				\WP_CLI::log( sprintf( 'Ignored (unknown on this version): %s', $unknown ) );
+			}
+			foreach ( $plan['warnings'] as $warning ) {
+				\WP_CLI::warning( $warning['path'] . ': ' . $warning['message'] );
+			}
+			foreach ( $plan['errors'] as $error ) {
+				\WP_CLI::warning( 'ERROR ' . $error['path'] . ': ' . $error['message'] );
+			}
+			if ( null !== $plan['login_url_after'] ) {
+				\WP_CLI::log( 'Login URL after import: ' . $plan['login_url_after'] );
+			}
+		}
+
+		if ( ! empty( $plan['errors'] ) ) {
+			if ( 'json' === $format ) {
+				\WP_CLI::log( wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			}
+			\WP_CLI::error( sprintf( '%d error(s): nothing applied.', count( $plan['errors'] ) ) );
+		}
+
+		if ( $dry_run ) {
+			if ( 'json' === $format ) {
+				\WP_CLI::log( wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			} else {
+				\WP_CLI::success( sprintf( 'Dry run: %d change(s) would be applied, %d unchanged.', $plan['counts']['change'], $plan['counts']['same'] ) );
+			}
+			return;
+		}
+
+		if ( 0 === $plan['counts']['change'] ) {
+			if ( 'json' === $format ) {
+				$payload['applied'] = array();
+				\WP_CLI::log( wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			} else {
+				\WP_CLI::success( 'Nothing to apply: this site already matches the file.' );
+			}
+			return;
+		}
+
+		\WP_CLI::confirm(
+			sprintf(
+				'Apply %d change(s) to %s?%s',
+				$plan['counts']['change'],
+				home_url(),
+				null !== $plan['login_url_after'] ? ' The login URL will become ' . $plan['login_url_after'] . '.' : ''
+			),
+			$assoc_args
+		);
+
+		$report = \LoginArmor\Settings\Importer::apply( $plan, $context );
+		if ( is_wp_error( $report ) ) {
+			\WP_CLI::error( $report->get_error_message() );
+		}
+
+		if ( 'json' === $format ) {
+			$payload['applied']   = $report['applied'];
+			$payload['warnings']  = $report['warnings'];
+			$payload['errors']    = $report['errors'];
+			$payload['login_url'] = $report['login_url'];
+			\WP_CLI::log( wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+		} else {
+			foreach ( $report['warnings'] as $warning ) {
+				\WP_CLI::warning( $warning['path'] . ': ' . $warning['message'] );
+			}
+			foreach ( $report['errors'] as $error ) {
+				\WP_CLI::warning( 'FAILED ' . $error['path'] . ': ' . $error['message'] );
+			}
+		}
+		if ( ! empty( $report['errors'] ) ) {
+			\WP_CLI::error( sprintf( 'Imported with %d failure(s): %d applied, %d unchanged. Login URL: %s', count( $report['errors'] ), count( $report['applied'] ), count( $report['unchanged'] ), $report['login_url'] ) );
+		}
+		\WP_CLI::success( sprintf( 'Imported: %d applied, %d unchanged. Login URL: %s', count( $report['applied'] ), count( $report['unchanged'] ), $report['login_url'] ) );
+	}
+
+	/**
+	 * Flatten a plan into printable rows (changes only).
+	 *
+	 * @param array<string,mixed> $plan
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function settings_diff_rows( array $plan, bool $raw ): array {
+		$rows = array();
+		foreach ( $plan['entries'] as $row ) {
+			if ( 'change' !== $row['status'] ) {
+				continue;
+			}
+			$rows[] = array(
+				'module'   => $row['group'],
+				'setting'  => $row['path'],
+				'current'  => $raw ? $row['current'] : self::settings_value_label( $row['current'] ),
+				'incoming' => $raw ? $row['incoming'] : self::settings_value_label( $row['incoming'] ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * One-line, human-readable rendering of a setting value.
+	 */
+	private static function settings_value_label( mixed $value ): string {
+		if ( is_bool( $value ) ) {
+			return $value ? 'on' : 'off';
+		}
+		if ( is_array( $value ) ) {
+			if ( array_is_list( $value ) ) {
+				return empty( $value ) ? '(empty)' : implode( ', ', array_map( 'strval', $value ) );
+			}
+			$parts = array();
+			foreach ( $value as $k => $v ) {
+				$parts[] = $k . '=' . self::settings_value_label( $v );
+			}
+			return implode( ' ', $parts );
+		}
+		if ( '' === $value || null === $value ) {
+			return '(empty)';
+		}
+		return (string) $value;
+	}
 }

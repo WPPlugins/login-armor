@@ -46,17 +46,51 @@ class TOTP {
 	/**
 	 * Build the otpauth:// URI for QR code generation.
 	 *
+	 * The account label is "login@host" (not just the login): in an
+	 * authenticator holding dozens of sites, the entry is then searchable by
+	 * domain and two sites with the same name (production / staging) stay
+	 * distinguishable. Only new enrolments are affected; the secret and the
+	 * TOTP parameters do not change.
+	 *
+	 * @since 2.6.0 Account label carries the host; both parts are filterable.
+	 *
 	 * @param string $secret     Base32-encoded secret.
 	 * @param string $user_login WordPress user login.
-	 * @param string $issuer     Issuer name (site name).
+	 * @param string $issuer     Issuer name (defaults to the site name).
+	 * @param int    $user_id    Enrolling user, passed to the filters.
 	 * @return string otpauth:// URI.
 	 */
-	public static function build_uri( string $secret, string $user_login, string $issuer = '' ): string {
+	public static function build_uri( string $secret, string $user_login, string $issuer = '', int $user_id = 0 ): string {
 		if ( '' === $issuer ) {
-			$issuer = get_bloginfo( 'name' );
+			$issuer = (string) get_bloginfo( 'name' );
 		}
 
-		$label = rawurlencode( $issuer ) . ':' . rawurlencode( $user_login );
+		/**
+		 * Filters the issuer shown by authenticator apps for this site.
+		 *
+		 * @since 2.6.0
+		 *
+		 * @param string $issuer  Issuer (default: site name).
+		 * @param int    $user_id Enrolling user id.
+		 */
+		$issuer = (string) apply_filters( 'login_armor_totp_issuer', $issuer, $user_id );
+
+		$host    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$account = '' === $host ? $user_login : $user_login . '@' . $host;
+
+		/**
+		 * Filters the account label shown by authenticator apps.
+		 *
+		 * @since 2.6.0
+		 *
+		 * @param string $account    Account label (default: "login@host").
+		 * @param string $user_login WordPress user login.
+		 * @param string $host       Site host.
+		 * @param int    $user_id    Enrolling user id.
+		 */
+		$account = (string) apply_filters( 'login_armor_totp_account_label', $account, $user_login, $host, $user_id );
+
+		$label = rawurlencode( $issuer ) . ':' . rawurlencode( $account );
 
 		return sprintf(
 			'otpauth://totp/%s?secret=%s&issuer=%s&algorithm=SHA1&digits=%d&period=%d',

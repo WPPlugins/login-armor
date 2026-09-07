@@ -186,6 +186,8 @@ $la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 	</div>
 </div>
 
+<?php require LOGIN_ARMOR_DIR . 'admin/views/sections/settings-transfer.php'; ?>
+
 <?php
 /*
  * Each module is wrapped in a <details>/<summary> "setting row" so the

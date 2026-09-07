@@ -92,6 +92,20 @@ class ActivityLog {
 	}
 
 	/**
+	 * Switch the module on the way the admin handler does: create the table,
+	 * set the option, schedule the purge cron. Idempotent.
+	 *
+	 * @since 2.6.0 Shared by SafeBaseline and the settings importer.
+	 */
+	public static function enable(): void {
+		self::create_table();
+		update_option( self::OPTION_ENABLED, true );
+		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time(), 'daily', self::CRON_HOOK );
+		}
+	}
+
+	/**
 	 * Create the activity log database table.
 	 *
 	 * Called on first enable (not on plugin activation).

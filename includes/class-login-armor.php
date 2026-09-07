@@ -132,12 +132,14 @@ class LoginArmor {
 
 		if ( is_admin() ) {
 			require_once LOGIN_ARMOR_DIR . 'includes/Setup/SafeBaseline.php';
+			self::require_settings_transfer();
 			require_once LOGIN_ARMOR_DIR . 'admin/class-admin.php';
 			new Admin();
 		}
 
 		// WP-CLI commands — loaded only in CLI context.
 		if ( defined( 'WP_CLI' ) && \WP_CLI ) {
+			self::require_settings_transfer();
 			require_once LOGIN_ARMOR_DIR . 'includes/CLI/Commands.php';
 			\WP_CLI::add_command( 'login-armor', CLI\Commands::class );
 		}
@@ -628,6 +630,17 @@ class LoginArmor {
 	}
 
 	/**
+	 * Load the settings transfer classes (2.6.0). Admin and WP-CLI only:
+	 * front-end and cron requests never need them.
+	 */
+	private static function require_settings_transfer(): void {
+		require_once LOGIN_ARMOR_DIR . 'includes/Settings/Sanitizers.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Settings/Registry.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Settings/Exporter.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Settings/Importer.php';
+	}
+
+	/**
 	 * Set default option values on first activation.
 	 */
 	private static function set_default_options(): void {
@@ -929,8 +942,11 @@ class LoginArmor {
 
 	/**
 	 * Match an IP against an exact address or CIDR allowlist entry.
+	 *
+	 * @since 2.6.0 Public: the settings importer reuses it to refuse a
+	 *              blocked-subnets list that would lock the importer out.
 	 */
-	private static function ip_matches_proxy_entry( string $ip, string $entry ): bool {
+	public static function ip_matches_proxy_entry( string $ip, string $entry ): bool {
 		if ( '' === $entry ) {
 			return false;
 		}

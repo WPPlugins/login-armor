@@ -2594,7 +2594,7 @@ msgstr "<b>Analyse approfondie</b> · Par Fabrice Ducarme"
 
 #: admin/class-admin.php:665 admin/views/sidebar/sponsored-ads.php:115
 msgid "Apply"
-msgstr "Candidater"
+msgstr "Appliquer"
 
 #: admin/views/tabs/activity.php:34
 msgid ""
@@ -8026,3 +8026,337 @@ msgstr "espace(s) de noms laissés publics, en plus de ceux intégrés :"
 
 msgid "reopens WordPress core routes, including your content and your list of accounts, to anyone. That is exactly what this option prevents. Remove it unless you know one of your plugins needs it."
 msgstr "rouvre les routes du cœur de WordPress, dont vos contenus et votre liste de comptes, à n’importe qui. C’est précisément ce que cette option empêche. Retirez-le, sauf si vous savez qu’une de vos extensions en a besoin."
+
+#: admin/class-admin.php:715
+msgid "Choose a settings file first."
+msgstr "Choisissez d’abord un fichier de réglages."
+
+#: admin/class-admin.php:716
+#: admin/class-admin.php:3477
+#: admin/class-admin.php:3489
+msgid "This file is too large to be a Login Armor settings export."
+msgstr "Ce fichier est trop volumineux pour être un export de réglages Login Armor."
+
+#: admin/class-admin.php:717
+msgid "Could not read the file."
+msgstr "Impossible de lire le fichier."
+
+#: admin/class-admin.php:718
+msgid "Could not preview this file."
+msgstr "Impossible de prévisualiser ce fichier."
+
+#: admin/class-admin.php:719
+msgid "Import failed. Nothing was changed."
+msgstr "L’import a échoué. Rien n’a été modifié."
+
+#: admin/class-admin.php:721
+msgid "Exported from %1$s (Login Armor %2$s, %3$s)"
+msgstr "Exporté depuis %1$s (Login Armor %2$s, %3$s)"
+
+#: admin/class-admin.php:722
+msgid "This site already matches the file: nothing to apply."
+msgstr "Ce site correspond déjà au fichier : rien à appliquer."
+
+#: admin/class-admin.php:724
+msgid "%1$s setting(s) will change, %2$s already match."
+msgstr "%1$s réglage(s) vont changer, %2$s correspondent déjà."
+
+#: admin/class-admin.php:725
+msgid "Module"
+msgstr "Module"
+
+#: admin/class-admin.php:726
+msgid "Setting"
+msgstr "Réglage"
+
+#: admin/class-admin.php:727
+msgid "On this site"
+msgstr "Sur ce site"
+
+#: admin/class-admin.php:728
+msgid "In the file"
+msgstr "Dans le fichier"
+
+#: admin/class-admin.php:729
+msgid "Errors (the file is refused as a whole):"
+msgstr "Erreurs (le fichier est refusé dans son ensemble) :"
+
+#: admin/class-admin.php:730
+msgid "Please read before applying:"
+msgstr "À lire avant d’appliquer :"
+
+#: admin/class-admin.php:731
+msgid "Ignored (unknown to this version):"
+msgstr "Ignoré (inconnu de cette version) :"
+
+#: admin/class-admin.php:733
+msgid "The login URL will become: %s"
+msgstr "L’URL de connexion deviendra : %s"
+
+#: admin/class-admin.php:734
+msgid "Apply the imported settings?"
+msgstr "Appliquer les réglages importés ?"
+
+#: admin/class-admin.php:736
+msgid "%1$s setting(s) will change on this site. After the import the login URL will be %2$s. Write it down before confirming."
+msgstr "%1$s réglage(s) vont changer sur ce site. Après l’import, l’URL de connexion sera %2$s. Notez-la avant de confirmer."
+
+#: admin/class-admin.php:740
+msgid "Settings imported: %1$s applied, %2$s unchanged."
+msgstr "Réglages importés : %1$s appliqués, %2$s inchangés."
+
+#: admin/class-admin.php:741
+msgid "Could not apply:"
+msgstr "Impossible d’appliquer :"
+
+#: admin/class-admin.php:742
+msgid "Your login URL is now:"
+msgstr "Votre URL de connexion est désormais :"
+
+#: admin/class-admin.php:743
+msgid "Reload the page"
+msgstr "Recharger la page"
+
+#: admin/class-admin.php:3507
+msgid "This file cannot be imported. Fix the errors below and try again; nothing was changed."
+msgstr "Ce fichier ne peut pas être importé. Corrigez les erreurs ci-dessous et réessayez ; rien n’a été modifié."
+
+#: admin/class-admin.php:3514
+msgid "This file cannot be imported. Nothing was changed."
+msgstr "Ce fichier ne peut pas être importé. Rien n’a été modifié."
+
+#: admin/class-admin.php:3574
+msgid "off"
+msgstr "désactivé"
+
+#: admin/class-admin.php:3574
+msgid "on"
+msgstr "activé"
+
+#: admin/class-admin.php:3578
+#: admin/class-admin.php:3587
+msgid "(empty)"
+msgstr "(vide)"
+
+#: admin/views/sections/settings-transfer.php:22
+msgid "Export settings"
+msgstr "Exporter les réglages"
+
+#: admin/views/sections/settings-transfer.php:24
+msgid "Download every setting as a JSON file and replay it on your other sites. The file contains your login slug and your allowlisted IPs: keep it private. Webhook signing secrets and users’ two-factor enrolments never leave this site."
+msgstr "Téléchargez tous les réglages dans un fichier JSON et rejouez-le sur vos autres sites. Le fichier contient votre slug de connexion et vos IP autorisées : gardez-le privé. Les secrets de signature des webhooks et les enrôlements de double authentification des utilisateurs ne quittent jamais ce site."
+
+#: admin/views/sections/settings-transfer.php:27
+msgid "Include webhook URLs (Slack, Discord, SIEM). They carry an access token: only tick this for a file you will store safely."
+msgstr "Inclure les URL de webhook (Slack, Discord, SIEM). Elles contiennent un jeton d’accès : ne cochez ceci que pour un fichier que vous conserverez en lieu sûr."
+
+#: admin/views/sections/settings-transfer.php:31
+msgid "Download settings (JSON)"
+msgstr "Télécharger les réglages (JSON)"
+
+#: admin/views/sections/settings-transfer.php:38
+msgid "Import settings"
+msgstr "Importer des réglages"
+
+#: admin/views/sections/settings-transfer.php:40
+msgid "Upload a file exported from another site. You see every change first; nothing is written until you confirm. One invalid value refuses the whole file, so a site is never half-configured."
+msgstr "Téléversez un fichier exporté depuis un autre site. Vous voyez chaque changement avant toute écriture ; rien n’est enregistré tant que vous n’avez pas confirmé. Une seule valeur invalide refuse le fichier entier : un site n’est jamais configuré à moitié."
+
+#: admin/views/sections/settings-transfer.php:45
+msgid "Preview changes"
+msgstr "Prévisualiser les changements"
+
+#: admin/views/sections/settings-transfer.php:48
+msgid "Apply these changes"
+msgstr "Appliquer ces changements"
+
+#: admin/views/sidebar/settings.php:141
+msgid "Export / Import"
+msgstr "Export / Import"
+
+#: admin/views/sidebar/settings.php:142
+msgid "Copy your setup to other sites: export a JSON file here, import it there with a preview first. Webhook URLs travel only if you tick the box; the signing secret and users’ two-factor enrolments never do. The same file works with WP-CLI: wp login-armor settings import file.json --dry-run."
+msgstr "Copiez votre configuration sur d’autres sites : exportez un fichier JSON ici, importez-le là-bas avec un aperçu préalable. Les URL de webhook ne voyagent que si vous cochez la case ; le secret de signature et les enrôlements de double authentification des utilisateurs, jamais. Le même fichier fonctionne avec WP-CLI : wp login-armor settings import fichier.json --dry-run."
+
+#: admin/views/tabs/activity.php:481
+msgid "Settings imports"
+msgstr "Imports de réglages"
+
+#. translators: %d: size in KB
+#: includes/Settings/Importer.php:56
+msgid "File is larger than %d KB."
+msgstr "Le fichier dépasse %d Ko."
+
+#: includes/Settings/Importer.php:60
+msgid "Not a valid Login Armor settings file (JSON object expected)."
+msgstr "Fichier de réglages Login Armor invalide (objet JSON attendu)."
+
+#: includes/Settings/Importer.php:63
+msgid "Not a Login Armor settings file."
+msgstr "Ce n’est pas un fichier de réglages Login Armor."
+
+#: includes/Settings/Importer.php:67
+msgid "The file does not declare a schema version."
+msgstr "Le fichier ne déclare aucune version de schéma."
+
+#. translators: 1: schema version in the file, 2: schema version this site reads
+#: includes/Settings/Importer.php:70
+msgid "This file was exported by a newer Login Armor (schema %1$d, this site reads %2$d). Update this site first."
+msgstr "Ce fichier a été exporté par un Login Armor plus récent (schéma %1$d, ce site lit le schéma %2$d). Mettez d’abord ce site à jour."
+
+#: includes/Settings/Importer.php:73
+msgid "The file has no settings object."
+msgstr "Le fichier ne contient pas d’objet de réglages."
+
+#: includes/Settings/Importer.php:122
+#: includes/Settings/Registry.php:402
+msgid "expected an object"
+msgstr "objet attendu"
+
+#. translators: %d: number of errors
+#: includes/Settings/Importer.php:238
+msgid "The file has %d error(s); nothing was applied."
+msgstr "Le fichier contient %d erreur(s) ; rien n’a été appliqué."
+
+#: includes/Settings/Importer.php:401
+msgid "The toggle is saved but its .htaccess rule could not be written: "
+msgstr "Le réglage est enregistré mais sa règle .htaccess n’a pas pu être écrite : "
+
+#: includes/Settings/Importer.php:401
+msgid "see the admin notice"
+msgstr "voir l’avis dans l’administration"
+
+#: includes/Settings/Importer.php:465
+msgid "for the email channel this must be an e-mail address (or empty for the admin address)"
+msgstr "pour le canal e-mail, cette valeur doit être une adresse e-mail (ou vide pour l’adresse d’administration)"
+
+#. translators: %s: channel name
+#: includes/Settings/Importer.php:474
+msgid "the %s channel needs a webhook URL (export with \"include webhook URLs\" or set it on this site first)"
+msgstr "le canal %s a besoin d’une URL de webhook (exportez avec « inclure les URL de webhook » ou définissez-la d’abord sur ce site)"
+
+#: includes/Settings/Importer.php:496
+msgid "the activity webhook is enabled but has no URL (export with \"include webhook URLs\" or set it on this site first)"
+msgstr "le webhook d’activité est activé mais n’a pas d’URL (exportez avec « inclure les URL de webhook » ou définissez-la d’abord sur ce site)"
+
+#: includes/Settings/Importer.php:500
+msgid "the signing secret is never transferred: this site will generate its own on first use; copy it to your SIEM from the Activity tab."
+msgstr "le secret de signature n’est jamais transféré : ce site générera le sien au premier usage ; copiez-le dans votre SIEM depuis l’onglet Activité."
+
+#: includes/Settings/Importer.php:523
+msgid "Hide Login is enabled but no slug is set (neither in the file nor on this site)"
+msgstr "Hide Login est activé mais aucun slug n’est défini (ni dans le fichier ni sur ce site)"
+
+#: includes/Settings/Importer.php:534
+msgid "select at least one two-factor method (totp, email, backup): users cannot verify their sign-in without one"
+msgstr "sélectionnez au moins une méthode de double authentification (totp, email, backup) : sans elle, les utilisateurs ne peuvent pas valider leur connexion"
+
+#: includes/Settings/Importer.php:548
+msgid "roles unknown on this site were ignored: "
+msgstr "rôles inconnus sur ce site, ignorés : "
+
+#. translators: 1: user login, 2: grace days, 3: user login
+#: includes/Settings/Importer.php:558
+msgid "your own account (%1$s) has not enrolled in two-factor yet: you get a %2$d-day grace period, then sign-in is blocked until you enrol. Recovery: \"wp login-armor 2fa reset %3$s\" or the \"Restart 2FA grace\" action on the Users screen."
+msgstr "votre propre compte (%1$s) n’a pas encore activé la double authentification : vous disposez d’un délai de grâce de %2$d jour(s), puis la connexion sera bloquée jusqu’à l’activation. Récupération : « wp login-armor 2fa reset %3$s » ou l’action « Relancer le délai 2FA » sur l’écran des comptes."
+
+#. translators: 1: subnet, 2: IP address
+#: includes/Settings/Importer.php:579
+msgid "the blocked subnet %1$s contains your own address (%2$s): importing it would lock you out"
+msgstr "le sous-réseau bloqué %1$s contient votre propre adresse (%2$s) : l’importer vous enfermerait dehors"
+
+#: includes/Settings/Importer.php:581
+msgid "these subnets will be blocked on this site: "
+msgstr "ces sous-réseaux seront bloqués sur ce site : "
+
+#: includes/Settings/Importer.php:589
+msgid "these addresses will never be locked out on this site: "
+msgstr "ces adresses ne seront jamais verrouillées sur ce site : "
+
+#. translators: %s: IP method name
+#: includes/Settings/Importer.php:597
+msgid "%s is read from a proxy header but no trusted proxies are listed: lockouts stay paused until you add your proxy addresses"
+msgstr "%s est lu dans un en-tête de proxy mais aucun proxy de confiance n’est listé : les verrouillages restent en pause tant que vous n’ajoutez pas les adresses de votre proxy"
+
+#: includes/Settings/Importer.php:611
+msgid "request firewall"
+msgstr "pare-feu de requêtes"
+
+#: includes/Settings/Importer.php:612
+msgid "bot challenge"
+msgstr "défi anti-robot"
+
+#. translators: %s: module name
+#: includes/Settings/Importer.php:622
+msgid "the %s is being switched on by this import, so it starts in monitor mode; review its log on this site, then flip it to enforce"
+msgstr "le %s est activé par cet import, il démarre donc en mode observation ; consultez son journal sur ce site, puis passez-le en blocage"
+
+#: includes/Settings/Registry.php:387
+msgid "expected a slug"
+msgstr "slug attendu"
+
+#: includes/Settings/Registry.php:397
+msgid "expected a redirect type"
+msgstr "type de redirection attendu"
+
+#: includes/Settings/Registry.php:418
+msgid "unknown setting type"
+msgstr "type de réglage inconnu"
+
+#: includes/Settings/Sanitizers.php:48
+msgid "expected true or false"
+msgstr "true ou false attendu"
+
+#: includes/Settings/Sanitizers.php:56
+msgid "expected an integer"
+msgstr "entier attendu"
+
+#. translators: 1: minimum, 2: maximum
+#: includes/Settings/Sanitizers.php:60
+msgid "expected an integer between %1$d and %2$d"
+msgstr "entier attendu entre %1$d et %2$d"
+
+#: includes/Settings/Sanitizers.php:75
+#: includes/Settings/Sanitizers.php:89
+msgid "expected one of: "
+msgstr "valeur attendue parmi : "
+
+#: includes/Settings/Sanitizers.php:99
+msgid "expected text"
+msgstr "texte attendu"
+
+#: includes/Settings/Sanitizers.php:109
+msgid "expected an e-mail address"
+msgstr "adresse e-mail attendue"
+
+#: includes/Settings/Sanitizers.php:116
+msgid "expected a valid e-mail address"
+msgstr "adresse e-mail valide attendue"
+
+#: includes/Settings/Sanitizers.php:126
+msgid "expected a URL"
+msgstr "URL attendue"
+
+#: includes/Settings/Sanitizers.php:130
+msgid "a URL is required"
+msgstr "une URL est requise"
+
+#: includes/Settings/Sanitizers.php:133
+msgid "URL must start with https://"
+msgstr "l’URL doit commencer par https://"
+
+#: includes/Settings/Sanitizers.php:137
+msgid "expected a valid https:// URL"
+msgstr "URL https:// valide attendue"
+
+#: includes/Settings/Sanitizers.php:151
+msgid "URL must not point to a private, reserved or unresolvable address"
+msgstr "l’URL ne doit pas pointer vers une adresse privée, réservée ou non résolvable"
+
+#: includes/Settings/Sanitizers.php:196
+msgid "expected a list"
+msgstr "liste attendue"
+
+#: includes/Settings/Sanitizers.php:201
+msgid "expected a list of strings"
+msgstr "liste de chaînes attendue"
