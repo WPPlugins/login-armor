@@ -1,5 +1,5 @@
 /*!
- * Login Armor — AI analysis panel (on-demand, WP7 native AI Client).
+ * Login Armor: AI analysis panel (on-demand, WP7 native AI Client).
  * Vanilla, no dependency. Reuses window.LA.toast (admin.js) when present.
  */
 (function () {
@@ -44,6 +44,7 @@
 		var resultEl = panel.querySelector('[data-la-ai-result]');
 		var regenEl  = panel.querySelector('[data-la-ai-regen]');
 		var hintEl   = panel.querySelector('[data-la-ai-regen-hint]');
+		var stampEl  = panel.querySelector('[data-la-ai-stamp]');
 
 		var payload = { force: force ? '1' : '0' };
 		if (id) { payload.id = id; }
@@ -64,11 +65,28 @@
 					resultEl.innerHTML = json.data.html;
 					resultEl.hidden = false;
 				}
-				if (stateEl) { stateEl.hidden = true; }
+				// A reading the row would not take is about to vanish, and the
+				// regenerate button would bill for the same text again. The
+				// server says so; hiding the state line here would swallow it.
+				var warning = (json.data.warning || '');
+				if (stateEl) {
+					stateEl.hidden = '' === warning;
+					if ('' !== warning) {
+						stateEl.className = 'la-ai-panel__state is-error';
+						stateEl.textContent = warning;
+					}
+				}
+				if ('' !== warning) { notify(warning, 'error'); }
 				// One button at a time: once a result is shown, hide the primary
 				// "Analyse" action and reveal "Regenerate" (+ its caching hint).
 				if (regenEl) { regenEl.hidden = false; }
 				if (hintEl)  { hintEl.hidden = false; }
+				// The stamp on screen dates the analysis this one just replaced,
+				// and may carry the "describes an earlier state" warning. Leaving
+				// it there would caption fresh text with a stale disclaimer.
+				if (stampEl) {
+					stampEl.textContent = L.justNow || 'Analysis produced just now.';
+				}
 				btn.hidden = true;
 			} else {
 				var msg = (json && json.data && json.data.message) || L.failed || 'AI analysis failed.';
@@ -114,7 +132,7 @@
 	});
 
 	// Deep-analysis cursor: reveal the privacy warning live the moment it is
-	// ticked. The value itself is NOT saved on change — it is persisted through
+	// ticked. The value itself is NOT saved on change: it is persisted through
 	// the standard Settings "Save" bar (admin.js save-all), because deep mode
 	// sends real IP addresses out and needs an explicit, confirmed save.
 	Array.prototype.forEach.call(document.querySelectorAll('[data-la-ai-deep-toggle]'), function (cb) {

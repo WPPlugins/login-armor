@@ -6,7 +6,7 @@
  * « Request 2FA reset » on the verify screen. The request is rate-limited
  * (1 per user per 24h, silent second request to prevent enumeration) and
  * emails a single-use HMAC-signed token to the first site admin. If the admin
- * clicks the link, TwoFactor::reset_user() is called server-side — the user
+ * clicks the link, TwoFactor::reset_user() is called server-side, the user
  * is back to pre-2FA state and must reconfigure from scratch.
  *
  * @package LoginArmor\TwoFactor
@@ -30,7 +30,7 @@ class Recovery {
 	/** @var string Transient prefix for pending tokens. */
 	public const TOKEN_PREFIX = 'login_armor_2fa_recov_';
 
-	/** @var int Token TTL — 1 hour. */
+	/** @var int Token TTL: 1 hour. */
 	public const TOKEN_TTL = HOUR_IN_SECONDS;
 
 	/** @var string URL verb on wp-login.php / Hide Login slug for the request form. */
@@ -198,7 +198,7 @@ class Recovery {
 	/**
 	 * Mint an HMAC-signed recovery token, store it in a transient, return the URL.
 	 *
-	 * Token format: <user_id>.<nonce>.<expires_at>.<signature> — nonce is 16 bytes
+	 * Token format: <user_id>.<nonce>.<expires_at>.<signature>, nonce is 16 bytes
 	 * hex, signature is hash_hmac('sha256', user_id|nonce|expires_at, wp_salt('auth')).
 	 * The transient is keyed on the nonce only (user_id is surfaced in the token)
 	 * so a stolen transient key cannot be used without the HMAC. Use-once via
@@ -236,7 +236,7 @@ class Recovery {
 	/**
 	 * Verify a token returned via URL and return the user_id + transient payload
 	 * on success. Returns null on any failure (expired, bad signature, missing
-	 * transient, wrong format). Does NOT consume the token — the caller does.
+	 * transient, wrong format). Does NOT consume the token: the caller does.
 	 *
 	 * @return array{user_id:int,ip:string,ua:string,nonce:string}|null
 	 */
@@ -286,7 +286,7 @@ class Recovery {
 	/**
 	 * Handle the user submitting the « Request 2FA reset » form.
 	 *
-	 * ALWAYS returns to the « sent » generic screen — we never expose whether the
+	 * ALWAYS returns to the « sent » generic screen: we never expose whether the
 	 * user exists, whether 2FA was on, or whether a rate-limit was hit. Silent
 	 * second-request behavior per the spec.
 	 *
@@ -368,7 +368,21 @@ class Recovery {
 			$existing = \LoginArmor\Detection\Incident::find_active( \LoginArmor\Detection\Incident::PATTERN_2FA_RECOVERY_REQUESTED, $ip, 'ip', 60 );
 			$now = current_time( 'mysql', true );
 			if ( $existing instanceof \LoginArmor\Detection\Incident ) {
-				$existing->increment_occurrence( \LoginArmor\Detection\Incident::SEVERITY_LOW, 1, 1, 1 );
+				// 2.7.1: the SECOND request from the same address inside the
+				// window is not the owner of an account being unlucky, it is
+				// somebody working on that account, so it stops being an
+				// observation and starts asking for attention.
+				//
+				// This became load-bearing in 2.7.1. Severity 1 now means
+				// "observed, not something to act on", and it is filtered out
+				// of the Incidents list by default. This pattern never
+				// escalated, so without this line a flood of recovery requests
+				// would sit for ever at the one severity the screen no longer
+				// shows: the counting change would have HIDDEN an account
+				// takeover attempt. A single request stays quiet, because the
+				// administrator already received the e-mail that carries the
+				// confirmation link, and that e-mail is the actionable channel.
+				$existing->increment_occurrence( \LoginArmor\Detection\Incident::SEVERITY_MEDIUM, 1, 1, 1 );
 				do_action( 'login_armor_incident_created', $existing, false );
 			} else {
 				$incident                   = new \LoginArmor\Detection\Incident();
@@ -392,7 +406,7 @@ class Recovery {
 	}
 
 	/**
-	 * Render the generic « request received » screen. Always the same message —
+	 * Render the generic « request received » screen. Always the same message:
 	 * no hint about account existence.
 	 */
 	public static function render_sent_screen(): void {
@@ -404,7 +418,7 @@ class Recovery {
 	 * Handle the admin clicking the email confirmation link.
 	 *
 	 * On GET: render the confirmation view (asks the admin to explicitly click
-	 *         an « Authorize reset » button — CSRF-protected by the nonce on POST).
+	 *         an « Authorize reset » button: CSRF-protected by the nonce on POST).
 	 * On POST: verify token + nonce, reset the user, revoke devices, log.
 	 */
 	public static function handle_confirm( string $raw_token ): void {
@@ -457,7 +471,7 @@ class Recovery {
 	}
 
 	/**
-	 * Entry-point registered from TwoFactor::register_hooks() — routes based on
+	 * Entry-point registered from TwoFactor::register_hooks(), routes based on
 	 * URL verb (recovery request form, sent screen, confirmation page).
 	 */
 	public static function maybe_render(): void {

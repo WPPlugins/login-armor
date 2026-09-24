@@ -57,7 +57,7 @@ class WebhookDispatcher {
      * (169.254.0.0/16, e.g. metadata endpoints) and IPv6 literals such as
      * `[::1]` or `[fd00::1]`. This tightens the check: HTTPS only, then resolve
      * the host and reject any candidate IP in a private or reserved range
-     * (`FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE` — which covers
+     * (`FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE`: which covers
      * 127/8, 169.254/16, 10/8, 172.16/12, 192.168/16, ::1, fc00::/7, fe80::/10).
      *
      * Fails closed: a host we cannot resolve to a vettable IP is treated as
@@ -78,7 +78,7 @@ class WebhookDispatcher {
     /**
      * Get or generate the webhook secret. Auto-generated on first access if missing.
      *
-     * Stored as autoloaded option (read on every queued event for signing —
+     * Stored as autoloaded option (read on every queued event for signing:
      * locality matters). 64 hex chars from random_bytes(32).
      */
     public static function get_secret(): string {
@@ -128,7 +128,7 @@ class WebhookDispatcher {
             'description'    => (string) ( $row['description'] ?? '' ),
             'prev_hash'      => (string) ( $row['prev_hash'] ?? '' ),
             'row_hash'       => (string) ( $row['row_hash'] ?? '' ),
-            // home_url() captured at enqueue time, not delivery time — keeps SIEM
+            // home_url() captured at enqueue time, not delivery time: keeps SIEM
             // event correlation valid even if the site URL changes between INSERT
             // and the cron POST (e.g. domain migration mid-queue).
             'site_url'       => home_url(),
@@ -166,7 +166,7 @@ class WebhookDispatcher {
 
         $payload   = self::build_payload( $row );
         if ( '' === $payload ) {
-            return;  // wp_json_encode failed — skip enqueue (orphan-tolerant; row stays in activity table).
+            return;  // wp_json_encode failed: skip enqueue (orphan-tolerant; row stays in activity table).
         }
         $signature = preg_replace( '/^sha256=/', '', self::sign( $payload ) );
 
@@ -237,7 +237,7 @@ class WebhookDispatcher {
 
         // Janitor (B8 review I-1): revert stuck 'sending' rows back to 'new'
         // so they can be re-claimed. Excludes rows where attempts already
-        // hit MAX_ATTEMPTS — those should remain dead-bound after the next
+        // hit MAX_ATTEMPTS: those should remain dead-bound after the next
         // failed dispatch (handle_failure transitions them to 'dead').
         $stuck_cutoff = gmdate( 'Y-m-d H:i:s', time() - self::STUCK_SENDING_RECLAIM_SECONDS );
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching

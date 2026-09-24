@@ -1,6 +1,6 @@
 <?php
 /**
- * LoginArmor Incidents tab — Lot 18 pixel-perfect redesign.
+ * LoginArmor Incidents tab: Lot 18 pixel-perfect redesign.
  *
  * Two modes:
  *   - List: summary strip + filter bar + incident cards + guide side-panel.
@@ -73,6 +73,10 @@ $la_pattern     = isset( $_GET['pattern'] ) ? sanitize_key( wp_unslash( $_GET['p
 $la_severity    = isset( $_GET['severity'] ) ? (int) $_GET['severity'] : 0;
 $la_period      = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : '';
 $la_page_num    = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1;
+// 2.7.1: include the severity 1 observations, which the list leaves out by
+// default. Read here with the other filters rather than where it is used, so
+// every GET the screen consumes goes through one sanitising block.
+$la_show_obs    = isset( $_GET['obs'] ) && '1' === sanitize_key( wp_unslash( $_GET['obs'] ) );
 // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 // Severity int → CSS class bucket (spec: 1 low, 2 med, 3-4 high).
@@ -100,7 +104,7 @@ $la_sev_label_fn = static function ( int $sev ): string {
 };
 
 // ===========================================================================
-// Drill-down mode — Lot 18 V6 pixel-perfect rebuild.
+// Drill-down mode: Lot 18 V6 pixel-perfect rebuild.
 // ===========================================================================
 
 /**
@@ -117,7 +121,7 @@ if ( ! function_exists( 'login_armor_is_bot_ua' ) ) {
 
 /**
  * English-only duration formatter. We deliberately avoid human_time_diff()
- * here because it uses the WP site locale — on a French-configured site
+ * here because it uses the WP site locale: on a French-configured site
  * that returned "2 secondes" / "1 heure" inside our otherwise-English
  * admin UI. Plugin i18n happens via Lot 19; until then, keep our own
  * strings in one language to avoid a mixed-locale surface.
@@ -141,7 +145,7 @@ if ( ! function_exists( 'login_armor_format_duration_en' ) ) {
 	}
 }
 
-/** Translatable compact relative-time helper — duplicated from activity.php
+/** Translatable compact relative-time helper: duplicated from activity.php
  * and events.php with a function_exists guard so any of the three tabs can
  * be rendered first without a redeclare error. */
 if ( ! function_exists( 'login_armor_time_ago' ) ) {
@@ -152,30 +156,30 @@ if ( ! function_exists( 'login_armor_time_ago' ) ) {
 		}
 		$diff = max( 0, time() - $timestamp );
 		if ( $diff < 60 ) {
-			/* translators: %d: number of seconds — short compact form. */
+			/* translators: %d: number of seconds, short compact form. */
 			return sprintf( __( '%ds ago', 'login-armor' ), $diff );
 		}
 		if ( $diff < 3600 ) {
-			/* translators: %d: number of minutes — short compact form. */
+			/* translators: %d: number of minutes, short compact form. */
 			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $diff / 60 ) );
 		}
 		if ( $diff < 86400 ) {
-			/* translators: %d: number of hours — short compact form. */
+			/* translators: %d: number of hours, short compact form. */
 			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $diff / 3600 ) );
 		}
 		if ( $diff < 604800 ) {
-			/* translators: %d: number of days — short compact form. */
+			/* translators: %d: number of days, short compact form. */
 			return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $diff / 86400 ) );
 		}
 		if ( $diff < 2592000 ) {
-			/* translators: %d: number of weeks — short compact form. */
+			/* translators: %d: number of weeks, short compact form. */
 			return sprintf( __( '%dw ago', 'login-armor' ), (int) floor( $diff / 604800 ) );
 		}
 		if ( $diff < 31536000 ) {
-			/* translators: %d: number of months — short compact form. */
+			/* translators: %d: number of months, short compact form. */
 			return sprintf( __( '%dmo ago', 'login-armor' ), (int) floor( $diff / 2592000 ) );
 		}
-		/* translators: %d: number of years — short compact form. */
+		/* translators: %d: number of years, short compact form. */
 		return sprintf( __( '%dy ago', 'login-armor' ), (int) floor( $diff / 31536000 ) );
 	}
 }
@@ -184,7 +188,7 @@ if ( ! function_exists( 'login_armor_time_ago' ) ) {
  * Decide whether a given log row matches the incident's classifier pattern.
  *
  * The timeline query pulls every event from the incident's IP in a ±5 min
- * window — so it can contain events that are merely correlated by IP but
+ * window: so it can contain events that are merely correlated by IP but
  * didn't trigger the specific pattern (e.g. enumeration incidents contain
  * failures on existing users too). This helper flags each row so the UI
  * can surface "MATCH" vs "RELATED" and stop the pattern-scoped stats
@@ -207,14 +211,14 @@ if ( ! function_exists( 'login_armor_event_matches_incident' ) ) {
 				// Hammering a specific real user.
 				return 'failed' === $status && '' !== $target && $username === $target;
 			case 'credential_stuffing':
-				// Many unique usernames from one IP — every failed event contributes.
+				// Many unique usernames from one IP: every failed event contributes.
 				return 'failed' === $status;
 			case 'post_compromise':
-				// Success preceded by failures — all events from IP relevant.
+				// Success preceded by failures: all events from IP relevant.
 				return true;
 			default:
 				// Single-event patterns (honeypot, reserved username probe,
-				// 2FA recovery) or unknown — don't demote anything.
+				// 2FA recovery) or unknown: don't demote anything.
 				return true;
 		}
 	}
@@ -262,7 +266,7 @@ if ( $la_incident_id > 0 ) :
 		),
 		'credential_stuffing' => array(
 			'title' => __( 'Credential stuffing', 'login-armor' ),
-			'desc'  => __( 'Same IP trying many different usernames — likely using a leaked database of email/password pairs from other breached sites.', 'login-armor' ),
+			'desc'  => __( 'Same IP trying many different usernames: likely using a leaked database of email/password pairs from other breached sites.', 'login-armor' ),
 			'todo'  => __( 'Force a password reset for targeted users. Enable two-factor authentication when available.', 'login-armor' ),
 		),
 		'enumeration' => array(
@@ -272,12 +276,12 @@ if ( $la_incident_id > 0 ) :
 		),
 		'distributed' => array(
 			'title' => __( 'Distributed attack', 'login-armor' ),
-			'desc'  => __( 'Multiple IPs targeting the same username — coordinated botnet or proxy network. Harder to block by IP alone.', 'login-armor' ),
+			'desc'  => __( 'Multiple IPs targeting the same username: coordinated botnet or proxy network. Harder to block by IP alone.', 'login-armor' ),
 			'todo'  => __( 'Block the subnet. Consider Cloudflare or CDN-level protection for additional filtering.', 'login-armor' ),
 		),
 		'post_compromise' => array(
 			'title' => __( 'Post-compromise activity', 'login-armor' ),
-			'desc'  => __( 'Successful login after many failures — possible compromised account. The attacker may have found valid credentials.', 'login-armor' ),
+			'desc'  => __( 'Successful login after many failures: possible compromised account. The attacker may have found valid credentials.', 'login-armor' ),
 			'todo'  => __( 'Immediately reset the password. Check for unauthorized changes and review recent admin activity.', 'login-armor' ),
 		),
 		'targeted' => array(
@@ -293,17 +297,17 @@ if ( $la_incident_id > 0 ) :
 		'bot_honeypot_caught' => array(
 			'title' => __( 'Bot honeypot', 'login-armor' ),
 			'desc'  => __( 'Automated bot detected via the login honeypot trap. Banned for 24 hours on first hit.', 'login-armor' ),
-			'todo'  => __( 'No action required — the IP is already banned. Review source IPs if repeats occur.', 'login-armor' ),
+			'todo'  => __( 'No action required: the IP is already banned. Review source IPs if repeats occur.', 'login-armor' ),
 		),
 		'2fa_recovery_requested' => array(
 			'title' => __( '2FA recovery requested', 'login-armor' ),
-			'desc'  => __( 'A user requested a 2FA reset via the recovery flow. Informational — not a security incident per se, but surfaces coordinated abuse when multiple requests target the same account.', 'login-armor' ),
+			'desc'  => __( 'A user requested a 2FA reset via the recovery flow. Informational, not a security incident per se, but surfaces coordinated abuse when multiple requests target the same account.', 'login-armor' ),
 			'todo'  => __( 'Review recurring requests from the same IP. Confirm the admin only authorizes legitimate resets.', 'login-armor' ),
 		),
 		'firewall_block' => array(
 			'title' => __( 'Request firewall', 'login-armor' ),
-			'desc'  => __( 'A request matched the 8G-inspired request firewall — a malicious query string, path, HTTP method, user agent or referrer. Repeated hits from one IP are aggregated into this single incident.', 'login-armor' ),
-			'todo'  => __( 'In monitor mode this was logged, not blocked — review the matches, then switch the firewall to enforce. If a legitimate request was matched, add its IP or path to the firewall allowlist.', 'login-armor' ),
+			'desc'  => __( 'A request matched the 8G-inspired request firewall: a malicious query string, path, HTTP method, user agent or referrer. Repeated hits from one IP are aggregated into this single incident.', 'login-armor' ),
+			'todo'  => __( 'In monitor mode this was logged, not blocked: review the matches, then switch the firewall to enforce. If a legitimate request was matched, add its IP or path to the firewall allowlist.', 'login-armor' ),
 		),
 		'pow_failed' => array(
 			'title' => __( 'Bot challenge failed', 'login-armor' ),
@@ -323,7 +327,7 @@ if ( $la_incident_id > 0 ) :
 	$la_sev_label   = $la_sev_label_fn( (int) $la_drill->severity );
 	$la_short_title = login_armor_incident_pattern_label( (string) $la_drill->pattern );
 
-	// --- Suggested actions — computed from pattern + current module state.
+	// --- Suggested actions: computed from pattern + current module state.
 	$la_actions       = array();
 	$la_settings_url  = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'settings' ), admin_url( 'admin.php' ) );
 
@@ -429,7 +433,7 @@ if ( $la_incident_id > 0 ) :
 			<div>
 				<dt><?php esc_html_e( 'Source IP', 'login-armor' ); ?></dt>
 				<dd class="la-mono"><?php
-					echo esc_html( '' !== $la_drill->ip ? $la_drill->ip : '—' );
+					echo esc_html( '' !== $la_drill->ip ? $la_drill->ip : '-' );
 					if ( '' !== $la_drill->ip && class_exists( '\LoginArmor\GeoIP' ) ) {
 						echo ' ' . wp_kses( \LoginArmor\GeoIP::badge_html( (string) $la_drill->ip ), [ 'span' => [ 'class' => [], 'title' => [] ] ] );
 					}
@@ -468,7 +472,7 @@ if ( $la_incident_id > 0 ) :
 			</div>
 			<div>
 				<dt><?php esc_html_e( 'Target user', 'login-armor' ); ?></dt>
-				<dd class="la-mono"><?php echo esc_html( '' !== $la_drill->target_username ? $la_drill->target_username : '—' ); ?></dd>
+				<dd class="la-mono"><?php echo esc_html( '' !== $la_drill->target_username ? $la_drill->target_username : '-' ); ?></dd>
 			</div>
 			<div>
 				<dt><?php esc_html_e( 'First seen', 'login-armor' ); ?></dt>
@@ -512,9 +516,12 @@ if ( $la_incident_id > 0 ) :
 
 	<?php
 	// On-demand AI threat analysis for this incident (renders nothing when no
-	// native AI connector is available).
+	// native AI connector is available). The incident object goes with the id
+	// so the panel can show an analysis already stored on the row instead of
+	// offering to generate it a second time.
 	$la_ai_context     = 'incident';
 	$la_ai_incident_id = (int) $la_drill->id;
+	$la_ai_incident    = $la_drill;
 	include LOGIN_ARMOR_DIR . 'admin/views/sections/ai-panel.php';
 	?>
 
@@ -539,7 +546,7 @@ if ( $la_incident_id > 0 ) :
 
 	<?php
 	// Pre-compute which timeline rows match this incident's pattern. Only
-	// render MATCH/RELATED badges when there's actually a mix — avoids
+	// render MATCH/RELATED badges when there's actually a mix: avoids
 	// noise on single-pattern incidents.
 	$la_ev_matches    = array();
 	$la_matched_count = 0;
@@ -587,7 +594,7 @@ if ( $la_incident_id > 0 ) :
 			<p class="la-inc-section-subhint">
 				<?php
 				esc_html_e(
-					'Matched events triggered this incident\'s pattern. Related events come from the same IP but are shown for context — they did not trigger the pattern.',
+					'Matched events triggered this incident\'s pattern. Related events come from the same IP but are shown for context: they did not trigger the pattern.',
 					'login-armor'
 				);
 				?>
@@ -659,7 +666,7 @@ if ( $la_incident_id > 0 ) :
 						<span class="la-mono"><?php echo esc_html( (string) $la_ev->ip ); ?></span>
 					</span>
 					<span class="la-inc-timeline__detail">
-						<b><?php echo esc_html( '' !== $la_ev->username ? (string) $la_ev->username : '—' ); ?></b>
+						<b><?php echo esc_html( '' !== $la_ev->username ? (string) $la_ev->username : '-' ); ?></b>
 						<small><?php echo esc_html( $la_ev_reason . ( '' !== $la_ev_ua_short ? ' · ' . $la_ev_ua_short : '' ) ); ?></small>
 					</span>
 					<span class="la-inc-timeline__meta la-mono">
@@ -757,14 +764,31 @@ if ( $la_incident_id > 0 ) :
 endif;
 
 // ===========================================================================
-// List mode — Lot 18 pixel-perfect.
+// List mode: Lot 18 pixel-perfect.
 // ===========================================================================
 $la_per_page = 25;
-$la_filters  = array(
-	'status'   => $la_status,
-	'pattern'  => $la_pattern,
-	'severity' => $la_severity,
-	'period'   => $la_period,
+
+/*
+ * Severity 1 is the bottom of a four-level scale, and it means "recorded",
+ * not "act". The request firewall in monitor mode records one per scanner
+ * probe, so a site that had simply been left alone for a while opened this
+ * tab on 235 of them, in red, under a heading that said they deserved
+ * attention. That is the defect: not the rows, the arithmetic and the words.
+ *
+ * So the list defaults to severity 2 and above, and the observations are one
+ * tick away. Nothing is hidden and nothing is deleted: `obs=1` brings them
+ * back, and choosing "Low" in the severity filter reaches them directly,
+ * because an exact severity is more specific than the floor (build_where()).
+ */
+$la_obs_shown  = $la_show_obs || 1 === $la_severity;
+$la_filters    = \LoginArmor\Detection\Incident::sanitize_filters(
+	array(
+		'status'       => $la_status,
+		'pattern'      => $la_pattern,
+		'severity'     => $la_severity,
+		'min_severity' => $la_obs_shown ? 0 : \LoginArmor\Detection\Incident::SEVERITY_MEDIUM,
+		'period'       => $la_period,
+	)
 );
 
 $la_total  = \LoginArmor\Detection\Incident::count_filtered( $la_filters );
@@ -774,40 +798,54 @@ $la_pages  = max( 1, (int) ceil( $la_total / $la_per_page ) );
 
 // Sum-strip metrics (overall, independent of filter state so the strip always
 // shows the "big picture"). Scoped to last 30 days for momentum.
-$la_sum_open       = \LoginArmor\Detection\Incident::count_filtered( array( 'status' => 'active' ) );
-$la_sum_resolved   = \LoginArmor\Detection\Incident::count_filtered( array( 'status' => 'resolved', 'period' => '30d' ) );
-$la_sum_critical   = \LoginArmor\Detection\Incident::count_filtered( array( 'severity' => 4, 'period' => '30d' ) );
-// Approximate unique IPs across last-30d incidents (count distinct via sample).
-$la_all_recent     = \LoginArmor\Detection\Incident::get_filtered( array( 'period' => '30d' ), 500, 0 );
-$la_unique_ips_map = array();
-foreach ( $la_all_recent as $la_r ) {
-	if ( '' !== $la_r->ip ) {
-		$la_unique_ips_map[ $la_r->ip ] = true;
-	}
-}
-$la_sum_unique_ips = count( $la_unique_ips_map );
+$la_sum_summary      = \LoginArmor\Detection\Incident::get_active_summary();
+$la_sum_open         = (int) $la_sum_summary['attention'];
+$la_sum_observations = (int) $la_sum_summary['observations'];
+$la_sum_resolved     = \LoginArmor\Detection\Incident::count_filtered( array( 'status' => 'resolved', 'period' => '30d' ) );
+// Unique IPs over the last 30 days, counted by the database. It used to pull
+// 500 whole rows and count them in PHP, which made the figure a sample rather
+// than a count, and since 2.7.1 a row carries its AI analysis, so `SELECT *`
+// at that volume would drag the analysis text along for nothing.
+$la_sum_unique_ips   = \LoginArmor\Detection\Incident::count_distinct_ips( array( 'period' => '30d' ) );
 
 $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incidents' ), admin_url( 'admin.php' ) );
+
+// The same filter the list is showing, as the URL that reproduces it: the
+// observations line and the "select everything matching" action both have to
+// lead exactly where the administrator is already looking.
+$la_obs_url = add_query_arg(
+	array_filter(
+		array(
+			'page'     => 'login-armor',
+			'tab'      => 'incidents',
+			'status'   => 'active',
+			'severity' => 1,
+			'period'   => $la_period,
+		),
+		static fn( $v ) => '' !== $v && null !== $v
+	),
+	admin_url( 'admin.php' )
+);
 ?>
 
 <div class="la-page-header">
 	<div>
 		<span class="la-kicker"><?php esc_html_e( 'Incidents', 'login-armor' ); ?></span>
 		<h2>
-			<?php esc_html_e( 'Patterns worth your attention', 'login-armor' ); ?>
+			<?php esc_html_e( 'Detected patterns', 'login-armor' ); ?>
 			<span class="la-count">
 				<?php
 				echo wp_kses_post(
 					sprintf(
-						/* translators: %s: number of incidents in the last 30 days. */
-						esc_html__( '%s in the last 30 days', 'login-armor' ),
+						/* translators: %s: number of incidents matching the current filter. */
+						esc_html__( '%s matching your filter', 'login-armor' ),
 						'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
 					)
 				);
 				?>
 			</span>
 		</h2>
-		<p class="la-lead"><?php esc_html_e( 'Grouped signals — multiple failed attempts, suspicious IPs, repeated brute-force. One row per pattern, not per event.', 'login-armor' ); ?></p>
+		<p class="la-lead"><?php esc_html_e( 'Grouped signals: multiple failed attempts, suspicious IPs, repeated brute-force. One row per pattern, not per event.', 'login-armor' ); ?></p>
 	</div>
 	<div class="la-page-header__actions">
 		<button type="button" class="la-ghost-btn"
@@ -821,21 +859,28 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 </div>
 
 <div class="la-sum-strip">
-	<div class="la-sum-box la-sum-box--red">
+	<?php
+	// "Open" is the headline number, so it must mean what the word says: rows
+	// that ask something of the administrator, severity 2 and above. The
+	// observations get the box next door, in plain type, because they are a
+	// record of what was seen, not a queue of work.
+	?>
+	<div class="la-sum-box <?php echo $la_sum_open > 0 ? 'la-sum-box--red' : 'la-sum-box--green'; ?>">
 		<b><?php echo esc_html( number_format_i18n( $la_sum_open ) ); ?></b>
 		<span><?php esc_html_e( 'Open', 'login-armor' ); ?></span>
 	</div>
+	<a class="la-sum-box la-sum-box--quiet" href="<?php echo esc_url( $la_obs_url ); ?>"
+		title="<?php esc_attr_e( 'Lowest level of the scale: recorded and kept, nothing to do. Mostly a firewall or bot challenge in monitor mode noting internet background noise.', 'login-armor' ); ?>">
+		<b><?php echo esc_html( number_format_i18n( $la_sum_observations ) ); ?></b>
+		<span><?php esc_html_e( 'Observations', 'login-armor' ); ?></span>
+	</a>
 	<div class="la-sum-box la-sum-box--green">
 		<b><?php echo esc_html( number_format_i18n( $la_sum_resolved ) ); ?></b>
 		<span><?php esc_html_e( 'Resolved (30d)', 'login-armor' ); ?></span>
 	</div>
 	<div class="la-sum-box">
 		<b><?php echo esc_html( number_format_i18n( $la_sum_unique_ips ) ); ?></b>
-		<span><?php esc_html_e( 'Unique IPs', 'login-armor' ); ?></span>
-	</div>
-	<div class="la-sum-box la-sum-box--green">
-		<b>0</b>
-		<span><?php esc_html_e( 'Escalated', 'login-armor' ); ?></span>
+		<span><?php esc_html_e( 'Unique IPs (30d)', 'login-armor' ); ?></span>
 	</div>
 </div>
 
@@ -893,6 +938,22 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 				</select>
 			</div>
 
+			<?php
+			// The one control that brings the observations back. It is a
+			// filter like any other, so it lives in the filter bar and it
+			// survives a page change: nothing is hidden, it is one tick away.
+			// Disabled, and forced on, when the severity filter already asks
+			// for level 1 by name: the checkbox must never contradict the list.
+			?>
+			<div class="la-fb-field la-fb-field--check">
+				<label for="la-inc-obs">
+					<input type="checkbox" id="la-inc-obs" name="obs" value="1"
+						<?php checked( $la_obs_shown ); ?>
+						<?php disabled( 1 === $la_severity ); ?> />
+					<?php esc_html_e( 'Include observations', 'login-armor' ); ?>
+				</label>
+			</div>
+
 			<div class="la-fb-spacer"></div>
 			<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
 			<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
@@ -901,7 +962,25 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 		<?php if ( empty( $la_rows ) ) : ?>
 			<div class="la-empty-hint"><?php esc_html_e( 'No incidents match the current filters.', 'login-armor' ); ?></div>
 		<?php else : ?>
-			<div class="la-bulk-bar" data-la-bulk-bar>
+			<?php
+			/*
+			 * The header checkbox ticks the rows the page rendered, which is
+			 * 25 of them. With 235 matching, clearing the list meant repeating
+			 * the whole operation ten times. So the bar states plainly what is
+			 * selected, and offers the whole filtered set as a separate,
+			 * explicit action carrying its real count: the filter travels to
+			 * the server, never a list of 235 ids, and the server applies the
+			 * operation through the same filter parsing this list used.
+			 */
+			$la_bulk_more = $la_total > count( $la_rows );
+			?>
+			<div class="la-bulk-bar" data-la-bulk-bar
+				data-la-filter-total="<?php echo esc_attr( (string) $la_total ); ?>"
+				data-la-filter-status="<?php echo esc_attr( (string) ( $la_filters['status'] ?? '' ) ); ?>"
+				data-la-filter-pattern="<?php echo esc_attr( (string) ( $la_filters['pattern'] ?? '' ) ); ?>"
+				data-la-filter-severity="<?php echo esc_attr( (string) ( $la_filters['severity'] ?? 0 ) ); ?>"
+				data-la-filter-min-severity="<?php echo esc_attr( (string) ( $la_filters['min_severity'] ?? 0 ) ); ?>"
+				data-la-filter-period="<?php echo esc_attr( (string) ( $la_filters['period'] ?? '' ) ); ?>">
 				<label class="la-bulk-bar__all">
 					<input type="checkbox" data-la-bulk-all />
 					<?php esc_html_e( 'Select all', 'login-armor' ); ?>
@@ -911,6 +990,47 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 				<button type="button" class="la-ghost-btn" data-la-bulk-op="resolve" disabled><?php esc_html_e( 'Mark resolved', 'login-armor' ); ?></button>
 				<button type="button" class="la-ghost-btn" data-la-bulk-op="ignore" disabled><?php esc_html_e( 'Ignore', 'login-armor' ); ?></button>
 			</div>
+
+			<?php if ( $la_bulk_more ) : ?>
+				<div class="la-bulk-scope" data-la-bulk-scope hidden>
+					<span data-la-bulk-scope-page>
+						<?php
+						echo wp_kses_post(
+							sprintf(
+								/* translators: %s: number of incidents rendered on this page. */
+								esc_html( _n( 'The %s incident on this page is selected.', 'The %s incidents on this page are selected.', count( $la_rows ), 'login-armor' ) ),
+								'<b>' . esc_html( number_format_i18n( count( $la_rows ) ) ) . '</b>'
+							)
+						);
+						?>
+						<button type="button" class="la-linkish" data-la-bulk-select-all-filtered>
+							<?php
+							echo wp_kses_post(
+								sprintf(
+									/* translators: %s: total number of incidents matching the current filter. */
+									esc_html( _n( 'Select the %s incident matching this filter', 'Select all %s incidents matching this filter', $la_total, 'login-armor' ) ),
+									'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
+								)
+							);
+							?>
+						</button>
+					</span>
+					<span data-la-bulk-scope-filtered hidden>
+						<?php
+						echo wp_kses_post(
+							sprintf(
+								/* translators: %s: total number of incidents matching the current filter. */
+								esc_html( _n( 'The %s incident matching this filter is selected.', 'All %s incidents matching this filter are selected.', $la_total, 'login-armor' ) ),
+								'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
+							)
+						);
+						?>
+						<button type="button" class="la-linkish" data-la-bulk-clear-filtered>
+							<?php esc_html_e( 'Select only this page', 'login-armor' ); ?>
+						</button>
+					</span>
+				</div>
+			<?php endif; ?>
 			<div class="la-incidents-list">
 				<?php
 				foreach ( $la_rows as $la_inc ) :
@@ -972,7 +1092,7 @@ $la_base_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'incident
 								<span class="la-pill la-pill--<?php echo esc_attr( $la_sev_class ); ?>"><?php echo esc_html( $la_sev_label ); ?></span>
 								<h4 class="la-mono"><?php echo esc_html( $la_pattern_label ); ?></h4>
 								<?php if ( 'login_form' !== $la_vector ) : ?>
-									<span class="<?php echo esc_attr( $la_vector_pill_cls ); ?>" title="<?php esc_attr_e( 'Attack entry point — bypasses the hidden login URL', 'login-armor' ); ?>">
+									<span class="<?php echo esc_attr( $la_vector_pill_cls ); ?>" title="<?php esc_attr_e( 'Attack entry point: bypasses the hidden login URL', 'login-armor' ); ?>">
 										<?php
 										/* translators: %s: attack vector name, e.g. XML-RPC. */
 										echo esc_html( sprintf( __( 'via %s', 'login-armor' ), $la_vector_label ) );

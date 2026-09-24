@@ -1,6 +1,6 @@
 <?php
 /**
- * Username Blacklist — rejects login and registration attempts for
+ * Username Blacklist: rejects login and registration attempts for
  * well-known reserved usernames (admin, root, etc.).
  *
  * Existing users whose login matches the blacklist are NOT blocked, so
@@ -172,7 +172,7 @@ class UsernameBlacklist {
 	 * Return existing user_logins that match entries on the current blacklist.
 	 *
 	 * Used by the admin UI to warn the site owner that some of the blacklisted
-	 * names correspond to real accounts — those accounts remain functional.
+	 * names correspond to real accounts: those accounts remain functional.
 	 *
 	 * @return string[]
 	 */
@@ -291,7 +291,7 @@ class UsernameBlacklist {
 	 * Upsert a detection incident for the blacklisted login attempt.
 	 *
 	 * Blacklist hits are single events (bot-certain-ish) so this does not use
-	 * the Classifier's sliding-window logic — we simply bump events_count on
+	 * the Classifier's sliding-window logic: we simply bump events_count on
 	 * an active incident within the last hour or create a new one.
 	 *
 	 * @param string $ip       Client IP.

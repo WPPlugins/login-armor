@@ -15,7 +15,7 @@
 	// ---------- Keep the worked-on settings section open across reloads ----------
 	// Almost every admin action ends in window.location.reload(), which resets the
 	// <details> accordions to their default (categories collapsed, modules closed).
-	// That collapsed the section the user had just acted in — e.g. enabling the
+	// That collapsed the section the user had just acted in: e.g. enabling the
 	// firewall snapped its panel shut before they could pick a mode/rules. We
 	// record the enclosing module id at action time; initScrollToSection() consumes
 	// it on the next load to re-open that module AND its parent category and scroll
@@ -84,7 +84,7 @@
 		function actionLabel(status) {
 			if (status === 'success') { return LIVE_L10N.actionSuccess || 'Successful sign-in'; }
 			if (status === 'locked')  { return LIVE_L10N.actionLocked  || 'Locked out'; }
-			return LIVE_L10N.actionDenied || 'Auth denied — wrong password';
+			return LIVE_L10N.actionDenied || 'Auth denied: wrong password';
 		}
 
 		function shortUa(ua) {
@@ -108,7 +108,7 @@
 			if (/wordpress\.com/i.test(ua))                 { return LIVE_L10N.uaWpcom         || 'WordPress.com'; }
 			if (/WordPress\/[\d.]+/.test(ua))               { return LIVE_L10N.uaWordpress     || 'WordPress'; }
 			// Generic fallback: trim to a word boundary, drop a dangling "(" and
-			// trailing punctuation, append an ellipsis — never a cut-off token.
+			// trailing punctuation, append an ellipsis: never a cut-off token.
 			if (ua.length <= 30) { return ua; }
 			var uaShort = ua.substring(0, 30);
 			var uaSp = uaShort.lastIndexOf(' ');
@@ -125,8 +125,8 @@
 			var globeSvg = '<svg class="la-live-events__globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>';
 			const parts = events.map(function (ev) {
 				const info      = statusInfo(ev.status);
-				const user      = (ev.username === '' || ev.username == null) ? '—' : ev.username;
-				const letter    = (user === '—') ? '—' : user.charAt(0).toUpperCase();
+				const user      = (ev.username === '' || ev.username == null) ? '-' : ev.username;
+				const letter    = (user === '-') ? '-' : user.charAt(0).toUpperCase();
 				// V2.4.5: the server resolves the real failure reason (wrong
 				// password, 2FA lockout, blocked cookies…). Fall back to the
 				// generic status label for rows logged before the migration.
@@ -335,6 +335,29 @@
 		}).then(function (r) { return r.json(); });
 	}
 
+	/* ---------- Cache-exclusion notice: remember the dismissal ---------- */
+	// WordPress' own is-dismissible affordance only removes the notice from
+	// the current DOM: nothing is stored, so the same warning is printed again
+	// on the next page load. That is exactly the defect being fixed here, and
+	// the server call below is the whole difference between a dismiss button
+	// and a dismissal. The listener is on document because admin_notices
+	// renders above #la-root, outside the page shell the other handlers watch.
+	document.addEventListener('click', function (e) {
+		if (!e.target.closest) { return; }
+		var btn = e.target.closest('.notice[data-la-notice="cache-exclusion"] .notice-dismiss');
+		if (!btn) { return; }
+		postAction('login_armor_dismiss_cache_notice', {}).then(function (json) {
+			// Say so when it did not stick. Staying silent would leave the
+			// administrator believing the notice is answered until it returns
+			// on the next page, which is the behaviour being fixed.
+			if (!json || !json.success) {
+				toast('Save failed.', 'error');
+			}
+		}).catch(function () {
+			toast('Network error.', 'error');
+		});
+	});
+
 	/* ---------- Settings transfer helpers (DOM APIs only) ---------- */
 	var laTransferText = '';
 
@@ -460,6 +483,17 @@
 	}
 
 	// --- Incident bulk selection + bulk resolve/ignore (2.1.17) ---
+	//
+	// Two scopes since 2.7.1. The header checkbox ticks the rows the page
+	// rendered, which is 25 of them; with 235 matching the filter, clearing
+	// the list meant repeating the whole operation ten times. So selecting the
+	// page offers a second, explicit action for the whole filtered set, and
+	// that one sends the FILTER to the server rather than 235 ids in a body.
+	// laBulkFiltered is which of the two is armed right now, and every path
+	// that changes the selection puts it back to false: an action must never
+	// be wider than the sentence the administrator last read.
+	var laBulkFiltered = false;
+
 	function laBulkChecks() {
 		return Array.prototype.slice.call(document.querySelectorAll('.la-incident-check'));
 	}
@@ -469,51 +503,124 @@
 			.map(function (c) { return parseInt(c.value, 10) || 0; })
 			.filter(function (id) { return id > 0; });
 	}
+	function laBulkBar() {
+		return document.querySelector('[data-la-bulk-bar]');
+	}
+	function laBulkFilterTotal() {
+		var bar = laBulkBar();
+		return bar ? (parseInt(bar.getAttribute('data-la-filter-total'), 10) || 0) : 0;
+	}
+	// The filter the list is showing, read back off the bar the server rendered.
+	// Nothing is reconstructed from the URL: what the server put here is what
+	// the server used to build the list.
+	function laBulkFilterPayload() {
+		var bar = laBulkBar();
+		if (!bar) { return {}; }
+		return {
+			scope: 'filtered',
+			status: bar.getAttribute('data-la-filter-status') || '',
+			pattern: bar.getAttribute('data-la-filter-pattern') || '',
+			severity: bar.getAttribute('data-la-filter-severity') || '0',
+			min_severity: bar.getAttribute('data-la-filter-min-severity') || '0',
+			period: bar.getAttribute('data-la-filter-period') || ''
+		};
+	}
 	function laBulkSync() {
 		var checks = laBulkChecks();
 		var selected = checks.filter(function (c) { return c.checked; });
+		var pageFull = checks.length > 0 && selected.length === checks.length;
+
+		// Selecting the whole filter only survives while the whole page is
+		// still ticked. Untick one row and the wider action is off, because
+		// the bar no longer says what it would do.
+		if (!pageFull) { laBulkFiltered = false; }
+
 		var countEl = document.querySelector('[data-la-bulk-count]');
-		if (countEl) { countEl.textContent = String(selected.length); }
+		if (countEl) {
+			countEl.textContent = String(laBulkFiltered ? laBulkFilterTotal() : selected.length);
+		}
 		Array.prototype.forEach.call(document.querySelectorAll('[data-la-bulk-op]'), function (b) {
-			b.disabled = selected.length === 0;
+			b.disabled = selected.length === 0 && !laBulkFiltered;
 		});
 		var all = document.querySelector('[data-la-bulk-all]');
 		if (all) {
-			all.checked = checks.length > 0 && selected.length === checks.length;
-			all.indeterminate = selected.length > 0 && selected.length < checks.length;
+			all.checked = pageFull;
+			all.indeterminate = selected.length > 0 && !pageFull;
+		}
+
+		var scope = document.querySelector('[data-la-bulk-scope]');
+		if (scope) {
+			scope.hidden = !pageFull;
+			var pageMsg = scope.querySelector('[data-la-bulk-scope-page]');
+			var allMsg = scope.querySelector('[data-la-bulk-scope-filtered]');
+			if (pageMsg) { pageMsg.hidden = laBulkFiltered; }
+			if (allMsg) { allMsg.hidden = !laBulkFiltered; }
 		}
 	}
 	document.addEventListener('change', function (e) {
 		if (e.target.matches && e.target.matches('[data-la-bulk-all]')) {
 			var on = e.target.checked;
+			laBulkFiltered = false;
 			laBulkChecks().forEach(function (c) { c.checked = on; });
 			laBulkSync();
 			return;
 		}
 		if (e.target.classList && e.target.classList.contains('la-incident-check')) {
+			laBulkFiltered = false;
 			laBulkSync();
 		}
 	});
 
 	document.addEventListener('click', function (e) {
+		// Widen the selection from this page to everything the filter matches.
+		if (e.target.closest('[data-la-bulk-select-all-filtered]')) {
+			laBulkFiltered = true;
+			laBulkChecks().forEach(function (c) { c.checked = true; });
+			laBulkSync();
+			return;
+		}
+		if (e.target.closest('[data-la-bulk-clear-filtered]')) {
+			laBulkFiltered = false;
+			laBulkSync();
+			return;
+		}
+
 		const bulkBtn = e.target.closest('[data-la-bulk-op]');
 		if (bulkBtn) {
 			const op = bulkBtn.getAttribute('data-la-bulk-op');
 			const ids = laBulkSelectedIds();
-			if (!ids.length) { return; }
+			const filtered = laBulkFiltered;
+			const count = filtered ? laBulkFilterTotal() : ids.length;
+			if (!count) { return; }
+			const bulkS = s('incidentBulk');
 			LA.confirm({
-				title: op === 'resolve' ? 'Resolve incidents' : 'Ignore incidents',
-				body: 'Apply to ' + ids.length + ' selected incident(s)?',
+				title: op === 'resolve' ? (bulkS.titleResolve || 'Resolve incidents') : (bulkS.titleIgnore || 'Ignore incidents'),
+				// Two different sentences on purpose: "all 235 matching your
+				// filter" is a materially different act from "these 25", and
+				// the confirmation is the last place it can still be said.
+				body: fmt(filtered ? (bulkS.bodyFiltered || 'Apply to ALL %s incidents matching the current filter?') : (bulkS.body || 'Apply to %s selected incident(s)?'), String(count)),
 				variant: op === 'resolve' ? 'primary' : 'danger',
-				confirmLabel: 'Confirm',
-				cancelLabel: 'Cancel'
+				confirmLabel: bulkS.confirmLabel || 'Confirm',
+				cancelLabel: bulkS.cancelLabel || 'Cancel'
 			}).then(function (ok) {
 				if (!ok) { return; }
 				Array.prototype.forEach.call(document.querySelectorAll('[data-la-bulk-op]'), function (b) { b.disabled = true; });
-				postAction('login_armor_incidents_bulk', { op: op, ids: ids.join(',') }).then(function (json) {
+				const payload = filtered
+					? Object.assign({ op: op }, laBulkFilterPayload())
+					: { op: op, scope: 'page', ids: ids.join(',') };
+				postAction('login_armor_incidents_bulk', payload).then(function (json) {
 					if (json && json.success) {
-						toast((json.data && json.data.updated ? json.data.updated : ids.length) + ' incident(s) ' + (op === 'resolve' ? 'resolved' : 'ignored') + '.', 'success');
-						setTimeout(function () { window.location.reload(); }, 600);
+						const data = json.data || {};
+						// The server's count, never the one guessed here: a
+						// filtered run stops at a per-request ceiling, and a
+						// toast that reported the intention rather than the
+						// result would hide the rows that are still there.
+						const done = typeof data.updated === 'number' ? data.updated : ids.length;
+						const left = typeof data.remaining === 'number' ? data.remaining : 0;
+						let msg = fmt(op === 'resolve' ? (bulkS.doneResolved || '%s incident(s) resolved.') : (bulkS.doneIgnored || '%s incident(s) ignored.'), String(done));
+						if (left > 0) { msg += ' ' + fmt(bulkS.remaining || '%s still match the filter: run it again to continue.', String(left)); }
+						toast(msg, 'success');
+						setTimeout(function () { window.location.reload(); }, 900);
 					} else {
 						toast('Action failed.', 'error');
 						laBulkSync();
@@ -615,7 +722,7 @@
 		}
 
 		if (action === 'activity-export') {
-			// CSV export for the Activity Log tab — same form-POST pattern as events-export.
+			// CSV export for the Activity Log tab: same form-POST pattern as events-export.
 			const form = document.createElement('form');
 			form.method = 'POST';
 			form.action = ajaxUrl;
@@ -638,7 +745,7 @@
 			return;
 		}
 
-		/* ---------- Lot 5 — Hide Login actions ---------- */
+		/* ---------- Lot 5: Hide Login actions ---------- */
 
 		if (action === 'hide-copy') {
 			const sel = btn.getAttribute('data-la-copy-target');
@@ -843,7 +950,7 @@
 			return;
 		}
 
-		/* ---------- Lot 5bis — Hardening actions ---------- */
+		/* ---------- Lot 5bis: Hardening actions ---------- */
 
 		if (action === 'hardening-save') {
 			var hardeningForm = document.querySelector('[data-la-hardening-form]');
@@ -870,7 +977,19 @@
 					if (updateHardeningScoreGlobal) { updateHardeningScoreGlobal(); }
 					if (window._laStickyHide) { window._laStickyHide(); }
 				} else {
-					toast('Save failed.', 'error');
+					// A refusal used to show a bare "Save failed." and leave the
+					// checkbox ticked, so the screen disagreed with the database.
+					// The server message is already localized; show it, and put
+					// the toggle back where the database actually left it.
+					var hardErr = (json && json.data) || {};
+					toast(hardErr.message || 'Save failed.', 'error');
+					if (hardErr.code === 'force_https_insecure') {
+						var fhBox = hardeningForm.querySelector('input[name="force_https"]');
+						if (fhBox) {
+							fhBox.checked = false;
+							fhBox.dispatchEvent(new Event('change', { bubbles: true }));
+						}
+					}
 				}
 			}).catch(function () {
 				btn.disabled = false;
@@ -886,7 +1005,7 @@
 			return;
 		}
 
-		/* ---------- Lot 6 — Limit Login actions ---------- */
+		/* ---------- Lot 6: Limit Login actions ---------- */
 
 		if (action === 'limit-enable') {
 			var le = s('limitEnable');
@@ -999,7 +1118,7 @@
 			return;
 		}
 
-		/* ---------- Lot 6 — Detection & Logs actions ---------- */
+		/* ---------- Lot 6: Detection & Logs actions ---------- */
 
 		if (action === 'detection-enable') {
 			btn.disabled = true;
@@ -1074,7 +1193,7 @@
 			return;
 		}
 
-		// 2.0.1 — full reset of detection data (events + counters + incidents).
+		// 2.0.1: full reset of detection data (events + counters + incidents).
 		if (action === 'detection-reset') {
 			var dr = s('detectionReset');
 			LA.confirm({
@@ -1103,7 +1222,7 @@
 			return;
 		}
 
-		/* ---------- Lot 9 — Activity Log actions ---------- */
+		/* ---------- Lot 9: Activity Log actions ---------- */
 
 		if (action === 'activity-enable') {
 			btn.disabled = true;
@@ -1150,7 +1269,7 @@
 		}
 
 		if (action === 'activity-purge') {
-			// V10.18 — accept either <input> or <select> for retention and
+			// V10.18: accept either <input> or <select> for retention and
 			// fall back to the stored option value rather than hardcoding 90.
 			var actRetEl = document.querySelector('[data-la-activity-form] [name="activity_retention"]');
 			var actDays = actRetEl ? (actRetEl.value || '90') : '90';
@@ -1180,7 +1299,7 @@
 			return;
 		}
 
-		// 2.0.1 — full reset of admin activity log.
+		// 2.0.1: full reset of admin activity log.
 		if (action === 'activity-reset') {
 			var ar = s('activityReset');
 			LA.confirm({
@@ -1209,7 +1328,7 @@
 			return;
 		}
 
-		/* ---------- Lot 10 — Two-Factor Authentication actions ---------- */
+		/* ---------- Lot 10: Two-Factor Authentication actions ---------- */
 
 		if (action === '2fa-enable') {
 			btn.disabled = true;
@@ -1280,7 +1399,7 @@
 			btn.disabled = true;
 			postAction('login_armor_enable_notifications', {}).then(function (json) {
 				if (json && json.success) {
-					toast('Notifications enabled — defaulting to Email. Configure channel below.', 'success');
+					toast('Notifications enabled: defaulting to Email. Configure channel below.', 'success');
 					setTimeout(function () { window.location.reload(); }, 600);
 				} else {
 					btn.disabled = false;
@@ -1320,7 +1439,7 @@
 			return;
 		}
 
-		/* ---------- Lot 13 — Login Page Security Headers actions ---------- */
+		/* ---------- Lot 13: Login Page Security Headers actions ---------- */
 
 		if (action === 'login-headers-enable') {
 			btn.disabled = true;
@@ -1415,7 +1534,7 @@
 			return;
 		}
 
-		/* ---------- Lot 21 — Breach Check actions ---------- */
+		/* ---------- Lot 21: Breach Check actions ---------- */
 
 		if (action === 'breach-check-enable') {
 			btn.disabled = true;
@@ -1956,7 +2075,7 @@
 
 			// Save Two-Factor Authentication settings if the form exists.
 			// The PHP handler treats unsent checkboxes as unchecked, so every
-			// checkbox in this form must be forwarded as "1" or "0" explicitly —
+			// checkbox in this form must be forwarded as "1" or "0" explicitly,
 			// otherwise ticking "Allow trusted devices" or "Allow recovery" and
 			// saving silently resets them to false.
 			var twoFactorForm = document.querySelector('[data-la-2fa-settings-form]');
@@ -2088,7 +2207,7 @@
 				}));
 			}
 
-			// V2.1.1 B12 — Webhook form save
+			// V2.1.1 B12: Webhook form save
 			var webhookForm = document.querySelector('[data-la-webhook-form]');
 			if (webhookForm) {
 				var whEnabledEl = webhookForm.querySelector('input[name="webhook_enabled"]');
@@ -2108,6 +2227,7 @@
 				var emailEl = notifForm.querySelector('[name="notif_email_to"]');
 				var sevEl = notifForm.querySelector('[name="notif_min_severity"]');
 				var rateEl = notifForm.querySelector('[name="notif_rate_limit"]');
+				var digestEl = notifForm.querySelector('[name="notif_digest"]');
 				if (channelEl) { notifPayload.notif_channel = channelEl.value; }
 				// Send email address OR webhook URL in the same backend field.
 				if (channelEl && channelEl.value === 'email') {
@@ -2117,6 +2237,10 @@
 				}
 				if (sevEl) { notifPayload.notif_min_severity = sevEl.value; }
 				if (rateEl) { notifPayload.notif_rate_limit = rateEl.value; }
+				// 2.7.0: the scheduled digest. Sent only when the select is on
+				// the page, so an older cached view cannot post an empty value
+				// and silently switch the digest off.
+				if (digestEl) { notifPayload.notif_digest = digestEl.value; }
 				promises.push(postAction('login_armor_save_notifications', notifPayload));
 			}
 
@@ -2235,7 +2359,7 @@
 		// Initial render.
 		updateHardeningScore();
 
-		// "Apply recommended defaults" button — sets EXACTLY the 7 recommended toggles.
+		// "Apply recommended defaults" button: sets EXACTLY the 7 recommended toggles.
 		var defaultsBtn = document.querySelector('[data-la-hardening-defaults]');
 		var defaultsHint = document.querySelector('.la-hardening-defaults__hint');
 		if (defaultsBtn) {
@@ -2305,7 +2429,7 @@
 		}
 	})();
 
-	/* ---------- Lot 14 — Username blacklist inline save + reveal ---------- */
+	/* ---------- Lot 14: Username blacklist inline save + reveal ---------- */
 	(function initUsernameBlacklist() {
 		var panel = document.querySelector('[data-la-blacklist-panel]');
 		if (!panel) { return; }
@@ -2526,7 +2650,7 @@
 		}
 
 		// Track changes on all Settings tab inputs. Every form must list BOTH
-		// `input` and `select` (plus `textarea` where used) — V10.18 bug: the
+		// `input` and `select` (plus `textarea` where used), V10.18 bug: the
 		// activity-retention field is an <input type="number"> and was
 		// missed when the tracker only covered <select>, so edits never
 		// triggered the sticky bar and were never saved.
@@ -2625,7 +2749,7 @@
 		if (!hash) { return; }
 		// hash may come from location.hash / ?section= (attacker-influenceable).
 		// Server-rendered ids are slugs only, so reject anything else BEFORE it
-		// reaches querySelector — a malformed value would throw a SyntaxError that
+		// reaches querySelector: a malformed value would throw a SyntaxError that
 		// aborts the rest of this script's initialization.
 		if (!/^[A-Za-z0-9_-]+$/.test(hash)) { return; }
 		var wrapper = document.querySelector('.la-setting-wrapper#' + hash);
@@ -2638,6 +2762,247 @@
 				wrapper.classList.add('la-highlight');
 			}, 100);
 		}
+	})();
+
+	/* ---------- Settings tab: search across the collapsed modules ---------- */
+	// The Settings tab holds about 88 controls behind three nesting levels of
+	// <details> (a category, a module, and Hide Login's recovery panel inside
+	// one of them), every one of them closed on load. The browser's own find bar
+	// cannot look inside a closed <details>, so Ctrl+F found almost nothing.
+	// This box indexes the text of every module once, then hides the modules
+	// that do not match and opens the ones that do. Nothing is persisted: a
+	// reload gives the untouched list back.
+	(function initSettingsSearch() {
+		var input = document.querySelector('[data-la-settings-search]');
+		if (!input) { return; }
+		var col = input.closest('.la-settings-col');
+		if (!col) { return; }
+
+		var counter = col.querySelector('[data-la-settings-search-count]');
+		var I18N    = (window.loginArmor && window.loginArmor.settingsSearch) || {};
+
+		// Every place a module's own wording ends up in the body. Kept as one
+		// list so a new section template only has to reuse an existing class.
+		// The last line is the generic sweep: prose, list items, code samples
+		// and the summary of a nested <details>. Hide Login's recovery panel
+		// ("Forgot your login URL?") is written entirely in those tags, and
+		// without them its three methods were unfindable.
+		var TEXT_SELECTOR = [
+			'label',
+			'.la-field__label', '.la-field__desc',
+			'.la-harden-row__text', '.la-harden-group__label', '.la-harden-group__hint',
+			'.la-sub-panel__title', '.la-sub-panel__desc',
+			'.la-card-title', '.la-card-subtitle',
+			'.la-radio-opt__title', '.la-radio-opt__desc',
+			'h3', 'h4', 'option',
+			'summary', 'p', 'li', 'code'
+		].join(', ');
+
+		// Accent-insensitive on both sides: "securite" must find "sécurité" and
+		// "sécurité" must find a label written without its accents.
+		function normalize(str) {
+			return String(str || '')
+				.toLowerCase()
+				.normalize('NFD')
+				.replace(/\p{M}/gu, '')
+				.replace(/\s+/g, ' ')
+				.trim();
+		}
+
+		// The wrapper id "hardening" is also carried by a <section> inside its
+		// own body, so every lookup here is scoped to .la-settings-col.
+		var modules = [];
+		Array.prototype.forEach.call(col.querySelectorAll('.la-setting-wrapper'), function (el) {
+			var summary = el.querySelector('summary');
+			var body    = el.querySelector('.la-setting-wrapper__body');
+			var cat     = el.closest('.la-cat');
+			var catHead = cat ? cat.querySelector('.la-cat__summary') : null;
+			// The category heading is part of how a module is named on screen:
+			// "Accounts & passwords" has to find the modules filed under it.
+			var parts   = [ summary ? summary.textContent : '', catHead ? catHead.textContent : '' ];
+			// 2.7.1: two sources that are indexed and never shown. The index
+			// above is built from rendered text only, and the match below is a
+			// plain substring test, so a translated label takes its own
+			// abbreviation out of reach: the French label reads "A2F", "2fa" is
+			// not a substring of "a2f", and the box answered "No matching
+			// module" for the very term its placeholder offers. The alias list
+			// declared next to each module closes that, and the wrapper id adds
+			// the English slug ("two-factor", "breach check") for free in every
+			// language, with its separators opened out so both spellings hit.
+			parts.push(el.getAttribute('data-la-search-alias') || '');
+			var slug = String(el.id || '');
+			parts.push(slug + ' ' + slug.replace(/[-_]/g, ' '));
+			if (body) {
+				Array.prototype.forEach.call(body.querySelectorAll(TEXT_SELECTOR), function (node) {
+					parts.push(node.textContent);
+				});
+			}
+			var rows = [];
+			Array.prototype.forEach.call(el.querySelectorAll('[data-la-harden-key]'), function (row) {
+				// The option key is indexed next to the wording: the label reads
+				// "XML-RPC" while an administrator types "xmlrpc", and only
+				// disable_xmlrpc carries that spelling.
+				rows.push({
+					el: row,
+					text: normalize(row.textContent + ' ' + (row.getAttribute('data-la-harden-key') || '').replace(/_/g, ' '))
+				});
+			});
+			// A module must be findable by anything its own rows are findable
+			// by, otherwise it would be hidden before the row filter ever runs.
+			rows.forEach(function (r) { parts.push(r.text); });
+			modules.push({
+				el: el,
+				cat: cat,
+				text: normalize(parts.join(' ')),
+				rows: rows,
+				// Hardening rows are grouped under their own heading and count.
+				// A group left on screen with none of its rows would read as an
+				// empty section, so it follows its rows.
+				groups: Array.prototype.slice.call(el.querySelectorAll('.la-harden-group'))
+			});
+		});
+		if (!modules.length) { return; }
+
+		var cats = Array.prototype.slice.call(col.querySelectorAll('.la-cat'));
+
+		// Open/closed state of the column, captured just before a filter opens
+		// anything, so that clearing the box restores exactly what was on
+		// screen. Released on every clear: between two searches the
+		// administrator may have opened or closed a panel by hand, and
+		// replaying a stale snapshot would silently undo that.
+		var snapshot = null;
+		function takeSnapshot() {
+			if (snapshot) { return; }
+			snapshot = [];
+			Array.prototype.forEach.call(col.querySelectorAll('details'), function (d) {
+				snapshot.push([ d, d.open ]);
+			});
+		}
+
+		function showEverything() {
+			modules.forEach(function (m) {
+				m.el.hidden = false;
+				m.rows.forEach(function (r) { r.el.hidden = false; });
+				m.groups.forEach(function (g) { g.hidden = false; });
+			});
+			cats.forEach(function (cat) { cat.hidden = false; });
+		}
+
+		function setCount(text) {
+			if (counter) { counter.textContent = text; }
+		}
+
+		function clearFilter() {
+			showEverything();
+			if (snapshot) {
+				snapshot.forEach(function (pair) { pair[0].open = pair[1]; });
+			}
+			snapshot = null;
+			setCount('');
+		}
+
+		function applyFilter(query) {
+			var normalized = normalize(query);
+			var tokens     = normalized ? normalized.split(' ') : [];
+			// One character matches nearly everything and would just flash the
+			// whole page open on the way to a real query.
+			if (normalized.length < 2 || !tokens.length) {
+				clearFilter();
+				return;
+			}
+			takeSnapshot();
+
+			var matched = 0;
+			modules.forEach(function (m) {
+				var hit = tokens.every(function (t) { return m.text.indexOf(t) !== -1; });
+				m.el.hidden = !hit;
+				if (!hit) {
+					m.rows.forEach(function (r) { r.el.hidden = false; });
+					m.groups.forEach(function (g) { g.hidden = false; });
+					return;
+				}
+				matched++;
+				m.el.open = true;
+				if (m.cat) { m.cat.open = true; }
+				// Narrow the hardening list to the rows that match, but only when
+				// at least one of them does: a hit on the module title alone has
+				// to leave the whole module readable.
+				var rowHits = m.rows.filter(function (r) {
+					return tokens.every(function (t) { return r.text.indexOf(t) !== -1; });
+				});
+				m.rows.forEach(function (r) {
+					r.el.hidden = rowHits.length > 0 && rowHits.indexOf(r) === -1;
+				});
+				// A group heading with no row left under it reads as an empty
+				// section, so it goes with its rows.
+				m.groups.forEach(function (g) {
+					g.hidden = !m.rows.some(function (r) { return !r.el.hidden && g.contains(r.el); });
+				});
+			});
+
+			cats.forEach(function (cat) {
+				var visible = modules.some(function (m) { return m.cat === cat && !m.el.hidden; });
+				cat.hidden = !visible;
+			});
+
+			// English literal fallbacks, as everywhere else in this file: a
+			// missing dictionary must still say something.
+			if (0 === matched) {
+				setCount(I18N.resultsNone || 'No matching module');
+			} else if (1 === matched) {
+				setCount(I18N.resultsOne || '1 matching module');
+			} else {
+				setCount(fmt(I18N.results || '%d matching modules', matched));
+			}
+		}
+
+		var debounce = null;
+		function schedule() {
+			if (debounce) { clearTimeout(debounce); }
+			debounce = setTimeout(function () { applyFilter(input.value); }, 120);
+		}
+		input.addEventListener('input', schedule);
+		// The little clear cross of type="search" fires `search`, not `input`,
+		// in Safari.
+		input.addEventListener('search', schedule);
+		input.addEventListener('keydown', function (e) {
+			if ('Escape' !== e.key) { return; }
+			e.preventDefault();
+			input.value = '';
+			if (debounce) { clearTimeout(debounce); }
+			clearFilter();
+			input.focus();
+		});
+
+		// Ctrl+F / Cmd+F. The until-found value of the hidden attribute does not
+		// apply to the content of a <details>, and no event announcing that a
+		// native find has started is available across browsers. So the only
+		// reliable answer is to open every panel the moment the shortcut is
+		// pressed and let the browser's own find bar work on a fully expanded
+		// page. preventDefault() is deliberately NOT called: the native bar
+		// must still open.
+		document.addEventListener('keydown', function (e) {
+			// e.code, not e.key: the physical key is what the browser binds the
+			// find bar to, and e.key reads "F" under CapsLock and something
+			// else entirely on a non-Latin layout. Ctrl+Shift+F stays out, as
+			// before.
+			if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || 'KeyF' !== e.code) { return; }
+			if ('settings' !== activeTab) { return; }
+			takeSnapshot();
+			input.value = '';
+			if (debounce) { clearTimeout(debounce); }
+			showEverything();
+			// Every <details> of the column, not just the categories and the
+			// modules: Hide Login's recovery panel is a third level, and the
+			// find bar cannot look inside it either.
+			Array.prototype.forEach.call(col.querySelectorAll('details'), function (d) { d.open = true; });
+			setCount('');
+		});
+
+		// A browser can restore the box's value across a reload or a back and
+		// forward navigation without firing `input`, which would leave a filled
+		// box sitting over a completely unfiltered list.
+		if (input.value) { applyFilter(input.value); }
 	})();
 
 	/* ---------- Notifications: channel enable/disable toggle ---------- */
@@ -2690,14 +3055,50 @@
 	(function () {
 		const line = document.querySelector('.la-chart__line');
 		if (!line) { return; }
+		// 2.7.4: the area under the curve used to arrive before the curve. It
+		// was painted whole on the first frame while the line took 1400ms to
+		// walk in, so for that second and a half the card showed a filled hump
+		// carrying no line. Read as data that is a hole in the series; it is
+		// nothing of the sort, and it is what the author photographed. The
+		// dashboard widget's spark had this right from the start: its area
+		// fades in after its line.
+		//
+		// 2.7.5 removed the third shape, a dashed tail for the final segment,
+		// along with the mistaken premise behind it. See overview.php.
+		const area = document.querySelector('.la-chart__area');
+		// 2.7.1: draw the finished line FIRST, animate second. The path is
+		// served with stroke-dashoffset="1", which paints nothing at all until
+		// something walks it back to 0, so every early return here used to end
+		// on a chart whose only line was invisible: an engine without
+		// Element.animate did, and so does the reduced-motion branch added
+		// below, which the marker's pulse now honours like the widget's does.
+		line.style.strokeDashoffset = '0';
 		if (typeof line.animate !== 'function') { return; }
+		// matchMedia is guarded: a stubbed or absent implementation must cost
+		// the chart its animation, never its line.
+		try {
+			if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+		} catch (e) { return; }
+		const DRAW = 1400;
 		line.animate(
 			[{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-			{ duration: 1400, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
+			{ duration: DRAW, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
 		);
+		// fill:'backwards' and never 'forwards' or 'both'. Backwards only
+		// reaches behind the animation's own start; once it has run, the area
+		// is left at the value the stylesheet gives it, which is visible. It
+		// is hidden nowhere in the markup or the CSS, so no failure of this
+		// block can cost the chart its fill: the worst it can do is show
+		// everything at once, which is what 2.7.3 did.
+		if (area && typeof area.animate === 'function') {
+			area.animate(
+				[{ opacity: 0 }, { opacity: 1 }],
+				{ duration: 420, delay: DRAW - 420, easing: 'ease-out', fill: 'backwards' }
+			);
+		}
 	})();
 
-	/* ---------- V2.1.1 — Integrity panel actions (Activity tab) ---------- */
+	/* ---------- V2.1.1: Integrity panel actions (Activity tab) ---------- */
 	var INTEGRITY_L10N = (window.loginArmor && window.loginArmor.integrity) || {};
 
 	function integrityFmtNumber(n) {
@@ -2720,7 +3121,7 @@
 			panel.classList.remove('la-integrity--broken', 'la-integrity--never');
 			panel.classList.add('la-integrity--intact');
 			if (metaLine) {
-				// Escape verifiedAt for the attribute context (quotes included) — it is
+				// Escape verifiedAt for the attribute context (quotes included): it is
 				// a server datetime today, escaped defensively (audit 2.4.0).
 				var safeVerifiedAt = String(verifiedAt)
 					.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -2736,7 +3137,7 @@
 				pill.textContent = INTEGRITY_L10N.pillIntact || 'INTACT';
 			}
 		} else if (data.status === 'broken' && data.salt_changed) {
-			// V2.1.20 — benign security-key rotation, not tampering. Amber state.
+			// V2.1.20: benign security-key rotation, not tampering. Amber state.
 			panel.classList.remove('la-integrity--intact', 'la-integrity--never', 'la-integrity--broken');
 			panel.classList.add('la-integrity--keys');
 			if (pill) {
@@ -2826,7 +3227,7 @@
 				});
 		}
 
-		// V2.1.20 — Re-baseline the chain after a benign security-key rotation.
+		// V2.1.20: Re-baseline the chain after a benign security-key rotation.
 		var reset = e.target.closest('[data-la-action="activity-reset-chain"]');
 		if (reset) {
 			e.preventDefault();
@@ -2871,7 +3272,7 @@
 		}
 	});
 
-	// V2.1.1 B12 — Webhook UI helpers (Copy / Regenerate / Test)
+	// V2.1.1 B12: Webhook UI helpers (Copy / Regenerate / Test)
 	// Strings localized via wp_localize_script under window.loginArmor.webhook.
 	var WEBHOOK_L10N = (window.loginArmor && window.loginArmor.webhook) || {};
 	document.addEventListener('click', function (e) {

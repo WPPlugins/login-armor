@@ -52,7 +52,12 @@ class Overview {
 			'recent_events'      => self::get_recent_events( 6 ),
 			'last_event_ago'     => self::get_last_event_ago(),
 			'server_time'        => current_time( 'mysql', true ),
-			'summary_text'       => self::build_summary_text( $stats, $active_count ),
+			// "N active incidents require attention" must count what actually
+			// requires attention: severity 2 and above (2.7.1). Severity 1 is
+			// an observation, and a monitor-mode firewall produces one per
+			// scanner probe, so the sentence was telling an administrator that
+			// 235 of them demanded action.
+			'summary_text'       => self::build_summary_text( $stats, (int) $summary['attention'] ),
 			'total_blocked'      => self::get_total_blocked(),
 			'all_quiet'          => $all_quiet,
 			'next_advice'        => $all_quiet ? self::get_next_advice() : null,
@@ -179,7 +184,7 @@ class Overview {
 	}
 
 	/**
-	 * Return 24 integers — one per hour bucket, oldest first, newest last.
+	 * Return 24 integers: one per hour bucket, oldest first, newest last.
 	 * Index 0 = 24 hours ago, index 23 = current hour.
 	 *
 	 * @return int[] Always exactly 24 elements.
@@ -225,11 +230,35 @@ class Overview {
 	}
 
 	/**
+	 * Days of monitor-mode evidence before "switch to Enforce" is proposed.
+	 *
+	 * Seven, so the advice has seen a full week including the weekend: a site
+	 * whose only odd traffic is a Sunday-night backup job would otherwise be
+	 * asked to enforce on the strength of five office days.
+	 *
+	 * @since 2.7.0
+	 */
+	public const ENFORCE_ADVICE_MIN_DAYS = 7;
+
+	/**
+	 * Matches over the last seven days above which Enforce is NOT proposed.
+	 *
+	 * Ten is the line between "bots only" and "this is catching something the
+	 * administrator should look at first". Above it the honest advice is to
+	 * read the incidents, not to start blocking.
+	 *
+	 * @since 2.7.0
+	 */
+	public const ENFORCE_ADVICE_MAX_MATCHES = 10;
+
+	/**
 	 * Next proactive advice for the current user based on what's not yet set up.
 	 *
-	 * Priority: 2FA > Hide Login > Salt Rotator > Notifications. Skipped entries
-	 * (persisted in user_meta[login_armor_skipped_advice]) are excluded. Returns
-	 * null when every known advice has been applied or dismissed.
+	 * Priority: firewall / bot challenge Enforce (2.7.0, only once the site has
+	 * measured a quiet week of its own) > 2FA > Hide Login > Breach Check >
+	 * Notifications. Skipped entries (persisted in
+	 * user_meta[login_armor_skipped_advice]) are excluded. Returns null when
+	 * every known advice has been applied or dismissed.
 	 *
 	 * @return array{key:string, title:string, body:string, cta_url:string, cta_label:string}|null
 	 */
@@ -243,11 +272,88 @@ class Overview {
 
 		$candidates = array();
 
+		// 2.7.0, first on the list: every other advice below asks the
+		// administrator to decide something. These two only ask to confirm
+		// what the site has already measured on its own traffic, so they are
+		// the cheapest and the least risky action available today.
+		//
+		// monitoring_days() already answers 0 unless the module is enabled AND
+		// still in monitor mode, so no further state test is needed here. The
+		// skip test belongs in the guard and not in the loop below: these two
+		// are the only candidates that COST something to build (an aggregate
+		// over the incidents table, a counter read), and a user who dismissed
+		// the advice would otherwise pay for it on every admin page for ever.
+		$la_fw_days = class_exists( '\LoginArmor\Firewall\Firewall' )
+			? \LoginArmor\Firewall\Firewall::monitoring_days()
+			: 0;
+		if ( $la_fw_days >= self::ENFORCE_ADVICE_MIN_DAYS && ! in_array( 'firewall-enforce', $skipped, true ) ) {
+			$la_fw_matches = \LoginArmor\Firewall\Firewall::count_blocks( '7d' );
+			if ( $la_fw_matches <= self::ENFORCE_ADVICE_MAX_MATCHES ) {
+				$candidates[] = array(
+					'key'       => 'firewall-enforce',
+					'title'     => __( 'Your firewall has watched a quiet week', 'login-armor' ),
+					// Two sentences, two plurals. One sentence carrying both
+					// counts would have to pick ONE of them for _n(), and the
+					// agreement of the other then follows the wrong number in
+					// every language with more than two plural forms.
+					'body'      => sprintf(
+						/* translators: %d: number of days the firewall has been in monitor mode. */
+						_n( 'The Request Firewall has been in monitor mode for %d day.', 'The Request Firewall has been in monitor mode for %d days.', (int) $la_fw_days, 'login-armor' ),
+						(int) $la_fw_days
+					) . ' ' . ( 0 === $la_fw_matches
+						? __( 'It has not flagged a single legitimate request over the last week. Switching it to Enforce now blocks those requests instead of only logging them.', 'login-armor' )
+						: sprintf(
+							/* translators: %d: number of matches over the last 7 days. */
+							_n(
+								'It matched %d request over the last week. Review it in the Incidents tab, then switch to Enforce to block that traffic instead of only logging it.',
+								'It matched %d requests over the last week. Review them in the Incidents tab, then switch to Enforce to block that traffic instead of only logging it.',
+								(int) $la_fw_matches,
+								'login-armor'
+							),
+							(int) $la_fw_matches
+						) ),
+					'cta_url'   => $settings_url . '#firewall',
+					'cta_label' => __( 'Switch the firewall to Enforce', 'login-armor' ),
+				);
+			}
+		}
+
+		$la_pow_days = class_exists( '\LoginArmor\PowChallenge' )
+			? \LoginArmor\PowChallenge::monitoring_days()
+			: 0;
+		if ( $la_pow_days >= self::ENFORCE_ADVICE_MIN_DAYS && ! in_array( 'pow-enforce', $skipped, true ) ) {
+			$la_pow_matches = \LoginArmor\PowChallenge::get_softfail_count();
+			if ( $la_pow_matches <= self::ENFORCE_ADVICE_MAX_MATCHES ) {
+				$candidates[] = array(
+					'key'       => 'pow-enforce',
+					'title'     => __( 'Your bot challenge has watched a quiet week', 'login-armor' ),
+					'body'      => sprintf(
+						/* translators: %d: number of days the bot challenge has been in monitor mode. */
+						_n( 'The Bot Challenge has been in monitor mode for %d day.', 'The Bot Challenge has been in monitor mode for %d days.', (int) $la_pow_days, 'login-armor' ),
+						(int) $la_pow_days
+					) . ' ' . ( 0 === $la_pow_matches
+						? __( 'Every single login submission over the last week carried a valid proof. Switching it to Enforce now rejects the ones that do not.', 'login-armor' )
+						: sprintf(
+							/* translators: %d: number of submissions without a valid proof over the last 7 days. */
+							_n(
+								'It saw %d login submission without a valid proof over the last week. That is bot-level noise: switching to Enforce rejects it instead of only counting it.',
+								'It saw %d login submissions without a valid proof over the last week. That is bot-level noise: switching to Enforce rejects them instead of only counting them.',
+								(int) $la_pow_matches,
+								'login-armor'
+							),
+							(int) $la_pow_matches
+						) ),
+					'cta_url'   => $settings_url . '#pow',
+					'cta_label' => __( 'Switch the bot challenge to Enforce', 'login-armor' ),
+				);
+			}
+		}
+
 		if ( ! get_option( 'login_armor_2fa_enabled', false ) ) {
 			$candidates[] = array(
 				'key'       => '2fa',
 				'title'     => __( 'Turn on two-factor authentication', 'login-armor' ),
-				'body'      => __( 'Stop credential-stuffing attacks even when passwords leak. LoginArmor includes TOTP apps, email codes and backup codes — no external service.', 'login-armor' ),
+				'body'      => __( 'Stop credential-stuffing attacks even when passwords leak. LoginArmor includes TOTP apps, email codes and backup codes: no external service.', 'login-armor' ),
 				'cta_url'   => $settings_url . '#two-factor',
 				'cta_label' => __( 'Set up 2FA', 'login-armor' ),
 			);
@@ -267,7 +373,7 @@ class Overview {
 			$candidates[] = array(
 				'key'       => 'breach-check',
 				'title'     => __( 'Detect leaked passwords automatically', 'login-armor' ),
-				'body'      => __( 'Quietly check each login password against the Have I Been Pwned corpus using a privacy-preserving lookup. Flagged users get a friendly warning on their profile — no one is locked out.', 'login-armor' ),
+				'body'      => __( 'Quietly check each login password against the Have I Been Pwned corpus using a privacy-preserving lookup. Flagged users get a friendly warning on their profile: no one is locked out.', 'login-armor' ),
 				'cta_url'   => $settings_url . '#breach-check',
 				'cta_label' => __( 'Configure Breach Check', 'login-armor' ),
 			);
@@ -403,7 +509,7 @@ class Overview {
 	 * Return a human-readable "N seconds ago" string for the latest plugin event.
 	 *
 	 * Considers three sources: login attempts (logs), incident sightings, and
-	 * admin activity — whichever is most recent. Falls back to an em-dash when
+	 * admin activity: whichever is most recent. Falls back to an em-dash when
 	 * none of the tables has any row (or exists).
 	 */
 	public static function get_last_event_ago(): string {
@@ -457,18 +563,18 @@ class Overview {
 		}
 		$delta = max( 0, time() - $ts );
 		if ( $delta < 60 ) {
-			/* translators: %d: number of seconds — short compact form. */
+			/* translators: %d: number of seconds, short compact form. */
 			return sprintf( __( '%ds ago', 'login-armor' ), $delta );
 		}
 		if ( $delta < 3600 ) {
-			/* translators: %d: number of minutes — short compact form. */
+			/* translators: %d: number of minutes, short compact form. */
 			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $delta / 60 ) );
 		}
 		if ( $delta < 86400 ) {
-			/* translators: %d: number of hours — short compact form. */
+			/* translators: %d: number of hours, short compact form. */
 			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $delta / 3600 ) );
 		}
-		/* translators: %d: number of days — short compact form. */
+		/* translators: %d: number of days, short compact form. */
 		return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $delta / 86400 ) );
 	}
 
@@ -531,7 +637,7 @@ class Overview {
 	 * Hide Login moves /wp-login.php to a private URL, but xmlrpc.php is a
 	 * second, parallel authentication endpoint that Hide Login does NOT cover.
 	 * A site owner who hid their login often believes brute force can no longer
-	 * reach them — yet a distributed xmlrpc attack (system.multicall) walks
+	 * reach them: yet a distributed xmlrpc attack (system.multicall) walks
 	 * straight past it. This is exactly how cours-ndrc.fr was hit in 2026-05.
 	 *
 	 * Returns advisory data only when all three hold, so it never nags a
@@ -551,7 +657,7 @@ class Overview {
 
 		$hardening = class_exists( '\LoginArmor\Hardening' ) ? Hardening::get_settings() : array();
 		if ( ! empty( $hardening['disable_xmlrpc'] ) ) {
-			return null; // xmlrpc already blocked — nothing to advise.
+			return null; // xmlrpc already blocked: nothing to advise.
 		}
 
 		global $wpdb;

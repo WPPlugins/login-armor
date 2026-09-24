@@ -56,6 +56,14 @@ class HideLogin {
 	private bool $wp_admin_request = false;
 
 	/**
+	 * Flag set when safe mode let a core login endpoint through untouched.
+	 *
+	 * @since 2.7.0
+	 * @var bool
+	 */
+	private bool $safe_mode_passthrough = false;
+
+	/**
 	 * Constructor. Sets up hooks if a custom slug is configured.
 	 */
 	public function __construct() {
@@ -165,13 +173,26 @@ class HideLogin {
 		// pre-emption, a request that lands on a non-canonical host (e.g.
 		// apex `example.com/<slug>` when siteurl/home are `https://www.example.com`)
 		// gets served HTML whose asset URLs and Login Page Security Headers
-		// `'self'` CSP all reference the canonical host — and the browser then
+		// `'self'` CSP all reference the canonical host: and the browser then
 		// blocks every cross-origin asset, producing the unstyled "wp-login
 		// plain HTML" symptom on shared-hosting setups that route both apex
 		// and www to the same WordPress without an HTTP-level 301.
 		if ( $this->is_intercepted_path( $raw_uri, $request ) ) {
 			$this->maybe_canonical_redirect();
 		}
+
+		// 2.7.0 - break-glass safe mode. A forgotten slug is the single most
+		// common way a site owner shuts themselves out, so the three traps
+		// below stand down while LOGIN_ARMOR_SAFE_MODE is defined: wp-login.php
+		// and wp-register.php are served, and anonymous /wp-admin requests are
+		// left alone.
+		//
+		// Case 2 is NOT skipped, and neither is the canonical-host redirect
+		// above. The custom slug has to keep answering: a bookmark, a mailed
+		// recovery URL or a password-reset link must not break because safe
+		// mode was turned on, and an apex/www mismatch must still be
+		// canonicalised or the login page is served unstyled.
+		$la_safe_mode = LoginArmor::is_safe_mode();
 
 		/*
 		 * Prepare anonymous wp-admin requests as front-end requests before theme
@@ -182,7 +203,8 @@ class HideLogin {
 		$admin_action = sanitize_key( $_GET['action'] ?? $_POST['action'] ?? '' );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
 		if (
-			defined( 'WP_ADMIN' )
+			! $la_safe_mode
+			&& defined( 'WP_ADMIN' )
 			&& WP_ADMIN
 			&& ! is_user_logged_in()
 			&& ! defined( 'WP_CLI' )
@@ -213,6 +235,15 @@ class HideLogin {
 				)
 			)
 		) {
+			// 2.7.0 - safe mode: hand the request to core untouched and stop
+			// here. Returning matters as much as not trapping: what follows is
+			// the slug matching, and a wp-login.php request is not a slug
+			// request. The flag makes handle_loaded() stand down for this
+			// request too, which is not optional: see the comment there.
+			if ( $la_safe_mode ) {
+				$this->safe_mode_passthrough = true;
+				return;
+			}
 			$this->wp_login_php = true;
 			$_SERVER['REQUEST_URI'] = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
 			$pagenow               = 'index.php';
@@ -220,7 +251,7 @@ class HideLogin {
 		}
 
 		// Case 2: request targets the custom slug.
-		// Accept BOTH home_url and site_url as valid bases — see V2.1.11 fix
+		// Accept BOTH home_url and site_url as valid bases: see V2.1.11 fix
 		// for multisite + domain mapping where the slug URL is generated on
 		// home_url (mapped domain) but site_url points to the original network
 		// path. Both relative paths are usually identical (just `/<slug>`),
@@ -258,6 +289,11 @@ class HideLogin {
 				)
 			)
 		) {
+			// 2.7.0 - same passthrough as case 1.
+			if ( $la_safe_mode ) {
+				$this->safe_mode_passthrough = true;
+				return;
+			}
 			$this->wp_login_php = true;
 			$_SERVER['REQUEST_URI'] = $this->user_trailingslashit( '/' . str_repeat( '-/', 10 ) );
 			$pagenow               = 'index.php';
@@ -272,6 +308,21 @@ class HideLogin {
 	 * Mirrors the detection logic of intercept_request() exactly. Kept as a
 	 * standalone helper so the canonical-redirect step does not need to
 	 * duplicate (and risk drifting from) the matching rules.
+	 *
+	 * NEVER VERIFY THESE COMPARISONS THROUGH WP-CLI. The six of them below,
+	 * and the ones in cases 1, 2 and 3 of intercept_request(), rest on
+	 * home_url( $path, 'relative' ) and site_url( $path, 'relative' ) giving a
+	 * relative path. WP-CLI overrides both helpers with a priority-0 filter of
+	 * its own (`vendor/wp-cli/wp-cli/php/WP_CLI/Runner.php`, comment: "Don't
+	 * apply set_url_scheme in get_home_url() or get_site_url()"), which
+	 * rebuilds the value from get_option( 'home' ) and DISCARDS the scheme
+	 * argument. Under `wp eval` they therefore come back ABSOLUTE, on every
+	 * WordPress version, and these branches look dead when they are not.
+	 * Measured on WordPress 7.1.2: in a real HTTP request
+	 * home_url( 'x', 'relative' ) is '/x' and has_filter( 'home_url' ) is
+	 * false; through `wp eval`, on the same site, it is
+	 * 'http://host/x' and the filter is present. Measure in a request, or
+	 * read get_home_url() in core.
 	 *
 	 * @since 2.1.12
 	 *
@@ -319,7 +370,7 @@ class HideLogin {
 	 *
 	 * Strategy: if the current HTTP_HOST matches NEITHER home_url's host nor
 	 * site_url's host, 301-redirect to the home_url host preserving the full
-	 * REQUEST_URI. Matching either is acceptable — site_url is the canonical
+	 * REQUEST_URI. Matching either is acceptable: site_url is the canonical
 	 * back-end host (multisite headless / WP-in-subdir), home_url is the
 	 * canonical front-end host (default + multisite domain mapping).
 	 *
@@ -332,7 +383,7 @@ class HideLogin {
 	 * angle.
 	 *
 	 * Skips: WP-CLI, cron, AJAX (these don't go through Hide Login
-	 * interception anyway — defensive). Filterable via
+	 * interception anyway: defensive). Filterable via
 	 * `login_armor_canonical_host_redirect` for proxy setups that legitimately
 	 * accept arbitrary inbound hostnames and don't want a 301.
 	 *
@@ -393,13 +444,7 @@ class HideLogin {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised on next line.
-		$request_uri = isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
-			: '/';
-		if ( '' === $request_uri || '/' !== $request_uri[0] ) {
-			$request_uri = '/' . ltrim( $request_uri, '/' );
-		}
+		$request_uri = $this->canonical_target_uri();
 
 		// Build target on home_url's scheme + host + port. home_url is the
 		// canonical front-end URL per WP convention; site_url points at the
@@ -417,7 +462,7 @@ class HideLogin {
 		}
 		$target .= $request_uri;
 
-		nocache_headers();
+		$this->refuse_page_cache();
 		wp_safe_redirect( $target, 301 );
 		exit;
 	}
@@ -447,6 +492,49 @@ class HideLogin {
 	 * @param string $query Raw query string (already unslashed).
 	 * @return string Safe query string, percent-encoding preserved.
 	 */
+	/**
+	 * The request URI to carry into the canonical-host 301, percent-encoding intact.
+	 *
+	 * Until 2.7.0 this was one call to `sanitize_text_field()` on the whole
+	 * URI, query string included. That is the exact defect 2.5.2 fixed at the
+	 * three `QUERY_STRING` sites, and this fourth site was missed: the core
+	 * sanitiser removes EVERY percent-encoded sequence from the value, so on a
+	 * site whose apex and www both reach WordPress, a password-reset link for
+	 * `login=jean%40client.fr` arriving on the non-canonical host was 301'd to
+	 * `login=jeanclient.fr`, `check_password_reset_key()` no longer resolved
+	 * the account, and the user landed on `?action=lostpassword&error=invalidkey`
+	 * every single time. An encoded `redirect_to` was destroyed the same way.
+	 * Nothing later could compensate: this runs at `plugins_loaded` 9999,
+	 * before any other decision this plugin makes.
+	 *
+	 * The URI is therefore split at the first `?` and both halves go through
+	 * `sanitize_query_string()`, which preserves `%XX` and removes only what
+	 * could corrupt the response: NUL bytes and CR/LF, raw or encoded. A path
+	 * can carry percent-encoding too, so it gets the same treatment. On top of
+	 * that, `wp_safe_redirect()` applies core's `wp_sanitize_redirect()`,
+	 * an allow-list that also keeps `%XX` intact.
+	 *
+	 * @since 2.7.0
+	 */
+	private function canonical_target_uri(): string {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_query_string() below is the sanitiser; sanitize_text_field() would strip every %XX sequence and corrupt the URL.
+		$raw = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
+
+		$split = strpos( $raw, '?' );
+		$path  = false === $split ? $raw : substr( $raw, 0, $split );
+		$query = false === $split ? '' : substr( $raw, $split + 1 );
+
+		$path = $this->sanitize_query_string( $path );
+		if ( '' === $path || '/' !== $path[0] ) {
+			$path = '/' . ltrim( $path, '/' );
+		}
+
+		if ( '' === $query ) {
+			return $path;
+		}
+		return $path . '?' . $this->sanitize_query_string( $query );
+	}
+
 	private function sanitize_query_string( string $query ): string {
 		$query = wp_kses_no_null( $query );
 		$query = str_replace( array( "\r", "\n", "\t" ), '', $query );
@@ -464,13 +552,32 @@ class HideLogin {
 	}
 
 	/**
-	 * Gatekeeper at wp_loaded — handle the post-interception state.
+	 * Gatekeeper at wp_loaded: handle the post-interception state.
 	 *
 	 * By this point, intercept_request() has already rewritten REQUEST_URI
 	 * for wp-login.php requests and set $pagenow for slug requests.
 	 */
 	public function handle_loaded(): void {
 		global $pagenow;
+
+		// 2.7.0 - safe mode let a genuine wp-login.php (or wp-register.php)
+		// request through at plugins_loaded. This module must then do nothing
+		// at all for it, and the two things below are why a partial stand-down
+		// was not enough:
+		//
+		//  - the trailing-slash canonicalisation fires on any $pagenow of
+		//    wp-login.php, which core sets for a real /wp-login.php request:
+		//    it answered a 302 to the hidden slug, the one URL the person
+		//    arming safe mode no longer has;
+		//  - the last branch serves the login page by requiring wp-login.php,
+		//    which is already the running script, so require_once is a no-op
+		//    and the response came back 200 with an EMPTY body.
+		//
+		// Both were caught by tests/ci/flows.sh journey (f) against a running
+		// site, one after the other, before any of this shipped.
+		if ( $this->safe_mode_passthrough ) {
+			return;
+		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Used only for URL path string matching, not output.
 		$request = wp_parse_url( rawurldecode( $_SERVER['REQUEST_URI'] ?? '' ) );
@@ -485,8 +592,11 @@ class HideLogin {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
 
 		// Block /wp-admin for unauthenticated, non-CLI, non-AJAX, non-cron.
+		// 2.7.0 - not while safe mode is armed: the whole point of the constant
+		// is that /wp-admin answers again for someone who lost the slug.
 		if (
-			( $this->wp_admin_request || is_admin() )
+			! LoginArmor::is_safe_mode()
+			&& ( $this->wp_admin_request || is_admin() )
 			&& ! is_user_logged_in()
 			&& ! defined( 'WP_CLI' )
 			&& ! defined( 'DOING_AJAX' )
@@ -500,7 +610,10 @@ class HideLogin {
 			return;
 		}
 
-		// Trailing slash normalization.
+		// Trailing slash normalization. Canonicalises the CUSTOM SLUG, whose
+		// path has to match the site's permalink convention (RFC 6265 path
+		// matching, the 2.1.13 PendingCookie lesson). A genuine wp-login.php
+		// request never reaches here: see the safe-mode return at the top.
 		if (
 			'wp-login.php' === $pagenow
 			&& isset( $request['path'] )
@@ -996,7 +1109,7 @@ class HideLogin {
 			$url = site_url( $path, $scheme );
 		} else {
 			// No request OR request host matches neither (proxy without
-			// X-Forwarded-Host rewrite, CLI, cron): fallback to home_url —
+			// X-Forwarded-Host rewrite, CLI, cron), fallback to home_url:
 			// it covers the V2.1.8 baseline (multisite domain mapping
 			// included) and is what the admin recognises in emails.
 			$url = home_url( $path, $scheme );
@@ -1018,10 +1131,10 @@ class HideLogin {
 	}
 
 	/**
-	 * Return the three recovery methods.
+	 * Return the four recovery methods.
 	 *
 	 * Body is a short one-line description. Code (optional) is the exact
-	 * command or SQL snippet to run — rendered on its own line in the UI
+	 * command or SQL snippet to run: rendered on its own line in the UI
 	 * so each method reads as "title / desc / code" instead of a prose
 	 * paragraph with the command buried inside.
 	 *
@@ -1033,12 +1146,12 @@ class HideLogin {
 
 		return array(
 			array(
-				'title' => __( 'Method 1 — WP-CLI (recommended)', 'login-armor' ),
+				'title' => __( 'Method 1: WP-CLI (recommended)', 'login-armor' ),
 				'body'  => __( 'Run from your server shell. A fresh slug is generated on the next admin page load.', 'login-armor' ),
 				'code'  => 'wp option delete login_armor_hide_slug',
 			),
 			array(
-				'title' => __( 'Method 2 — Database (phpMyAdmin, Adminer)', 'login-armor' ),
+				'title' => __( 'Method 2: Database (phpMyAdmin, Adminer)', 'login-armor' ),
 				'body'  => sprintf(
 					/* translators: %s: database table prefix. */
 					__( 'Run this SQL query. Replace %s with your own prefix if different.', 'login-armor' ),
@@ -1050,9 +1163,14 @@ class HideLogin {
 				),
 			),
 			array(
-				'title' => __( 'Method 3 — FTP last resort', 'login-armor' ),
+				'title' => __( 'Method 3: FTP last resort', 'login-armor' ),
 				'body'  => __( 'Rename the plugin folder via FTP. WordPress auto-deactivates on the next admin load.', 'login-armor' ),
 				'code'  => '/wp-content/plugins/login-armor/ → login-armor.off',
+			),
+			array(
+				'title' => __( 'Method 4: Safe mode', 'login-armor' ),
+				'body'  => __( 'Add this line to wp-config.php. wp-login.php answers again, two-factor is not required, the firewall and the bot challenge only log. Your settings are untouched: delete the line once you are back in.', 'login-armor' ),
+				'code'  => "define( 'LOGIN_ARMOR_SAFE_MODE', true );",
 			),
 		);
 	}
@@ -1214,12 +1332,12 @@ class HideLogin {
 	 */
 	private function serve_login_page(): void {
 		// Prevent caching plugins and proxies from caching the custom login page.
-		nocache_headers();
+		$this->refuse_page_cache();
 
 		// HTTP/2 stream-termination guard: wp-login.php uses its own exit() at
 		// many points (after wp_safe_redirect, after rendering the form, etc.).
 		// On LiteSpeed/LSAPI + HTTP/2, those exits without an explicit
-		// fastcgi_finish_request() can leave Firefox stuck on "Loading…" —
+		// fastcgi_finish_request() can leave Firefox stuck on "Loading…",
 		// observed on cours-ndrc.fr. We register a shutdown function so the
 		// FastCGI stream is signalled cleanly regardless of which path
 		// wp-login.php takes. Same rationale as LockoutPage v2.1.2.
@@ -1252,7 +1370,7 @@ class HideLogin {
 	 *
 	 * Crucial: we use the *slug* path, not `/wp-login.php`. wp-login.php
 	 * only reads REQUEST_URI to derive `$rp_path` for the password-reset
-	 * cookie scope and for `remove_query_arg()` redirect targets — both
+	 * cookie scope and for `remove_query_arg()` redirect targets: both
 	 * must round-trip through our slug, otherwise:
 	 *
 	 *   - Reset cookie scoped to `/wp-login.php` is never sent back when
@@ -1287,6 +1405,66 @@ class HideLogin {
 	}
 
 	/**
+	 * Refuse the page cache, in the terms each cache layer actually reads.
+	 *
+	 * MEASURED, on the author's production LiteSpeed site, 2026-09-23. The
+	 * response this module sends for `/wp-login.php` already carried
+	 * `cache-control: no-cache, must-revalidate, max-age=0, no-store, private`
+	 * from nocache_headers(). LiteSpeed stored it and served it back with
+	 * `x-litespeed-cache: hit` for days. Standard cache headers are therefore
+	 * not, on their own, an opt-out: this is why the calls below are not
+	 * redundant with the one they sit next to.
+	 *
+	 * What that cost: `/wp-login.php` and `/wp-admin/` are decoys whose answer
+	 * is a decision the administrator can change at any moment (404, or a
+	 * redirect to a page of their choosing). A stored copy freezes that
+	 * decision. Switching Blocked Access Redirect from 404 to a custom URL
+	 * appeared to do nothing at all, because the cache kept replaying the old
+	 * 404, while `/wp-admin/` (not cached) obeyed the new setting: the site
+	 * contradicted itself and the setting looked broken.
+	 *
+	 * Two vendor mechanisms, both read from the vendors' own published source
+	 * rather than assumed:
+	 *
+	 *  - `DONOTCACHEPAGE`, the de facto constant. LiteSpeed Cache tests it in
+	 *    `Control::output()` (src/control.cls.php), W3 Total Cache in
+	 *    PgCache_ContentGrabber.php, WP Super Cache in wp-cache-phase1.php,
+	 *    WP Fastest Cache in inc/cache.php. WP Rocket documents overriding it,
+	 *    which is only meaningful because it honours it.
+	 *  - `X-LiteSpeed-Cache-Control: no-cache`, which LiteSpeed Web Server
+	 *    reads in preference to `Cache-Control` (LSCache developer guide,
+	 *    Basic Controls; the name is `Control::X_HEADER` in the plugin). Sent
+	 *    unconditionally, because a LiteSpeed host caches at the server with
+	 *    no plugin installed to ask, and that is the one case no constant can
+	 *    reach. An unknown header costs nothing anywhere else.
+	 *
+	 * Deliberately NOT done: reading or writing any cache plugin's own
+	 * exclusion list. Five products, five private formats, and a wrong "all
+	 * good" is worse than the warning it would replace.
+	 *
+	 * @since 2.7.1
+	 */
+	private function refuse_page_cache(): void {
+		nocache_headers();
+
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Cross-vendor cache opt-out, matched by that exact name in every page cache.
+			define( 'DONOTCACHEPAGE', true );
+		}
+
+		// LiteSpeed Cache's own documented switch. Registered by its API class
+		// as an action, so this is a no-op without the plugin, and it puts a
+		// named reason in its debug log instead of leaving an operator to
+		// guess why a page stopped being cached.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Third-party API hook, its name belongs to LiteSpeed.
+		do_action( 'litespeed_control_set_nocache', 'Login Armor: hidden login endpoint' );
+
+		if ( ! headers_sent() ) {
+			header( 'X-LiteSpeed-Cache-Control: no-cache' );
+		}
+	}
+
+	/**
 	 * Block access by redirecting to custom URL or serving a 404 page.
 	 *
 	 * Routes through serve_404_template() so the response carries the
@@ -1310,6 +1488,11 @@ class HideLogin {
 		);
 
 		if ( self::REDIRECT_URL === $redirect_type && '' !== $this->redirect_url ) {
+			// Until 2.7.1 this branch sent no cache headers at all, while the
+			// 404 branch did. A stored 302 is the same failure as a stored
+			// 404 and lasts just as long: it keeps sending visitors to a
+			// destination the administrator has since changed.
+			$this->refuse_page_cache();
 			if ( wp_safe_redirect( $this->redirect_url, 302 ) ) {
 				exit;
 			}
@@ -1350,7 +1533,7 @@ class HideLogin {
 			$wp_query->set_404();
 		}
 		status_header( 404 );
-		nocache_headers();
+		$this->refuse_page_cache();
 
 		if ( defined( 'WP_ADMIN' ) && WP_ADMIN ) {
 			/*

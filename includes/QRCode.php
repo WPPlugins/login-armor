@@ -2,7 +2,7 @@
 /**
  * Minimal QR Code to SVG generator.
  *
- * Pure PHP implementation — no external libraries, no Composer, no CDN.
+ * Pure PHP implementation: no external libraries, no Composer, no CDN.
  * Supports only alphanumeric + URI characters needed for otpauth:// URIs.
  * Uses byte-mode encoding with error correction level M.
  *
@@ -723,7 +723,7 @@ class QRCode {
 	}
 
 	/**
-	 * Static initializer — call before any encoding.
+	 * Static initializer: call before any encoding.
 	 */
 	public static function init(): void {
 		self::init_gf();

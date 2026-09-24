@@ -21,10 +21,12 @@ namespace LoginArmor\Settings;
 use LoginArmor\Firewall\Firewall;
 use LoginArmor\Hardening;
 use LoginArmor\HideLogin;
+use LoginArmor\LoginArmor;
 use LoginArmor\LoginHeaders;
 use LoginArmor\PasswordPolicy;
 use LoginArmor\PowChallenge;
 use LoginArmor\SessionManager;
+use LoginArmor\TwoFactor\Recovery;
 use LoginArmor\TwoFactor\TrustedDevices;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -41,6 +43,8 @@ final class Registry {
 	 */
 	public const NEVER = array(
 		'login_armor_webhook_secret',
+		// 2.7.0: a fact about THIS site's network path, meaningless elsewhere.
+		'login_armor_https_terminator_undeclared',
 		'login_armor_db_version',
 		'login_armor_onboarded',
 		'login_armor_activation_acknowledged',
@@ -53,8 +57,26 @@ final class Registry {
 		'login_armor_webhook_consecutive_failures',
 		'login_armor_webhook_last_dead_notice',
 		'login_armor_last_notif_error',
+		'login_armor_notif_suppressed',
+		// 2.7.0 : when THIS site last sent a digest, how many sends in a row
+		// have failed, and the send lock. Per-site bookkeeping: exporting the
+		// clock would make every site of a fleet believe it had already
+		// reported and skip a whole period.
+		'login_armor_notif_digest_last',
+		'login_armor_notif_digest_failures',
+		'login_armor_notif_digest_lock',
 		'login_armor_login_headers_preset',
 		'login_armor_hardening_options',
+		// 2.6.1 : per-site bookkeeping, meaningless on another site.
+		'login_armor_provision_lock',
+		'login_armor_geoip_prefetch_lock',
+		'login_armor_geoip_watermark',
+		// 2.7.0 : what went wrong on THIS server, and what was proven to
+		// work from it. An .htaccess this site could not write is a fact
+		// about its filesystem, and a test alert that arrived is a fact
+		// about its outbound network. Neither travels.
+		'login_armor_htaccess_last_failure',
+		'login_armor_notif_last_test_ok',
 	);
 
 	/** JSON groups, in file order. */
@@ -138,6 +160,13 @@ final class Registry {
 		$e['login_armor_notif_webhook_url']  = self::def( 'notifications', 'webhook_url', 'text', array( 2048 ), '', 'option', true, 'optin' );
 		$e['login_armor_notif_min_severity'] = self::def( 'notifications', 'min_severity', 'int', array( 1, 4 ), 2 );
 		$e['login_armor_notif_rate_limit']   = self::def( 'notifications', 'rate_limit', 'int', array( 0, 100 ), 10 );
+		// 2.7.0 : scheduled digest. The allowlist repeats
+		// \LoginArmor\Notifications\Digest::MODES rather than referencing it:
+		// the Digest class is only loaded on the cron tick and by WP-CLI, and
+		// naming it here would make the registry depend on a file no
+		// autoloader will fetch. tests/notif-digest.php asserts the two lists
+		// are identical, so the repetition cannot drift.
+		$e['login_armor_notif_digest']       = self::def( 'notifications', 'digest', 'enum', array( 'off', 'weekly', 'monthly' ), 'off' );
 
 		// Activity log. Bounds: ajax_save_activity_settings().
 		$e['login_armor_activity_enabled']           = self::def( 'activity_log', 'enabled', 'bool', array(), false, 'group' );
@@ -155,7 +184,11 @@ final class Registry {
 		$e['login_armor_2fa_grace_days']    = self::def( 'two_factor', 'grace_days', 'enum_int', array( 1, 3, 7, 14 ), 3 );
 		$e[ TrustedDevices::OPTION_ENABLED ]       = self::def( 'two_factor', 'trusted_devices_enabled', 'bool', array(), true, 'option', false );
 		$e[ TrustedDevices::OPTION_DURATION_DAYS ] = self::def( 'two_factor', 'trusted_devices_duration_days', 'enum_int', TrustedDevices::ALLOWED_DURATIONS, TrustedDevices::DEFAULT_DURATION_DAYS, 'option', false );
-		$e['login_armor_2fa_recovery_enabled']     = self::def( 'two_factor', 'recovery_enabled', 'bool', array(), false, 'option', false );
+		// Default true, like the runtime (Recovery::is_feature_enabled()) and the
+		// settings screen. It read false until 2.6.1, so an export taken from an
+		// untouched site described an active feature as off, and importing that
+		// file elsewhere turned account recovery off without saying so.
+		$e[ Recovery::OPTION_ENABLED ]             = self::def( 'two_factor', 'recovery_enabled', 'bool', array(), true, 'option', false );
 
 		// Login page security headers. Bounds: ajax_save_login_headers().
 		$e[ LoginHeaders::OPTION_ENABLED ]    = self::def( 'login_headers', 'enabled', 'bool', array(), true );
@@ -223,6 +256,14 @@ final class Registry {
 		);
 
 		// Request firewall. Allowlists are newline-joined strings in the option.
+		//
+		// `enabled_at` (2.7.0) is deliberately absent from the field list
+		// below, and that absence is the whole mechanism: to_json_value()
+		// walks `fields`, so a key that is not declared here is never
+		// exported, and sanitize() drops it on import. The stamp dates the
+		// monitoring period of ONE site; replayed on sixty others it would
+		// claim a week of evidence none of them has, and the "switch to
+		// Enforce" advice would fire on day one everywhere.
 		$e[ Firewall::OPTION_KEY ] = self::def(
 			'firewall',
 			null,
@@ -247,7 +288,9 @@ final class Registry {
 			)
 		);
 
-		// Bot challenge (proof-of-work).
+		// Bot challenge (proof-of-work). Same rule as the firewall above:
+		// `enabled_at` (2.7.0) is not declared, therefore never exported and
+		// never importable.
 		$e[ PowChallenge::OPTION_KEY ] = self::def(
 			'bot_challenge',
 			null,
@@ -279,9 +322,71 @@ final class Registry {
 	 * merged, lists exploded, objects normalized field by field).
 	 */
 	public static function read( string $option ): mixed {
-		$entry  = self::entries()[ $option ];
-		$stored = get_option( $option, $entry['default'] );
+		$entry = self::entries()[ $option ];
+
+		// An export has exactly one job: to say what this site DOES. So every
+		// value is read the way the running plugin reads it, and never raw.
+		//
+		// The hardening toggles go through their accessor because that is where
+		// the string "false" that WP-CLI leaves behind becomes a real boolean.
+		// Reading raw here while Hardening::get_settings() normalises would
+		// make the export disagree with the site about Force HTTPS, and an
+		// import of that file would arm a toggle the administrator had
+		// switched off.
+		$stored = Hardening::OPTION_KEY === $option
+			? Hardening::get_settings()
+			: get_option( $option, $entry['default'] );
+
+		// Same rule, one level down: a standalone boolean whose module owns an
+		// accessor is read THROUGH it. The accessor is the run-time truth, and
+		// it carries both halves that a raw read gets wrong: the rule (Hide
+		// Login compares to the integer 1, so the string "false" reads as OFF
+		// while PHP truthiness reads it as ON) and the default (the AI client
+		// defaults to true where this registry declares false, so an untouched
+		// site runs it while a raw read would export it as off).
+		//
+		// Curated deliberately, one line at a time, and NOT applied to every
+		// is_enabled() in the plugin: WebhookDispatcher::is_enabled() also
+		// requires a non-empty URL, so routing through it would export the
+		// toggle as off on a site that has it on and simply has not filled the
+		// URL in yet. That is the same class of lie, pointed the other way.
+		if ( 'bool' === ( $entry['type'] ?? '' ) ) {
+			$reader = self::bool_readers()[ $option ] ?? null;
+			if ( null !== $reader && is_callable( $reader ) ) {
+				return (bool) call_user_func( $reader );
+			}
+		}
+
 		return self::to_json_value( $entry, $stored );
+	}
+
+	/**
+	 * Standalone boolean options that must be read through their module.
+	 *
+	 * Every entry here is a PURE reader of the one option it is mapped to: it
+	 * answers "is this setting on", and nothing else. An accessor that folds in
+	 * a second condition does not belong here, whatever its name suggests.
+	 *
+	 * tests/force-https.php holds the guard that keeps this list honest: it
+	 * walks every boolean entry of the registry and fails when the exported
+	 * value and the run-time value disagree, so a module that grows an accessor
+	 * without being added here is caught rather than discovered in the field.
+	 *
+	 * Public so the guard can walk it instead of keeping a second copy that
+	 * would drift away from this one.
+	 *
+	 * @return array<string,callable-string|array{0:string,1:string}>
+	 */
+	public static function bool_readers(): array {
+		return array(
+			HideLogin::OPTION_ENABLED          => array( HideLogin::class, 'is_enabled' ),
+			LoginHeaders::OPTION_ENABLED       => array( LoginHeaders::class, 'is_enabled' ),
+			'login_armor_activity_enabled'     => array( '\LoginArmor\ActivityLog\ActivityLog', 'is_enabled' ),
+			'login_armor_2fa_enabled'          => array( '\LoginArmor\TwoFactor\TwoFactor', 'is_enabled' ),
+			'login_armor_breach_check_enabled' => array( '\LoginArmor\BreachCheck', 'is_enabled' ),
+			'login_armor_geoip_enabled'        => array( '\LoginArmor\GeoIP', 'is_enabled' ),
+			'login_armor_ai_enabled'           => array( '\LoginArmor\AI\Client', 'is_enabled' ),
+		);
 	}
 
 	/**
@@ -316,6 +421,25 @@ final class Registry {
 			return is_array( $stored ) ? array_values( array_map( 'strval', $stored ) ) : array();
 		}
 		return match ( $type ) {
+			// PHP truthiness, deliberately, and NOT LoginArmor::to_bool().
+			//
+			// The two rules disagree on exactly one stored value, the string
+			// "false", which is what `wp option update <opt> false` leaves
+			// behind. Normalising it belongs to whoever READS the setting at
+			// run time, and one accessor does it: Hardening::get_settings(),
+			// which is why read() routes the toggles through it.
+			//
+			// The nineteen standalone booleans have no such accessor. Their
+			// run-time readers are plain get_option() calls, so on a site
+			// holding "false" the module is RUNNING. Applying to_bool() here
+			// made the export say `false` about a module that was up, and
+			// importing that file on the next site switched Hide Login, brute
+			// force or two-factor off without anyone asking. An export that
+			// contradicts the site is worse than one that repeats a stored
+			// value nobody normalised: the first silently disarms a fleet,
+			// the second is merely faithful. Honouring `false` for those
+			// options is a separate change, and it belongs with a migration
+			// and a line in the changelog, not inside the exporter.
 			'bool'             => (bool) $stored,
 			'int', 'enum_int'  => (int) $stored,
 			default            => (string) $stored,

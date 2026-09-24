@@ -1,6 +1,6 @@
 <?php
 /**
- * Login Page Security Headers section — Settings tab.
+ * Login Page Security Headers section: Settings tab.
  *
  * Renders the enable/disable toggle, the mode preset selector, the optional
  * CSP report URI, and a live preview of the headers that will be emitted.
@@ -43,7 +43,7 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 				</h2>
 				<p class="la-card-subtitle">
 					<?php if ( $la_login_headers_enabled ) : ?>
-						<?php esc_html_e( 'Security headers scoped to the login request — nothing else on the site is affected.', 'login-armor' ); ?>
+						<?php esc_html_e( 'Security headers scoped to the login request: nothing else on the site is affected.', 'login-armor' ); ?>
 					<?php else : ?>
 						<?php esc_html_e( 'Send HTTP headers that block clickjacking, MIME sniffing, and credential exfiltration on the login page.', 'login-armor' ); ?>
 					<?php endif; ?>
@@ -78,7 +78,7 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 				</div>
 				<div class="la-hide-disabled__body">
 					<p class="la-hide-disabled__desc">
-						<?php esc_html_e( 'When enabled, LoginArmor adds a curated set of security headers only on wp-login.php and your Hide Login slug. Nothing is applied to front-end pages or the WP admin — so the risk of breaking your theme or admin scripts is zero.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When enabled, LoginArmor adds a curated set of security headers only on wp-login.php and your Hide Login slug. Nothing is applied to front-end pages or the WP admin, so the risk of breaking your theme or admin scripts is zero.', 'login-armor' ); ?>
 					</p>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -101,7 +101,7 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Profile', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
-						<?php esc_html_e( 'Standard keeps WordPress core login scripts working. Strict tightens the CSP for hardened deployments — may break login themes that inject third-party assets.', 'login-armor' ); ?>
+						<?php esc_html_e( 'Standard keeps WordPress core login scripts working. Strict tightens the CSP for hardened deployments: may break login themes that inject third-party assets.', 'login-armor' ); ?>
 					</p>
 
 					<div class="la-radio-grid">
@@ -153,7 +153,7 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 								<span class="la-radio-opt__tag"><?php esc_html_e( 'Recommended', 'login-armor' ); ?></span>
 							</div>
 							<p class="la-radio-opt__desc">
-								<?php esc_html_e( 'max-age=15552000. Safe default — six-month TLS commitment, no subdomain impact.', 'login-armor' ); ?>
+								<?php esc_html_e( 'max-age=15552000. Safe default: six-month TLS commitment, no subdomain impact.', 'login-armor' ); ?>
 							</p>
 						</label>
 						<label class="la-radio-opt <?php echo 'enabled_subdomains' === $la_login_headers_hsts ? 'la-radio-opt--active' : ''; ?>">
@@ -162,7 +162,7 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 								<span class="la-radio-opt__title"><?php esc_html_e( '1 year + subdomains', 'login-armor' ); ?></span>
 							</div>
 							<p class="la-radio-opt__desc">
-								<?php esc_html_e( 'max-age=31536000; includeSubDomains. Verify every subdomain serves valid HTTPS first — recovery is hard.', 'login-armor' ); ?>
+								<?php esc_html_e( 'max-age=31536000; includeSubDomains. Verify every subdomain serves valid HTTPS first: recovery is hard.', 'login-armor' ); ?>
 							</p>
 						</label>
 					</div>

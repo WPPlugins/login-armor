@@ -5,9 +5,11 @@
  * Expects locals (set by the including view):
  *   $la_ai_context      string 'incident' | 'posture'
  *   $la_ai_incident_id  int    (incident context only)
+ *   $la_ai_incident     Incident (incident context only, optional): lets the
+ *                       panel replay an analysis already stored on the row.
  *
  * INCIDENT context: renders nothing when the AI layer is unavailable and no
- * approval is pending — the drill-down stays clean.
+ * approval is pending: the drill-down stays clean.
  *
  * POSTURE (briefing) context: ALWAYS renders, and ALWAYS leads with the
  * deterministic security facts snapshot (incidents, activity, hardening,
@@ -39,10 +41,41 @@ if ( ! $la_ai_is_posture && ! $la_ai_available && ! $la_ai_needs_ok ) {
 	return;
 }
 
-// The briefing always renders a deterministic facts snapshot — make sure the
+// The briefing always renders a deterministic facts snapshot: make sure the
 // advisor is loaded (no autoloader; it is otherwise required on demand in AJAX).
 if ( $la_ai_is_posture && ! class_exists( '\LoginArmor\AI\PostureAdvisor' ) && defined( 'LOGIN_ARMOR_DIR' ) ) {
 	require_once LOGIN_ARMOR_DIR . 'includes/AI/PostureAdvisor.php';
+}
+
+/*
+ * An analysis already written for this incident is replayed here (2.7.1).
+ * Until 2.7.0 the drill-down never looked one up: the text was generated,
+ * cached, and then forgotten the moment the administrator navigated away, so
+ * coming back to the same incident offered the button again and charged a
+ * second generation of the same reading.
+ *
+ * This is a row read and nothing else. No AI call is ever made while a page
+ * renders: generation stays behind the button, on the AJAX endpoint.
+ */
+$la_ai_stored     = null;
+$la_ai_stored_age = '';
+if ( ! $la_ai_is_posture && isset( $la_ai_incident ) && $la_ai_incident instanceof \LoginArmor\Detection\Incident ) {
+	if ( ! class_exists( '\LoginArmor\AI\IncidentExplainer' ) && defined( 'LOGIN_ARMOR_DIR' ) ) {
+		require_once LOGIN_ARMOR_DIR . 'includes/AI/IncidentExplainer.php';
+	}
+	$la_ai_stored = \LoginArmor\AI\IncidentExplainer::stored( $la_ai_incident );
+
+	if ( null !== $la_ai_stored && '' !== $la_ai_stored['produced_at'] ) {
+		// Stored in UTC, shown in the site's own format and timezone: an
+		// administrator reading "14:12" must be reading their own clock.
+		$la_ai_stored_ts = strtotime( $la_ai_stored['produced_at'] . ' UTC' );
+		if ( false !== $la_ai_stored_ts ) {
+			$la_ai_stored_age = wp_date(
+				get_option( 'date_format' ) . ' ' . get_option( 'time_format' ),
+				$la_ai_stored_ts
+			);
+		}
+	}
 }
 
 switch ( $la_ai_context ) {
@@ -71,7 +104,7 @@ switch ( $la_ai_context ) {
 
 	<?php
 	if ( $la_ai_is_posture ) {
-		// Deterministic facts (incidents, activity, hardening, site health) —
+		// Deterministic facts (incidents, activity, hardening, site health):
 		// always shown so the environment/health is visible with or without AI.
 		// Already-escaped HTML built by facts_html() (every value esc_html'd).
 		echo \LoginArmor\AI\PostureAdvisor::facts_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -95,27 +128,62 @@ switch ( $la_ai_context ) {
 				class="la-primary-btn"
 				data-la-ai-action="<?php echo esc_attr( $la_ai_action ); ?>"
 				<?php if ( $la_ai_incident_id > 0 ) : ?>data-la-ai-id="<?php echo esc_attr( (string) $la_ai_incident_id ); ?>"<?php endif; ?>
+				<?php echo null !== $la_ai_stored ? 'hidden' : ''; ?>
 			>
 				<?php \LoginArmor\Icons::render( 'search', '', 14 ); ?>
 				<?php echo esc_html( $la_ai_btn ); ?>
 			</button>
-			<button type="button" class="la-ghost-btn la-ai-panel__regen" data-la-ai-regen title="<?php esc_attr_e( 'Force a fresh analysis (ignore the cache)', 'login-armor' ); ?>" hidden>
+			<button type="button" class="la-ghost-btn la-ai-panel__regen" data-la-ai-regen title="<?php esc_attr_e( 'Run the analysis again on the incident as it stands now', 'login-armor' ); ?>" <?php echo null !== $la_ai_stored ? '' : 'hidden'; ?>>
 				<?php esc_html_e( 'Regenerate', 'login-armor' ); ?>
 			</button>
 		</div>
 
-		<div class="la-ai-panel__state" data-la-ai-state hidden></div>
-		<div class="la-ai-panel__result" data-la-ai-result hidden></div>
+		<?php if ( null !== $la_ai_stored ) : ?>
+			<p class="la-ai-panel__stamp" data-la-ai-stamp>
+				<?php
+				if ( '' !== $la_ai_stored_age ) {
+					printf(
+						/* translators: %s: date and time the analysis was produced. */
+						esc_html__( 'Analysis of %s.', 'login-armor' ),
+						esc_html( $la_ai_stored_age )
+					);
+				} else {
+					esc_html_e( 'Analysis kept with this incident.', 'login-armor' );
+				}
+				?>
+				<?php if ( $la_ai_stored['stale'] ) : ?>
+					<span class="la-ai-panel__stale">
+						<?php esc_html_e( 'The incident has changed since: this reading describes an earlier state. Regenerate for the current one.', 'login-armor' ); ?>
+					</span>
+				<?php endif; ?>
+			</p>
+		<?php endif; ?>
 
-		<p class="la-ai-panel__regen-hint" data-la-ai-regen-hint hidden>
-			<?php esc_html_e( 'This analysis is cached for about 3 hours — use Regenerate for a fresh run.', 'login-armor' ); ?>
+		<div class="la-ai-panel__state" data-la-ai-state hidden></div>
+		<div class="la-ai-panel__result" data-la-ai-result <?php echo null !== $la_ai_stored ? '' : 'hidden'; ?>>
+			<?php
+			if ( null !== $la_ai_stored ) {
+				// Built by Client::format_markdown(), which esc_html's every line
+				// before injecting its own tags: already safe, escaping it again
+				// would print the markup instead of rendering it.
+				echo $la_ai_stored['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
+			?>
+		</div>
+
+		<p class="la-ai-panel__regen-hint" data-la-ai-regen-hint <?php echo null !== $la_ai_stored ? '' : 'hidden'; ?>>
+			<?php if ( $la_ai_is_posture ) : ?>
+				<?php esc_html_e( 'This briefing is cached for about 3 hours: use Regenerate for a fresh run.', 'login-armor' ); ?>
+			<?php else : ?>
+				<?php esc_html_e( 'This analysis is kept with the incident and reappears every time you open it. It is regenerated only when you ask.', 'login-armor' ); ?>
+			<?php endif; ?>
 		</p>
 
 		<p class="la-ai-panel__privacy">
 			<?php if ( $la_ai_deep ) : ?>
-				<?php esc_html_e( 'Deep analysis is ON — real IP addresses and event details are sent to the AI connector configured in your WordPress.', 'login-armor' ); ?>
+				<?php esc_html_e( 'Deep analysis is ON: real IP addresses and event details are sent to the AI connector configured in your WordPress.', 'login-armor' ); ?>
 			<?php else : ?>
-				<?php esc_html_e( 'Sent to the AI connector configured in your WordPress — no IP address or username in clear, only anonymised signals.', 'login-armor' ); ?>
+				<?php esc_html_e( 'Sent to the AI connector configured in your WordPress: no IP address or username in clear, only anonymised signals.', 'login-armor' ); ?>
 			<?php endif; ?>
 		</p>
 

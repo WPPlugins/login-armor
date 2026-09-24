@@ -11,7 +11,7 @@
  * Plugin Name: Login Armor
  * Plugin URI:  https://wpformation.com/login-armor
  * Description: Hide your login URL, block brute force attacks, harden WordPress, and monitor all admin activity.
- * Version:     2.6.0
+ * Version:     2.7.5
  * Author:      Fabrice Ducarme
  * Author URI:  https://wpformation.com
  * License:     GPLv2 or later
@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'LOGIN_ARMOR_VERSION', '2.6.0' );
+define( 'LOGIN_ARMOR_VERSION', '2.7.5' );
 define( 'LOGIN_ARMOR_FILE', __FILE__ );
 define( 'LOGIN_ARMOR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LOGIN_ARMOR_URL', plugin_dir_url( __FILE__ ) );
@@ -37,6 +37,16 @@ define( 'LOGIN_ARMOR_BASENAME', plugin_basename( __FILE__ ) );
 
 // Load main class.
 require_once LOGIN_ARMOR_DIR . 'includes/class-login-armor.php';
+
+// Read the break-glass constant ONCE, here, before this file registers a
+// single hook. Safe mode is consulted from `authenticate`, `init` and
+// `wp_loaded`, all of which run long after themes load: a predicate that
+// re-read LOGIN_ARMOR_SAFE_MODE on every call could be armed by one define()
+// in a theme's functions.php, which is precisely the kind of code an attacker
+// gets to write. Taking the answer here fixes it before anything can run, so
+// only wp-config.php, a must-use plugin or an earlier-loading plugin can arm
+// it, and all three need write access to the filesystem.
+\LoginArmor\LoginArmor::snapshot_safe_mode();
 
 // Activation and deactivation hooks.
 register_activation_hook( __FILE__, [ \LoginArmor\LoginArmor::class, 'activate' ] );

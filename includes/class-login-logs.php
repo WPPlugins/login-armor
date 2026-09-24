@@ -89,7 +89,7 @@ class LoginLogs {
 
 		// When the `authenticate` filter has already short-circuited this
 		// request via `check_lockout()`/subnet block, `log_blocked()` has
-		// inserted a 'locked' row a few µs earlier — WordPress still fires
+		// inserted a 'locked' row a few µs earlier: WordPress still fires
 		// `wp_login_failed` afterwards, but logging it again as 'failed'
 		// doubles every attempt past the lockout threshold and inflates
 		// incident events_count (bug observed by beta tester: 5 real
@@ -97,7 +97,7 @@ class LoginLogs {
 		// On the attempt that flips the IP to locked, `check_lockout` did
 		// NOT fire `login_armor_ip_blocked` (the IP was still unlocked at
 		// that point), so $blocked_this_request stays false and the row is
-		// correctly recorded — preserving the v2.0.3 fix.
+		// correctly recorded: preserving the v2.0.3 fix.
 		if ( $this->blocked_this_request ) {
 			return;
 		}
@@ -126,13 +126,13 @@ class LoginLogs {
 	 *
 	 * Before 2.4.5 every failure was rendered "Wrong password" whatever the
 	 * cause, so a 2FA lockout or a browser blocking cookies looked exactly
-	 * like a bad credential — the user report that produced this method
+	 * like a bad credential: the user report that produced this method
 	 * (Jean-Pol, 2026-07-21). Rows written before the 2.4.5 migration carry an
 	 * empty reason and keep the legacy generic label.
 	 *
 	 * Lives on the module rather than in a view helper because three tabs
 	 * (Events, Overview, Incidents) render the same label and must not drift.
-	 * The return value is plain text — callers still escape it.
+	 * The return value is plain text: callers still escape it.
 	 *
 	 * @param string $reason Stored error code ('' for pre-2.4.5 rows).
 	 * @return string Translated label.
@@ -234,7 +234,7 @@ class LoginLogs {
 
 		// Attach the request vector AFTER the insert: the login_armor_logs table
 		// has no `vector` column (we don't widen the high-volume log table), but
-		// downstream consumers — chiefly the Detection Classifier — read it off
+		// downstream consumers (chiefly the Detection Classifier) read it off
 		// the hook payload to stamp the incident with where the attack came from.
 		$data['vector'] = self::detect_request_vector();
 

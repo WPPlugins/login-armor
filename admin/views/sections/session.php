@@ -1,6 +1,6 @@
 <?php
 /**
- * Session Manager section — Settings tab.
+ * Session Manager section: Settings tab.
  *
  * Idle timeout, maximum session lifetime, single active session, and an
  * on-demand "log out other devices" action.
@@ -73,7 +73,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</div>
 				<div class="la-hide-disabled__body">
 					<p class="la-hide-disabled__desc">
-						<?php esc_html_e( 'When enabled, you can automatically log out accounts that have been idle for a set time, cap the maximum lifetime of any login, and optionally restrict each account to a single active device — logging in elsewhere ends the previous session.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When enabled, you can automatically log out accounts that have been idle for a set time, cap the maximum lifetime of any login, and optionally restrict each account to a single active device: logging in elsewhere ends the previous session.', 'login-armor' ); ?>
 					</p>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -97,7 +97,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Idle timeout', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
-						<?php esc_html_e( 'Log an account out after this many minutes of inactivity. Inactivity is measured on real page loads — background heartbeat traffic does not keep a session alive. Set to 0 to disable.', 'login-armor' ); ?>
+						<?php esc_html_e( 'Log an account out after this many minutes of inactivity. Inactivity is measured on real page loads: background heartbeat traffic does not keep a session alive. Set to 0 to disable.', 'login-armor' ); ?>
 					</p>
 					<div class="la-bf-field">
 						<input

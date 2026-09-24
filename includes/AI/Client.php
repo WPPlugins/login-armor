@@ -1,12 +1,12 @@
 <?php
 /**
- * AI facade — WordPress 7 native AI Client routing, usage accounting, output rendering.
+ * AI facade: WordPress 7 native AI Client routing, usage accounting, output rendering.
  *
  * LoginArmor's AI layer is *optional* and *interpretive only*: it explains and
  * advises, it is never in the path that decides a block. It runs exclusively on
  * the WordPress 7 native AI Client (`wp_ai_client_prompt()`), using whichever
  * connector the site owner configured under Settings → AI Connectors. No API key
- * is ever stored or asked for by LoginArmor — the user's own connector carries
+ * is ever stored or asked for by LoginArmor: the user's own connector carries
  * the cost. Where no native connector exists, every public check below returns
  * false and the whole layer stays invisible (zero-overhead contract).
  *
@@ -49,7 +49,7 @@ class Client {
 	/**
 	 * Whether the admin opted into "deep analysis": real signals (IP addresses,
 	 * concrete events) are sent to the site's OWN AI connector instead of
-	 * anonymised categories. Off by default — the strict-minimisation contract
+	 * anonymised categories. Off by default: the strict-minimisation contract
 	 * holds unless the admin explicitly enables this (with a clear UI warning).
 	 */
 	public static function is_deep(): bool {
@@ -69,7 +69,7 @@ class Client {
 	 * the AI layer is gated at runtime by native_available() / function_exists().
 	 * Calling them through a function-name VARIABLE keeps Plugin Check's static
 	 * "requires WP 7.0" analysis quiet WITHOUT bumping the whole plugin's
-	 * "Requires at least" to 7.0 — which would needlessly lock WP 6.8/6.9 sites
+	 * "Requires at least" to 7.0: which would needlessly lock WP 6.8/6.9 sites
 	 * out of every non-AI feature. Guarded callers guarantee the functions exist.
 	 *
 	 * @param string $input Prompt text.
@@ -239,7 +239,7 @@ class Client {
 	/**
 	 * Remove LoginArmor's own entries from the AI plugin's pending-approval queue.
 	 *
-	 * Only LoginArmor's rows are touched — other plugins' pending requests (and
+	 * Only LoginArmor's rows are touched: other plugins' pending requests (and
 	 * their legitimate notices) are left intact.
 	 *
 	 * @return int Number of pending entries removed.
@@ -468,7 +468,7 @@ class Client {
 	}
 
 	/* ---------------------------------------------------------------------
-	 * Output rendering — render the small Markdown subset LLMs emit into safe HTML.
+	 * Output rendering: render the small Markdown subset LLMs emit into safe HTML.
 	 * ------------------------------------------------------------------- */
 
 	/**
@@ -476,7 +476,7 @@ class Client {
 	 * inline code, bullet lists, horizontal rules) into safe HTML.
 	 *
 	 * Every line is HTML-escaped BEFORE any tag is injected, so the only markup
-	 * in the output is the tags this method adds — no XSS surface even though the
+	 * in the output is the tags this method adds: no XSS surface even though the
 	 * input comes from a model.
 	 *
 	 * @param string $text Raw model text (possibly Markdown).
@@ -587,7 +587,7 @@ class Client {
 
 	/**
 	 * Split a Markdown table row into trimmed cell strings (leading/trailing
-	 * pipe stripped). Cells are NOT escaped here — render_table() escapes each
+	 * pipe stripped). Cells are NOT escaped here: render_table() escapes each
 	 * via inline_md().
 	 *
 	 * @param string $row One table row.

@@ -83,7 +83,7 @@ class TwoFactor {
 	private const SETUP_TTL = 900;
 
 	/**
-	 * Constructor. Bails early if disabled — zero overhead.
+	 * Constructor. Bails early if disabled: zero overhead.
 	 */
 	public function __construct() {
 		if ( ! self::is_enabled() ) {
@@ -692,7 +692,7 @@ class TwoFactor {
 	/**
 	 * Compute the transient key for a clear token.
 	 *
-	 * The clear token never appears in wp_options.option_name — only its
+	 * The clear token never appears in wp_options.option_name: only its
 	 * sha256 digest does. An attacker reading wp_options sees a 64-hex
 	 * digest, not a replayable token.
 	 *
@@ -708,13 +708,13 @@ class TwoFactor {
 	 * Resolve the pending-2FA token from request state.
 	 *
 	 * Priority: signed cookie (V2.1.0+ default) → $_GET['token'] (back-compat
-	 * fallback, V2.1.0 only — TODO removed in V2.2.0) → $_POST['token']
+	 * fallback, V2.1.0 only: TODO removed in V2.2.0) → $_POST['token']
 	 * (back-compat fallback). Returns '' when no plausible token is present
 	 * (caller silently redirects to login).
 	 *
 	 * The fallback intentionally validates only the structural shape
 	 * ([a-f0-9]{64}); authenticity is enforced by the downstream
-	 * get_transient(self::transient_key($token)) call — the lookup fails
+	 * get_transient(self::transient_key($token)) call, the lookup fails
 	 * for any token that wasn't issued by intercept_login.
 	 *
 	 * @param array{user_id:int,token:string}|null $cookie PendingCookie::read() output.
@@ -752,7 +752,7 @@ class TwoFactor {
 
 		// Fire the canonical wp_login cycle. Our own authenticate interception
 		// mints the cookie here instead of letting wp_signon() finish, so
-		// wp_login never fired on the 2FA path — leaving failed-attempt counters
+		// wp_login never fired on the 2FA path: leaving failed-attempt counters
 		// unreset, the success unlogged, the single-session policy unenforced,
 		// and any third-party wp_login subscriber skipped (finding P2). Mirror
 		// wp_signon()'s order: cookie set, current user established, then
@@ -783,6 +783,75 @@ class TwoFactor {
 	 *
 	 * @return array<string,array{total:int,enrolled:int}> Stats keyed by role slug.
 	 */
+	/**
+	 * The two yes/no facts about enforcement, each bounded to one row.
+	 *
+	 * `get_enrollment_stats()` below is the right answer for the settings
+	 * screen, where the per-role breakdown IS the point and the cost is
+	 * expected. It is the wrong answer for anything that must stay cheap: it
+	 * runs one unbounded `get_users()` per enforced role, then one uncached
+	 * meta read per user returned, because `fields => ID` primes no cache. On
+	 * a membership site enforcing two-factor on subscribers that is N+1
+	 * queries, and Tools > Site Health must not cost that.
+	 *
+	 * Both queries below stop at the first matching row, so the cost does not
+	 * move with the size of the site. The meta condition mirrors
+	 * `is_user_enabled()`, which is `(bool) get_user_meta( ... )`: a row that
+	 * exists and holds neither the empty string nor '0'.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @return array{roles:array<int,string>,has_members:bool,has_enrolment:bool}
+	 */
+	public static function enforced_enrolment_state(): array {
+		$roles = array_values( array_filter( array_map( 'strval', (array) get_option( self::OPTION_ENFORCE_ROLES, [] ) ) ) );
+
+		if ( empty( $roles ) ) {
+			return [
+				'roles'         => [],
+				'has_members'   => false,
+				'has_enrolment' => false,
+			];
+		}
+
+		$members = get_users(
+			[
+				'role__in' => $roles,
+				'fields'   => 'ID',
+				'number'   => 1,
+			]
+		);
+
+		if ( empty( $members ) ) {
+			return [
+				'roles'         => $roles,
+				'has_members'   => false,
+				'has_enrolment' => false,
+			];
+		}
+
+		$enrolled = get_users(
+			[
+				'role__in'   => $roles,
+				'fields'     => 'ID',
+				'number'     => 1,
+				'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Bounded to one row; this IS the cheap shape.
+					[
+						'key'     => 'login_armor_2fa_enabled',
+						'value'   => [ '', '0' ],
+						'compare' => 'NOT IN',
+					],
+				],
+			]
+		);
+
+		return [
+			'roles'         => $roles,
+			'has_members'   => true,
+			'has_enrolment' => ! empty( $enrolled ),
+		];
+	}
+
 	public static function get_enrollment_stats(): array {
 		$enforce_roles = (array) get_option( self::OPTION_ENFORCE_ROLES, [] );
 		$stats         = [];
@@ -815,7 +884,7 @@ class TwoFactor {
 	 * By default, destroys every active session of the target user so that a
 	 * stolen cookie cannot outlive the reset. Pass false when the caller is
 	 * the user themself (profile self-disable) and wants to keep the current
-	 * session alive — in that case the caller must invoke
+	 * session alive: in that case the caller must invoke
 	 * wp_destroy_other_sessions() separately.
 	 *
 	 * @param int    $user_id          WordPress user ID.
@@ -881,7 +950,7 @@ class TwoFactor {
 	/**
 	 * Intercept the login process to enforce 2FA.
 	 *
-	 * Hooked at priority 99 on 'authenticate' — after WP has verified
+	 * Hooked at priority 99 on 'authenticate': after WP has verified
 	 * username/password but before the auth cookie is set.
 	 *
 	 * Parameters untyped with defaults: `authenticate` is the most re-fired
@@ -894,6 +963,15 @@ class TwoFactor {
 	 * @return \WP_User|\WP_Error|null|mixed
 	 */
 	public function intercept_login( $user = null, $username = '', $password = '' ) {
+		// 2.7.0 - break-glass safe mode. The second factor is skipped whole,
+		// not softened: the two lockouts it has to cure are a lost TOTP device
+		// and e-mail codes that never arrive, and neither has a way out from
+		// the login screen. Whoever added LOGIN_ARMOR_SAFE_MODE to
+		// wp-config.php already has file-level access to the site.
+		if ( \LoginArmor\LoginArmor::is_safe_mode() ) {
+			return $user;
+		}
+
 		// Only intercept successful authentication.
 		if ( ! $user instanceof \WP_User ) {
 			return $user;
@@ -909,7 +987,7 @@ class TwoFactor {
 				// an existing user): start the clock now and let this login through,
 				// so the user actually gets their configured window with the banner.
 				// Without this, the hard gate below would lock out every unenrolled
-				// user — including the admin who just enabled the option — instantly.
+				// user (including the admin who just enabled the option) instantly.
 				if ( 0 === $grace_until ) {
 					self::set_grace_period( $user->ID );
 					add_filter( 'login_redirect', static function () {
@@ -1025,7 +1103,7 @@ class TwoFactor {
 
 		// If user has email method, send the code now. Track the outcome
 		// so the verification screen can tell the user when delivery fails
-		// (wp_mail() returning false — SMTP misconfiguration, rate-limiting,
+		// (wp_mail() returning false: SMTP misconfiguration, rate-limiting,
 		// provider block). Before 2.1.4 the return was discarded and users
 		// sat on the verify screen waiting for a code that was never sent.
 		$email_send_failed = false;
@@ -1040,7 +1118,7 @@ class TwoFactor {
 
 		// Mint the pending cookie carrying the clear token. The transient key is
 		// hash('sha256', $token), so the DB never sees the clear token. The URL
-		// no longer carries it either — only the bare verify param.
+		// no longer carries it either: only the bare verify param.
 		require_once __DIR__ . '/PendingCookie.php';
 		PendingCookie::mint( $user->ID, $token );
 
@@ -1057,6 +1135,13 @@ class TwoFactor {
 	 * Render the 2FA verification screen if requested.
 	 */
 	public function maybe_render_verification(): void {
+		// 2.7.0 - in safe mode a stale verify URL, or a pending cookie minted
+		// before the constant was added, must fall through to the plain login
+		// form rather than to a challenge nobody can answer.
+		if ( \LoginArmor\LoginArmor::is_safe_mode() ) {
+			return;
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checking URL parameter presence only.
 		if ( ! isset( $_GET[ self::VERIFY_PARAM ] ) || $_GET[ self::VERIFY_PARAM ] !== 'verify' ) {
 			return;
@@ -1178,6 +1263,12 @@ class TwoFactor {
 	 * Handle 2FA verification form submission.
 	 */
 	public function handle_verification_submit(): void {
+		// 2.7.0 - safe mode skips the gate whole, submission included; see
+		// maybe_render_verification().
+		if ( \LoginArmor\LoginArmor::is_safe_mode() ) {
+			return;
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checking URL parameter presence.
 		if ( ! isset( $_GET[ self::VERIFY_PARAM ] ) || $_GET[ self::VERIFY_PARAM ] !== 'verify' ) {
 			return;
@@ -1189,12 +1280,12 @@ class TwoFactor {
 
 		// Resolve the pending verification session. The signed la_2fa_pending
 		// cookie is the preferred authenticator (HMAC-signed, HttpOnly,
-		// SameSite=Strict — unforgeable and not replayable cross-origin). But it
+		// SameSite=Strict: unforgeable and not replayable cross-origin). But it
 		// must NOT be the only way in: some browsers/environments fail to send (or
 		// send a stale) la_2fa_pending on the verify POST, which dumped legitimate
 		// users back on the login page with "session expired". Reported on
 		// locationcantin.fr: the e-mail-OTP flow worked in Firefox and in scripted
-		// Chrome against the same server, yet bounced on the reporter's Chrome —
+		// Chrome against the same server, yet bounced on the reporter's Chrome:
 		// i.e. the cookie was unusable at submit time. So we try, in order, the
 		// signed cookie, the token echoed in the POST body (hidden form field) and
 		// the legacy GET token, and use the FIRST one that resolves to a live
@@ -1240,7 +1331,7 @@ class TwoFactor {
 		// CSRF protection. When the session came from the signed SameSite=Strict
 		// cookie, that cookie already authenticates the request, so the nonce is
 		// only defence-in-depth (the nonce lives in cacheable login HTML that
-		// Chrome's bfcache could resubmit stale — making it the sole gate bounced
+		// Chrome's bfcache could resubmit stale: making it the sole gate bounced
 		// legitimate users). But when the session was resolved from the POST/GET
 		// token instead (no usable signed cookie), the nonce is the CSRF guard and
 		// IS required.
@@ -1267,8 +1358,8 @@ class TwoFactor {
 			require_once __DIR__ . '/EmailOTP.php';
 			$sent = EmailOTP::send_code( $user_id );
 
-			// Persist the "resent" flag — and the failure flag when wp_mail()
-			// returned false — in the token transient so the verify screen
+			// Persist the "resent" flag: and the failure flag when wp_mail()
+			// returned false: in the token transient so the verify screen
 			// can surface either the success notice or an actionable error.
 			$token_data['resent']      = true;
 			$token_data['send_failed'] = ( false === $sent );
@@ -1331,7 +1422,7 @@ class TwoFactor {
 
 		if ( $valid ) {
 			// Atomic consume: if another concurrent request already consumed the
-			// token (race between two valid POSTs), reject this one — we never
+			// token (race between two valid POSTs), reject this one: we never
 			// want two auth cookies minted from a single 2FA challenge.
 			if ( ! self::consume_token( $token ) ) {
 				wp_safe_redirect( \LoginArmor\HideLogin::get_login_url() );
@@ -1340,7 +1431,7 @@ class TwoFactor {
 
 			self::clear_account_failures( (int) $user_id );
 
-			// Pending cookie has done its job — discard so the browser doesn't
+			// Pending cookie has done its job: discard so the browser doesn't
 			// replay it on the next login attempt.
 			PendingCookie::clear();
 
@@ -1377,7 +1468,7 @@ class TwoFactor {
 		do_action( 'login_armor_2fa_failed', $user_id, $method, $failures );
 
 		if ( $failures >= self::MAX_FAILURES ) {
-			// Token was deleted by increment_failures — drop the now-orphaned cookie too.
+			// Token was deleted by increment_failures: drop the now-orphaned cookie too.
 			PendingCookie::clear();
 			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_lockout', \LoginArmor\HideLogin::get_login_url() ) );
 			exit;
@@ -1432,7 +1523,7 @@ class TwoFactor {
 		if ( $grace_until > 0 && time() < $grace_until ) {
 			$date = wp_date( get_option( 'date_format' ), $grace_until );
 			printf(
-				'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+				'<div class="notice la-notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
 				sprintf(
 					/* translators: %s: deadline date */
 					esc_html__( 'Two-factor authentication will be required for your account before %s.', 'login-armor' ),
@@ -1442,7 +1533,7 @@ class TwoFactor {
 				esc_html__( 'Set up now', 'login-armor' )
 			);
 		} elseif ( 0 === $grace_until ) {
-			// No grace set yet — this shouldn't happen if hooks work, but be safe.
+			// No grace set yet: this shouldn't happen if hooks work, but be safe.
 			self::set_grace_period( $user->ID );
 		}
 	}

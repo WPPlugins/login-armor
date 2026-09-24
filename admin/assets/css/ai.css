@@ -1,5 +1,5 @@
 /*!
- * Login Armor — AI analysis panel styles.
+ * Login Armor: AI analysis panel styles.
  * Scoped under #la-root; reuses existing .la-card / .la-*-btn primitives.
  */
 #la-root .la-ai-panel {
@@ -55,6 +55,24 @@
 #la-root .la-ai-panel__state.is-error {
 	background: #fef2f2;
 	color: #b91c1c;
+}
+/* Stamp above a replayed analysis: when it was produced, and whether the
+   incident has moved on since. Deliberately quiet, except the stale warning,
+   which is the one thing that must not be read past. */
+#la-root .la-ai-panel__stamp {
+	margin: 0 0 8px;
+	color: #6b7280;
+	font-size: 12px;
+	line-height: 1.5;
+}
+#la-root .la-ai-panel__stale {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: #fffbeb;
+	color: #b45309;
+	font-weight: 600;
 }
 #la-root .la-ai-panel__result {
 	padding: 14px 16px;

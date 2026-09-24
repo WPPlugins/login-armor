@@ -11,7 +11,7 @@
  * Why login-only rather than site-wide: the login form is the single most
  * valuable XSS target (steals credentials), but a site-wide CSP requires
  * per-theme/plugin tuning and often breaks admin builds. Login is a
- * controlled surface — WP core + this plugin — so a strict CSP here is
+ * controlled surface (WP core + this plugin) so a strict CSP here is
  * both effective and stable.
  *
  * @package LoginArmor
@@ -69,7 +69,7 @@ class LoginHeaders {
 	 */
 	public function __construct() {
 		if ( self::is_enabled() ) {
-			// Fires inside login_header() — after every core `header()` call on wp-login.php.
+			// Fires inside login_header(): after every core `header()` call on wp-login.php.
 			add_action( 'login_header', [ $this, 'send_headers' ], 1 );
 
 			// Defensive belt-and-braces for non-standard login flows (custom auth plugins
@@ -81,7 +81,7 @@ class LoginHeaders {
 			add_action( 'send_headers', [ $this, 'maybe_send_on_front' ] );
 		}
 
-		// Site-wide non-CSP security headers — independent opt-in. Front-end
+		// Site-wide non-CSP security headers: independent opt-in. Front-end
 		// only: admin is same-origin and already hardened by core, and a
 		// site-wide CSP is deliberately NOT emitted (it breaks themes).
 		if ( self::is_sitewide_enabled() ) {
@@ -244,8 +244,8 @@ class LoginHeaders {
 
 		// Strict-Transport-Security: opt-in. The login surface is the most
 		// credential-sensitive part of the site, so pinning TLS aggressively
-		// here pays off. We only emit when the request itself is over HTTPS
-		// — sending HSTS over a plain HTTP login response would be ignored
+		// here pays off. We only emit when the request itself is over HTTPS:
+		// sending HSTS over a plain HTTP login response would be ignored
 		// by the browser anyway, and might surprise admins still mid-TLS
 		// migration. `enabled_subdomains` is opt-in because the
 		// `includeSubDomains` directive can break sub-sites the admin
@@ -302,7 +302,7 @@ class LoginHeaders {
 		// (or that run WP-in-subdir / headless multisite / domain mapping)
 		// can hit a CSP block when the login page renders on a hostname
 		// different from where WP-emitted asset URLs point. 'self' alone is
-		// too narrow on those setups — observed bug on dumouriez.com 2026-05-11
+		// too narrow on those setups: observed bug on dumouriez.com 2026-05-11
 		// where `wp_enqueue_style()` emitted CSS links on `https://www.example.com`
 		// while the page was served on `https://example.com` (apex), and the
 		// browser blocked every CSS via `style-src 'self'`.
@@ -317,10 +317,10 @@ class LoginHeaders {
 			$directives[] = "font-src {$source_list} data:";
 			$directives[] = "connect-src {$source_list}";
 			$directives[] = "object-src 'none'";
-			// base-uri stays 'self' — <base> always cross-origin = security hole.
+			// base-uri stays 'self': <base> always cross-origin = security hole.
 			$directives[] = "base-uri 'self'";
 		} else {
-			// standard — narrower but never breaks a WP login page.
+			// standard: narrower but never breaks a WP login page.
 			$directives[] = "script-src {$source_list} 'unsafe-inline'";
 			$directives[] = "style-src {$source_list} 'unsafe-inline'";
 			$directives[] = "img-src {$source_list} data:";

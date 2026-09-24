@@ -3,7 +3,7 @@
  * LoginArmor Settings tab (Lot 18 redesign).
  *
  * Score card + settings list wrapper. Individual settings forms come from
- * admin/views/sections/*.php — those files are NOT touched in Lot 18 and
+ * admin/views/sections/*.php: those files are NOT touched in Lot 18 and
  * continue to consume the $la_* locals declared below.
  *
  * @package LoginArmor
@@ -25,7 +25,7 @@ $la_enabled = \LoginArmor\HideLogin::is_enabled();
 $la_slug    = (string) get_option( \LoginArmor\HideLogin::OPTION_SLUG, '' );
 
 // Display-only placeholder for the URL preview when Hide Login has never
-// been enabled. Do NOT persist it — otherwise simply opening the Settings
+// been enabled. Do NOT persist it: otherwise simply opening the Settings
 // page would write "loginarmor" (a plugin-signature slug trivially guessed
 // by scanners) to the DB before the user has chosen anything. The real
 // slug is generated on activation by HideLogin::__construct or the
@@ -43,7 +43,15 @@ $la_redirect_url  = (string) get_option( \LoginArmor\HideLogin::OPTION_REDIRECT_
 $la_hardening = \LoginArmor\Hardening::get_settings();
 $la_toggles   = \LoginArmor\Hardening::get_toggles();
 
-// Lot 6 — Brute Force Protection section.
+// 2.7.0 - what Force HTTPS is ACTUALLY doing right now. Safe mode brings it
+// down to nothing without touching the option, so the switch in the card keeps
+// showing what is STORED (saving that form must never switch off a toggle the
+// administrator armed) while the card says out loud that nothing is enforced.
+// Same shape as $la_fw_effective and $la_pow_effective below.
+$la_hard_https_on        = ! empty( $la_hardening['force_https'] );
+$la_hard_https_effective = \LoginArmor\Hardening::force_https_effective();
+
+// Lot 6: Brute Force Protection section.
 $la_limit_enabled    = (bool) get_option( 'login_armor_limit_enabled', true );
 $la_allowed_retries  = (int) get_option( 'login_armor_allowed_retries', 4 );
 $la_lockout_duration = (int) get_option( 'login_armor_lockout_duration', 20 );
@@ -56,7 +64,7 @@ $la_notify_email     = (string) get_option( 'login_armor_notify_email', '' );
 $la_ip_method        = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
 $la_trusted_proxies  = (string) get_option( 'login_armor_trusted_proxies', '' );
 
-// Lot 6 — Detection & Logs section.
+// Lot 6: Detection & Logs section.
 $la_detection_enabled = (bool) get_option( 'login_armor_detection_enabled', true );
 $la_retention_days    = (int) get_option(
 	'login_armor_log_retention_days',
@@ -64,19 +72,19 @@ $la_retention_days    = (int) get_option(
 );
 $la_auto_purge        = (bool) get_option( 'login_armor_auto_purge', true );
 
-// Lot 13 — Login Page Security Headers section.
+// Lot 13: Login Page Security Headers section.
 $la_login_headers_enabled    = \LoginArmor\LoginHeaders::is_enabled();
 $la_login_headers_mode       = \LoginArmor\LoginHeaders::get_mode();
 $la_login_headers_report_uri = (string) get_option( \LoginArmor\LoginHeaders::OPTION_REPORT_URI, '' );
 $la_login_headers_hsts       = \LoginArmor\LoginHeaders::get_hsts_mode();
 $la_login_headers_sitewide   = \LoginArmor\LoginHeaders::is_sitewide_enabled();
 
-// Lot 9 — Activity Log section.
+// Lot 9: Activity Log section.
 $la_activity_enabled   = (bool) get_option( 'login_armor_activity_enabled', false );
 $la_activity_retention = (int) get_option( 'login_armor_activity_retention', 90 );
 
-// V2.1.1 B12 — Activity Webhook Forwarding section.
-// V2.1.2 hotfix — WebhookDispatcher lives under ActivityLog/ which is loaded
+// V2.1.1 B12: Activity Webhook Forwarding section.
+// V2.1.2 hotfix: WebhookDispatcher lives under ActivityLog/ which is loaded
 // conditionally (Activity Log module disabled by default on fresh installs).
 // The Settings tab MUST require_once the file explicitly, otherwise this whole
 // tab fatal-errors with "Class WebhookDispatcher not found" on every fresh
@@ -86,7 +94,7 @@ $la_webhook_enabled = (bool) get_option( \LoginArmor\ActivityLog\WebhookDispatch
 $la_webhook_url     = (string) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, '' );
 $la_webhook_secret  = \LoginArmor\ActivityLog\WebhookDispatcher::get_secret();
 
-// V2.1.1 B12-fixup — Activity Webhook stats (cached 5min — admin tab read on every page load).
+// V2.1.1 B12-fixup: Activity Webhook stats (cached 5 min, admin tab read on every page load).
 // V2.1.8 LA-217-AUDIT-01: guard the SELECT against table-missing (Activity Log never
 // enabled OR `wp plugin install --force` reactivation that doesn't re-fire activate hook).
 // Without this guard, every Settings tab load on a fresh install emits 3 DB warnings:
@@ -114,17 +122,22 @@ if ( false === $la_webhook_stats ) {
 	wp_cache_set( 'login_armor_webhook_stats_7d', $la_webhook_stats, 'login-armor', 5 * MINUTE_IN_SECONDS );
 }
 
-// Lot 10 — Two-Factor Authentication section.
+// Lot 10: Two-Factor Authentication section.
 $la_2fa_enabled = (bool) get_option( 'login_armor_2fa_enabled', false );
 $la_2fa_methods = (array) get_option( 'login_armor_2fa_methods', array( 'totp', 'email', 'backup' ) );
 $la_2fa_enforce = (array) get_option( 'login_armor_2fa_enforce_roles', array() );
 $la_2fa_grace   = (int) get_option( 'login_armor_2fa_grace_days', 3 );
 
-// Lot 7 — Notifications section.
+// Lot 7: Notifications section.
 $la_notif_channel      = (string) get_option( 'login_armor_notif_channel', 'disabled' );
 $la_notif_webhook_url  = (string) get_option( 'login_armor_notif_webhook_url', '' );
 $la_notif_min_severity = (int) get_option( 'login_armor_notif_min_severity', 2 );
 $la_notif_rate_limit   = (int) get_option( 'login_armor_notif_rate_limit', 10 );
+// 2.7.0: the scheduled digest. Read through the class so an unknown stored
+// value falls back to 'off' here exactly as it does on the cron tick.
+require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Digest.php';
+$la_notif_digest      = \LoginArmor\Notifications\Digest::get_mode();
+$la_notif_digest_last = (int) get_option( \LoginArmor\Notifications\Digest::OPTION_LAST, 0 );
 
 /*
  * -----------------------------------------------------------------
@@ -174,7 +187,7 @@ $la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 	</div>
 	<div class="la-baseline__text">
 		<strong class="la-baseline__title"><?php esc_html_e( 'New here? Start with the safe essentials', 'login-armor' ); ?></strong>
-		<span class="la-baseline__desc"><?php esc_html_e( 'One click turns on the protections that can’t lock you out or break your theme. Hide Login, Two-Factor and the firewall stay untouched.', 'login-armor' ); ?></span>
+		<span class="la-baseline__desc"><?php esc_html_e( 'One click turns on the protections that can’t lock you out or break your theme, including the request firewall and the bot challenge in monitor mode, where they record without blocking. Hide Login and Two-Factor stay untouched.', 'login-armor' ); ?></span>
 	</div>
 	<div class="la-baseline__actions">
 		<button type="button" class="la-btn la-btn--primary la-baseline__btn" data-la-action="apply-safe-baseline">
@@ -191,7 +204,7 @@ $la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 <?php
 /*
  * Each module is wrapped in a <details>/<summary> "setting row" so the
- * Settings screen reads as a collapsed list — icon + label + state pill
+ * Settings screen reads as a collapsed list: icon + label + state pill
  * + chevron on the summary; the section's full form in the body. This
  * matches the Claude.ai handoff pattern (collapsed row + inline
  * expansion). Hardening and any module in a non-nominal "warn" state
@@ -238,6 +251,12 @@ $la_fw_class    = class_exists( '\LoginArmor\Firewall\Firewall' );
 $la_fw          = $la_fw_class ? \LoginArmor\Firewall\Firewall::get_settings() : array();
 $la_fw_enabled  = $la_fw_class && \LoginArmor\Firewall\Firewall::is_enabled();
 $la_fw_mode     = $la_fw_class ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only';
+// 2.7.0 - what this module is ACTUALLY doing right now. Safe mode brings it
+// down to observation without touching the stored mode, so the radios below
+// keep showing what is stored (saving the form must never silently downgrade
+// a firewall the administrator set to enforce) while every status read-out
+// shows the truth.
+$la_fw_effective = $la_fw_class ? \LoginArmor\Firewall\Firewall::effective_mode() : 'log_only';
 $la_fw_server   = $la_fw_class ? \LoginArmor\Firewall\Firewall::detect_server() : 'unknown';
 $la_fw_blocks30 = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Firewall::count_blocks( '30d' ) : 0;
 $la_fw_recent   = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Firewall::recent_blocks( 5 ) : array();
@@ -246,6 +265,7 @@ $la_fw_recent   = ( $la_fw_enabled && $la_fw_class ) ? \LoginArmor\Firewall\Fire
 $la_pow_class      = class_exists( '\LoginArmor\PowChallenge' );
 $la_pow_enabled    = $la_pow_class && \LoginArmor\PowChallenge::is_enabled();
 $la_pow_mode       = $la_pow_class ? \LoginArmor\PowChallenge::get_mode() : 'log_only';
+$la_pow_effective  = $la_pow_class ? \LoginArmor\PowChallenge::effective_mode() : 'log_only';
 $la_pow_settings   = $la_pow_class ? \LoginArmor\PowChallenge::get_settings() : array();
 $la_pow_difficulty = isset( $la_pow_settings['difficulty'] ) ? (string) $la_pow_settings['difficulty'] : 'standard';
 $la_pow_softfails  = ( $la_pow_enabled && $la_pow_class ) ? \LoginArmor\PowChallenge::get_softfail_count() : 0;
@@ -255,186 +275,248 @@ $la_ai_native_ok = \LoginArmor\AI\Client::is_available();
 $la_ai_state     = $la_ai_native_ok ? 'on' : 'off';
 $la_ai_pill      = $la_ai_native_ok ? __( 'Available', 'login-armor' ) : __( 'Needs WP 7', 'login-armor' );
 
+/*
+ * 2.7.1 - 'aliases': search keywords indexed by the Settings search box and
+ * never rendered. The index is built from what the page shows, and the box
+ * matches on plain substrings, so a translated label silently takes its own
+ * abbreviation out of reach: on a French site the two-factor module reads
+ * "A2F", and "2fa" is not a substring of "a2f". The box then answered "No
+ * matching module" for the exact term its own placeholder offers. Each list
+ * carries the English technical name, the usual abbreviations and the other
+ * language's word, and nothing the label already spells out. The wrapper id is
+ * indexed too (see initSettingsSearch), so the slug of every module is free.
+ */
 $la_sections = array(
 	array(
-		'id'     => 'hide-login',
-		'file'   => 'hide-login.php',
-		'icon'   => 'shield',
-		'label'  => __( 'Hide Login', 'login-armor' ),
-		'desc'   => $la_hide_on
+		'id'      => 'hide-login',
+		'file'    => 'hide-login.php',
+		'icon'    => 'shield',
+		'label'   => __( 'Hide Login', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'rename custom secret slug masquer cacher connexion', 'login-armor' ),
+		'desc'    => $la_hide_on
 			? __( 'Your login URL is hidden. Direct access attempts return a 404.', 'login-armor' )
 			: __( 'Move your login page to a secret URL. Your /wp-login.php is currently reachable.', 'login-armor' ),
-		'state'  => $la_hide_on ? 'on' : 'off',
-		'pill'   => $la_hide_on ? __( 'Protected', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'state'   => $la_hide_on ? 'on' : 'off',
+		'pill'    => $la_hide_on ? __( 'Protected', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'hide-disable',
 	),
 	array(
-		'id'     => 'hardening',
-		'file'   => 'hardening.php',
-		'icon'   => 'lock',
-		'label'  => __( 'Hardening', 'login-armor' ),
-		'desc'   => __( 'Quick security wins. Each toggle hardens one attack surface.', 'login-armor' ),
-		'state'  => ( $la_hard_active === $la_hard_total ) ? 'on' : ( $la_hard_active > 0 ? 'warn' : 'off' ),
+		'id'      => 'hardening',
+		'file'    => 'hardening.php',
+		'icon'    => 'lock',
+		'label'   => __( 'Hardening', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'harden lockdown durcissement durcir renforcer securisation', 'login-armor' ),
+		'desc'    => __( 'Quick security wins. Each toggle hardens one attack surface.', 'login-armor' ),
+		'state'   => ( $la_hard_active === $la_hard_total ) ? 'on' : ( $la_hard_active > 0 ? 'warn' : 'off' ),
 		/* translators: 1: active count, 2: total count */
-		'pill'   => sprintf( __( '%1$d of %2$d', 'login-armor' ), $la_hard_active, $la_hard_total ),
+		'pill'    => sprintf( __( '%1$d of %2$d', 'login-armor' ), $la_hard_active, $la_hard_total ),
 		'disable_action' => '', // per-toggle; no master disable.
 	),
 	array(
-		'id'     => 'limit-login',
-		'file'   => 'limit-login.php',
-		'icon'   => 'circle-slash',
-		'label'  => __( 'Brute Force Protection', 'login-armor' ),
-		'desc'   => __( 'Rate-limit failed login attempts and lock out attacking IPs.', 'login-armor' ),
-		'state'  => $la_limit_on ? 'on' : 'off',
-		'pill'   => $la_limit_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'limit-login',
+		'file'    => 'limit-login.php',
+		'icon'    => 'circle-slash',
+		'label'   => __( 'Brute Force Protection', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'bruteforce lockout rate limiting ban dictionnaire', 'login-armor' ),
+		'desc'    => __( 'Rate-limit failed login attempts and lock out attacking IPs.', 'login-armor' ),
+		'state'   => $la_limit_on ? 'on' : 'off',
+		'pill'    => $la_limit_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'limit-disable',
 	),
 	array(
-		'id'     => 'detection-logs',
-		'file'   => 'detection-logs.php',
-		'icon'   => 'file',
-		'label'  => __( 'Detection & Logs', 'login-armor' ),
-		'desc'   => __( 'Log retention and automatic cleanup.', 'login-armor' ),
-		'state'  => $la_detection_on ? 'on' : 'off',
-		'pill'   => $la_detection_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'detection-logs',
+		'file'    => 'detection-logs.php',
+		'icon'    => 'file',
+		'label'   => __( 'Detection & Logs', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'cleanup housekeeping historique conservation evenements', 'login-armor' ),
+		'desc'    => __( 'Log retention and automatic cleanup.', 'login-armor' ),
+		'state'   => $la_detection_on ? 'on' : 'off',
+		'pill'    => $la_detection_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'detection-disable',
 	),
 	array(
-		'id'     => 'login-headers',
-		'file'   => 'login-headers.php',
-		'icon'   => 'shield',
-		'label'  => __( 'Login Page Protection Headers', 'login-armor' ),
-		'desc'   => __( 'Block clickjacking, MIME sniffing, and credential exfiltration on the login page.', 'login-armor' ),
-		'state'  => $la_headers_on ? 'on' : 'off',
-		'pill'   => $la_headers_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'login-headers',
+		'file'    => 'login-headers.php',
+		'icon'    => 'shield',
+		'label'   => __( 'Login Page Protection Headers', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'entetes clickjacking csp hsts referrer securite', 'login-armor' ),
+		'desc'    => __( 'Block clickjacking, MIME sniffing, and credential exfiltration on the login page.', 'login-armor' ),
+		'state'   => $la_headers_on ? 'on' : 'off',
+		'pill'    => $la_headers_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'login-headers-disable',
 	),
 	array(
-		'id'     => 'breach-check',
-		'file'   => 'breach-check.php',
-		'icon'   => 'search',
-		'label'  => __( 'Breach Check', 'login-armor' ),
-		'desc'   => __( 'Detect passwords and emails that appear in public data breach corpora.', 'login-armor' ),
-		'state'  => $la_breach_enabled ? 'on' : 'off',
-		'pill'   => $la_breach_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'breach-check',
+		'file'    => 'breach-check.php',
+		'icon'    => 'search',
+		'label'   => __( 'Breach Check', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'pwned haveibeenpwned hibp leak compromis fuite', 'login-armor' ),
+		'desc'    => __( 'Detect passwords and emails that appear in public data breach corpora.', 'login-armor' ),
+		'state'   => $la_breach_enabled ? 'on' : 'off',
+		'pill'    => $la_breach_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'breach-check-disable',
 		// Count pill rendered next to the "Active" pill when there are
 		// flagged accounts, so the Settings tab surfaces the signal
 		// even when the breach-check section is collapsed.
-		'count'  => $la_breach_enabled
+		'count'   => $la_breach_enabled
 			? (int) ( ( $la_breach_flagged_counts['password'] ?? 0 ) + ( $la_breach_flagged_counts['email'] ?? 0 ) )
 			: 0,
 	),
 	array(
-		'id'     => 'password-policy',
-		'file'   => 'password-policy.php',
-		'icon'   => 'lock',
-		'label'  => __( 'Password Policy', 'login-armor' ),
-		'desc'   => __( 'Enforce strong, unique passwords and block ones found in public breaches.', 'login-armor' ),
-		'state'  => $la_pwpolicy_enabled ? 'on' : 'off',
-		'pill'   => $la_pwpolicy_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'password-policy',
+		'file'    => 'password-policy.php',
+		'icon'    => 'lock',
+		'label'   => __( 'Password Policy', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'complexity strength complexite robustesse solidite', 'login-armor' ),
+		'desc'    => __( 'Enforce strong, unique passwords and block ones found in public breaches.', 'login-armor' ),
+		'state'   => $la_pwpolicy_enabled ? 'on' : 'off',
+		'pill'    => $la_pwpolicy_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'password-policy-disable',
 	),
 	array(
-		'id'     => 'session',
-		'file'   => 'session.php',
-		'icon'   => 'unlock',
-		'label'  => __( 'Session Management', 'login-armor' ),
-		'desc'   => __( 'Log out idle accounts, cap session lifetime, and limit logins to one device.', 'login-armor' ),
-		'state'  => $la_session_enabled ? 'on' : 'off',
-		'pill'   => $la_session_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'session',
+		'file'    => 'session.php',
+		'icon'    => 'unlock',
+		'label'   => __( 'Session Management', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'timeout logout idle expiration inactivite deconnexion', 'login-armor' ),
+		'desc'    => __( 'Log out idle accounts, cap session lifetime, and limit logins to one device.', 'login-armor' ),
+		'state'   => $la_session_enabled ? 'on' : 'off',
+		'pill'    => $la_session_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'session-disable',
 	),
 	array(
-		'id'     => 'geoip',
-		'file'   => 'geoip.php',
-		'icon'   => 'search',
-		'label'  => __( 'IP Geolocation', 'login-armor' ),
-		'desc'   => __( 'Show the country of origin next to IP addresses in incidents and events.', 'login-armor' ),
-		'state'  => $la_geoip_enabled ? 'on' : 'off',
-		'pill'   => $la_geoip_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'geoip',
+		'file'    => 'geoip.php',
+		'icon'    => 'search',
+		'label'   => __( 'IP Geolocation', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'country geolocation localisation drapeau pays', 'login-armor' ),
+		'desc'    => __( 'Show the country of origin next to IP addresses in incidents and events.', 'login-armor' ),
+		'state'   => $la_geoip_enabled ? 'on' : 'off',
+		'pill'    => $la_geoip_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'geoip-disable',
 	),
 	array(
-		'id'     => 'firewall',
-		'file'   => 'firewall.php',
-		'icon'   => 'circle-slash',
-		'label'  => __( 'Request Firewall', 'login-armor' ),
-		'desc'   => $la_fw_enabled
-			? ( 'enforce' === $la_fw_mode
+		'id'      => 'firewall',
+		'file'    => 'firewall.php',
+		'icon'    => 'circle-slash',
+		'label'   => __( 'Request Firewall', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'waf parefeu pare-feu 8g requetes', 'login-armor' ),
+		'desc'    => $la_fw_enabled
+			? ( 'enforce' === $la_fw_effective
 				? __( 'Blocking malicious requests before WordPress processes them.', 'login-armor' )
-				: __( 'Monitoring malicious requests — not blocking yet. Review, then enforce.', 'login-armor' ) )
+				: __( 'Monitoring malicious requests, not blocking yet. Review, then enforce.', 'login-armor' ) )
 			: __( 'Block malicious requests (bad query strings, paths, methods) before WordPress runs.', 'login-armor' ),
-		'state'  => $la_fw_enabled ? ( 'enforce' === $la_fw_mode ? 'on' : 'warn' ) : 'off',
-		'pill'   => $la_fw_enabled
-			? ( 'enforce' === $la_fw_mode ? __( 'Enforcing', 'login-armor' ) : __( 'Monitoring', 'login-armor' ) )
+		'state'   => $la_fw_enabled ? ( 'enforce' === $la_fw_effective ? 'on' : 'warn' ) : 'off',
+		'pill'    => $la_fw_enabled
+			? ( 'enforce' === $la_fw_effective ? __( 'Enforcing', 'login-armor' ) : __( 'Monitoring', 'login-armor' ) )
 			: __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'firewall-disable',
 	),
 	array(
-		'id'     => 'pow',
-		'file'   => 'pow.php',
-		'icon'   => 'circle-slash',
-		'label'  => __( 'Bot Challenge', 'login-armor' ),
-		'desc'   => $la_pow_enabled
-			? ( 'enforce' === $la_pow_mode
+		'id'      => 'pow',
+		'file'    => 'pow.php',
+		'icon'    => 'circle-slash',
+		'label'   => __( 'Bot Challenge', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'proof of work captcha challenge preuve de travail anti-bot', 'login-armor' ),
+		'desc'    => $la_pow_enabled
+			? ( 'enforce' === $la_pow_effective
 				? __( 'Every login must carry an invisible proof-of-work solved by the browser.', 'login-armor' )
 				: __( 'Monitoring submissions without a valid proof, not blocking yet. Review, then enforce.', 'login-armor' ) )
 			: __( 'Make every login attempt cost CPU time: invisible to humans, expensive for botnets.', 'login-armor' ),
-		'state'  => $la_pow_enabled ? ( 'enforce' === $la_pow_mode ? 'on' : 'warn' ) : 'off',
-		'pill'   => $la_pow_enabled
-			? ( 'enforce' === $la_pow_mode ? __( 'Enforcing', 'login-armor' ) : __( 'Monitoring', 'login-armor' ) )
+		'state'   => $la_pow_enabled ? ( 'enforce' === $la_pow_effective ? 'on' : 'warn' ) : 'off',
+		'pill'    => $la_pow_enabled
+			? ( 'enforce' === $la_pow_effective ? __( 'Enforcing', 'login-armor' ) : __( 'Monitoring', 'login-armor' ) )
 			: __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'pow-disable',
 	),
 	array(
-		'id'     => 'activity-log',
-		'file'   => 'activity-settings.php',
-		'icon'   => 'pulse',
-		'label'  => __( 'Activity Log', 'login-armor' ),
-		'desc'   => __( 'Tracking admin actions across your site.', 'login-armor' ),
-		'state'  => $la_activity_on ? 'on' : 'off',
-		'pill'   => $la_activity_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'activity-log',
+		'file'    => 'activity-settings.php',
+		'icon'    => 'pulse',
+		'label'   => __( 'Activity Log', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'audit trail tracabilite historique', 'login-armor' ),
+		'desc'    => __( 'Tracking admin actions across your site.', 'login-armor' ),
+		'state'   => $la_activity_on ? 'on' : 'off',
+		'pill'    => $la_activity_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'activity-disable',
 	),
 	array(
-		'id'     => 'activity-webhook',
-		'file'   => 'activity-webhook.php',
-		'icon'   => 'pulse',
-		'label'  => __( 'Activity Webhook Forwarding', 'login-armor' ),
-		'desc'   => __( 'Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS endpoint.', 'login-armor' ),
-		'state'  => $la_webhook_enabled ? 'on' : 'off',
-		'pill'   => $la_webhook_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'activity-webhook',
+		'file'    => 'activity-webhook.php',
+		'icon'    => 'pulse',
+		'label'   => __( 'Activity Webhook Forwarding', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'forward syslog export externe relais siem', 'login-armor' ),
+		'desc'    => __( 'Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS endpoint.', 'login-armor' ),
+		'state'   => $la_webhook_enabled ? 'on' : 'off',
+		'pill'    => $la_webhook_enabled ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => '', // Disable handled by toggle inside the section + sticky bar save.
 	),
 	array(
-		'id'     => 'two-factor',
-		'file'   => 'two-factor-settings.php',
-		'icon'   => 'unlock',
-		'label'  => __( 'Two-Factor Authentication', 'login-armor' ),
-		'desc'   => __( 'Require a second code after password. Biggest single lift to your score.', 'login-armor' ),
-		'state'  => $la_2fa_on ? 'on' : 'off',
-		'pill'   => $la_2fa_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'two-factor',
+		'file'    => 'two-factor-settings.php',
+		'icon'    => 'unlock',
+		'label'   => __( 'Two-Factor Authentication', 'login-armor' ),
+		// "f2a" is in the list on purpose: it is the transposition the author
+		// typed himself, sitting between the English "2FA" and the French "A2F".
+		// A box that holds the answer and refuses the near miss is worse than none.
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( '2fa a2f f2a mfa otp totp authenticator two-factor two factor double authentification deux facteurs', 'login-armor' ),
+		'desc'    => __( 'Require a second code after password. Biggest single lift to your score.', 'login-armor' ),
+		'state'   => $la_2fa_on ? 'on' : 'off',
+		'pill'    => $la_2fa_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => '2fa-disable',
 	),
 	array(
-		'id'     => 'notifications',
-		'file'   => 'notifications.php',
-		'icon'   => 'bell',
-		'label'  => __( 'Notifications', 'login-armor' ),
-		'desc'   => __( 'Email alerts on incidents, lockouts, and configuration changes.', 'login-armor' ),
-		'state'  => $la_notif_on ? 'on' : 'off',
-		'pill'   => $la_notif_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'id'      => 'notifications',
+		'file'    => 'notifications.php',
+		'icon'    => 'bell',
+		'label'   => __( 'Notifications', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'email alerte avertissement notifier prevenir', 'login-armor' ),
+		'desc'    => __( 'Alerts on incidents, repeated lockouts, new administrators and settings imports.', 'login-armor' ),
+		'state'   => $la_notif_on ? 'on' : 'off',
+		'pill'    => $la_notif_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 		'disable_action' => 'notifications-disable',
 	),
 	array(
-		'id'     => 'ai-assistant',
-		'file'   => 'ai.php',
-		'icon'   => 'shield',
-		'label'  => __( 'AI Assistant', 'login-armor' ),
-		'desc'   => __( 'Optional AI analysis via your WordPress 7 connector — explains incidents and advises on hardening.', 'login-armor' ),
-		'state'  => $la_ai_state,
-		'pill'   => $la_ai_pill,
+		'id'      => 'ai-assistant',
+		'file'    => 'ai.php',
+		'icon'    => 'shield',
+		'label'   => __( 'AI Assistant', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'intelligence artificielle llm abilities modele', 'login-armor' ),
+		'desc'    => __( 'Optional AI analysis via your WordPress 7 connector: explains incidents and advises on hardening.', 'login-armor' ),
+		'state'   => $la_ai_state,
+		'pill'    => $la_ai_pill,
 		'disable_action' => '',
 	),
 );
@@ -470,6 +552,27 @@ $la_categories = array(
 <div class="la-page-grid">
 	<div class="la-settings-col">
 		<?php
+		// About 88 controls live behind three nesting levels of <details> (a
+		// category, a module, and Hide Login's recovery panel inside one of
+		// them), all closed on load, so the browser's own find bar sees almost
+		// nothing. This
+		// box filters the module list client-side and opens what it matches.
+		// Nothing is stored: a reload gives the untouched list back.
+		?>
+		<div class="la-settings-search" role="search">
+			<label class="screen-reader-text" for="la-settings-search"><?php esc_html_e( 'Search the settings', 'login-armor' ); ?></label>
+			<input
+				type="search"
+				id="la-settings-search"
+				class="la-input la-settings-search__input"
+				data-la-settings-search
+				autocomplete="off"
+				spellcheck="false"
+				placeholder="<?php esc_attr_e( 'Search a setting: XML-RPC, 2FA, firewall…', 'login-armor' ); ?>"
+			/>
+			<output class="la-settings-search__count" data-la-settings-search-count aria-live="polite"></output>
+		</div>
+		<?php
 		foreach ( $la_categories as $la_cat_key => $la_cat_label ) :
 				$la_cat_items = array_filter(
 					$la_sections,
@@ -502,7 +605,7 @@ $la_categories = array(
 			$la_open_default = false;
 			$la_pill_variant = ( 'on' === $la_s['state'] ) ? 'ok' : ( ( 'warn' === $la_s['state'] ) ? 'warn' : 'neutral' );
 			?>
-			<details class="la-setting-wrapper la-setting-wrapper--<?php echo esc_attr( $la_s['state'] ); ?>" id="<?php echo esc_attr( $la_s['id'] ); ?>"<?php echo $la_open_default ? ' open' : ''; ?>>
+			<details class="la-setting-wrapper la-setting-wrapper--<?php echo esc_attr( $la_s['state'] ); ?>" id="<?php echo esc_attr( $la_s['id'] ); ?>" data-la-search-alias="<?php echo esc_attr( isset( $la_s['aliases'] ) ? $la_s['aliases'] : '' ); ?>"<?php echo $la_open_default ? ' open' : ''; ?>>
 				<summary class="la-setting-row">
 					<span class="la-setting-row__icon la-setting-row__icon--<?php echo esc_attr( $la_s['state'] ); ?>">
 						<?php \LoginArmor\Icons::render( $la_s['icon'], '', 18 ); ?>

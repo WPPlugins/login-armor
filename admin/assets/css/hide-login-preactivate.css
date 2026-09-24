@@ -1,5 +1,5 @@
 /*!
- * LoginArmor — Hide Login pre-activation modal styling.
+ * LoginArmor: Hide Login pre-activation modal styling.
  * Mirrors the visual language of admin/assets/css/confirm-modal.css
  * (same dialog chrome, same button hierarchy) plus form fields.
  */
@@ -119,7 +119,7 @@
     border-radius: 0 0 8px 8px;
 }
 
-/* Scoped button variants — the dialog is appended to <body> (not inside
+/* Scoped button variants: the dialog is appended to <body> (not inside
  * #la-root) so it cannot inherit the plugin's global .la-btn rules, and
  * applying them here would produce two identical primary-red buttons.
  * Cancel = secondary (neutral outline), Activate = primary (WP blue). */

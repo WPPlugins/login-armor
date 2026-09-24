@@ -1,5 +1,5 @@
 /**
- * Login Armor — Two-Factor Authentication JS.
+ * Login Armor: Two-Factor Authentication JS.
  *
  * Handles:
  * - Verification screen: method toggle, resend cooldown
@@ -116,7 +116,7 @@
 		});
 	}
 
-	// Verify code step — bind ALL verify buttons (one per wizard step).
+	// Verify code step: bind ALL verify buttons (one per wizard step).
 	wizardEl.querySelectorAll('[data-la-2fa-action="verify-setup"]').forEach(function (verifyBtn) {
 		verifyBtn.addEventListener('click', function () {
 			// Find the input and error element in the ACTIVE step.
@@ -305,7 +305,7 @@
 				} else {
 					// Surface a delivery failure (e.g. wp_mail returned false
 					// between the test and the real send) instead of failing
-					// silently — the user must know why nothing happened.
+					// silently: the user must know why nothing happened.
 					var msg = (json && json.data && json.data.message) || la2faStrings.networkError;
 					if (window.LA && window.LA.toast) {
 						window.LA.toast(msg, 'error');
@@ -518,7 +518,7 @@
 })();
 
 /**
- * Localization strings — injected via wp_localize_script() from PHP.
+ * Localization strings: injected via wp_localize_script() from PHP.
  * Defaults for standalone verification screen (no WP enqueue).
  */
 if (typeof la2faStrings === 'undefined') {

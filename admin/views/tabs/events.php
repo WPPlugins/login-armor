@@ -1,6 +1,6 @@
 <?php
 /**
- * LoginArmor Events tab — Lot 18 pixel-perfect redesign.
+ * LoginArmor Events tab: Lot 18 pixel-perfect redesign.
  *
  * Header kicker + count, 4-sum strip (total/success/failed/unique IPs),
  * filter bar, 6-col sticky table with avatar/UA, 26×26 pager.
@@ -41,7 +41,7 @@ $la_offset = ( $la_page_num - 1 ) * $la_per_page;
 $la_rows   = \LoginArmor\LoginLogs::get_filtered_logs( $la_filters, $la_per_page, $la_offset );
 $la_pages  = max( 1, (int) ceil( $la_total / $la_per_page ) );
 
-// Sum-strip metrics — always in last 7 days, independent of active filters.
+// Sum-strip metrics: always in last 7 days, independent of active filters.
 $la_sum_total    = \LoginArmor\LoginLogs::count_filtered_logs( array( 'period' => '7d' ) );
 $la_sum_success  = \LoginArmor\LoginLogs::count_filtered_logs( array( 'status' => 'success', 'period' => '7d' ) );
 $la_sum_failed   = \LoginArmor\LoginLogs::count_filtered_logs( array( 'status' => 'failed', 'period' => '7d' ) );
@@ -74,30 +74,30 @@ if ( ! function_exists( 'login_armor_time_ago' ) ) {
 		}
 		$diff = max( 0, time() - $timestamp );
 		if ( $diff < 60 ) {
-			/* translators: %d: number of seconds — short compact form. */
+			/* translators: %d: number of seconds, short compact form. */
 			return sprintf( __( '%ds ago', 'login-armor' ), $diff );
 		}
 		if ( $diff < 3600 ) {
-			/* translators: %d: number of minutes — short compact form. */
+			/* translators: %d: number of minutes, short compact form. */
 			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $diff / 60 ) );
 		}
 		if ( $diff < 86400 ) {
-			/* translators: %d: number of hours — short compact form. */
+			/* translators: %d: number of hours, short compact form. */
 			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $diff / 3600 ) );
 		}
 		if ( $diff < 604800 ) {
-			/* translators: %d: number of days — short compact form. */
+			/* translators: %d: number of days, short compact form. */
 			return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $diff / 86400 ) );
 		}
 		if ( $diff < 2592000 ) {
-			/* translators: %d: number of weeks — short compact form. */
+			/* translators: %d: number of weeks, short compact form. */
 			return sprintf( __( '%dw ago', 'login-armor' ), (int) floor( $diff / 604800 ) );
 		}
 		if ( $diff < 31536000 ) {
-			/* translators: %d: number of months — short compact form. */
+			/* translators: %d: number of months, short compact form. */
 			return sprintf( __( '%dmo ago', 'login-armor' ), (int) floor( $diff / 2592000 ) );
 		}
-		/* translators: %d: number of years — short compact form. */
+		/* translators: %d: number of years, short compact form. */
 		return sprintf( __( '%dy ago', 'login-armor' ), (int) floor( $diff / 31536000 ) );
 	}
 }
@@ -125,7 +125,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 		if ( false !== stripos( $ua, 'wordpress.com' ) )                                   { return __( 'WordPress.com', 'login-armor' ); }
 		if ( preg_match( '#WordPress/[\d.]+#', $ua ) )                                      { return __( 'WordPress', 'login-armor' ); }
 		// Generic fallback: trim to a word boundary, drop a dangling "(" and
-		// trailing punctuation, append an ellipsis — never show a cut-off token
+		// trailing punctuation, append an ellipsis: never show a cut-off token
 		// like "Jetpack by WordPress.com (Jetp".
 		if ( mb_strlen( $ua ) <= 30 ) {
 			return $ua;
@@ -157,7 +157,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 				?>
 			</span>
 		</h2>
-		<p class="la-lead"><?php esc_html_e( 'A complete audit log — successful logins, failures, session refreshes. Filter, search, export for your records.', 'login-armor' ); ?></p>
+		<p class="la-lead"><?php esc_html_e( 'A complete audit log: successful logins, failures, session refreshes. Filter, search, export for your records.', 'login-armor' ); ?></p>
 	</div>
 	<div class="la-page-header__actions">
 		<span class="la-streaming"><?php esc_html_e( 'streaming', 'login-armor' ); ?></span>
@@ -282,8 +282,8 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 					$la_date_short = $la_ts ? mysql2date( 'M j', gmdate( 'Y-m-d H:i:s', $la_ts ), true ) : '';
 					$la_ago        = login_armor_time_ago( (string) $la_row->log_time );
 
-					$la_user_name  = '' === (string) $la_row->username ? '—' : (string) $la_row->username;
-					$la_avatar_ltr = '—' === $la_user_name ? '?' : mb_strtoupper( mb_substr( $la_user_name, 0, 1 ) );
+					$la_user_name  = '' === (string) $la_row->username ? '-' : (string) $la_row->username;
+					$la_avatar_ltr = '-' === $la_user_name ? '?' : mb_strtoupper( mb_substr( $la_user_name, 0, 1 ) );
 
 					$la_ua_short = isset( $la_row->user_agent ) ? login_armor_short_ua( (string) $la_row->user_agent ) : '';
 					?>
@@ -319,7 +319,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 								<?php Icons::render( 'monitor', '', 12 );?>
 								<?php echo esc_html( $la_ua_short ); ?>
 							<?php else : ?>
-								<span style="color:var(--la-slate-400);">—</span>
+								<span style="color:var(--la-slate-400);">·</span>
 							<?php endif; ?>
 						</span>
 						<span class="la-evt-when la-mono"><?php echo esc_html( $la_ago ); ?></span>
@@ -348,7 +348,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 								sprintf(
 									/* translators: 1: window start, 2: window end, 3: total. */
 									esc_html__( 'Showing %1$s of %2$s', 'login-armor' ),
-									'<b>' . esc_html( number_format_i18n( $la_showing_from ) ) . '–' . esc_html( number_format_i18n( $la_showing_to ) ) . '</b>',
+									'<b>' . esc_html( number_format_i18n( $la_showing_from ) ) . '-' . esc_html( number_format_i18n( $la_showing_to ) ) . '</b>',
 									'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
 								)
 							);

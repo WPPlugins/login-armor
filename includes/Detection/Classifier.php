@@ -51,7 +51,7 @@ class Classifier {
 	public const THRESHOLD_POST_COMPROMISE = 3;
 
 	/**
-	 * Entry point of the event currently being classified — request-scoped so
+	 * Entry point of the event currently being classified: request-scoped so
 	 * upsert_incident() can stamp the incident without threading it through
 	 * every rule signature. Reset on each on_log_recorded() call.
 	 *
@@ -301,7 +301,7 @@ class Classifier {
 		}
 
 		// Don't double up with brute_force / credential_stuffing on the same
-		// snapshot — those are strictly more specific labels and will have
+		// snapshot: those are strictly more specific labels and will have
 		// fired in the same classify() pass. Enumeration is the fallback
 		// "fishing for usernames" pattern, reserved for runs that don't
 		// match a higher-specificity rule.
@@ -395,7 +395,7 @@ class Classifier {
 	 * @param string                                                                                                                  $target    Target username to store.
 	 * @param array{ip_total:int, ip_unique_usernames:int, ip_same_username:int, distinct_ips_on_username:int, invalid_user_from_ip:int} $metrics   Metrics snapshot.
 	 * @param int                                                                                                                     $severity  Severity constant.
-	 * @param string|null                                                                                                             $inherited_started_at When creating a new incident, use this timestamp for started_at instead of "now" — lets a promoted pattern (brute_force after enumeration) report the real attack window.
+	 * @param string|null                                                                                                             $inherited_started_at When creating a new incident, use this timestamp for started_at instead of "now": lets a promoted pattern (brute_force after enumeration) report the real attack window.
 	 */
 	private function upsert_incident( string $pattern, string $key_col, string $key_value, string $ip, string $target, array $metrics, int $severity, ?string $inherited_started_at = null ): void {
 		$existing = Incident::find_active( $pattern, $key_value, $key_col );
@@ -441,7 +441,7 @@ class Classifier {
 	 * Derive a /24 (IPv4) or /64 (IPv6) subnet string from an IP, for correlation.
 	 *
 	 * IPv6 note: see LimitLogin::subnet_of() for the rationale on expanding
-	 * via bin2hex() rather than inet_ntop() — the latter returns the
+	 * via bin2hex() rather than inet_ntop(): the latter returns the
 	 * compressed form which broke the previous group-slicing approach.
 	 * Behaviour aligned with LimitLogin::subnet_of() in 2.0.5.
 	 *

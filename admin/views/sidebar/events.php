@@ -2,7 +2,7 @@
 /**
  * Sidebar content for the Events tab.
  *
- * Native <details>/<summary> accordion — see `settings.php` for the rationale.
+ * Native <details>/<summary> accordion: see `settings.php` for the rationale.
  *
  * @package LoginArmor
  */
@@ -21,9 +21,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 <details class="la-sidebar__section">
 	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Status Codes', 'login-armor' ); ?></summary>
 	<ul class="la-sidebar__list">
-		<li><strong><?php esc_html_e( 'OK', 'login-armor' ); ?></strong> — <?php esc_html_e( 'successful login.', 'login-armor' ); ?></li>
-		<li><strong><?php esc_html_e( 'FAIL', 'login-armor' ); ?></strong> — <?php esc_html_e( 'wrong username or password.', 'login-armor' ); ?></li>
-		<li><strong><?php esc_html_e( 'BLOCKED', 'login-armor' ); ?></strong> — <?php esc_html_e( 'Auth blocked after too many failures.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'OK', 'login-armor' ); ?></strong>: <?php esc_html_e( 'successful login.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'FAIL', 'login-armor' ); ?></strong>: <?php esc_html_e( 'wrong username or password.', 'login-armor' ); ?></li>
+		<li><strong><?php esc_html_e( 'BLOCKED', 'login-armor' ); ?></strong>: <?php esc_html_e( 'Auth blocked after too many failures.', 'login-armor' ); ?></li>
 	</ul>
 </details>
 

@@ -1,5 +1,5 @@
 /**
- * Login Armor — Minimal QR Code generator (client-side SVG).
+ * Login Armor: Minimal QR Code generator (client-side SVG).
  *
  * Byte-mode encoding, EC level M, versions 1-10.
  * Generates inline SVG suitable for otpauth:// URIs.

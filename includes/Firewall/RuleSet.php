@@ -3,7 +3,7 @@
  * Request Firewall rule tables.
  *
  * Pattern families inspired by the Perishable Press "nG" firewall
- * (6G / 7G / 8G) by Jeff Starr — https://perishablepress.com/8g-firewall/.
+ * (6G / 7G / 8G) by Jeff Starr, https://perishablepress.com/8g-firewall/.
  * This is NOT a verbatim copy of the .htaccess ruleset: the Apache mod_rewrite
  * regexes do not translate 1:1 to PHP/PCRE, and the patterns here have been
  * re-curated for a PHP request filter and tuned for a low false-positive rate
@@ -41,7 +41,7 @@ final class RuleSet {
 	private static array $compiled = array();
 
 	/**
-	 * Bad query-string tokens. CONSERVATIVE — these essentially never appear in
+	 * Bad query-string tokens. CONSERVATIVE: these essentially never appear in
 	 * a legitimate WordPress query string (SQLi, code-exec, traversal, XSS,
 	 * PHP superglobal injection, file disclosure).
 	 *
@@ -78,7 +78,7 @@ final class RuleSet {
 	}
 
 	/**
-	 * Bad request-path tokens. CONSERVATIVE — traversal, sensitive system
+	 * Bad request-path tokens. CONSERVATIVE: traversal, sensitive system
 	 * files, backup/source-file extensions, null bytes, known web shells, and
 	 * the phpunit eval-stdin RCE path.
 	 *
@@ -103,7 +103,7 @@ final class RuleSet {
 	}
 
 	/**
-	 * Higher-FP path tokens. AGGRESSIVE / opt-in — xmlrpc, author enumeration,
+	 * Higher-FP path tokens. AGGRESSIVE / opt-in: xmlrpc, author enumeration,
 	 * exposed dev/source files. These can hit legitimate surfaces (Jetpack
 	 * xmlrpc, author archives), so they are off by default.
 	 *
@@ -122,7 +122,7 @@ final class RuleSet {
 	}
 
 	/**
-	 * Bad / scanner user agents. AGGRESSIVE / opt-in — also catches generic
+	 * Bad / scanner user agents. AGGRESSIVE / opt-in: also catches generic
 	 * HTTP libraries (curl, wget, python-requests, java) which legitimate
 	 * server-to-server callers may use, hence opt-in.
 	 *
@@ -137,7 +137,7 @@ final class RuleSet {
 	}
 
 	/**
-	 * Spam referrer tokens. AGGRESSIVE / opt-in and best-effort — referrers are
+	 * Spam referrer tokens. AGGRESSIVE / opt-in and best-effort: referrers are
 	 * attacker-controlled and the spam-domain list ages quickly.
 	 *
 	 * @return string[]
@@ -218,8 +218,8 @@ final class RuleSet {
 	 * Blocklist (not allowlist) on purpose: only methods that are never
 	 * legitimate (CONNECT, TRACE, TRACK, DEBUG) and malformed methods (anything
 	 * that is not pure uppercase letters) are blocked. Uncommon-but-valid verbs
-	 * — PUT, PATCH, DELETE, OPTIONS and WebDAV/CalDAV methods like PROPFIND or
-	 * REPORT — are allowed, so the firewall never breaks a legitimate API/sync
+	 * (PUT, PATCH, DELETE, OPTIONS and WebDAV/CalDAV methods like PROPFIND or
+	 * REPORT) are allowed, so the firewall never breaks a legitimate API/sync
 	 * client.
 	 *
 	 * @param string $method Uppercased request method.

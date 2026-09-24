@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Every module that dispatches to an operator-supplied URL (Activity Log
  * webhook, and the Slack / Discord / generic notification channels) delegates
- * here, so the SSRF policy is defined once and re-checked at every send — not
+ * here, so the SSRF policy is defined once and re-checked at every send: not
  * only at save time. Lives in the always-loaded Support namespace so the
  * Notifications module never has to depend on the optionally-loaded Activity
  * Log module for its validation (finding P8).
@@ -30,7 +30,7 @@ class SafeUrl {
 	 *
 	 * `wp_http_validate_url()` alone rejects only a few literal IPv4 private
 	 * ranges in the URL; it lets through the cloud link-local range
-	 * (169.254.0.0/16 — metadata endpoints) and IPv6 literals such as `[::1]`
+	 * (169.254.0.0/16, metadata endpoints) and IPv6 literals such as `[::1]`
 	 * or `[fd00::1]`. This tightens the check: HTTPS only, then resolve the host
 	 * to every A and AAAA record and reject if ANY candidate falls in a private
 	 * or reserved range (`FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE`
@@ -54,7 +54,7 @@ class SafeUrl {
 		if ( '' === $host ) {
 			return false;
 		}
-		// A bracketed IPv6 literal arrives as "[::1]" — strip the brackets.
+		// A bracketed IPv6 literal arrives as "[::1]", strip the brackets.
 		$host = trim( $host, '[]' );
 
 		$candidates = self::resolve_candidates( $host );
@@ -64,7 +64,7 @@ class SafeUrl {
 
 		foreach ( $candidates as $ip ) {
 			if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-				return false; // Private or reserved target — refuse.
+				return false; // Private or reserved target: refuse.
 			}
 		}
 		return true;
@@ -92,7 +92,7 @@ class SafeUrl {
 			$candidates = $a;
 		}
 
-		// AAAA records — dns_get_record may be unavailable/disabled on some
+		// AAAA records: dns_get_record may be unavailable/disabled on some
 		// hosts; guard defensively and never let a lookup failure open the gate.
 		if ( function_exists( 'dns_get_record' ) ) {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Network lookup may emit a warning on failure; treated as "no AAAA".

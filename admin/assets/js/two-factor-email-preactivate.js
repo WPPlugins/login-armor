@@ -1,5 +1,5 @@
 /*!
- * LoginArmor — pre-activation modal for Email two-factor auth.
+ * LoginArmor: pre-activation modal for Email two-factor auth.
  * Exposes window.LA.openEmailPreactivate(onConfirm) => Promise<void>.
  *
  * Forces a real wp_mail() round-trip BEFORE letting the user commit
@@ -218,7 +218,7 @@
             if (typeof d.showModal === 'function') {
                 d.showModal();
             } else {
-                // Fallback for very old browsers — proceed without modal.
+                // Fallback for very old browsers: proceed without modal.
                 done(window.confirm(t('title', 'Before enabling Email two-factor authentication') + '\n\n' + t('warning', '')));
                 return;
             }

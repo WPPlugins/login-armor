@@ -1,17 +1,17 @@
 <?php
 /**
- * Request Firewall — a PHP-level port of the Perishable Press "8G" ruleset.
+ * Request Firewall: a PHP-level port of the Perishable Press "8G" ruleset.
  *
  * Inspects every front-end request early on `init` (priority 0) and blocks
  * those matching well-known malicious patterns (bad query strings, bad request
- * URIs, disallowed HTTP methods, and — opt-in — bad user agents / spam
+ * URIs, disallowed HTTP methods, and (opt-in) bad user agents / spam
  * referrers). Unlike the original 8G .htaccess ruleset this runs in PHP, so it
  * works on Apache, Nginx, LiteSpeed and IIS alike, and every block is
  * observable: it is recorded as an aggregated Detection incident (one row per
- * IP per 60-minute window — never one row per request) and surfaced on the
+ * IP per 60-minute window: never one row per request) and surfaced on the
  * dashboard.
  *
- * Prime directive — never break a legitimate site:
+ * Prime directive, never break a legitimate site:
  *  - OFF by default (master toggle). A site that does not want it leaves it off.
  *  - First enable always starts in `log_only` (monitor / dry-run) mode: would-be
  *    blocks are recorded but the request is NOT blocked. The admin reviews the
@@ -56,11 +56,16 @@ final class Firewall {
 	public const DEFAULTS = array(
 		'enabled'                => false,
 		'mode'                   => 'log_only', // 'log_only' | 'enforce'
-		// Conservative tier (very low false-positive risk) — on by default.
+		// 2.7.0 : Unix time of the off -> on transition, 0 when the module is
+		// off. Deliberately NOT part of the exportable registry entry (see
+		// Settings\Registry): it dates THIS site's monitoring period and would
+		// be a lie on any site the export file is replayed on.
+		'enabled_at'             => 0,
+		// Conservative tier (very low false-positive risk): on by default.
 		'query_string'           => true,
 		'request_uri'            => true,
 		'request_method'         => true,
-		// Aggressive tier (higher false-positive risk) — opt-in.
+		// Aggressive tier (higher false-positive risk): opt-in.
 		'user_agent'             => false,
 		'referer'                => false,
 		'request_uri_aggressive' => false,
@@ -87,7 +92,7 @@ final class Firewall {
 	private array $settings;
 
 	/**
-	 * Constructor. Wires the inspection hook only when the module is enabled —
+	 * Constructor. Wires the inspection hook only when the module is enabled:
 	 * zero overhead when off (no hook is registered).
 	 */
 	public function __construct() {
@@ -135,28 +140,102 @@ final class Firewall {
 	}
 
 	/**
+	 * The mode this request is actually judged on.
+	 *
+	 * Safe mode brings the firewall down to observation without touching the
+	 * mode stored in the option. That matters: the administrator who added
+	 * LOGIN_ARMOR_SAFE_MODE to wp-config.php to get back in must not then have
+	 * to remember which modules were enforcing before, and removing the line
+	 * must restore the site exactly as it was.
+	 *
+	 * @since 2.7.0
+	 */
+	public static function effective_mode(): string {
+		if ( LoginArmor::is_safe_mode() ) {
+			return 'log_only';
+		}
+		return self::get_mode();
+	}
+
+	/**
 	 * Enable or disable the module. Enabling ALWAYS resets the mode to
 	 * `log_only` so the firewall can never start blocking traffic the very
-	 * moment it is switched on — the admin must consciously flip to enforce.
+	 * moment it is switched on: the admin must consciously flip to enforce.
+	 *
+	 * Because of that reset, this method must NEVER be called on a module that
+	 * is already enabled: it would silently demote an enforcing firewall back
+	 * to monitoring. Callers that only want to make sure the module is on test
+	 * is_enabled() first (Setup\SafeBaseline, Settings\Importer).
+	 *
+	 * 2.7.0: the off -> on transition stamps `enabled_at`. That stamp is what
+	 * "monitoring for N days" counts from, so re-enabling an already-enabled
+	 * module must not restart it, and switching off must clear it.
 	 */
 	public static function set_enabled( bool $enabled ): void {
-		$out            = self::get_settings();
+		$out         = self::get_settings();
+		$was_enabled = ! empty( $out['enabled'] );
+
 		$out['enabled'] = $enabled;
+
 		if ( $enabled ) {
 			$out['mode'] = 'log_only';
+			// An already-enabled module keeps the date it was switched on. The
+			// second test covers a site upgraded from 2.6.x that is enabled
+			// but carries no stamp yet and never goes through the upgrade step
+			// (a fresh enable on a site whose db_version is already current).
+			if ( ! $was_enabled || (int) ( $out['enabled_at'] ?? 0 ) <= 0 ) {
+				$out['enabled_at'] = time();
+			}
+		} else {
+			$out['enabled_at'] = 0;
 		}
+
 		update_option( self::OPTION_KEY, $out, false );
 	}
 
 	/**
+	 * Days the module has been watching traffic without blocking it.
+	 *
+	 * Days IN MONITOR MODE, not days since the module was first switched on:
+	 * save_settings() restarts the clock on the enforce -> monitor move, so a
+	 * module that spent most of its life enforcing cannot claim that time as
+	 * observation. Zero whenever the question does not apply: module off, mode
+	 * `enforce`, or no stamp yet. A caller can therefore treat any positive
+	 * value as "this site has N days of monitor-mode evidence" with no further
+	 * test.
+	 *
+	 * @since 2.7.0
+	 */
+	public static function monitoring_days(): int {
+		$settings = self::get_settings();
+
+		if ( empty( $settings['enabled'] ) || 'log_only' !== self::get_mode() ) {
+			return 0;
+		}
+
+		$since = (int) ( $settings['enabled_at'] ?? 0 );
+		if ( $since <= 0 ) {
+			return 0;
+		}
+
+		$elapsed = time() - $since;
+
+		return $elapsed > 0 ? (int) floor( $elapsed / DAY_IN_SECONDS ) : 0;
+	}
+
+	/**
 	 * Sanitize and persist the family toggles, mode and allowlists. Preserves
-	 * the master `enabled` flag (toggled only through set_enabled()).
+	 * the master `enabled` flag, and the `enabled_at` stamp EXCEPT when this
+	 * save is the enforce -> monitor move, which restarts the monitoring
+	 * period (see below). $out starts from the stored settings, so every key
+	 * not named here survives untouched.
 	 *
 	 * @param array<string,mixed> $input Raw form input.
 	 */
 	public static function save_settings( array $input ): void {
-		$current = self::get_settings();
-		$out     = $current; // Preserve `enabled`.
+		$current       = self::get_settings();
+		$previous_mode = self::get_mode();
+		$out           = $current; // Preserve `enabled` and `enabled_at`.
 
 		foreach ( array( 'query_string', 'request_uri', 'request_method', 'user_agent', 'referer', 'request_uri_aggressive' ) as $key ) {
 			$out[ $key ] = ! empty( $input[ $key ] );
@@ -164,6 +243,19 @@ final class Firewall {
 
 		$mode        = isset( $input['mode'] ) ? (string) $input['mode'] : (string) $current['mode'];
 		$out['mode'] = in_array( $mode, array( 'log_only', 'enforce' ), true ) ? $mode : 'log_only';
+
+		// 2.7.0: coming BACK to monitor mode restarts the monitoring period.
+		// enabled_at is stamped on the off -> on edge only and preserved here,
+		// so without this a module that ran eleven months in enforce and was
+		// just put back to monitoring would read "monitoring for 365 days" and
+		// be invited to enforce again, on the strength of a week whose matches
+		// were BLOCKS and not observations. The advice claims evidence
+		// gathered in monitor mode; the clock has to start when monitor mode
+		// does. get_mode() and not $current['mode']: a junk stored value reads
+		// as log_only everywhere else, so it must not count as a demotion.
+		if ( ! empty( $out['enabled'] ) && 'log_only' === $out['mode'] && 'log_only' !== $previous_mode ) {
+			$out['enabled_at'] = time();
+		}
 
 		$out['allow_ips']   = self::sanitize_lines( isset( $input['allow_ips'] ) ? (string) $input['allow_ips'] : '' );
 		$out['allow_paths'] = self::sanitize_lines( isset( $input['allow_paths'] ) ? (string) $input['allow_paths'] : '' );
@@ -282,7 +374,7 @@ final class Firewall {
 	 * @param string $family Matched rule family key.
 	 */
 	private function handle_block( string $ip, string $family ): void {
-		$mode = self::get_mode();
+		$mode = self::effective_mode();
 
 		$this->record_block( $ip, $family, $mode );
 
@@ -300,7 +392,7 @@ final class Firewall {
 		if ( 'enforce' === $mode ) {
 			$this->send_block_response();
 		}
-		// log_only: do nothing further — the request proceeds normally.
+		// log_only: do nothing further, the request proceeds normally.
 	}
 
 	/**
@@ -321,7 +413,7 @@ final class Firewall {
 
 	/**
 	 * Upsert an aggregated firewall incident. N blocks from one IP within the
-	 * 60-minute window increment events_count on a single row — never one row
+	 * 60-minute window increment events_count on a single row: never one row
 	 * per request. Severity is LOW in monitor mode, MEDIUM when enforcing, so
 	 * monitor-mode blocks stay below the default notification threshold.
 	 *
@@ -483,7 +575,7 @@ final class Firewall {
 		$query = isset( $split[1] ) ? (string) $split[1] : '';
 
 		// Pretty permalinks: the REST prefix appears as a path segment (also works
-		// in subdirectory installs) — but only in the PATH, never the query.
+		// in subdirectory installs): but only in the PATH, never the query.
 		$prefix = function_exists( 'rest_get_url_prefix' ) ? trim( (string) rest_get_url_prefix(), '/' ) : 'wp-json';
 		if ( '' !== $prefix && false !== strpos( $path, '/' . $prefix . '/' ) ) {
 			return true;
@@ -563,7 +655,7 @@ final class Firewall {
 		$rem_bits    = $bits % 8;
 
 		// Binary-safe comparison: packed IPs contain null bytes, so strncmp()
-		// (which stops at the first \0) would give false matches — use substr.
+		// (which stops at the first \0) would give false matches: use substr.
 		if ( $whole_bytes > 0 && substr( $ip_packed, 0, $whole_bytes ) !== substr( $subnet_packed, 0, $whole_bytes ) ) {
 			return false;
 		}

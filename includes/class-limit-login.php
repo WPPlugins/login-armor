@@ -24,7 +24,7 @@ class LimitLogin {
 	/**
 	 * Request-scoped flag raised by trigger_lockout(). Consumed by
 	 * LoginLogs::log_failure() to distinguish the triggering attempt
-	 * (which must be logged as 'failed' — the password was actually
+	 * (which must be logged as 'failed': the password was actually
 	 * tested and wrong) from a post-lockout attempt (which must be
 	 * logged as 'locked'). Fixed in 2.0.9 after beta tester Sébastien
 	 * Pierrepack reported seeing 'Mot de passe incorrect' events after
@@ -39,7 +39,7 @@ class LimitLogin {
 	 * Error codes emitted by Login Armor's own `authenticate` gates.
 	 *
 	 * WordPress fires `wp_login_failed` after ANY WP_Error returned from the
-	 * `authenticate` filter — including the ones this plugin returns itself.
+	 * `authenticate` filter: including the ones this plugin returns itself.
 	 * Counting those as brute-force strikes is a pure double count: none of
 	 * them can be produced by guessing a password, and each already carries
 	 * its own sanction (the honeypot bans the IP outright, the 2FA gates have
@@ -67,7 +67,7 @@ class LimitLogin {
 	 * Whether an authentication error should count toward the brute-force
 	 * threshold.
 	 *
-	 * Everything counts by default — core codes (`incorrect_password`,
+	 * Everything counts by default: core codes (`incorrect_password`,
 	 * `invalid_username`) and unknown third-party codes alike, so an external
 	 * auth plugin's rejections keep protecting the site. Only the plugin's own
 	 * gate codes are excluded.
@@ -379,7 +379,7 @@ class LimitLogin {
 		// Serialize the "not-locked -> locked" transition. Several failures that
 		// race across the threshold at once would otherwise each insert a
 		// 'lockout' marker, and the escalation logic (count_lockouts) would read
-		// a burst of N markers as N separate offences — jumping a first lockout
+		// a burst of N markers as N separate offences: jumping a first lockout
 		// straight to the long ban (finding P3). An atomic per-IP claim lets
 		// exactly one request of the burst write the marker; the losers bail out
 		// (they are already effectively locked and will see the marker on their
@@ -391,7 +391,7 @@ class LimitLogin {
 		// Raise the request-scoped flag so LoginLogs::log_failure()
 		// knows the lockout was triggered in *this* request (the
 		// triggering attempt must still be logged as 'failed', not
-		// 'locked' — the password was actually checked and wrong).
+		// 'locked': the password was actually checked and wrong).
 		self::$lockout_just_triggered = true;
 
 		/**
@@ -416,7 +416,7 @@ class LimitLogin {
 		/**
 		 * Fires immediately after the lockout marker has been committed
 		 * to the database. Subscribers can now safely call is_ip_locked()
-		 * and get_lockout_level() — the row is visible. This is the hook
+		 * and get_lockout_level(): the row is visible. This is the hook
 		 * to use for rendering the branded 429 page on the very request
 		 * that triggered the lockout (see LockoutPage::render_on_trigger).
 		 *
@@ -449,6 +449,21 @@ class LimitLogin {
 		if ( $lockout_count !== $threshold ) {
 			return;
 		}
+
+		/**
+		 * Fires when one IP reaches the configured lockout notification
+		 * threshold. Fired before the e-mail below, which is unchanged: this
+		 * hook is what routes the same fact to Slack, Discord or a generic
+		 * webhook, so an operator who reads alerts in a channel is not the
+		 * only one left out.
+		 *
+		 * @since 2.6.1
+		 *
+		 * @param string $ip        The locked-out IP address.
+		 * @param int    $count     Lockouts recorded for that IP in the window.
+		 * @param int    $threshold The configured threshold that was reached.
+		 */
+		do_action( 'login_armor_lockout_threshold_reached', $ip, $lockout_count, $threshold );
 
 		$notify_email = trim( (string) get_option( 'login_armor_notify_email', '' ) );
 		if ( $notify_email === '' ) {
@@ -650,7 +665,7 @@ class LimitLogin {
 	 *
 	 * The claim only has to bridge the tiny window between "threshold crossed"
 	 * and "marker committed and visible to is_ip_locked()". A short TTL keeps a
-	 * crashed claimer from suppressing a genuinely separate later lockout — and
+	 * crashed claimer from suppressing a genuinely separate later lockout: and
 	 * a legitimate next lockout can only happen after the short ban (minutes)
 	 * has already elapsed, comfortably longer than this TTL.
 	 */
@@ -705,7 +720,7 @@ class LimitLogin {
 			return true;
 		}
 
-		// Claim already present — read the real stored timestamp straight from
+		// Claim already present: read the real stored timestamp straight from
 		// the DB (bypass the object cache, which may hold a stale miss).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh read of the claim we just failed to insert.
 		$claimed_at = (int) $wpdb->get_var(
@@ -1112,7 +1127,7 @@ class LimitLogin {
 	 * Short-circuit wp_mail for password-reset email from locked IPs by
 	 * zeroing the recipient list.
 	 *
-	 * NOTE: intentionally does NOT fire login_armor_ip_blocked —
+	 * NOTE: intentionally does NOT fire login_armor_ip_blocked:
 	 * gate_retrieve_password_message already logged the event. Firing
 	 * again here would double-count in the Incidents UI. This method is
 	 * belt-and-suspenders only: it catches the case where a custom mailer

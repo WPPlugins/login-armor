@@ -2,7 +2,7 @@
 /**
  * Standalone 2FA verification screen.
  *
- * Rendered outside WP admin chrome — minimal design like wp-login.php.
+ * Rendered outside WP admin chrome: minimal design like wp-login.php.
  * Variables set by TwoFactor::maybe_render_verification():
  *   $la_2fa_token, $la_2fa_user, $la_2fa_method, $la_2fa_error, $la_2fa_failures, $la_2fa_resent
  *
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Harden the verification screen. nocache_headers() emits no-store, which also
-// disables Chrome's back/forward cache (bfcache) — without it the browser could
+// disables Chrome's back/forward cache (bfcache): without it the browser could
 // restore this form from cache and resubmit a stale nonce, bouncing the user
 // back to login with "session expired" (locationcantin.fr, 2026-06-11). Plus
 // clickjacking + MIME sniff + referrer-leak protection.
@@ -54,7 +54,7 @@ $la_2fa_input_label = match ( $la_2fa_method ) {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="robots" content="noindex, nofollow">
 	<?php /* translators: %s: site name */ ?>
-	<title><?php echo esc_html( sprintf( __( 'Verify Your Identity — %s', 'login-armor' ), get_bloginfo( 'name' ) ) ); ?></title>
+	<title><?php echo esc_html( sprintf( __( 'Verify Your Identity: %s', 'login-armor' ), get_bloginfo( 'name' ) ) ); ?></title>
 	<?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- Standalone screen outside WP admin chrome; wp_head/wp_footer hooks are not emitted, so enqueue is not possible. ?>
 	<link rel="stylesheet" href="<?php echo esc_url( plugins_url( 'admin/assets/css/two-factor.css', LOGIN_ARMOR_FILE ) ); ?>?ver=<?php echo esc_attr( LOGIN_ARMOR_VERSION ); ?>">
 </head>
@@ -105,7 +105,7 @@ $la_2fa_input_label = match ( $la_2fa_method ) {
 				 * signed la_2fa_pending cookie. Some browsers/environments fail to send
 				 * that cookie on the verify POST (reported on locationcantin.fr: the flow
 				 * worked in Firefox and in scripted Chrome, yet bounced to "session
-				 * expired" on the reporter's Chrome — i.e. the cookie was unusable at
+				 * expired" on the reporter's Chrome: i.e. the cookie was unusable at
 				 * submit time). The handler resolves the session from the cookie first
 				 * and only falls back to this field; the token is validated by the
 				 * transient lookup and, when it is NOT backed by the signed cookie, a

@@ -1,9 +1,9 @@
 /*!
- * LoginArmor — Hide Login pre-activation modal.
+ * LoginArmor: Hide Login pre-activation modal.
  *
  * Exposes window.LA.hideLoginPreActivate() => Promise<{slug, send_email, url} | null>.
  * The caller opens it BEFORE activation so the user picks their own slug
- * and opts in (or not) to a recovery email — no more "imposed URL then
+ * and opts in (or not) to a recovery email: no more "imposed URL then
  * fix it" round-trip.
  *
  * Vanilla, zero dependency, native <dialog>, reads i18n strings lazily
@@ -22,7 +22,7 @@
             slugLabel:        i18n.slugLabel        || 'Your login slug',
             slugHint:         i18n.slugHint         || 'Lowercase letters, digits, and hyphens. 3 to 64 characters.',
             regenerate:       i18n.regenerate       || 'Regenerate',
-            emailLabel:       i18n.emailLabel       || 'Email me this URL (recommended — you will need it to log in).',
+            emailLabel:       i18n.emailLabel       || 'Email me this URL (recommended, you will need it to log in).',
             cancel:           i18n.cancel           || 'Cancel',
             activate:         i18n.activate         || 'Activate Hide Login',
             invalidSlug:      i18n.invalidSlug      || 'This slug cannot be used. Try another or click Regenerate.',
@@ -131,7 +131,7 @@
             }
             function onActivate() {
                 var slug = input.value.trim();
-                // Light client-side check — server re-validates via HideLogin::validate_slug.
+                // Light client-side check, server re-validates via HideLogin::validate_slug.
                 if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(slug)) {
                     errorEl.textContent = t.invalidSlug;
                     errorEl.hidden = false;
@@ -163,7 +163,7 @@
             if (typeof d.showModal === 'function') {
                 d.showModal();
             } else {
-                // Ultra-old browser fallback — prompt chain.
+                // Ultra-old browser fallback: prompt chain.
                 var fallbackSlug = window.prompt(t.slugLabel, input.value);
                 if (!fallbackSlug) { done(null); return; }
                 var fallbackEmail = window.confirm(t.emailLabel);

@@ -3,7 +3,10 @@
  * Activity Log orchestrator.
  *
  * Checks if the module is enabled, creates the DB table on first enable,
- * instantiates all 6 loggers, and manages the daily purge cron.
+ * instantiates the 7 hook-driven loggers (User, Post, Media, Plugin, Theme,
+ * Option, TwoFactor), and manages the daily purge cron. An 8th logger,
+ * SettingsLogger, is not instantiated here: the settings importer calls it
+ * directly instead of going through a hook.
  *
  * @package LoginArmor\ActivityLog
  * @since   2.1.0
@@ -43,18 +46,18 @@ class ActivityLog {
 	 * Stores a one-way fingerprint of wp_salt('auth') so verify_chain() can tell
 	 * a genuine tamper apart from a benign security-key rotation (site migration,
 	 * restored backup, manual wp-config.php key change). NEVER stores the salt
-	 * itself — only an HMAC of a fixed label keyed by the salt.
+	 * itself: only an HMAC of a fixed label keyed by the salt.
 	 */
 	public const OPTION_CHAIN_SALT_FP = 'login_armor_activity_chain_salt_fp';
 
 	/**
-	 * Canonical column order for HMAC payload — FROZEN FOREVER.
+	 * Canonical column order for HMAC payload: FROZEN FOREVER.
 	 *
 	 * NEVER reorder, remove, or append entries. Adding a new schema column in
 	 * a future version (e.g. V2.2 adds `request_uri`) requires a chain reset
 	 * (new OPTION_CHAIN_START_ID) and a separate CANONICAL_COLUMNS_V2 constant
 	 * to keep legacy rows verifiable. Touching this array invalidates every
-	 * prior row's row_hash silently — verify_chain() would report broken from
+	 * prior row's row_hash silently: verify_chain() would report broken from
 	 * the first post-upgrade row.
 	 *
 	 * @var array<int,string>
@@ -65,7 +68,7 @@ class ActivityLog {
 	];
 
 	/**
-	 * Constructor. Bails early if disabled — zero overhead.
+	 * Constructor. Bails early if disabled: zero overhead.
 	 */
 	public function __construct() {
 		if ( ! self::is_enabled() ) {
@@ -77,7 +80,7 @@ class ActivityLog {
 		// Daily purge cron.
 		add_action( self::CRON_HOOK, [ self::class, 'purge' ] );
 
-		// V2.1.1 — chain integrity crons. Registered conditionally inside
+		// V2.1.1: chain integrity crons. Registered conditionally inside
 		// is_enabled() so disabling the module disconnects the handlers
 		// without leaving zombie events firing against a torn-down chain.
 		add_action( 'login_armor_chain_repair', [ self::class, 'repair_chain' ] );
@@ -348,12 +351,30 @@ class ActivityLog {
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		return (int) $wpdb->query(
+		$deleted = (int) $wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$wpdb->prefix}login_armor_activity WHERE log_time < %s",
 				$cutoff
 			)
 		);
+
+		// The purge has just removed the beginning of the integrity chain, so
+		// the recorded start of that chain has to follow it (2.7.3). Leaving it
+		// behind is what made verification start from a row that no longer
+		// existed and report the site as tampered with; verify_chain() now
+		// seeds itself correctly either way, and this keeps the stored state
+		// honest rather than relying on that recovery.
+		if ( $deleted > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$oldest = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT MIN(id) FROM %i', $wpdb->prefix . 'login_armor_activity' )
+			);
+			if ( $oldest > self::get_chain_start_id() ) {
+				update_option( self::OPTION_CHAIN_START_ID, $oldest, false );
+			}
+		}
+
+		return $deleted;
 	}
 
 	/**
@@ -375,7 +396,7 @@ class ActivityLog {
 	 * Get the HMAC secret used to sign Activity Log rows.
 	 *
 	 * Aligned with TwoFactor / TrustedDevices: keyed on wp_salt('auth').
-	 * AUTH_KEY rotation in wp-config.php breaks the chain cleanly — admins
+	 * AUTH_KEY rotation in wp-config.php breaks the chain cleanly: admins
 	 * see a "chain reset at row N" notice on next verify, consistent with
 	 * existing TOTP / TrustedDevices revoke behavior.
 	 *
@@ -406,7 +427,7 @@ class ActivityLog {
 	 * Used to detect a security-key rotation between two verifies. We HMAC a
 	 * fixed label with the secret rather than storing the secret (or even a raw
 	 * hash of it) so the option never leaks anything that could help reconstruct
-	 * wp_salt('auth'). Truncated to 32 hex chars — collision risk is irrelevant
+	 * wp_salt('auth'). Truncated to 32 hex chars: collision risk is irrelevant
 	 * for a "did this change?" equality test.
 	 *
 	 * @return string 32-char hex fingerprint.
@@ -419,7 +440,7 @@ class ActivityLog {
 	 * Persist the current chain-secret fingerprint as the trusted baseline.
 	 *
 	 * Called on first chain init, on the 2.1.20 upgrade (to baseline existing
-	 * installs), and after reset_chain(). Autoload off — read only at verify time.
+	 * installs), and after reset_chain(). Autoload off: read only at verify time.
 	 */
 	public static function store_salt_fingerprint(): void {
 		update_option( self::OPTION_CHAIN_SALT_FP, self::salt_fingerprint(), false );
@@ -429,7 +450,7 @@ class ActivityLog {
 	 * Has the chain secret (wp_salt('auth')) changed since the last baseline?
 	 *
 	 * Returns false when no baseline has been stored yet (pre-2.1.20 installs
-	 * before the upgrade runs) — we cannot assert a change we never recorded,
+	 * before the upgrade runs): we cannot assert a change we never recorded,
 	 * so the caller falls back to the historical "tampered" semantics.
 	 *
 	 * @return bool True when a baseline exists and no longer matches.
@@ -448,7 +469,7 @@ class ActivityLog {
 	 * Returns the count of rows IN the chain (id >= chain_start_id) and the
 	 * count of rows BEFORE the chain (id < chain_start_id, "legacy" pre-V2.1.1
 	 * rows or rows that predate the most recent chain re-init). Pre-chain rows
-	 * are NOT verified by verify_chain() — surface this in the admin UI so
+	 * are NOT verified by verify_chain(): surface this in the admin UI so
 	 * admins know the integrity guarantee scope.
 	 *
 	 * @since 2.1.5
@@ -482,11 +503,11 @@ class ActivityLog {
 	/**
 	 * Compute the canonical HMAC payload for a given row's data.
 	 *
-	 * Always uses the order defined in CANONICAL_COLUMNS — frozen forever
+	 * Always uses the order defined in CANONICAL_COLUMNS: frozen forever
 	 * to keep prior rows verifiable even if the DB schema gains columns.
 	 *
 	 * Caller contract: every key in CANONICAL_COLUMNS must be present in
-	 * $row_data. Missing keys are silently coerced to empty string — this
+	 * $row_data. Missing keys are silently coerced to empty string: this
 	 * keeps the function total but masks logger bugs (e.g. a typo
 	 * 'username' instead of 'user_login' produces a payload with
 	 * "user_login":""). In WP_DEBUG mode the function emits _doing_it_wrong()
@@ -605,14 +626,14 @@ class ActivityLog {
 	 * Skips rows with row_hash IS NULL (orphans, surfaced separately).
 	 *
 	 * **Cost:** O(N) reads in 1000-row batches (~5µs HMAC/row). 100k rows ≈
-	 * 500ms wall time. Run from CLI / admin AJAX only — never on a public hook.
+	 * 500ms wall time. Run from CLI / admin AJAX only: never on a public hook.
 	 *
 	 * **Trust gap on encoding-failed rows:** if `canonical_payload()` returns
 	 * `false` at verify time (e.g. PHP version drift breaking JSON encoding),
 	 * the row is reported as broken with that issue, but $prev_hash advances
 	 * to the stored row_hash so downstream rows can still be verified. A
 	 * downstream `intact` result is therefore *conditional* on the encoding-
-	 * failed row being honest — surface this in any UI explanation.
+	 * failed row being honest: surface this in any UI explanation.
 	 *
 	 * **Partial-range caveat ($from > chain_start_id):** if an orphan exists
 	 * between the seed row and $from, the seed-fetch will skip backwards over
@@ -645,17 +666,54 @@ class ActivityLog {
 		$offset     = $from;
 		$secret     = self::get_chain_secret();
 		$prev_hash  = self::CHAIN_GENESIS_HASH;
+		$pruned     = false;
+		$first_id   = 0;
+		// Rows actually read and checked. The id range is NOT that count: the
+		// retention purge leaves holes, and a site whose first twelve rows had
+		// been purged reported "58 rows signed" over 46 surviving rows.
+		$verified   = 0;
 
-		// For from > chain_start_id, fetch the prev row's row_hash to seed the chain.
-		if ( $from > $chain_start_id ) {
+		// Seed from the row immediately before $from, when one still exists.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$seed = $wpdb->get_var( $wpdb->prepare(
+			'SELECT row_hash FROM %i WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1',
+			$table,
+			$from
+		) );
+
+		if ( ! empty( $seed ) ) {
+			$prev_hash = (string) $seed;
+		} else {
+			// Nothing before $from. Either this really is the first row ever
+			// written, whose prev_hash IS the genesis, or everything before it
+			// has been deleted by the retention purge (2.7.3).
+			//
+			// The purge is the reason this exists. It deletes by log_time and
+			// left chain_start_id pointing at row 1, so verification started
+			// from the genesis hash and met a row whose prev_hash was the
+			// row_hash of a row the purge had removed ninety days earlier. It
+			// reported "TAMPERED, first break at row 13" to the site owner,
+			// who had done nothing but keep the plugin installed long enough.
+			// Measured on a real site: rows 1 to 12 gone, 13 to 58 intact.
+			//
+			// Seeding from the stored prev_hash of the first surviving row is
+			// what makes the surviving chain verifiable: every row after it is
+			// still checked against its predecessor, so altering any payload,
+			// or any prev_hash, still breaks it. What this cannot detect is the
+			// deletion of the start of the chain itself, which is exactly the
+			// operation the product performs on purpose every night. Detecting
+			// that needs an anchor outside this table, which the plugin does
+			// not have and does not claim to.
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$seed = $wpdb->get_var( $wpdb->prepare(
-				'SELECT row_hash FROM %i WHERE id < %d AND row_hash IS NOT NULL ORDER BY id DESC LIMIT 1',
+			$first = $wpdb->get_row( $wpdb->prepare(
+				'SELECT id, prev_hash FROM %i WHERE id >= %d AND row_hash IS NOT NULL ORDER BY id ASC LIMIT 1',
 				$table,
 				$from
 			) );
-			if ( ! empty( $seed ) ) {
-				$prev_hash = (string) $seed;
+			if ( $first && ! empty( $first->prev_hash ) && ! hash_equals( self::CHAIN_GENESIS_HASH, (string) $first->prev_hash ) ) {
+				$prev_hash = (string) $first->prev_hash;
+				$pruned    = true;
+				$first_id  = (int) $first->id;
 			}
 		}
 
@@ -672,7 +730,7 @@ class ActivityLog {
 			foreach ( $rows as $row ) {
 				if ( $row->row_hash === null ) {
 					$orphans++;
-					continue;  // Orphans are fixable via repair_chain — don't break verify.
+					continue;  // Orphans are fixable via repair_chain: don't break verify.
 				}
 
 				$row_data = [
@@ -707,6 +765,7 @@ class ActivityLog {
 					];
 				}
 
+				++$verified;
 				$prev_hash = (string) $row->row_hash;
 			}
 
@@ -717,15 +776,21 @@ class ActivityLog {
 
 		return [
 			'status'       => $status,
-			'total'        => $to - $from + 1,
+			'total'        => $verified,
 			'broken'       => $broken,
 			'orphans'      => $orphans,
-			// V2.1.20 — when the chain breaks AND the security keys rotated since
+			// V2.1.20: when the chain breaks AND the security keys rotated since
 			// the last baseline, the breakage is explained by the key change
 			// (migration / restored backup), not by tampering. The UI uses this
 			// to show an amber "keys changed" advisory + a one-click re-baseline
 			// instead of a red "TAMPERED" alarm.
 			'salt_changed' => 'broken' === $status ? self::salt_changed() : false,
+			// 2.7.3: true when the rows preceding the chain are gone, which is
+			// what the nightly retention purge does by design. The chain from
+			// `pruned_from` onwards is fully verified; what came before it can
+			// no longer be, because it no longer exists.
+			'pruned'       => $pruned,
+			'pruned_from'  => $first_id,
 			'verified_at'  => gmdate( 'Y-m-d H:i:s' ),
 		];
 	}
@@ -868,7 +933,7 @@ class ActivityLog {
 	 * chain_start_id to the first row so coverage spans the entire table.
 	 *
 	 * Security note: re-baselining trusts the current DB state. Run it only after
-	 * a key change you performed/expected — never to silence an unexplained
+	 * a key change you performed/expected: never to silence an unexplained
 	 * TAMPERED result, which is the exact signal this would erase.
 	 *
 	 * @since 2.1.20
@@ -888,7 +953,7 @@ class ActivityLog {
 		$max_id = (int) $wpdb->get_var( "SELECT MAX(id) FROM {$table}" );
 
 		if ( $min_id <= 0 ) {
-			// Empty table — just baseline the fingerprint and the start id.
+			// Empty table: just baseline the fingerprint and the start id.
 			self::store_salt_fingerprint();
 			update_option( self::OPTION_CHAIN_START_ID, 1, false );
 			return [ 'rows' => 0, 'chain_start_id' => 1 ];
@@ -924,7 +989,7 @@ class ActivityLog {
 				];
 				$canonical = self::canonical_payload( $row_data );
 				if ( false === $canonical ) {
-					// Encoding failure (extremely unlikely on scalar columns) —
+					// Encoding failure (extremely unlikely on scalar columns):
 					// advance prev to keep the chain linear and skip the re-sign.
 					$prev_hash = (string) $row->row_hash;
 					continue;
@@ -1006,7 +1071,7 @@ class ActivityLog {
 			$logger->register();
 		}
 
-		// V2.1.1 — Webhook dispatcher: subscribes to login_armor_activity_logged
+		// V2.1.1, Webhook dispatcher: subscribes to login_armor_activity_logged
 		// when admin has configured a webhook URL. Constructor self-gates on
 		// is_enabled() so off-by-default sites pay zero overhead.
 		require_once __DIR__ . '/WebhookDispatcher.php';

@@ -28,10 +28,10 @@ class DiscordChannel implements ChannelInterface {
 	 * @var array<int,int>
 	 */
 	private const COLORS = [
-		1 => 16498733,  // #FBC02D — Low.
-		2 => 16088064,  // #F57C00 — Medium.
-		3 => 15223854,  // #E84A2E — High.
-		4 => 12076060,  // #B71C1C — Critical.
+		1 => 16498733,  // #FBC02D: Low.
+		2 => 16088064,  // #F57C00: Medium.
+		3 => 15223854,  // #E84A2E: High.
+		4 => 12076060,  // #B71C1C: Critical.
 	];
 
 	/**
@@ -47,37 +47,53 @@ class DiscordChannel implements ChannelInterface {
 	public function format( array $event ): array {
 		$pattern_label = ucwords( str_replace( '_', ' ', $event['pattern'] ?? 'unknown' ) );
 		$color         = self::COLORS[ $event['severity'] ?? 1 ] ?? self::COLORS[1];
+		$title         = ( $event['title'] ?? '' ) !== '' ? (string) $event['title'] : sprintf( '%s Detected', $pattern_label );
+
+		$fields = [
+			[
+				'name'   => 'IP',
+				'value'  => ( $event['ip'] ?? '' ) !== '' ? $event['ip'] : '-',
+				'inline' => true,
+			],
+			[
+				'name'   => 'Severity',
+				'value'  => $event['severity_label'] ?? 'Unknown',
+				'inline' => true,
+			],
+			[
+				'name'   => 'Events',
+				'value'  => (string) ( $event['events_count'] ?? 0 ),
+				'inline' => true,
+			],
+			[
+				'name'   => 'Target',
+				'value'  => ( $event['target_username'] ?? '' ) !== '' ? $event['target_username'] : '-',
+				'inline' => true,
+			],
+		];
+
+		// An hourly cap that swallowed alerts is never left silent.
+		if ( ! empty( $event['suppressed_count'] ) ) {
+			$fields[] = [
+				'name'   => 'Suppressed',
+				'value'  => sprintf(
+					'%1$d further alerts were not sent since %2$s UTC (hourly cap).',
+					(int) $event['suppressed_count'],
+					(string) ( $event['suppressed_since'] ?? '' )
+				),
+				'inline' => false,
+			];
+		}
 
 		return [
 			'embeds' => [
 				[
-					'title'       => sprintf( '%s Detected', $pattern_label ),
-					'description' => sprintf( 'Login Armor Alert — %s', $event['site_name'] ?? '' ),
+					'title'       => $title,
+					'description' => sprintf( 'Login Armor Alert - %s', $event['site_name'] ?? '' ),
 					'color'       => $color,
-					'fields'      => [
-						[
-							'name'   => 'IP',
-							'value'  => $event['ip'] ?? '—',
-							'inline' => true,
-						],
-						[
-							'name'   => 'Severity',
-							'value'  => $event['severity_label'] ?? 'Unknown',
-							'inline' => true,
-						],
-						[
-							'name'   => 'Events',
-							'value'  => (string) ( $event['events_count'] ?? 0 ),
-							'inline' => true,
-						],
-						[
-							'name'   => 'Target',
-							'value'  => ( $event['target_username'] ?? '' ) !== '' ? $event['target_username'] : '—',
-							'inline' => true,
-						],
-					],
-					'footer'    => [ 'text' => 'Login Armor' ],
-					'timestamp' => $event['timestamp'] ?? gmdate( 'c' ),
+					'fields'      => $fields,
+					'footer'      => [ 'text' => 'Login Armor' ],
+					'timestamp'   => $event['timestamp'] ?? gmdate( 'c' ),
 				],
 			],
 		];

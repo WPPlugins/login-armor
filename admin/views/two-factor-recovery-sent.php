@@ -1,9 +1,9 @@
 <?php
 /**
- * Two-factor recovery — generic « request received » confirmation.
+ * Two-factor recovery: generic « request received » confirmation.
  *
  * Shown AFTER a POST to the request form regardless of whether a matching
- * user was found — prevents enumeration.
+ * user was found: prevents enumeration.
  *
  * @package LoginArmor
  */

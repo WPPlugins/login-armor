@@ -39,7 +39,7 @@ class PendingCookie {
 	 * Mint the cookie. Call AFTER the transient is stored under the hashed key.
 	 *
 	 * @param int    $user_id WordPress user ID pending verification.
-	 * @param string $token   The 64-hex token (clear) — handed to the browser only.
+	 * @param string $token   The 64-hex token (clear): handed to the browser only.
 	 */
 	public static function mint( int $user_id, string $token ): void {
 		$expires_at = time() + self::TTL;
@@ -111,10 +111,10 @@ class PendingCookie {
 	 *
 	 * V2.1.13: returns the slug WITHOUT a trailing slash. RFC 6265 §5.1.4 path-match
 	 * accepts a cookie-path that's a strict prefix of the request-path as long as the
-	 * first byte of the request-path beyond the cookie-path is `/` — so cookie path
+	 * first byte of the request-path beyond the cookie-path is `/`: so cookie path
 	 * `/<slug>` matches request paths `/<slug>`, `/<slug>/`, and `/<slug>/...`, but
 	 * does NOT match `/<slug>XYZ`. Cookie path `/<slug>/` (the V2.1.12 default) only
-	 * matched `/<slug>/...` and FAILED to match a bare `/<slug>` request — which is
+	 * matched `/<slug>/...` and FAILED to match a bare `/<slug>` request: which is
 	 * the URL the trailing-slash normalisation in `HideLogin::handle_loaded()` emits
 	 * on installs whose permalink_structure does NOT end with `/`. Result: the 2FA
 	 * pending cookie was silently dropped on those installs after the trailing-slash

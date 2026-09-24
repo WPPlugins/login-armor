@@ -18,6 +18,7 @@ namespace LoginArmor\Settings;
 use LoginArmor\ActivityLog\ActivityLog;
 use LoginArmor\ActivityLog\WebhookDispatcher;
 use LoginArmor\Firewall\Firewall;
+use LoginArmor\GeoIP;
 use LoginArmor\Hardening;
 use LoginArmor\HideLogin;
 use LoginArmor\LoginArmor;
@@ -190,6 +191,7 @@ final class Importer {
 		self::check_hide_login( $state );
 		self::check_two_factor( $state );
 		self::check_brute_force( $state );
+		self::check_hardening( $state );
 		self::check_monitor_modules( $state );
 
 		$counts = array( 'change' => 0, 'same' => 0 );
@@ -271,6 +273,15 @@ final class Importer {
 						wp_clear_scheduled_hook( 'login_armor_purge_logs' );
 					}
 				}
+				// 2.6.1 : geolocation resolves from a scheduled event, so an
+				// import that switches it on (or off) has to schedule it (or
+				// take it out) right here. Waiting for the next
+				// ensure_site_crons() would leave a freshly imported site with
+				// the module on and no badge ever filling, until an
+				// administrator happens to open an admin page.
+				if ( GeoIP::OPTION_ENABLED === $option ) {
+					GeoIP::sync_prefetch_schedule();
+				}
 				$applied[] = $row['path'];
 			} catch ( \Throwable $e ) {
 				$errors[] = self::issue( $row['path'], $e->getMessage() );
@@ -278,6 +289,16 @@ final class Importer {
 		}
 		if ( array_intersect_key( $changed, array_flip( array( 'login_armor_ip_method', 'login_armor_trusted_proxies' ) ) ) ) {
 			LoginArmor::reset_client_ip_cache();
+		}
+
+		// 2.7.0 : an import repoints the alerts, and on a fleet it repoints
+		// sixty sites from one file. Both fields are exportable, so without
+		// this the Site Health test would answer that a test alert was
+		// delivered successfully to a destination nobody has ever tested.
+		// `$changed` already means the stored value differs from the incoming
+		// one, so being in it IS the move.
+		if ( array_intersect_key( $changed, array_flip( array( 'login_armor_notif_channel', 'login_armor_notif_webhook_url' ) ) ) ) {
+			delete_option( 'login_armor_notif_last_test_ok' );
 		}
 
 		// 2. Module-owned groups, in a safe order; Hide Login last.
@@ -394,11 +415,22 @@ final class Importer {
 					$after = Hardening::get_settings();
 					if ( ( $before['block_php_uploads'] ?? false ) !== ( $after['block_php_uploads'] ?? false )
 						|| ( $before['disable_directory_listing'] ?? false ) !== ( $after['disable_directory_listing'] ?? false ) ) {
+						// Both transients are cleared first, so what is read
+						// back can only have been set by this very sync.
 						delete_transient( 'login_armor_htaccess_write_failed' );
+						delete_transient( 'login_armor_htaccess_ambiguous' );
 						Hardening::sync_htaccess();
 						$failed = get_transient( 'login_armor_htaccess_write_failed' );
 						if ( false !== $failed && '' !== $failed ) {
 							$warnings[] = self::issue( 'hardening.toggles', __( 'The toggle is saved but its .htaccess rule could not be written: ', 'login-armor' ) . ( is_scalar( $failed ) ? (string) $failed : __( 'see the admin notice', 'login-armor' ) ) );
+						}
+						// 2.6.1: the file was readable but its Login Armor
+						// markers do not form exactly one complete block, so
+						// nothing was rewritten. The toggle is saved and the
+						// file disagrees until a human repairs the markers.
+						$ambiguous = get_transient( 'login_armor_htaccess_ambiguous' );
+						if ( false !== $ambiguous && '' !== $ambiguous ) {
+							$warnings[] = self::issue( 'hardening.toggles', __( 'The toggle is saved but this .htaccess file was left untouched, because it contains Login Armor markers that do not form exactly one complete block: ', 'login-armor' ) . ( is_scalar( $ambiguous ) ? (string) $ambiguous : __( 'see the admin notice', 'login-armor' ) ) );
 						}
 					}
 				}
@@ -594,9 +626,49 @@ final class Importer {
 			$method  = (string) self::effective( $state, 'login_armor_ip_method' );
 			$proxies = (array) self::effective( $state, 'login_armor_trusted_proxies' );
 			if ( 'REMOTE_ADDR' !== $method && empty( $proxies ) ) {
-				$state['warnings'][] = self::issue( 'brute_force.ip_method', sprintf( /* translators: %s: IP method name */ __( '%s is read from a proxy header but no trusted proxies are listed: lockouts stay paused until you add your proxy addresses', 'login-armor' ), $method ) );
+				// One sentence, one home: \LoginArmor\LoginArmor owns client
+				// identity, and the Site Health test says the same thing about
+				// a site that is already in this state.
+				$state['warnings'][] = self::issue( 'brute_force.ip_method', \LoginArmor\LoginArmor::proxy_identity_warning( $method ) );
 			}
 		}
+	}
+
+	/**
+	 * 2.7.0: Force HTTPS is the one hardening toggle that can make the admin
+	 * unreachable. An import may only switch it ON when this site is
+	 * demonstrably able to answer over TLS; switching it off is always
+	 * allowed, because that is the documented rollback.
+	 *
+	 * @param array<string,mixed> $state
+	 */
+	private static function check_hardening( array &$state ): void {
+		if ( ! isset( $state['entries'][ Hardening::OPTION_KEY ] ) ) {
+			return;
+		}
+		$incoming = (array) $state['entries'][ Hardening::OPTION_KEY ]['incoming'];
+		if ( empty( $incoming['force_https'] ) ) {
+			return;
+		}
+
+		// The current state is read from the MODULE, not from the plan's own
+		// `current`. Both should now agree, since Registry and Hardening share
+		// one boolean rule, but this guard is the last thing between an import
+		// and an unreachable admin: it asks the code that actually decides
+		// whether the toggle is on, rather than a copy made upstream.
+		if ( ! empty( Hardening::get_settings()['force_https'] ) ) {
+			return;
+		}
+
+		$source = (string) ( $state['context']['source'] ?? 'admin' );
+		if ( Hardening::can_import_force_https( $source, (string) home_url( '/' ), LoginArmor::request_is_https() ) ) {
+			return;
+		}
+
+		$state['errors'][] = self::issue(
+			'hardening.force_https',
+			__( 'Force HTTPS can only be enabled from an HTTPS request or on a site whose address is HTTPS: importing it here would make the admin unreachable', 'login-armor' )
+		);
 	}
 
 	/**

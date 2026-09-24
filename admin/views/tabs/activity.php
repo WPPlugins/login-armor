@@ -1,11 +1,11 @@
 <?php
 /**
- * LoginArmor Activity tab — Lot 18 pixel-perfect redesign.
+ * LoginArmor Activity tab: Lot 18 pixel-perfect redesign.
  *
  * 5-col admin-action table (time / user / action / object / IP) with
  * colored action pills (ROTATED/UPDATED → info blue, CHANGED → warn,
  * ENABLED → ok, DELETED → fail). Object cell uses a kind label + mono
- * code chip. No pagination footer — flat list like the handoff.
+ * code chip. No pagination footer → flat list like the handoff.
  *
  * @package LoginArmor
  *
@@ -31,7 +31,7 @@ if ( ! $la_act_enabled ) : ?>
 		<div>
 			<span class="la-kicker"><?php esc_html_e( 'Activity', 'login-armor' ); ?></span>
 			<h2><?php esc_html_e( 'Activity', 'login-armor' ); ?></h2>
-			<p class="la-lead"><?php esc_html_e( 'Admin actions across your site — plugin installs, user edits, option changes.', 'login-armor' ); ?></p>
+			<p class="la-lead"><?php esc_html_e( 'Admin actions across your site: plugin installs, user edits, option changes.', 'login-armor' ); ?></p>
 		</div>
 	</div>
 	<div class="la-empty-hint" style="padding: 48px 20px;">
@@ -66,7 +66,7 @@ $la_act_pages  = max( 1, (int) ceil( $la_act_total / $la_act_per_page ) );
 $la_act_base_url = add_query_arg( [ 'page' => 'login-armor', 'tab' => 'activity' ], admin_url( 'admin.php' ) );
 $la_act_users    = \LoginArmor\ActivityLog\ActivityLog::get_admin_users();
 
-// Sum-strip metrics — last 7 days, independent of active filters.
+// Sum-strip metrics: last 7 days, independent of active filters.
 $la_act_sum_7d    = \LoginArmor\ActivityLog\ActivityLog::count_logs( [ 'period' => '7d' ] );
 $la_act_sum_total = \LoginArmor\ActivityLog\ActivityLog::count_logs( [] );
 
@@ -92,7 +92,7 @@ $la_act_sum_plugins = (int) $wpdb->get_var(
 	)
 );
 
-// Config rotations (7d) — salt rotations + generic "rotat" verbs.
+// Config rotations (7d): salt rotations + generic "rotat" verbs.
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- same rationale as above.
 $la_act_sum_rotations = (int) $wpdb->get_var(
 	$wpdb->prepare(
@@ -138,30 +138,30 @@ if ( ! function_exists( 'login_armor_time_ago' ) ) {
 		}
 		$diff = max( 0, time() - $timestamp );
 		if ( $diff < 60 ) {
-			/* translators: %d: number of seconds — short compact form. */
+			/* translators: %d: number of seconds, short compact form. */
 			return sprintf( __( '%ds ago', 'login-armor' ), $diff );
 		}
 		if ( $diff < 3600 ) {
-			/* translators: %d: number of minutes — short compact form. */
+			/* translators: %d: number of minutes, short compact form. */
 			return sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $diff / 60 ) );
 		}
 		if ( $diff < 86400 ) {
-			/* translators: %d: number of hours — short compact form. */
+			/* translators: %d: number of hours, short compact form. */
 			return sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $diff / 3600 ) );
 		}
 		if ( $diff < 604800 ) {
-			/* translators: %d: number of days — short compact form. */
+			/* translators: %d: number of days, short compact form. */
 			return sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $diff / 86400 ) );
 		}
 		if ( $diff < 2592000 ) {
-			/* translators: %d: number of weeks — short compact form. */
+			/* translators: %d: number of weeks, short compact form. */
 			return sprintf( __( '%dw ago', 'login-armor' ), (int) floor( $diff / 604800 ) );
 		}
 		if ( $diff < 31536000 ) {
-			/* translators: %d: number of months — short compact form. */
+			/* translators: %d: number of months, short compact form. */
 			return sprintf( __( '%dmo ago', 'login-armor' ), (int) floor( $diff / 2592000 ) );
 		}
-		/* translators: %d: number of years — short compact form. */
+		/* translators: %d: number of years, short compact form. */
 		return sprintf( __( '%dy ago', 'login-armor' ), (int) floor( $diff / 31536000 ) );
 	}
 }
@@ -255,7 +255,7 @@ if ( ! function_exists( 'login_armor_object_label' ) ) {
 				?>
 			</span>
 		</h2>
-		<p class="la-lead"><?php esc_html_e( 'Track what changed and who changed it. Plugin installs, config edits, user role changes — all captured with IP and timestamp.', 'login-armor' ); ?></p>
+		<p class="la-lead"><?php esc_html_e( 'Track what changed and who changed it. Plugin installs, config edits, user role changes, all captured with IP and timestamp.', 'login-armor' ); ?></p>
 	</div>
 	<div class="la-page-header__actions">
 		<button type="button" class="la-ghost-btn"
@@ -289,7 +289,7 @@ if ( ! function_exists( 'login_armor_object_label' ) ) {
 </div>
 
 <?php
-// V2.1.1 — Integrity panel (chain verification status).
+// V2.1.1: Integrity panel (chain verification status).
 $la_integrity         = get_transient( 'login_armor_chain_verify_last' );
 $la_integrity_status  = is_array( $la_integrity ) && isset( $la_integrity['status'] ) ? (string) $la_integrity['status'] : 'never';
 $la_integrity_total   = is_array( $la_integrity ) ? (int) ( $la_integrity['total'] ?? 0 ) : 0;
@@ -298,7 +298,7 @@ $la_integrity_broken  = is_array( $la_integrity ) ? (array) ( $la_integrity['bro
 $la_integrity_orphans = is_array( $la_integrity ) ? (int) ( $la_integrity['orphans'] ?? 0 ) : 0;
 $la_integrity_salt    = is_array( $la_integrity ) && ! empty( $la_integrity['salt_changed'] );
 
-// V2.1.20 — a broken chain whose security key rotated since the last baseline
+// V2.1.20: a broken chain whose security key rotated since the last baseline
 // is a benign key change (migration / restored backup), not tampering. Promote
 // it to a distinct amber "keys changed" state with a one-click re-baseline.
 $la_integrity_keys_changed = ( 'broken' === $la_integrity_status && $la_integrity_salt );
@@ -345,6 +345,18 @@ if ( '' !== $la_integrity_when ) {
 					number_format_i18n( $la_integrity_total )
 				)
 			);
+			// 2.7.3: say so when older rows are simply gone. The nightly purge
+			// deletes them by design, and the chain that survives is verified
+			// in full; claiming to have checked rows that no longer exist would
+			// be the same overstatement that "TAMPERED" was.
+			if ( ! empty( $la_integrity['pruned'] ) ) :
+				?>
+				<span class="la-integrity-bar__sep" aria-hidden="true">&middot;</span>
+				<span title="<?php esc_attr_e( 'Rows older than your retention period are deleted every night. The chain is verified from the oldest row that is still here.', 'login-armor' ); ?>">
+					<?php esc_html_e( 'older rows purged', 'login-armor' ); ?>
+				</span>
+				<?php
+			endif;
 			if ( '' !== $la_integrity_when_relative ) :
 				?>
 				<span class="la-integrity-bar__sep" aria-hidden="true">&middot;</span>
@@ -383,7 +395,7 @@ if ( '' !== $la_integrity_when ) {
 </div>
 
 <?php
-// V2.1.5 — surface chain coverage scope. verify_chain() skips rows
+// V2.1.5: surface chain coverage scope. verify_chain() skips rows
 // before chain_start_id (legacy pre-V2.1.1 rows or rows that predate
 // the most recent chain re-init). Make this explicit so admins know
 // the integrity guarantee scope.
@@ -419,8 +431,8 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 <?php if ( $la_integrity_keys_changed ) : ?>
 <div class="la-integrity-alert la-integrity-alert--keys">
 	<p>
-		<strong><?php esc_html_e( 'Security keys changed — not tampering.', 'login-armor' ); ?></strong>
-		<?php esc_html_e( 'The activity log is signed with your site security keys (wp_salt). Those keys changed since the chain was last sealed — typically after a site migration, a restored backup, or a manual wp-config.php key change. Rows recorded before the change can no longer be verified, but they have not been altered. Re-baseline the chain to trust the current log and restore the integrity guarantee going forward.', 'login-armor' ); ?>
+		<strong><?php esc_html_e( 'Security keys changed, not tampering.', 'login-armor' ); ?></strong>
+		<?php esc_html_e( 'The activity log is signed with your site security keys (wp_salt). Those keys changed since the chain was last sealed: typically after a site migration, a restored backup, or a manual wp-config.php key change. Rows recorded before the change can no longer be verified, but they have not been altered. Re-baseline the chain to trust the current log and restore the integrity guarantee going forward.', 'login-armor' ); ?>
 	</p>
 	<button type="button" class="la-btn la-btn--primary la-btn--small" data-la-action="activity-reset-chain"
 		data-la-confirm="<?php esc_attr_e( 'Re-sign every activity row under the current security key and trust the log as it stands now? Only do this after a key change you expected.', 'login-armor' ); ?>">
@@ -551,7 +563,7 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 						<span class="la-act-user">
 							<span class="la-evt-avatar"><?php echo esc_html( $la_avatar_ltr ); ?></span>
 							<span class="la-act-user-text">
-								<b><?php echo esc_html( '' === $la_user_name ? '—' : $la_user_name ); ?></b>
+								<b><?php echo esc_html( '' === $la_user_name ? '-' : $la_user_name ); ?></b>
 								<?php
 								$la_role_slug  = (string) $la_row->user_role;
 								$la_role_label = '';
@@ -573,7 +585,7 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 							<?php if ( '' !== $la_obj_name ) : ?>
 								<code class="la-act-code"><?php echo esc_html( $la_obj_name ); ?></code>
 							<?php else : ?>
-								<span style="color:var(--la-slate-400);">—</span>
+								<span style="color:var(--la-slate-400);">·</span>
 							<?php endif; ?>
 						</span>
 						<span class="la-act-ip la-mono"><?php echo esc_html( (string) $la_row->ip ); ?></span>

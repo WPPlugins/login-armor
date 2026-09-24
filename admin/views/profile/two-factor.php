@@ -35,7 +35,7 @@ $la_2fa_required = \LoginArmor\TwoFactor\TwoFactor::is_required_for_user( $la_2f
 				<path d="M12 8v4M12 16h.01"/>
 			</svg>
 			<h2 class="la-2fa-profile__title">
-				<?php esc_html_e( 'Login Armor — Two-Factor Authentication', 'login-armor' ); ?>
+				<?php esc_html_e( 'Login Armor: Two-Factor Authentication', 'login-armor' ); ?>
 				<?php if ( $la_2fa_user_enabled && $la_2fa_user_confirmed ) : ?>
 					<span class="la-2fa-profile__status la-2fa-profile__status--active"><?php esc_html_e( 'Active', 'login-armor' ); ?></span>
 				<?php else : ?>
@@ -194,7 +194,7 @@ $la_2fa_required = \LoginArmor\TwoFactor\TwoFactor::is_required_for_user( $la_2f
 				</div>
 			</div>
 
-			<!-- Step 1: Verify (Email method — code sent to email) -->
+			<!-- Step 1: Verify (Email method, code sent to email) -->
 			<div class="la-2fa-wizard__step">
 				<p class="la-2fa-wizard__help" id="la-2fa-wizard-email-desc"><?php esc_html_e( 'A verification code has been sent to your email. Enter it below:', 'login-armor' ); ?></p>
 				<input type="text" class="la-2fa-wizard__verify-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" aria-label="<?php esc_attr_e( 'Email verification code', 'login-armor' ); ?>" aria-describedby="la-2fa-wizard-email-desc">

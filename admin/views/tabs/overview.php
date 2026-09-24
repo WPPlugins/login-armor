@@ -1,12 +1,12 @@
 <?php
 /**
- * LoginArmor Overview tab (Lot 18 redesign — pixel-perfect Claude.ai design).
+ * LoginArmor Overview tab (Lot 18 redesign: pixel-perfect Claude.ai design).
  *
  * Sections:
- *   1. Hero (navy gradient, 104px count-up, 3 metrics)       — Task 5
- *   2. Modules grid (8 protection modules)                   — Task 6
- *   3. Activity chart (24h SVG area, animated line draw)     — Task 7
- *   4. Live events table + streaming + action banner         — Task 8
+ *   1. Hero (navy gradient, 104px count-up, 3 metrics): Task 5
+ *   2. Modules grid (8 protection modules): Task 6
+ *   3. Activity chart (24h SVG area, animated line draw): Task 7
+ *   4. Live events table + streaming + action banner: Task 8
  *
  * Preserves admin.js poll contract via data-la-* attributes + class names:
  *   #la-root, [data-la-live-events], [data-la-live-pause], [data-la-advice],
@@ -43,7 +43,7 @@ $la_breach_flagged  = (int) ( $la_breach_counts['password'] ?? 0 ) + (int) ( $la
 // Request Firewall state (hoisted above hero so the status row shows its mode
 // next to the "all defenses operational" badge, like the dashboard widget does).
 $la_fw_on   = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled();
-$la_fw_mode = class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only';
+$la_fw_mode = class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::effective_mode() : 'log_only';
 if ( ! $la_fw_on ) {
 	$la_fw_pill_state = 'off';
 	$la_fw_pill_text  = __( 'Firewall: off', 'login-armor' );
@@ -59,7 +59,7 @@ $la_settings_url = add_query_arg( array( 'page' => 'login-armor', 'tab' => 'sett
 
 $la_status_pill_map = array(
 	'normal'   => __( 'All core defenses operational', 'login-armor' ),
-	'elevated' => __( 'Elevated threat — review incidents', 'login-armor' ),
+	'elevated' => __( 'Elevated threat: review incidents', 'login-armor' ),
 	'attack'   => __( 'Active attack in progress', 'login-armor' ),
 );
 $la_status_pill_text = $la_status_pill_map[ $la_threat ] ?? $la_status_pill_map['normal'];
@@ -67,7 +67,7 @@ $la_status_pill_text = $la_status_pill_map[ $la_threat ] ?? $la_status_pill_map[
 if ( 'attack' === $la_threat ) {
 	$la_hero_title = __( 'Active attack in progress.', 'login-armor' );
 } elseif ( 'elevated' === $la_threat ) {
-	$la_hero_title = __( 'Elevated threat — review incidents.', 'login-armor' );
+	$la_hero_title = __( 'Elevated threat: review incidents.', 'login-armor' );
 } else {
 	$la_hero_title = __( 'Your site is fully defended.', 'login-armor' );
 }
@@ -105,8 +105,8 @@ if ( 'attack' === $la_threat ) {
 		<p class="la-hero__sub">
 			<?php
 			// Defense-in-depth: treat an em dash or any variant of "dash only"
-			// as "no data" so legacy cached bytecode never leaks "System last checked —.".
-			$la_last_ago_normalised = trim( $la_last_ago, "-—\xE2\x80\x94 \t\r\n" );
+			// as "no data" so legacy cached bytecode never leaks "System last checked -.".
+			$la_last_ago_normalised = trim( $la_last_ago, "-\xE2\x80\x94 \t\r\n" );
 			if ( '' === $la_last_ago_normalised ) {
 				if ( 'normal' === $la_threat ) {
 					esc_html_e( 'No login events recorded yet. All core defenses are operational.', 'login-armor' );
@@ -161,7 +161,7 @@ if ( 'attack' === $la_threat ) {
 </section>
 
 <?php
-// V2.1.20 — Hide Login ↔ XML-RPC advisory. Surfaces only when Hide Login is on,
+// V2.1.20: Hide Login ↔ XML-RPC advisory. Surfaces only when Hide Login is on,
 // XML-RPC is still open, AND an xmlrpc-vectored attack has actually been seen.
 $la_xmlrpc_advisory = \LoginArmor\Overview::get_xmlrpc_advisory();
 if ( null !== $la_xmlrpc_advisory ) :
@@ -178,8 +178,8 @@ if ( null !== $la_xmlrpc_advisory ) :
 					sprintf(
 						/* translators: %d: number of XML-RPC attack incidents in the last 30 days. */
 						_n(
-							'Your login URL is hidden, yet %d attack in the last 30 days reached your site through xmlrpc.php — a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app).',
-							'Your login URL is hidden, yet %d attacks in the last 30 days reached your site through xmlrpc.php — a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app).',
+							'Your login URL is hidden, yet %d attack in the last 30 days reached your site through xmlrpc.php, a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app).',
+							'Your login URL is hidden, yet %d attacks in the last 30 days reached your site through xmlrpc.php, a separate login endpoint that bypasses Hide Login. Disable XML-RPC to close it (keep it on only if you use Jetpack or the WordPress mobile app).',
 							$la_xmlrpc_advisory['count'],
 							'login-armor'
 						),
@@ -212,7 +212,7 @@ $la_headers_on      = class_exists( '\LoginArmor\LoginHeaders' ) && \LoginArmor\
 $la_pwd_on          = class_exists( '\LoginArmor\PasswordPolicy' ) && \LoginArmor\PasswordPolicy::is_enabled();
 $la_session_on      = class_exists( '\LoginArmor\SessionManager' ) && \LoginArmor\SessionManager::is_enabled();
 $la_fw_on           = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled();
-$la_fw_mode         = $la_fw_on ? \LoginArmor\Firewall\Firewall::get_mode() : '';
+$la_fw_mode         = $la_fw_on ? \LoginArmor\Firewall\Firewall::effective_mode() : '';
 $la_geoip_on        = class_exists( '\LoginArmor\GeoIP' ) && \LoginArmor\GeoIP::is_enabled();
 
 $la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
@@ -364,6 +364,22 @@ foreach ( $la_spark as $la_i => $la_v ) {
 	$la_y = (int) round( 180 - ( ( (int) $la_v / $la_max_y ) * 160 ) );
 	$la_pts[] = $la_x . ',' . $la_y;
 }
+/*
+ * 2.7.5 - one continuous line across all twenty-four points.
+ *
+ * 2.7.3 drew the final segment dashed, on the belief that the last bucket was
+ * the clock hour in progress and therefore a partial one. The belief was
+ * wrong, and reading the query would have said so. get_hourly_activity()
+ * groups on FLOOR((now - log_time) / 3600): a ROLLING sixty minutes counted
+ * back from this instant, not a clock hour. Checked against real rows at
+ * 02:19 UTC, the bucket thirteen hours back spans 12:19 to 13:19. Every
+ * bucket is a full hour, the last one included, so there was nothing to mark.
+ *
+ * What the dash produced instead was a gap and a detached stub at the right
+ * edge, with no legend anywhere to explain it, and readers took it for a break
+ * in the data. The plugin's author did, in those words, which is how it was
+ * found.
+ */
 $la_line_path = 'M' . implode( ' L', $la_pts );
 $la_area_path = $la_line_path . ' L300,200 L0,200 Z';
 $la_peak_i    = (int) array_search( max( $la_spark ), $la_spark, true );
@@ -421,24 +437,74 @@ $la_total_h   = (int) array_sum( $la_spark );
 			</span>
 		</div>
 		<div class="la-chart">
-			<svg viewBox="0 0 308 200" preserveAspectRatio="none" role="img" aria-label="<?php esc_attr_e( '24-hour activity chart', 'login-armor' ); ?>">
+			<?php
+			/*
+			 * 2.7.1 - the viewBox is 300 wide, not 308. Every coordinate above is
+			 * drawn to 300 and the eight spare units were only ever there to keep
+			 * the peak <circle> from being clipped at the right edge. The marker
+			 * left the SVG (see below), so the spare units left with it: they were
+			 * a 2.6% dead strip that stopped the "now" end of the sparkline from
+			 * reaching the edge of its card.
+			 *
+			 * preserveAspectRatio="none" stays: filling the box is the whole point
+			 * of a sparkline. What it costs is that x and y are scaled by different
+			 * factors, so nothing round and no stroke width survives it. The line
+			 * is handled by vector-effect (CSS), the marker by leaving the
+			 * coordinate system altogether.
+			 */
+			?>
+			<svg viewBox="0 0 300 200" preserveAspectRatio="none" role="img" aria-label="<?php esc_attr_e( '24-hour activity chart', 'login-armor' ); ?>">
 				<defs>
 					<linearGradient id="la-chart-gradient" x1="0" x2="0" y1="0" y2="1">
 						<stop offset="0" stop-color="#10b981" stop-opacity="0.3"/>
 						<stop offset="1" stop-color="#10b981" stop-opacity="0"/>
 					</linearGradient>
 				</defs>
-				<g stroke="#f1f5f9" stroke-width="1">
-					<line x1="0" y1="50" x2="300" y2="50"/>
-					<line x1="0" y1="100" x2="300" y2="100"/>
-					<line x1="0" y1="150" x2="300" y2="150"/>
-				</g>
-				<path d="<?php echo esc_attr( $la_area_path ); ?>" fill="url(#la-chart-gradient)"/>
-				<path class="la-chart__line" d="<?php echo esc_attr( $la_line_path ); ?>" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+				<?php
+				/*
+				 * 2.7.3 - one reference line instead of three anonymous ones.
+				 * The old grid drew rules at y=50, 100 and 150 with nothing to
+				 * say what they meant: three evenly spaced lines are read as an
+				 * axis, and there was no axis, no scale and no labels anywhere
+				 * on the card. A reader could only guess, and every guess was
+				 * wrong by a different amount depending on the day's peak.
+				 *
+				 * What remains is the one line that has a meaning, drawn where
+				 * the busiest hour actually sits, with that hour's count beside
+				 * it in the corner. The number is HTML rather than <text>: this
+				 * viewBox is stretched by preserveAspectRatio="none", which
+				 * would squash the glyphs exactly as it squashed the marker.
+				 */
+				?>
 				<?php if ( $la_peak_val > 0 ) : ?>
-					<circle class="la-chart__marker" cx="<?php echo esc_attr( (string) $la_peak_x ); ?>" cy="<?php echo esc_attr( (string) $la_peak_y ); ?>" r="4" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+					<line class="la-chart__rule" x1="0" y1="<?php echo esc_attr( (string) $la_peak_y ); ?>" x2="300" y2="<?php echo esc_attr( (string) $la_peak_y ); ?>"/>
 				<?php endif; ?>
+				<path class="la-chart__area" d="<?php echo esc_attr( $la_area_path ); ?>" fill="url(#la-chart-gradient)"/>
+				<path class="la-chart__line" d="<?php echo esc_attr( $la_line_path ); ?>" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
 			</svg>
+			<?php if ( $la_peak_val > 0 ) : ?>
+				<span class="la-chart__peak" style="--la-peak-y:<?php echo esc_attr( (string) round( ( $la_peak_y / 200 ) * 100, 2 ) ); ?>%">
+					<?php echo esc_html( number_format_i18n( $la_peak_val ) ); ?>
+				</span>
+			<?php endif; ?>
+			<?php if ( $la_peak_val > 0 ) : ?>
+				<?php
+				/*
+				 * The marker is an ordinary element laid over the chart, positioned
+				 * in percent of the same box the SVG fills, so it follows the line
+				 * through every resize while staying a circle: border-radius owes
+				 * nothing to the viewBox transform. As a <circle> it inherited the
+				 * anisotropy and rendered 10 x 16 px on a 1500px desktop, which is
+				 * the egg the author reported. Decorative: the chart already has
+				 * its own label.
+				 */
+				?>
+				<span
+					class="la-chart__marker"
+					aria-hidden="true"
+					style="--la-dot-x:<?php echo esc_attr( (string) round( ( $la_peak_x / 300 ) * 100, 2 ) ); ?>%;--la-dot-y:<?php echo esc_attr( (string) round( ( $la_peak_y / 200 ) * 100, 2 ) ); ?>%"
+				></span>
+			<?php endif; ?>
 		</div>
 		<div class="la-chart__foot">
 			<span><?php esc_html_e( '24h ago', 'login-armor' ); ?></span>
@@ -519,7 +585,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 		if ( false !== stripos( $ua, 'wordpress.com' ) )                                   { return __( 'WordPress.com', 'login-armor' ); }
 		if ( preg_match( '#WordPress/[\d.]+#', $ua ) )                                      { return __( 'WordPress', 'login-armor' ); }
 		// Generic fallback: trim to a word boundary, drop a dangling "(" and
-		// trailing punctuation, append an ellipsis — never show a cut-off token
+		// trailing punctuation, append an ellipsis: never show a cut-off token
 		// like "Jetpack by WordPress.com (Jetp".
 		if ( mb_strlen( $ua ) <= 30 ) {
 			return $ua;
@@ -563,14 +629,14 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 	<div class="la-live-events" data-la-live-events>
 		<?php if ( empty( $la_events ) ) : ?>
 			<div class="la-live-events__empty">
-				<?php esc_html_e( 'No events recorded yet — your site is quiet.', 'login-armor' ); ?>
+				<?php esc_html_e( 'No events recorded yet: your site is quiet.', 'login-armor' ); ?>
 			</div>
 		<?php else :
 			foreach ( $la_events as $la_ev ) :
 				$la_status = (string) ( $la_ev['status'] ?? '' );
 				$la_meta   = login_armor_event_status_meta( $la_status );
 				$la_user   = (string) ( $la_ev['username'] ?? '' );
-				$la_letter = '' !== $la_user ? strtoupper( mb_substr( $la_user, 0, 1 ) ) : '—';
+				$la_letter = '' !== $la_user ? strtoupper( mb_substr( $la_user, 0, 1 ) ) : '-';
 				if ( 'success' === $la_status ) {
 					$la_action_label = __( 'Successful sign-in', 'login-armor' );
 				} elseif ( 'locked' === $la_status ) {
@@ -591,7 +657,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 					<span class="la-live-events__user<?php echo 'fail' === $la_meta['cls'] ? ' is-fail' : ''; ?>">
 						<span class="la-live-events__avatar la-live-events__avatar--<?php echo esc_attr( $la_meta['cls'] ); ?>"><?php echo esc_html( $la_letter ); ?></span>
 						<span class="la-live-events__detail">
-							<b><?php echo esc_html( '' === $la_user ? '—' : $la_user ); ?></b>
+							<b><?php echo esc_html( '' === $la_user ? '-' : $la_user ); ?></b>
 							<small<?php echo 'fail' === $la_meta['cls'] ? ' class="is-bad"' : ''; ?>>
 								<?php echo esc_html( $la_action_label ); ?>
 								<?php if ( '' !== $la_ua_short ) : ?>

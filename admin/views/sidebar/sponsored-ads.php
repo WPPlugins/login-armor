@@ -1,6 +1,6 @@
 <?php
 /**
- * Sidebar sponsored cards — OGEEAT (free plugin) + WPFormation Crash-Test.
+ * Sidebar sponsored cards: OGEEAT (free plugin) + WPFormation Crash-Test.
  *
  * Rendered inside the `<aside>` of the Incidents, Events, Activity and
  * Settings tabs (never on Overview). Two house ads for WPFormation
@@ -25,7 +25,7 @@ $login_armor_ogeeat_banner = LOGIN_ARMOR_URL . 'admin/assets/images/sponsored/og
 		<div class="wpf-card__hero">
 			<img
 				src="<?php echo esc_url( $login_armor_ogeeat_banner ); ?>"
-				alt="<?php esc_attr_e( 'OGEEAT — Generative Engine Optimization', 'login-armor' ); ?>"
+				alt="<?php esc_attr_e( 'OGEEAT: Generative Engine Optimization', 'login-armor' ); ?>"
 				width="772"
 				height="250"
 				loading="lazy"
@@ -80,7 +80,7 @@ $login_armor_ogeeat_banner = LOGIN_ARMOR_URL . 'admin/assets/images/sponsored/og
 				<h5 class="wpf-crash-hero__headline">
 					<?php
 					echo wp_kses(
-						/* translators: <em> highlights the offer — keep the <em> tag. */
+						/* translators: <em> highlights the offer, keep the <em> tag. */
 						__( 'Get a <em>deep-dive review</em> on WPFormation', 'login-armor' ),
 						array( 'em' => array() )
 					);
@@ -89,7 +89,7 @@ $login_armor_ogeeat_banner = LOGIN_ARMOR_URL . 'admin/assets/images/sponsored/og
 				<p class="wpf-crash-hero__meta">
 					<?php
 					echo wp_kses(
-						/* translators: <b> is the target audience — keep the <b> tag. */
+						/* translators: <b> is the target audience, keep the <b> tag. */
 						__( '<b>For plugin, theme &amp; SaaS editors.</b> Real-world test, published article, social blast, trust badge.', 'login-armor' ),
 						array( 'b' => array() )
 					);
@@ -100,13 +100,13 @@ $login_armor_ogeeat_banner = LOGIN_ARMOR_URL . 'admin/assets/images/sponsored/og
 		</div>
 		<div class="wpf-card__body">
 			<span class="wpf-card__eyebrow wpf-card__eyebrow--amber"><?php esc_html_e( 'Service for editors', 'login-armor' ); ?></span>
-			<h4 class="wpf-card__title"><?php esc_html_e( 'Crash-Test — A published review worth citing', 'login-armor' ); ?></h4>
-			<p class="wpf-card__copy"><?php esc_html_e( '2,000–3,000-word deep dive, dedicated test site, video option. SEO-optimized to rank for years. Delivered in 5–10 business days.', 'login-armor' ); ?></p>
+			<h4 class="wpf-card__title"><?php esc_html_e( 'Crash-Test: A published review worth citing', 'login-armor' ); ?></h4>
+			<p class="wpf-card__copy"><?php esc_html_e( '2,000-3,000-word deep dive, dedicated test site, video option. SEO-optimized to rank for years. Delivered in 5-10 business days.', 'login-armor' ); ?></p>
 			<div class="wpf-card__foot">
 				<span class="wpf-card__meta">
 					<?php
 					echo wp_kses(
-						/* translators: <b> highlights the format — keep the <b> tag. */
+						/* translators: <b> highlights the format, keep the <b> tag. */
 						__( '<b>Deep-dive</b> · By Fabrice Ducarme', 'login-armor' ),
 						array( 'b' => array() )
 					);

@@ -31,7 +31,7 @@ class Csv {
 	 *
 	 * Leading whitespace or a leading TAB/CR is also neutralized: it can hide a
 	 * trigger character from a naive first-byte check while the spreadsheet still
-	 * parses the formula. The stored database value is never altered — only the
+	 * parses the formula. The stored database value is never altered: only the
 	 * exported copy is quoted.
 	 *
 	 * @param mixed $value Raw cell value (cast to string).

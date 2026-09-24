@@ -16,7 +16,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$la_open_incidents = \LoginArmor\Detection\Incident::get_active_summary()['count'];
+// The badge counts what deserves attention: severity 2 and above. A severity 1
+// row is an observation, and a firewall in monitor mode records one per
+// scanner probe, so counting them here painted a permanent red number on the
+// menu for background noise (2.7.1). The observations stay one click away on
+// the Incidents tab, which names and counts them separately.
+$la_open_incidents = \LoginArmor\Detection\Incident::get_active_summary()['attention'];
 
 $la_tabs = array(
 	'overview'  => array( 'label' => __( 'Overview', 'login-armor' ) ),
@@ -46,7 +51,7 @@ $la_tabs = array(
 			class="la-brand"
 			href="<?php echo esc_url( $la_overview_url ); ?>"
 			<?php echo $la_brand_is_home ? 'aria-current="page"' : ''; ?>
-			aria-label="<?php esc_attr_e( 'Login Armor — go to Overview', 'login-armor' ); ?>"
+			aria-label="<?php esc_attr_e( 'Login Armor: go to Overview', 'login-armor' ); ?>"
 		>
 			<span class="la-brand__logo-wrap">
 				<img

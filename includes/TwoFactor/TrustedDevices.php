@@ -9,7 +9,7 @@
  *
  * Security boundaries enforced:
  *   1. Cookie signing uses hash_hmac with wp_salt('auth'). Rotating AUTH_KEY or
- *      AUTH_SALT automatically invalidates every cookie — no extra bookkeeping.
+ *      AUTH_SALT automatically invalidates every cookie: no extra bookkeeping.
  *   2. All equality checks on signatures, device ids and user ids use
  *      hash_equals (constant-time).
  *   3. Devices expire via an explicit expires_at field on the user_meta record,
@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class TrustedDevices {
 
-	/** @var string Cookie name — HttpOnly, Secure (when over HTTPS), SameSite=Lax, path=/. */
+	/** @var string Cookie name: HttpOnly, Secure (when over HTTPS), SameSite=Lax, path=/. */
 	public const COOKIE_NAME = 'la_2fa_td';
 
 	/** @var string user_meta key storing the array of active devices. */
@@ -146,7 +146,7 @@ class TrustedDevices {
 	/**
 	 * Parse a raw cookie value into its structured parts, or null on malformed input.
 	 *
-	 * Format: `<user_id>.<device_id_hex>.<expires_at>.<signature_hex>` — dots chosen
+	 * Format: `<user_id>.<device_id_hex>.<expires_at>.<signature_hex>`, dots chosen
 	 * because they are not base64/base64url characters (id and signature are hex,
 	 * user_id and expires_at are integers).
 	 *
@@ -183,7 +183,7 @@ class TrustedDevices {
 
 	/**
 	 * Parse a User-Agent into a short human-readable label for display in the
-	 * profile UI. Kept deliberately simple — no regex zoo, no MaxMind, no external
+	 * profile UI. Kept deliberately simple: no regex zoo, no MaxMind, no external
 	 * lookups.
 	 */
 	private static function label_from_user_agent( string $ua ): string {
@@ -215,7 +215,7 @@ class TrustedDevices {
 	 *
 	 * Call this AFTER consume_token() succeeds and BEFORE complete_login(). Fires
 	 * login_armor_2fa_device_trusted hook. Sets the cookie header directly via
-	 * PHP setcookie() — no output buffering assumption.
+	 * PHP setcookie(): no output buffering assumption.
 	 *
 	 * @param int                 $user_id Authenticated user ID.
 	 * @param array<string,mixed> $request POST payload (must contain 'la_trust_device' to opt in).
@@ -228,7 +228,7 @@ class TrustedDevices {
 			return;
 		}
 
-		// Skip grant when the user picked « Backup code » — backup codes ARE the recovery
+		// Skip grant when the user picked « Backup code »: backup codes ARE the recovery
 		// path. Granting trust on them is a user-hostile trap: it rewards a one-shot
 		// fallback with a persistent 2FA skip.
 		$method = isset( $request['method'] ) ? (string) $request['method'] : '';
@@ -418,20 +418,20 @@ class TrustedDevices {
 	}
 
 	/**
-	 * Wire the auto-revoke and cron cleanup hooks. Safe to call unconditionally —
+	 * Wire the auto-revoke and cron cleanup hooks. Safe to call unconditionally:
 	 * handlers bail when the toggle is off or when no devices exist.
 	 */
 	public static function register(): void {
-		// V2.1.5 — defense-in-depth: TrustedDevices class file is now always
+		// V2.1.5, defense-in-depth: TrustedDevices class file is now always
 		// required (see class-login-armor.php load_modules), so register() is
 		// reachable even when 2FA is disabled. Gate the actual hook wiring on
-		// the 2FA enable option to preserve the zero-overhead contract — no
+		// the 2FA enable option to preserve the zero-overhead contract: no
 		// hooks attached, no cron scheduled, no work done when module is off.
 		if ( ! get_option( 'login_armor_2fa_enabled', false ) ) {
 			return;
 		}
 
-		// Auto-revoke on password change (WP core fires both hooks — we bind both
+		// Auto-revoke on password change (WP core fires both hooks: we bind both
 		// because plugins sometimes shortcut the flow).
 		add_action( 'password_reset', [ self::class, 'on_password_reset' ] );
 		add_action( 'after_password_reset', [ self::class, 'on_password_reset' ] );
@@ -446,7 +446,7 @@ class TrustedDevices {
 		// Auto-revoke on AUTH_KEY / AUTH_SALT rotation (via existing hook from Lot 10).
 		add_action( 'login_armor_2fa_totp_decrypt_failed', [ self::class, 'on_auth_key_rotation' ] );
 
-		// Weekly cleanup — lazy cleanup in list_for_user() covers hot paths but
+		// Weekly cleanup: lazy cleanup in list_for_user() covers hot paths but
 		// a safety-net cron trims abandoned accounts.
 		add_action( self::CRON_HOOK, [ self::class, 'run_cleanup' ] );
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
@@ -484,7 +484,7 @@ class TrustedDevices {
 	}
 
 	public static function on_auth_key_rotation( int $user_id ): void {
-		// When the decrypt fails we can't trust the TOTP secret — any previously
+		// When the decrypt fails we can't trust the TOTP secret: any previously
 		// granted device is suspect too.
 		self::revoke_all( $user_id, 'auto' );
 	}

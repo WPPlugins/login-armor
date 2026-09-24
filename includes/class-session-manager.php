@@ -4,19 +4,19 @@
  *
  * Opt-in control over authenticated sessions:
  *
- * - **Idle timeout** — log an account out after a configurable period of
+ * - **Idle timeout**: log an account out after a configurable period of
  *   inactivity, measured on real page loads (heartbeat/AJAX traffic does
  *   not keep a session alive, otherwise an idle tab would never expire).
  *
- * - **Maximum session lifetime** — cap how long a login cookie stays valid
+ * - **Maximum session lifetime**: cap how long a login cookie stays valid
  *   via the core `auth_cookie_expiration` filter, independent of "remember
  *   me".
  *
- * - **Single active session** — when on, logging in from a new device
+ * - **Single active session**: when on, logging in from a new device
  *   revokes every other session for that account (one-device enforcement),
  *   using the core {@see \WP_Session_Tokens} API.
  *
- * - **Log out other devices** — an on-demand action that destroys every
+ * - **Log out other devices**: an on-demand action that destroys every
  *   session except the current one.
  *
  * Consistent with the rest of the plugin: every behaviour is off until an
@@ -136,7 +136,7 @@ class SessionManager {
 
 	/**
 	 * Log out an account that has been idle longer than the configured
-	 * window. Runs on `init` for real page loads only — background traffic
+	 * window. Runs on `init` for real page loads only: background traffic
 	 * (AJAX heartbeat, cron, REST, CLI, XML-RPC) neither refreshes the
 	 * activity stamp nor triggers a logout, so an unattended tab still
 	 * expires on schedule.
@@ -188,7 +188,7 @@ class SessionManager {
 	 *
 	 * @param mixed $length   Default expiration length in seconds (expected int).
 	 * @param mixed $user_id  User the cookie is for (unused).
-	 * @param mixed $remember Whether "remember me" was checked (unused — the cap applies either way).
+	 * @param mixed $remember Whether "remember me" was checked (unused: the cap applies either way).
 	 * @return mixed
 	 */
 	public function cap_cookie_lifetime( $length = 0, $user_id = 0, $remember = false ) {
@@ -235,6 +235,14 @@ class SessionManager {
 	 * @param mixed $user       The user object (expected WP_User).
 	 */
 	public function enforce_single_session( $user_login = '', $user = null ): void {
+		// 2.7.0 - safe mode pauses the policy. Signing in from a second device
+		// while trying to recover a site is exactly what an administrator does
+		// in that situation, and having the first session revoked under them
+		// turns a recovery into a loop.
+		if ( LoginArmor::is_safe_mode() ) {
+			return;
+		}
+
 		if ( ! $user instanceof \WP_User && is_string( $user_login ) && '' !== $user_login ) {
 			$user = get_user_by( 'login', $user_login );
 		}

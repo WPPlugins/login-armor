@@ -1,6 +1,6 @@
 <?php
 /**
- * Two-factor recovery — request form.
+ * Two-factor recovery: request form.
  *
  * Standalone screen displayed when the user clicks « Request 2FA reset ».
  * The account comes from the signed pending-2FA session. No public account

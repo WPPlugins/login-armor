@@ -1,6 +1,6 @@
 <?php
 /**
- * Activity Webhook Forwarding section — Settings tab.
+ * Activity Webhook Forwarding section: Settings tab.
  *
  * @package LoginArmor
  *

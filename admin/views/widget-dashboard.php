@@ -1,11 +1,11 @@
 <?php
 /**
- * LoginArmor — WP Dashboard widget (Lot 18 V8 redesign).
+ * LoginArmor: WP Dashboard widget (Lot 18 V8 redesign).
  *
  * Five stacked sections:
- *   1. WP header (native — handled by WP).
+ *   1. WP header (native: handled by WP).
  *   2. Dark navy hero with big 7-day attack count + sparkline.
- *   3. 2×4 modules grid — color-coded state chips linking to Settings.
+ *   3. 2×4 modules grid: color-coded state chips linking to Settings.
  *   4. Next-step CTA banner (amber if a gap, green if all active).
  *   5. Footer with two links (View events / Open Login Armor).
  *
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 
 /* -----------------------------------------------------------------
- * 1 — Activity data (last 14 days, split into current + previous 7-day windows).
+ * 1: Activity data (last 14 days, split into current + previous 7-day windows).
  * ----------------------------------------------------------------- */
 
 $la_daily = class_exists( '\LoginArmor\LoginLogs' )
@@ -45,7 +45,7 @@ if ( $la_blocked_prev > 0 ) {
 }
 
 /* -----------------------------------------------------------------
- * 2 — Last event relative time (translatable compact form).
+ * 2: Last event relative time (translatable compact form).
  * ----------------------------------------------------------------- */
 
 global $wpdb;
@@ -58,29 +58,29 @@ $la_last_event = $wpdb->get_var(
 	)
 );
 
-$la_last_ago = '—';
+$la_last_ago = '-';
 if ( $la_last_event ) {
 	$la_ts = strtotime( (string) $la_last_event . ' UTC' );
 	if ( $la_ts ) {
 		$la_diff = max( 0, time() - $la_ts );
 		if ( $la_diff < 60 ) {
-			/* translators: %d: number of seconds — short compact form. */
+			/* translators: %d: number of seconds, short compact form. */
 			$la_last_ago = sprintf( __( '%ds ago', 'login-armor' ), $la_diff );
 		} elseif ( $la_diff < 3600 ) {
-			/* translators: %d: number of minutes — short compact form. */
+			/* translators: %d: number of minutes, short compact form. */
 			$la_last_ago = sprintf( __( '%dm ago', 'login-armor' ), (int) floor( $la_diff / 60 ) );
 		} elseif ( $la_diff < 86400 ) {
-			/* translators: %d: number of hours — short compact form. */
+			/* translators: %d: number of hours, short compact form. */
 			$la_last_ago = sprintf( __( '%dh ago', 'login-armor' ), (int) floor( $la_diff / 3600 ) );
 		} else {
-			/* translators: %d: number of days — short compact form. */
+			/* translators: %d: number of days, short compact form. */
 			$la_last_ago = sprintf( __( '%dd ago', 'login-armor' ), (int) floor( $la_diff / 86400 ) );
 		}
 	}
 }
 
 /* -----------------------------------------------------------------
- * 3 — Sparkline SVG path build (viewBox 240×32, 7 points).
+ * 3: Sparkline SVG path build (viewBox 240×32, 7 points).
  * ----------------------------------------------------------------- */
 
 $la_spark_max = max( 1, max( $la_spark ) );
@@ -89,7 +89,7 @@ foreach ( $la_spark as $la_i => $la_v ) {
 	$la_x = $la_i * 40; // 240 / (7-1) = 40
 	// Normalize into 4..44 (y) inside a 48-unit viewBox, invert (y=0 top).
 	// 48 tall instead of 32 so a quiet-then-spike week actually reads as
-	// a spike instead of a flat line — feedback V10.12.
+	// a spike instead of a flat line: feedback V10.12.
 	$la_y = 44 - ( ( $la_v / $la_spark_max ) * 40 );
 	$la_points[ $la_i ] = array( round( $la_x, 2 ), round( $la_y, 2 ) );
 }
@@ -102,12 +102,12 @@ $la_area_d = 'M 0,48 L ' . implode( ' L ', array_map(
 	$la_points
 ) ) . ' L 240,48 Z';
 
-// Today is always the rightmost point — we want a "you are here" dot on
+// Today is always the rightmost point: we want a "you are here" dot on
 // today's value regardless of whether it's the max. The historical peak
 // (if not today) gets a smaller secondary marker so the user sees both
 // "what just happened" and "what the worst day was" without confusing
 // the two. Previously only the max day got a marker, which landed on
-// the leftmost point when prior testing had produced a bigger spike —
+// the leftmost point when prior testing had produced a bigger spike,
 // reading as if the chart was backwards. (V10.16)
 $la_today_idx = count( $la_spark ) - 1;
 $la_today_val = (int) $la_spark[ $la_today_idx ];
@@ -127,7 +127,7 @@ $la_show_historical_peak = ( $la_peak_idx !== $la_today_idx ) && ( $la_peak_val 
 $la_peak = $la_points[ $la_peak_idx ];
 
 /* -----------------------------------------------------------------
- * 4 — 8 modules (name, icon, state, status_text, link).
+ * 4: 8 modules (name, icon, state, status_text, link).
  * ----------------------------------------------------------------- */
 
 $la_settings_url = add_query_arg(
@@ -157,10 +157,10 @@ $la_2fa_on    = (bool) get_option( 'login_armor_2fa_enabled', false );
 $la_status_active = __( 'Active', 'login-armor' );
 $la_status_off    = __( 'Off', 'login-armor' );
 
-// Request Firewall state — surfaced as a small pill next to "PROTECTED" in the
+// Request Firewall state: surfaced as a small pill next to "PROTECTED" in the
 // hero (not in the 8-module grid) so its on/off/mode reads at a glance.
 $la_fw_enabled = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled();
-$la_fw_mode    = class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::get_mode() : 'log_only';
+$la_fw_mode    = class_exists( '\LoginArmor\Firewall\Firewall' ) ? \LoginArmor\Firewall\Firewall::effective_mode() : 'log_only';
 if ( ! $la_fw_enabled ) {
 	$la_fw_state = 'off';
 	$la_fw_label = __( 'Firewall: off', 'login-armor' );
@@ -202,7 +202,7 @@ $la_modules = array(
 );
 
 /* -----------------------------------------------------------------
- * 5 — Next-step CTA (gap vs all-active variants).
+ * 5: Next-step CTA (gap vs all-active variants).
  * ----------------------------------------------------------------- */
 
 $la_gap_candidates = array(
@@ -224,7 +224,7 @@ foreach ( $la_gap_candidates as $la_c ) {
 }
 
 /* -----------------------------------------------------------------
- * 6 — Icon paths (inline Lucide SVG, fallback to the Icons helper).
+ * 6: Icon paths (inline Lucide SVG, fallback to the Icons helper).
  * ----------------------------------------------------------------- */
 
 $la_render_icon = static function ( string $name ): void {
@@ -275,7 +275,7 @@ $la_root_url   = add_query_arg( array( 'page' => 'login-armor' ), admin_url( 'ad
 				<span class="la-widget__trend-delta la-widget__trend-delta--<?php echo $la_trend_pct < 0 ? 'down' : ( $la_trend_pct > 0 ? 'up' : 'flat' ); ?>">
 					<?php
 					if ( 0 === $la_trend_pct ) {
-						esc_html_e( '— flat', 'login-armor' );
+						esc_html_e( '→ flat', 'login-armor' );
 					} else {
 						echo $la_trend_pct < 0 ? '↓ ' : '↑ ';
 						/* translators: %d: percent difference vs previous 7-day window. */
@@ -296,34 +296,65 @@ $la_root_url   = add_query_arg( array( 'page' => 'login-armor' ), admin_url( 'ad
 			$la_trend_word
 		);
 		?>
-		<svg class="la-widget__spark" viewBox="0 0 240 48" preserveAspectRatio="none"
-			role="img"
-			aria-label="<?php echo esc_attr( $la_trend_aria ); ?>">
-			<defs>
-				<linearGradient id="la-widget-spark-fill" x1="0" x2="0" y1="0" y2="1">
-					<stop offset="0" stop-color="#10b981" stop-opacity="0.4"/>
-					<stop offset="1" stop-color="#10b981" stop-opacity="0"/>
-				</linearGradient>
-			</defs>
-			<path class="la-widget__spark-area" d="<?php echo esc_attr( $la_area_d ); ?>" fill="url(#la-widget-spark-fill)"/>
-			<path class="la-widget__spark-line" d="<?php echo esc_attr( $la_line_d ); ?>" fill="none" stroke="#10b981" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-			<?php if ( $la_show_historical_peak ) : ?>
-				<circle class="la-widget__spark-peak la-widget__spark-peak--past" cx="<?php echo esc_attr( (string) $la_peak[0] ); ?>" cy="<?php echo esc_attr( (string) $la_peak[1] ); ?>" r="2.5" fill="#64748b" stroke="#0f172a" stroke-width="1.25">
-					<?php /* translators: %d: attack count on the peak day of the current 7-day window. */ ?>
-					<title><?php echo esc_html( sprintf( __( 'Peak this week: %d', 'login-armor' ), $la_peak_val ) ); ?></title>
-				</circle>
-			<?php endif; ?>
-			<?php if ( $la_today_val > 0 ) : ?>
-				<circle class="la-widget__spark-peak la-widget__spark-peak--today" cx="<?php echo esc_attr( (string) $la_today[0] ); ?>" cy="<?php echo esc_attr( (string) $la_today[1] ); ?>" r="3.5" fill="#10b981" stroke="#fff" stroke-width="1.75">
-					<?php /* translators: %d: attacks blocked today so far. */ ?>
-					<title><?php echo esc_html( sprintf( __( 'Today: %d', 'login-armor' ), $la_today_val ) ); ?></title>
-				</circle>
-			<?php endif; ?>
-		</svg>
+		<?php
+		/*
+		 * 2.7.1 - same treatment as the Overview chart, and for the same reason,
+		 * although nobody has complained about this one yet. With
+		 * preserveAspectRatio="none" the two axes are scaled independently, so a
+		 * <circle> in here is only ever as round as the box happens to be. This
+		 * widget was not correct, it was lucky, and measurement says it was not
+		 * even that: in a two-column dashboard the 240 x 48 viewBox renders about
+		 * 390 x 48, so x is scaled 1.63 and y 1.00 and the "today" dot comes out
+		 * 11.8 x 7.3 px, wider than it is tall by more than half. It reads as a
+		 * dot only because it is small and sits on a thin strip. A dashboard
+		 * column of another width moves that number, never towards 1. The markers
+		 * are therefore ordinary elements over the strip, placed in percent of the
+		 * same box, and the wrapper below is what they are positioned against.
+		 */
+		$la_spark_dots = array();
+		if ( $la_show_historical_peak ) {
+			$la_spark_dots[] = array(
+				'class' => 'la-widget__spark-peak--past',
+				'point' => $la_peak,
+				/* translators: %d: attack count on the peak day of the current 7-day window. */
+				'title' => sprintf( __( 'Peak this week: %d', 'login-armor' ), $la_peak_val ),
+			);
+		}
+		if ( $la_today_val > 0 ) {
+			$la_spark_dots[] = array(
+				'class' => 'la-widget__spark-peak--today',
+				'point' => $la_today,
+				/* translators: %d: attacks blocked today so far. */
+				'title' => sprintf( __( 'Today: %d', 'login-armor' ), $la_today_val ),
+			);
+		}
+		?>
+		<div class="la-widget__spark-wrap">
+			<svg class="la-widget__spark" viewBox="0 0 240 48" preserveAspectRatio="none"
+				role="img"
+				aria-label="<?php echo esc_attr( $la_trend_aria ); ?>">
+				<defs>
+					<linearGradient id="la-widget-spark-fill" x1="0" x2="0" y1="0" y2="1">
+						<stop offset="0" stop-color="#10b981" stop-opacity="0.4"/>
+						<stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+					</linearGradient>
+				</defs>
+				<path class="la-widget__spark-area" d="<?php echo esc_attr( $la_area_d ); ?>" fill="url(#la-widget-spark-fill)"/>
+				<path class="la-widget__spark-line" d="<?php echo esc_attr( $la_line_d ); ?>" fill="none" stroke="#10b981" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+			</svg>
+			<?php foreach ( $la_spark_dots as $la_dot ) : ?>
+				<span
+					class="la-widget__spark-peak <?php echo esc_attr( $la_dot['class'] ); ?>"
+					title="<?php echo esc_attr( $la_dot['title'] ); ?>"
+					aria-hidden="true"
+					style="--la-dot-x:<?php echo esc_attr( (string) round( ( $la_dot['point'][0] / 240 ) * 100, 2 ) ); ?>%;--la-dot-y:<?php echo esc_attr( (string) round( ( $la_dot['point'][1] / 48 ) * 100, 2 ) ); ?>%"
+				></span>
+			<?php endforeach; ?>
+		</div>
 
 		<div class="la-widget__spark-meta">
 			<?php
-			/* translators: %d: number of days — short compact form. */
+			/* translators: %d: number of days, short compact form. */
 			$la_sixd_ago = sprintf( __( '%dd ago', 'login-armor' ), 6 );
 			?>
 			<span><?php echo esc_html( $la_sixd_ago ); ?></span>

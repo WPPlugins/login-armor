@@ -67,7 +67,7 @@ class LockoutPage {
 	 * with no perceptible delay vs. the inline render.
 	 *
 	 * Skips CLI/cron contexts (no HTTP surface) and falls through to
-	 * inline render if no slug is configured (Hide Login disabled —
+	 * inline render if no slug is configured (Hide Login disabled:
 	 * the request is on /wp-login.php directly, where the redirect
 	 * loop would be wrong).
 	 *
@@ -103,7 +103,7 @@ class LockoutPage {
 		// (LiteSpeed Cache, WP Rocket, Cloudflare full-page cache,
 		// hosting-level reverse-proxy cache). Without a unique query
 		// string, the redirected GET would hit the cached login form
-		// instead of running PHP — `maybe_intercept` would never fire
+		// instead of running PHP: `maybe_intercept` would never fire
 		// and the user would see the form again instead of the branded
 		// page. Confirmed live on cours-ndrc.fr 2026-04-28: GET /[slug]/
 		// returned a cached form in 0.1s, GET /[slug]/?_la_locked=1
@@ -189,7 +189,7 @@ class LockoutPage {
 
 		// Buffer the whole document so we can set Content-Length explicitly.
 		// Without an explicit length, HTTP/2 termination under LiteSpeed/LSAPI
-		// can hang the client indefinitely when we exit() mid-stream — Firefox
+		// can hang the client indefinitely when we exit() mid-stream: Firefox
 		// stays on "Loading…" forever, Chrome shows a network error. Observed
 		// on o2switch + LiteSpeed in 2.1.1; fixed in 2.1.2. On HTTP/1.1 the
 		// stream close alone is enough, so 2.1.0/2.1.1 accidentally worked
@@ -289,7 +289,7 @@ body {
 		status_header( $level >= 2 ? 403 : 429 );
 
 		// Hand off to the shared helper. It discards parent buffers (essential
-		// when render() is called from inside wp_login_failed — see helper's
+		// when render() is called from inside wp_login_failed: see helper's
 		// docblock), adds Content-Length, echoes the body, finishes the FastCGI
 		// request, and exits.
 		LoginArmor::flush_response_and_exit( $body );

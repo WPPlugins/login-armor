@@ -199,7 +199,7 @@ class TOTP {
 	 *
 	 * Prefers WordPress AUTH_KEY (the original keying material, so secrets
 	 * stored by earlier versions still decrypt unchanged). Some hosts ship a
-	 * wp-config.php that never defines AUTH_KEY — there, referencing the bare
+	 * wp-config.php that never defines AUTH_KEY: there, referencing the bare
 	 * constant raised "Uncaught Error: Undefined constant ...AUTH_KEY" and the
 	 * whole setup AJAX returned HTTP 500 ("network error" in the UI). In that
 	 * case fall back to wp_salt('auth'), which WordPress always resolves (it

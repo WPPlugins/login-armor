@@ -47,37 +47,54 @@ class SlackChannel implements ChannelInterface {
 	public function format( array $event ): array {
 		$pattern_label = ucwords( str_replace( '_', ' ', $event['pattern'] ?? 'unknown' ) );
 		$color         = self::COLORS[ $event['severity'] ?? 1 ] ?? self::COLORS[1];
+		$title         = ( $event['title'] ?? '' ) !== '' ? (string) $event['title'] : sprintf( '%s Detected', $pattern_label );
+
+		$fields = [
+			[
+				'title' => 'IP',
+				'value' => ( $event['ip'] ?? '' ) !== '' ? $event['ip'] : '-',
+				'short' => true,
+			],
+			[
+				'title' => 'Severity',
+				'value' => $event['severity_label'] ?? 'Unknown',
+				'short' => true,
+			],
+			[
+				'title' => 'Events',
+				'value' => (string) ( $event['events_count'] ?? 0 ),
+				'short' => true,
+			],
+			[
+				'title' => 'Target',
+				'value' => ( $event['target_username'] ?? '' ) !== '' ? $event['target_username'] : '-',
+				'short' => true,
+			],
+		];
+
+		// An hourly cap that swallowed alerts is never left silent: the first
+		// message that does get through carries the backlog with it.
+		if ( ! empty( $event['suppressed_count'] ) ) {
+			$fields[] = [
+				'title' => 'Suppressed',
+				'value' => sprintf(
+					'%1$d further alerts were not sent since %2$s UTC (hourly cap).',
+					(int) $event['suppressed_count'],
+					(string) ( $event['suppressed_since'] ?? '' )
+				),
+				'short' => false,
+			];
+		}
 
 		return [
 			'attachments' => [
 				[
 					'color'   => $color,
-					'pretext' => sprintf( ':shield: LoginArmor Alert — %s', $event['site_name'] ?? '' ),
-					'title'   => sprintf( '%s Detected', $pattern_label ),
-					'fields'  => [
-						[
-							'title' => 'IP',
-							'value' => $event['ip'] ?? '—',
-							'short' => true,
-						],
-						[
-							'title' => 'Severity',
-							'value' => $event['severity_label'] ?? 'Unknown',
-							'short' => true,
-						],
-						[
-							'title' => 'Events',
-							'value' => (string) ( $event['events_count'] ?? 0 ),
-							'short' => true,
-						],
-						[
-							'title' => 'Target',
-							'value' => ( $event['target_username'] ?? '' ) !== '' ? $event['target_username'] : '—',
-							'short' => true,
-						],
-					],
-					'footer' => 'Login Armor',
-					'ts'     => time(),
+					'pretext' => sprintf( ':shield: LoginArmor Alert - %s', $event['site_name'] ?? '' ),
+					'title'   => $title,
+					'fields'  => $fields,
+					'footer'  => 'Login Armor',
+					'ts'      => time(),
 				],
 			],
 		];

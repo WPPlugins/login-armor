@@ -122,7 +122,7 @@ class TwoFactorLogger extends ActivityLogger {
 	/**
 	 * Failed 2FA verification.
 	 *
-	 * Same anonymous-context caveat as on_verified() — explicit user attribution.
+	 * Same anonymous-context caveat as on_verified(): explicit user attribution.
 	 *
 	 * @param int    $user_id  WordPress user ID.
 	 * @param string $method   Method attempted.
@@ -146,7 +146,7 @@ class TwoFactorLogger extends ActivityLogger {
 	/**
 	 * Backup code used.
 	 *
-	 * Same anonymous-context caveat as on_verified() — explicit user attribution.
+	 * Same anonymous-context caveat as on_verified(): explicit user attribution.
 	 *
 	 * @param int $user_id   WordPress user ID.
 	 * @param int $remaining Number of remaining codes.
@@ -168,7 +168,7 @@ class TwoFactorLogger extends ActivityLogger {
 
 	/**
 	 * Trusted device granted. Fires during the 2FA verification flow, before
-	 * the auth cookie is set — explicit user attribution required.
+	 * the auth cookie is set: explicit user attribution required.
 	 *
 	 * @param int                                                                             $user_id WP user id.
 	 * @param array{id:string,label:string,ip_at_grant:string,granted_at:int,expires_at:int}  $device  Device metadata.
@@ -205,7 +205,7 @@ class TwoFactorLogger extends ActivityLogger {
 		}
 		// 'auto' = expiry/cleanup cron; 'admin' = back-office; 'user' = self-revoke
 		// in profile. Only the 'user' source carries a logged-in session at this
-		// point, so attribute explicitly to the device owner in all cases — the
+		// point, so attribute explicitly to the device owner in all cases: the
 		// log answers "whose device" first, "who revoked" via the description.
 		$this->log(
 			'2fa_device_revoked',
@@ -226,7 +226,7 @@ class TwoFactorLogger extends ActivityLogger {
 	 * A user was blocked at login for missing mandatory 2FA (grace expired).
 	 *
 	 * Fires from TwoFactor::intercept_login() before any auth cookie is set, so
-	 * the anonymous-context caveat applies — explicit user attribution required.
+	 * the anonymous-context caveat applies: explicit user attribution required.
 	 *
 	 * @param int $user_id WordPress user ID that was blocked.
 	 */
@@ -258,7 +258,7 @@ class TwoFactorLogger extends ActivityLogger {
 		if ( ! $user || ! $admin ) {
 			return;
 		}
-		// The admin is logged in when authorizing recovery — keep default
+		// The admin is logged in when authorizing recovery: keep default
 		// attribution (logged-in user = admin) so the log shows who acted.
 		$this->log(
 			'2fa_reset_via_recovery',

@@ -22,7 +22,7 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
 
 .la-root { min-width: 0; }
 
-/* Topbar (scoped under #la-root to win over legacy .la-topbar base rule lower in file — Task 14 will remove the legacy) */
+/* Topbar (scoped under #la-root to win over legacy .la-topbar base rule lower in file: Task 14 will remove the legacy) */
 #la-root .la-topbar {
 	display: grid;
 	grid-template-columns: 1fr auto;
@@ -46,8 +46,8 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
 	}
 }
 
-/* Brand — navigates back to Overview (V10.15). Pure click area, no
-   underline / no text color change on hover — user explicitly doesn't
+/* Brand: navigates back to Overview (V10.15). Pure click area, no
+   underline / no text color change on hover: user explicitly doesn't
    want a visible link affordance (V10.15.1). #la-root prefix + all
    pseudo-classes to beat WP admin's `a:hover { text-decoration: underline }`. */
 #la-root .la-brand,
@@ -69,7 +69,7 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
 	outline-offset: 2px;
 	border-radius: 6px;
 }
-/* <img> is a replaced element — ::after does not render on it. Wrap in span. */
+/* <img> is a replaced element, ::after does not render on it. Wrap in span. */
 .la-brand__logo-wrap {
 	position: relative;
 	display: inline-block;
@@ -161,7 +161,7 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
 	line-height: 1.4;
 }
 
-/* Quick jump ⌘K trigger + .la-topbar__right removed in Lot 18 V10.5 —
+/* Quick jump ⌘K trigger + .la-topbar__right removed in Lot 18 V10.5:
    the button was non-actionable (no handler, no palette, no shortcut).
    A real command palette is scoped for a future Lot if needed. */
 
@@ -247,11 +247,11 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
     text-decoration: underline;
 }
 
-/* Content links (prose inside cards, meta text links) — explicit class.
+/* Content links (prose inside cards, meta text links): explicit class.
    The global a { color: var(--la-info) } rule was colorizing every anchor
    blue, including button-styled anchors on dark backgrounds (action banner
    CTA, primary-btn, danger-btn, score CTA). Button anchor variants declare
-   their own color explicitly — use .la-link for prose links that should
+   their own color explicitly: use .la-link for prose links that should
    keep the WP info blue. */
 #la-root .la-link {
     color: var(--la-info);
@@ -376,7 +376,7 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
     padding-bottom: 100px;
 }
 
-/* ---------- Sidebar (Lot 18 — container removed from page.php; .la-sidebar__title
+/* ---------- Sidebar (Lot 18: container removed from page.php; .la-sidebar__title
    and below still used inside admin/views/sidebar/*.php which now mount inside
    the new .la-guide wrapper via dual-selector rules) ---------- */
 
@@ -404,7 +404,7 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
     border-bottom: none;
 }
 
-/* Accordion (<details>/<summary>) — native, no JS. */
+/* Accordion (<details>/<summary>): native, no JS. */
 details.la-sidebar__section {
     /* Reset the browser default padding introduced by <details>. */
 }
@@ -645,7 +645,7 @@ details.la-sidebar__section[open] {
 /*
  * 8 modules: Hide Login · Brute Force · Hardening · Detection
  *            Activity  · 2FA         · Login Headers · Salt Rotation
- * Desktop 4×2, tablet 3×3 (last row half-empty — acceptable), small tablet 2×4, mobile 1×8.
+ * Desktop 4×2, tablet 3×3 (last row half-empty: acceptable), small tablet 2×4, mobile 1×8.
  */
 .la-bento-health {
     display: grid;
@@ -1565,7 +1565,7 @@ details.la-sidebar__section[open] {
 /* ---------- Toast notifications ---------- */
 /*
  * V2.1.2 hotfix: previously top:48px right:20px which landed on top of the
- * LoginArmor admin tabs nav (Réglages, Activité, etc.) — text became
+ * LoginArmor admin tabs nav (Réglages, Activité, etc.): text became
  * unreadable behind the dark Réglages tab. Switched to bottom-right
  * (Gutenberg snackbar convention) and bumped z-index above any future
  * sticky-bar / nav element.
@@ -1617,9 +1617,29 @@ body.login-armor-page #wpbody-content {
 }
 
 body.login-armor-page .wrap,
-body.login-armor-page .notice {
-    /* Belt and suspenders: if any notice slips through, hide it. */
+body.login-armor-page .notice:not(.la-notice) {
+    /* Belt and suspenders: another plugin's notice has no business on this
+       screen, so anything that survives the purge in maybe_suppress_admin_notices()
+       is hidden here too. */
     display: none !important;
+}
+
+/* Login Armor's own notices are the exception, and they have to be. The five
+   that survive the purge are re-registered on this screen precisely because
+   their text points at it: a failed .htaccess write, an ambiguous block, an
+   unusable visitor IP, a conflicting plugin, alerts the hourly cap swallowed.
+   Until 2.6.1 they inherited the blanket rule above and rendered at zero
+   height, which is indistinguishable from not rendering at all.
+
+   Core prints them inside #wpbody-content, ahead of #la-root, and this shell
+   has neither .wrap nor .wp-header-end, so core's relocation script leaves
+   them where PHP put them: above the topbar. The left margin cancels the
+   -20px pull of #la-root and adds the 32px the topbar pads with, so the
+   notice lines up with the page rather than with the browser edge. */
+body.login-armor-page .notice.la-notice {
+    display: block;
+    margin: 16px 32px 0 12px;
+    box-sizing: border-box;
 }
 
 body.login-armor-page #la-root {
@@ -1635,11 +1655,11 @@ body.login-armor-page #la-root {
 }
 
 /* ========================================================================
-   Lot 5bis — Settings redesign (validated mock v7)
+   Lot 5bis: Settings redesign (validated mock v7)
    Design: Apple Security / High-End Light Mode
    ======================================================================== */
 
-/* --- Design tokens (Lot 5bis — Apple Security light) --- */
+/* --- Design tokens (Lot 5bis: Apple Security light) --- */
 #la-root {
     --la-amber: #FFD600;
     --la-amber-dark: #F5C800;
@@ -1675,7 +1695,7 @@ body.login-armor-page #la-root {
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
 }
 
-/* --- Card header (Lot 5bis override — higher specificity to beat Lot 1-4 base) --- */
+/* --- Card header (Lot 5bis override: higher specificity to beat Lot 1-4 base) --- */
 #la-root .la-card--section > .la-card-header {
     padding: 24px 28px;
     margin: 0;
@@ -1800,7 +1820,7 @@ body.login-armor-page #la-root {
     border: 1px solid var(--la-line);
 }
 
-/* --- Button variants (Lot 5bis — #la-root prefix beats base .la-btn) --- */
+/* --- Button variants (Lot 5bis: #la-root prefix beats base .la-btn) --- */
 #la-root .la-btn--primary {
     background: var(--la-amber);
     color: var(--la-text);
@@ -2195,7 +2215,7 @@ body.login-armor-page #la-root {
     font-size: 12.5px;
 }
 
-/* Code snippet on its own line inside the recovery list — block, full width,
+/* Code snippet on its own line inside the recovery list: block, full width,
    mono, subtle emerald accent to signal "run this". */
 #la-root .la-recovery__body .la-cli {
     display: block;
@@ -2337,7 +2357,7 @@ body.login-armor-page #la-root {
     gap: 10px;
 }
 
-/* Amber CTA button — high specificity to beat .la-btn--primary */
+/* Amber CTA button: high specificity to beat .la-btn--primary */
 #la-root .la-btn.la-btn--amber {
     display: inline-flex;
     align-items: center;
@@ -2573,7 +2593,7 @@ body.login-armor-page #la-root {
     50% { opacity: 1; transform: scale(1.05); }
 }
 
-/* Legacy Hardening score ring — scoped to .la-score-block so it doesn't
+/* Legacy Hardening score ring: scoped to .la-score-block so it doesn't
    leak onto the Lot 18 Security Score ring in Settings (which uses the
    same __bg class name but with r=44 + stroke-width=8 inline). */
 .la-score-block .la-score-ring__svg {
@@ -2724,7 +2744,7 @@ body.login-armor-page #la-root {
 
 
 /* ========================================================================
-   Lot 6 — Brute Force Protection + Detection & Logs
+   Lot 6: Brute Force Protection + Detection & Logs
    ======================================================================== */
 
 /* --- Number fields grid --- */
@@ -3009,7 +3029,7 @@ body.login-armor-page #la-root {
     animation: la-section-highlight 1.5s ease-out;
 }
 
-/* Legacy Lot 17 section-level collapse removed Lot 18 V10 — the new
+/* Legacy Lot 17 section-level collapse removed Lot 18 V10: the new
    `.la-setting-wrapper` (<details>/<summary>) pattern handles expansion
    natively. The old `.la-collapsed` class used to hide `.la-card-body`
    silently, which broke every module's expansion panel when the outer
@@ -3174,7 +3194,7 @@ body.login-armor-page #la-root {
 }
 
 /* ────────────────────────────────────────────────────────────────
-   Lot 13 — Login Page Security Headers
+   Lot 13: Login Page Security Headers
    ──────────────────────────────────────────────────────────────── */
 
 .la-code-preview {
@@ -3218,7 +3238,7 @@ body.login-armor-page #la-root {
 }
 
 /* ────────────────────────────────────────────────────────────────
-   Lot 11 — Salt Keys Rotator
+   Lot 11: Salt Keys Rotator
    ──────────────────────────────────────────────────────────────── */
 
 .la-kv-grid {
@@ -3280,7 +3300,7 @@ body.login-armor-page #la-root {
     scroll-margin-top: 100px;
 }
 
-/* ---------- Overview — All Quiet variant (Lot 17 / U4) ---------- */
+/* ---------- Overview: All Quiet variant (Lot 17 / U4) ---------- */
 .la-allquiet {
     padding: 40px 32px 32px;
     text-align: center;
@@ -3381,7 +3401,7 @@ body.login-armor-page #la-root {
     flex-shrink: 0;
 }
 
-/* Lot 14 — Hardening sub-panel (username blacklist) */
+/* Lot 14: Hardening sub-panel (username blacklist) */
 .la-sub-panel {
     margin-top: 18px;
     padding: 16px;
@@ -3430,7 +3450,7 @@ body.login-armor-page #la-root {
     margin-top: 1px;
 }
 
-/* ---------- Salt Rotator — first-rotation backup nag (Lot 15 / I) ---------- */
+/* ---------- Salt Rotator: first-rotation backup nag (Lot 15 / I) ---------- */
 .la-salt-backup-nag {
     display: flex;
     align-items: flex-start;
@@ -3630,7 +3650,7 @@ body.login-armor-page #la-root {
 .la-hero__statusrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .la-hero__statusrow .la-hero__status { margin-top: 0; }
 /* Firewall pill colour follows its OWN mode (blocking/monitoring/off), independent
-   of the threat level — the doubled class keeps it ahead of the .la-hero--<threat>
+   of the threat level: the doubled class keeps it ahead of the .la-hero--<threat>
    overrides above. */
 .la-hero__status.la-hero__status--fw-on { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.35); color: #6ee7b7; }
 .la-hero__status.la-hero__status--fw-on::before { background: var(--la-emerald); box-shadow: 0 0 10px var(--la-emerald); }
@@ -3782,7 +3802,7 @@ body.login-armor-page #la-root {
 	cursor: pointer;
 	transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
 }
-/* #la-root prefix mandatory — `#la-root a:hover { text-decoration: underline }`
+/* #la-root prefix mandatory, `#la-root a:hover { text-decoration: underline }`
  * at the top of this file has specificity (1,2,0), so a bare `.la-mod:hover`
  * (0,2,0) loses and the title + subtitle get underlined on hover. */
 #la-root .la-mod:hover {
@@ -3845,23 +3865,102 @@ body.login-armor-page #la-root {
 
 /* Chart */
 .la-chart {
-	flex: 1;
-	min-height: 180px;
 	position: relative;
 	margin: 4px 0 10px;
+	/* 2.7.3: the box now keeps the viewBox's own proportions.
+	   It used to be flex:1, so it took whatever height the card had after the
+	   grid stretched that card to match its taller neighbour: measured at
+	   381 x 391 from a 300 x 200 viewBox, which is a sparkline rendered 1.63
+	   times too tall. preserveAspectRatio="none" obeyed, every slope was
+	   exaggerated by that factor, and a quiet day looked like a seismograph.
+	   Asking for 3/2 makes the scaling isotropic, so the curve on screen is
+	   the curve the numbers describe. The card keeps any spare height below
+	   the chart instead of pouring it into the drawing. */
+	aspect-ratio: 3 / 2;
+	width: 100%;
+	min-height: 150px;
+	max-height: 300px;
+	/* The card is stretched by the grid to match its taller neighbour, and a
+	   chart that keeps its proportions cannot swallow that surplus. Paired
+	   with margin-bottom:auto on the foot below, these two auto margins share
+	   the leftover height above and below the pair instead of dropping all of
+	   it under the chart, which is what made the card look unfinished. */
+	margin-top: auto;
 }
 .la-chart svg {
 	width: 100%;
 	height: 100%;
 	display: block;
 }
-.la-chart__marker {
-	transform-origin: center;
-	animation: la-chart-pulse 2s ease-in-out infinite;
+/* 2.7.1: preserveAspectRatio="none" scales x and y by different factors, and a
+   stroke is scaled with them: the width of a horizontal segment is measured
+   down the y axis, a vertical one across x. Measured on a 1500px desktop, the
+   chart renders 381 x 391 from a 300 x 200 viewBox, so the flat baseline came
+   out at 2.5 x 1.95 = 4.9px while the sides of the same spike came out at
+   2.5 x 1.27 = 3.1px. One line, two thicknesses, which is most of what made
+   the chart look broken. non-scaling-stroke takes the width out of the
+   transform: 2.5px everywhere, whatever the card does. */
+.la-chart__line,
+.la-chart__rule {
+	vector-effect: non-scaling-stroke;
 }
-@keyframes la-chart-pulse {
-	0%, 100% { r: 4; }
-	50%      { r: 5.5; }
+/* The single reference line, drawn at the busiest hour and labelled with that
+   hour's count. It replaces three evenly spaced rules that carried no scale
+   and no labels, and so implied an axis the card never had. */
+.la-chart__rule {
+	stroke: var(--la-slate-200, #e2e8f0);
+	stroke-width: 1;
+	stroke-dasharray: 4 4;
+}
+/* The peak count, as HTML rather than <text>: this viewBox is stretched by
+   preserveAspectRatio="none" and would squash the glyphs with it. */
+.la-chart__peak {
+	position: absolute;
+	right: 2px;
+	top: clamp(0px, var(--la-peak-y, 0%), calc(100% - 14px));
+	transform: translateY(-100%);
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1;
+	color: var(--la-slate-400, #94a3b8);
+	background: rgba(255, 255, 255, 0.85);
+	padding: 1px 3px;
+	border-radius: 3px;
+	pointer-events: none;
+}
+/* The peak marker is an element over the chart, not a <circle> in it. Inside
+   that stretched coordinate system an r=4 circle rendered 10 x 16 px, the egg
+   the author reported; border-radius on a square box cannot be stretched by a
+   viewBox transform, and the percentages keep it on the point the line draws.
+   translate(-50%,-50%) is carried by every keyframe below: a transform set in
+   an animation replaces this one outright rather than adding to it. */
+.la-chart__marker {
+	position: absolute;
+	/* Clamped by its own radius, because the peak hour can be the first or the
+	   last one and a marker centred on 0% or 100% hangs half of itself outside
+	   the chart. Inside the SVG that never showed, since the viewport simply
+	   cut the circle in half: the dashboard widget has been rendering its
+	   "today" dot as a crescent that way for two releases. */
+	left: clamp(5.5px, var(--la-dot-x, 50%), calc(100% - 5.5px));
+	top: clamp(5.5px, var(--la-dot-y, 50%), calc(100% - 5.5px));
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: #dc2626;
+	border: 2px solid #fff;
+	box-sizing: border-box;
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+/* The pulse the author asked to keep, now motion-safe like the widget's. */
+@media (prefers-reduced-motion: no-preference) {
+	.la-chart__marker {
+		animation: la-chart-pulse 2s ease-in-out infinite;
+	}
+	@keyframes la-chart-pulse {
+		0%, 100% { transform: translate(-50%, -50%) scale(1); }
+		50%      { transform: translate(-50%, -50%) scale(1.35); }
+	}
 }
 .la-chart__foot {
 	display: flex;
@@ -3869,6 +3968,8 @@ body.login-armor-page #la-root {
 	font-size: 11px;
 	color: var(--la-slate-400);
 	font-weight: 500;
+	/* See .la-chart above: the other half of the vertical centring. */
+	margin-bottom: auto;
 }
 .la-chart__highlight { color: var(--la-red); font-weight: 600; }
 
@@ -4099,7 +4200,7 @@ body.login-armor-page #la-root {
 }
 .la-action-banner__skip:hover { color: var(--la-slate-900); background: rgba(15,23,42,0.04); }
 
-/* V2.1.20 — security advisory banner (Hide Login ↔ XML-RPC). Red-toned to
+/* V2.1.20: security advisory banner (Hide Login ↔ XML-RPC). Red-toned to
    read as an actionable warning, not a neutral tip like .la-action-banner. */
 .la-advisory {
 	margin-top: 16px;
@@ -4249,8 +4350,26 @@ body.login-armor-page #la-root {
 .la-fb-field select:focus,
 .la-fb-field input:focus { border-color: var(--la-slate-500); }
 .la-fb-spacer { flex: 1; min-width: 10px; }
+/* A filter that is a toggle, not a select: the label sits beside its box and
+   keeps its normal case, because "Include observations" is a sentence, not a
+   column heading. */
+.la-fb-field--check { justify-content: flex-end; min-width: 0; }
+.la-fb-field--check label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding-bottom: 7px;
+	font-size: 12px;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--la-slate-700);
+	cursor: pointer;
+}
+.la-fb-field--check input { margin: 0; }
+.la-fb-field--check input:disabled + * ,
+.la-fb-field--check input:disabled { cursor: default; }
 
-/* Sum strip — used by each tab for 4-metric summary */
+/* Sum strip: used by each tab for 4-metric summary */
 .la-sum-strip {
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
@@ -4276,6 +4395,13 @@ body.login-armor-page #la-root {
 .la-sum-box--red b { color: var(--la-red); }
 .la-sum-box--green b { color: var(--la-emerald-dark); }
 .la-sum-box--amber b { color: #92400e; }
+/* Observations: the bottom of the severity scale, and a link to them. Quiet on
+   purpose. Painting this number red is what made 235 scanner probes read as an
+   emergency. */
+a.la-sum-box--quiet { text-decoration: none; display: block; }
+a.la-sum-box--quiet:hover { border-color: var(--la-slate-400); }
+a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outline-offset: 2px; }
+.la-sum-box--quiet b { color: var(--la-slate-500); font-weight: 600; }
 .la-sum-box span {
 	font-size: 10px;
 	font-weight: 600;
@@ -4411,7 +4537,7 @@ body.login-armor-page #la-root {
 .la-mono { font-family: var(--la-font-mono); font-variant-numeric: tabular-nums; }
 
 /* GeoIP country badge (ISO code + localized name) next to displayed IPs (v2.3.0).
-   No flag emoji — Windows renders none, degrading them to bare letters. */
+   No flag emoji: Windows renders none, degrading them to bare letters. */
 #la-root .la-geo-badge {
 	display: inline-flex;
 	align-items: center;
@@ -4609,6 +4735,33 @@ body.login-armor-page #la-root {
 .la-bulk-bar__count b { color: var(--la-slate-900); }
 .la-bulk-bar__spacer { flex: 1 1 auto; }
 .la-bulk-bar .la-ghost-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* The scope line (2.7.1). It exists to say out loud what "select all" just
+   selected, because the header checkbox ticks one page and the administrator
+   has no way to tell 25 from 235 by looking. */
+.la-bulk-scope {
+	margin: -6px 0 12px;
+	padding: 9px 14px;
+	background: #fffbeb;
+	border: 1px solid #fde68a;
+	border-radius: var(--la-r-card-md);
+	font-size: 13px;
+	color: #92400e;
+	text-align: center;
+}
+.la-bulk-scope b { font-weight: 700; }
+.la-linkish {
+	padding: 0;
+	margin-left: 6px;
+	border: none;
+	background: none;
+	font: inherit;
+	color: #92400e;
+	text-decoration: underline;
+	cursor: pointer;
+}
+.la-linkish:hover { text-decoration: none; }
+.la-linkish:focus-visible { outline: 2px solid #92400e; outline-offset: 2px; }
 .la-incident-check {
 	width: 16px;
 	height: 16px;
@@ -4903,7 +5056,7 @@ body.login-armor-page #la-root {
 	overflow: visible;
 }
 #la-root .la-score-card .la-score-ring__bg {
-	/* Explicit — prevents the legacy .la-score-ring__bg rule (now scoped
+	/* Explicit: prevents the legacy .la-score-ring__bg rule (now scoped
 	   to .la-score-block for Hardening) from leaking through. */
 	stroke: rgba(255, 255, 255, 0.08);
 	stroke-width: 8;
@@ -4975,7 +5128,7 @@ body.login-armor-page #la-root {
 	color: var(--la-navy);
 }
 
-/* "New here? — Apply safe baseline" helper card (top of Settings). */
+/* "New here?: Apply safe baseline" helper card (top of Settings). */
 #la-root .la-baseline {
 	display: flex;
 	align-items: center;
@@ -5034,14 +5187,14 @@ body.login-armor-page #la-root {
 	#la-root .la-baseline__link { text-align: center; }
 }
 
-/* Request Firewall — enable card: space the CTA button away from the amber
+/* Request Firewall, enable card: space the CTA button away from the amber
    notice when the notice is directly followed by the actions (firewall has no
    body block between them, unlike Hide Login). */
 #la-root .la-hide-disabled__warning + .la-hide-disabled__actions {
 	padding-top: 16px;
 }
 
-/* Request Firewall — allowlist on two columns (IPs + "use my IP" | paths). */
+/* Request Firewall: allowlist on two columns (IPs + "use my IP" | paths). */
 #la-root .la-fw-allow-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -5068,7 +5221,34 @@ body.login-armor-page #la-root {
 	gap: 24px;
 }
 
-/* Collapsible category groups — turn the long module list into 5 foldable
+/* Settings search: one box above the five category accordions. The row wraps
+   and the input may shrink, so the counter never pushes it off screen on a
+   narrow window (same pattern as .la-secret-row further down). */
+#la-root .la-settings-search {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+#la-root .la-settings-search__input {
+	flex: 1 1 auto;
+	max-width: 560px;
+	min-width: 0;
+}
+#la-root .la-settings-search__count {
+	font-size: 12px;
+	color: var(--la-slate-500, #475569);
+	white-space: nowrap;
+}
+/* The filter hides modules, hardening rows and group headings with the
+   [hidden] attribute. The #la-root id already wins on specificity over the
+   flex display rules of .la-cat__body and .la-harden-row; !important is kept
+   as cheap defence against a later, more specific rule. The :not() leaves
+   hidden="until-found" alone, so a future panel can still be revealed by the
+   browser's own find. Same lesson as .la-transfer [hidden] further down. */
+#la-root .la-settings-col [hidden]:not([hidden="until-found"]) { display: none !important; }
+
+/* Collapsible category groups: turn the long module list into 5 foldable
    sections, each showing an active/total count, so the page scans at a glance. */
 #la-root .la-cat { background: transparent; border: none; }
 #la-root .la-cat__summary {
@@ -5129,7 +5309,7 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 SETTINGS ROW (V4 — quick-overview anchor, deep-links to form) == */
+/* === LOT 18 SETTINGS ROW (V4: quick-overview anchor, deep-links to form) == */
 /* ============================================================================ */
 
 #la-root .la-setting-row {
@@ -5224,7 +5404,7 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 V8 SETTINGS WRAPPER — collapsed row + inline expansion (details) === */
+/* === LOT 18 V8 SETTINGS WRAPPER: collapsed row + inline expansion (details) === */
 /* ============================================================================ */
 
 .la-setting-wrapper {
@@ -5240,7 +5420,7 @@ body.login-armor-page #la-root {
 .la-setting-wrapper > summary::-webkit-details-marker { display: none; }
 .la-setting-wrapper > summary::marker { content: ''; }
 
-/* Pure-CSS chevron — right by default, rotates 90° (pointing down) when open */
+/* Pure-CSS chevron: right by default, rotates 90° (pointing down) when open */
 #la-root .la-setting-wrapper .la-setting-row__chevron {
 	width: 10px;
 	height: 10px;
@@ -5271,7 +5451,7 @@ body.login-armor-page #la-root {
 	border-bottom-color: transparent;
 }
 
-/* The expanded body — connected card directly below the row */
+/* The expanded body: connected card directly below the row */
 .la-setting-wrapper__body {
 	background: #fff;
 	border: 1px solid var(--la-slate-200);
@@ -5285,7 +5465,7 @@ body.login-armor-page #la-root {
  * inside the wrapper: no border, no radius, no shadow, no margin. The
  * wrapper itself carries the outer border/radius. We also HIDE the inner
  * card-header (icon + title + status pill + Disable button) because the
- * wrapper's summary row already shows those elements — leaving the inner
+ * wrapper's summary row already shows those elements: leaving the inner
  * header would duplicate every module's header (BUG 1).
  */
 #la-root .la-setting-wrapper__body .la-card--section {
@@ -5311,7 +5491,7 @@ body.login-armor-page #la-root {
 }
 
 /*
- * "Forgot your login URL?" recovery details — rendered inside hide-login.php
+ * "Forgot your login URL?" recovery details: rendered inside hide-login.php
  * AFTER the main .la-card--section. Inside the wrapper body it should read
  * as a sub-hint pulled tight against the Hide Login form, not a second
  * standalone card (BUG 3).
@@ -5342,7 +5522,7 @@ body.login-armor-page #la-root {
 #la-root .la-setting-wrapper__body .la-section-subhint > summary::marker,
 #la-root .la-setting-wrapper__body .la-recovery > summary::marker { content: ''; }
 
-/* Disable button inside the summary row — muted red that deepens on hover
+/* Disable button inside the summary row: muted red that deepens on hover
    (BUG 4). Sits between the text and the chevron, flex-shrink so it
    never overlaps the row icon. #la-root prefix to beat the base .la-btn
    rules in the cascade. */
@@ -5452,7 +5632,7 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 V5 — FINAL POLISH PASS ========================================== */
+/* === LOT 18 V5: FINAL POLISH PASS ========================================== */
 /* ============================================================================ */
 
 /* --- S1: Settings column density (9 cards in one viewport height) --- */
@@ -5524,7 +5704,7 @@ body.login-armor-page #la-root {
 	font-weight: 700;
 }
 
-/* --- E2: Live view button — pulsing emerald dot --- */
+/* --- E2: Live view button, pulsing emerald dot --- */
 #la-root .la-live-dot {
 	width: 6px; height: 6px;
 	border-radius: 50%;
@@ -5633,7 +5813,7 @@ body.login-armor-page #la-root {
 	border-left: 4px solid var(--la-gold);
 }
 
-/* --- S3: Blocked access redirect cards — selected state + recommended pill --- */
+/* --- S3: Blocked access redirect cards, selected state + recommended pill --- */
 #la-root .la-radio-opt {
 	position: relative;
 	background: #fff;
@@ -5666,7 +5846,7 @@ body.login-armor-page #la-root {
 	border-radius: 4px;
 	font-size: 12px;
 }
-/* FTP recovery caveat — amber (not red). Disabling LoginArmor via FTP is
+/* FTP recovery caveat: amber (not red). Disabling LoginArmor via FTP is
    serious but not catastrophic-red; amber matches the severity and the
    rest of the design system's "warn" palette. */
 #la-root .la-danger-note {
@@ -5692,7 +5872,7 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 V6 — INCIDENT DETAIL =========================================== */
+/* === LOT 18 V6: INCIDENT DETAIL =========================================== */
 /* ============================================================================ */
 
 /* Hero */
@@ -5876,7 +6056,7 @@ body.login-armor-page #la-root {
 	position: relative;
 }
 
-/* Lot 18 V10.13 — when the incident has a mix of matched + related events
+/* Lot 18 V10.13: when the incident has a mix of matched + related events
    we render a 6th column with a small MATCH / RELATED pill. Rows flagged
    "related" get dimmed so the pattern events stand out visually. */
 #la-root .la-inc-timeline-card--with-match .la-inc-timeline__row {
@@ -6085,7 +6265,7 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 V8 DASHBOARD WIDGET — 5-section redesign scoped under .la-widget = */
+/* === LOT 18 V8 DASHBOARD WIDGET: 5-section redesign scoped under .la-widget = */
 /* ============================================================================ */
 
 /*
@@ -6104,7 +6284,7 @@ body.login-armor-page #la-root {
 	 * Cancel WP .inside padding on ALL four sides so the hero touches the
 	 * widget header on top AND the widget edges left/right/bottom. Some
 	 * WP versions render .postbox .inside with a non-zero padding-top
-	 * (dashboard admin theme variations) — the negative margin-top:-12px
+	 * (dashboard admin theme variations), the negative margin-top:-12px
 	 * covers both the 0-top and 12-top cases.
 	 */
 	margin: -12px;
@@ -6119,7 +6299,7 @@ body.login-armor-page #la-root {
  * on right); we keep that intact and just inject the shield as an
  * inline-block ::before on the inner <span> that WP 6.4+ always uses
  * to wrap the title text. If an older WP version renders .hndle
- * without the span wrapper, no shield renders — acceptable fallback.
+ * without the span wrapper, no shield renders: acceptable fallback.
  */
 #login_armor_dashboard .hndle > span:first-child::before {
 	content: '';
@@ -6289,19 +6469,64 @@ body.login-armor-page #la-root {
 .la-widget__trend-delta--up   { color: #f87171; }
 .la-widget__trend-delta--flat { color: #94a3b8; }
 
-.la-widget__spark {
+/* 2.7.1: the strip the two peak markers are positioned against. They left the
+   SVG for the same reason the Overview marker did (see .la-chart__marker):
+   preserveAspectRatio="none" scales x and y apart, so a <circle> in there is
+   an ellipse of whatever ratio the container happens to have. Measured in a
+   two-column dashboard: 240 x 48 units rendered at about 390 x 48, x scaled
+   1.63 against y scaled 1.00, and the "today" dot came out 11.8 x 7.3 px. */
+.la-widget__spark-wrap {
 	position: relative;
+	margin-top: 12px;
+}
+.la-widget__spark {
 	display: block;
 	width: 100%;
 	height: 48px;
-	margin-top: 12px;
 }
 .la-widget__spark-line {
 	stroke-dasharray: 300;
 	stroke-dashoffset: 300;
+	/* Same anisotropy, applied to the line width: 1.75 units read 2.8px across
+	   a vertical segment and 1.75px along a horizontal one. */
+	vector-effect: non-scaling-stroke;
 }
 .la-widget__spark-area  { opacity: 0; }
-.la-widget__spark-peak  { opacity: 0; transform-origin: center; transform-box: fill-box; }
+.la-widget__spark-peak {
+	position: absolute;
+	/* Same clamp as .la-chart__marker, and this is the chart it was written
+	   for: "today" is always the rightmost point, so its dot sat on 100% and
+	   the SVG viewport used to cut it into a crescent. The fallback radius is
+	   declared here because clamp() with an undefined custom property is
+	   invalid at computed-value time, which would drop `left` to auto. */
+	--la-dot-r: 4.5px;
+	left: clamp(var(--la-dot-r), var(--la-dot-x, 50%), calc(100% - var(--la-dot-r)));
+	top: clamp(var(--la-dot-r), var(--la-dot-y, 50%), calc(100% - var(--la-dot-r)));
+	opacity: 0;
+	border-radius: 50%;
+	box-sizing: border-box;
+	transform-origin: center;
+	/* Carried by every keyframe below: an animated transform replaces this
+	   declaration outright instead of composing with it. */
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+/* Sizes chosen to land on what the old circles actually rendered at: r=2.5 plus
+   a 1.25 stroke is 6.25 units tall, r=3.5 plus a 1.75 stroke is 8.75. */
+.la-widget__spark-peak--past {
+	--la-dot-r: 3.5px;
+	width: 7px;
+	height: 7px;
+	background: #64748b;
+	border: 1.25px solid #0f172a;
+}
+.la-widget__spark-peak--today {
+	--la-dot-r: 4.5px;
+	width: 9px;
+	height: 9px;
+	background: #10b981;
+	border: 2px solid #fff;
+}
 
 .la-widget__spark-meta {
 	position: relative;
@@ -6519,13 +6744,16 @@ body.login-armor-page #la-root {
 		animation: la-widget-peak-in 0.6s ease-out 1.4s forwards,
 		           la-widget-peak-pulse 2s ease-in-out 2s infinite;
 	}
+	/* 2.7.1: scale, not r. These markers are elements now, and an `r` keyframe
+	   on an element animates nothing at all: the dots would have appeared and
+	   then sat perfectly still. */
 	@keyframes la-widget-peak-in {
-		from { opacity: 0; r: 2.5; }
-		to   { opacity: 1; r: 2.5; }
+		from { opacity: 0; }
+		to   { opacity: 1; }
 	}
 	@keyframes la-widget-peak-pulse {
-		0%, 100% { r: 2.5; }
-		50%      { r: 3.8; }
+		0%, 100% { transform: translate(-50%, -50%) scale(1); }
+		50%      { transform: translate(-50%, -50%) scale(1.4); }
 	}
 }
 
@@ -6536,13 +6764,13 @@ body.login-armor-page #la-root {
 	.la-widget__spark-peak { opacity: 1; }
 }
 
-/* Narrow-column fallback — WP moves widget into a 1-col layout < 800px. */
+/* Narrow-column fallback: WP moves widget into a 1-col layout < 800px. */
 @media (max-width: 420px) {
 	.la-widget__grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 /*
- * Container-query fallbacks — WP dashboards use 1–4 columns and the widget
+ * Container-query fallbacks: WP dashboards use 1 to 4 columns and the widget
  * can land anywhere from ~240px to ~700px wide. At narrow widths we shrink
  * the big count, hide the inline "attacks blocked" label, drop the "Past 7
  * days" kicker, and collapse the grid to 2-col so the layout never wraps.
@@ -6565,15 +6793,15 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 HARDENING — grouped list + RECOMMENDED pill ==================== */
+/* === LOT 18 HARDENING: grouped list + RECOMMENDED pill ==================== */
 /* ============================================================================ */
 
 /* Body wrapper inside the Hardening .la-card--section. The outer
-   .la-setting-wrapper summary already shows "Hardening · X of 13" — the
+   .la-setting-wrapper summary already shows "Hardening · X of 13": the
    navy hero strip that used to repeat that info was removed in V10.2. */
 .la-harden-body { padding: 24px; }
 
-/* A single "category" of toggles — heading on one line (label+count left,
+/* A single "category" of toggles: heading on one line (label+count left,
    hint right), then a list of rows separated by 1px slate-100 dividers. */
 .la-harden-group {
 	border: 1px solid var(--la-slate-200);
@@ -6618,7 +6846,7 @@ body.login-armor-page #la-root {
 	line-height: 1.4;
 }
 
-/* One toggle row — text on the left, switch on the right. */
+/* One toggle row: text on the left, switch on the right. */
 .la-harden-row {
 	display: grid;
 	grid-template-columns: 1fr auto;
@@ -6657,7 +6885,7 @@ body.login-armor-page #la-root {
 }
 
 /* ============================================================================ */
-/* === LOT 18 V8 BF-FIELD — mono numeric input (label + input + suffix) ====== */
+/* === LOT 18 V8 BF-FIELD: mono numeric input (label + input + suffix) ====== */
 /* ============================================================================ */
 
 .la-bf-field {
@@ -6719,7 +6947,7 @@ body.login-armor-page #la-root {
 	white-space: nowrap;
 }
 
-/* Amber RECOMMENDED pill — same visual treatment across every module. */
+/* Amber RECOMMENDED pill: same visual treatment across every module. */
 .la-pill--recommended {
 	background: #fef3c7;
 	color: #92400e;
@@ -6733,7 +6961,7 @@ body.login-armor-page #la-root {
 	white-space: nowrap;
 }
 
-/* Responsive — stack group head on narrow screens. */
+/* Responsive: stack group head on narrow screens. */
 @media (max-width: 760px) {
 	.la-harden-group__head {
 		flex-direction: column;
@@ -6743,10 +6971,10 @@ body.login-armor-page #la-root {
 	.la-harden-group__hint { text-align: left; }
 }
 
-/* ============ Sponsored rail — OGEEAT + Crash-Test (Lot 19b) ============
+/* ============ Sponsored rail: OGEEAT + Crash-Test (Lot 19b) ============
    BEM-flavored class names (.wpf-card__body, not .wpf-card .wpf-body) to
    keep specificity flat. #la-root prefix on every rule to win cascade
-   against the WP admin baseline + the Lot 1–5bis base rules.
+   against the WP admin baseline + the Lot 1-5bis base rules.
 */
 #la-root .wpf-ads {
 	margin-top: 16px;
@@ -6996,7 +7224,7 @@ body.login-armor-page #la-root {
 	transform: rotate(-4deg);
 }
 
-/* Narrow asides — stack the crash hero so the badge stays visible. */
+/* Narrow asides: stack the crash hero so the badge stays visible. */
 @media (max-width: 360px) {
 	#la-root .wpf-crash-hero {
 		flex-direction: column;
@@ -7011,7 +7239,7 @@ body.login-armor-page #la-root {
 }
 
 /* ───────────────────────────────────────────────────────────────
- * Lot 21 — Breach Check section (v2.0.5)
+ * Lot 21: Breach Check section (v2.0.5)
  * Scoped under #la-root for the global cascade, matches the
  * existing Settings-section layout rhythm (la-field, la-toggle).
  * ─────────────────────────────────────────────────────────────── */
@@ -7060,7 +7288,7 @@ body.login-armor-page #la-root {
 /* Informational banner inside the Breach Check section explaining
  * the scope of the initial scan. Uses the plugin's brand tokens:
  * neutral slate surface with an emerald left accent (matching the
- * rest of the Settings page). Not alarmist — this is a "how it
+ * rest of the Settings page). Not alarmist: this is a "how it
  * works" explainer, not a warning. */
 #la-root .la-breach-info {
 	display: flex;
@@ -7114,7 +7342,7 @@ body.login-armor-page #la-root {
 	border: 1px solid var(--la-slate-200, #e2e8f0);
 	background: #fff;
 }
-/* Both lists signal "attention needed" — there is nothing healthy
+/* Both lists signal "attention needed": there is nothing healthy
  * about finding a password or an email in a public breach corpus.
  * Use amber on both; password-flagged keeps a stronger visual by
  * also tinting the background, because a known-leaked password
@@ -7186,7 +7414,7 @@ body.login-armor-page #la-root {
 	flex-shrink: 0;
 }
 
-/* Dashboard widget — red "attention needed" badge + subtle pulse
+/* Dashboard widget: red "attention needed" badge + subtle pulse
  * on the Breach Check tile when the flagged count is greater than
  * zero. The badge is positioned over the icon, not over the tile
  * corner, so it stays visible on WP's dark and light dashboards. */
@@ -7240,7 +7468,7 @@ body.login-armor-page #la-root {
 	border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
-/* V2.1.1 — Webhook section. Two-column top row (toggle + queue stats inline),
+/* V2.1.1: Webhook section. Two-column top row (toggle + queue stats inline),
    bounded inputs (max-width sized to fit a 64-char hex secret + buffer), and
    a small-button utility. The .la-input rule has max-width:420px globally;
    .la-input--bounded raises it to 560px so the secret hex fully fits. */
@@ -7273,7 +7501,7 @@ body.login-armor-page #la-root {
 #la-root .la-webhook-stats li { margin: 0; }
 #la-root .la-webhook-stats strong { color: var(--la-text, #1F2937); margin-right: 4px; }
 
-/* V2.1.1 — Activity Log Integrity bar. Compact horizontal strip below the
+/* V2.1.1: Activity Log Integrity bar. Compact horizontal strip below the
    sum-strip, NOT a full card. Single line at a comfortable height (~52px).
    Status lives in the pill, meta is a discreet inline string, action button
    is outlined (visible without shouting). Broken state spawns a focused
@@ -7319,7 +7547,7 @@ body.login-armor-page #la-root {
 #la-root .la-integrity-bar__btn { flex-shrink: 0; }
 #la-root .la-integrity-bar .la-btn.is-loading { opacity: .65; cursor: progress; }
 
-/* V2.1.5 — Chain coverage scope note (rows before chain_start_id). */
+/* V2.1.5: Chain coverage scope note (rows before chain_start_id). */
 #la-root .la-integrity-coverage-note {
 	display: flex;
 	align-items: flex-start;
@@ -7360,7 +7588,7 @@ body.login-armor-page #la-root {
 	border: 1.5px solid #fecaca;
 }
 
-/* V2.1.20 — amber "keys changed" state (benign security-key rotation). */
+/* V2.1.20: amber "keys changed" state (benign security-key rotation). */
 #la-root .la-status-pill--warn {
 	background: #fffbeb;
 	color: #b45309;
@@ -7381,7 +7609,15 @@ body.login-armor-page #la-root {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 14px;
-	align-items: start;
+	/* 2.7.1: stretch, not start. The two cards never hold the same amount of
+	   prose (the export card carries the webhook opt-in, the import card a
+	   file input), so `start` sized each one to its own text and the pair read
+	   as a rendering accident: two boxes of different heights with their
+	   buttons on two different baselines. Stretch makes both fill the row, and
+	   .la-transfer__actions below already carries margin-top:auto, which drops
+	   both action rows onto the same line. Below 900px the grid is one column
+	   and stretch has nothing left to equalise. */
+	align-items: stretch;
 	margin: 0 0 18px;
 }
 #la-root .la-transfer__card {
@@ -7447,4 +7683,19 @@ body.login-armor-page #la-root {
 #la-root .la-transfer [hidden] { display: none !important; }
 @media (max-width: 900px) {
 	#la-root .la-transfer { grid-template-columns: 1fr; }
+}
+
+/* 2.7.0 - "you have monitored long enough" banner, on the Request Firewall and
+   Bot Challenge sections. Deliberately quiet: it is an invitation to act, not
+   an alarm, and it sits directly above the mode selector it refers to. */
+#la-root .la-enforce-hint {
+	margin: 0 0 16px;
+	padding: 10px 14px;
+	border: 1px solid #d6e3f5;
+	border-left: 3px solid var(--la-blue, #2563eb);
+	border-radius: 8px;
+	background: #f8fbff;
+	color: var(--la-slate-700, #3c434a);
+	font-size: 13px;
+	line-height: 1.5;
 }

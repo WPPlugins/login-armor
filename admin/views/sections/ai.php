@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings section — AI Assistant (WP7 native AI Client).
+ * Settings section: AI Assistant (WP7 native AI Client).
  *
  * Connector status, opt-out, the deep-analysis cursor (with a clear privacy
  * warning), the usage counter, and a link to the native AI Connectors screen.
@@ -43,7 +43,7 @@ $la_ai_ready       = ( $la_ai_native && $la_ai_has_cred );
 					<?php endif; ?>
 				</h2>
 				<p class="la-card-subtitle">
-					<?php esc_html_e( 'On-demand AI analysis through your own WordPress 7 connector — explains incidents and advises on hardening. The plugin works fully without it.', 'login-armor' ); ?>
+					<?php esc_html_e( 'On-demand AI analysis through your own WordPress 7 connector: explains incidents and advises on hardening. The plugin works fully without it.', 'login-armor' ); ?>
 				</p>
 			</div>
 		</div>
@@ -142,7 +142,7 @@ $la_ai_ready       = ( $la_ai_native && $la_ai_has_cred );
 		<div class="la-inner-sep"></div>
 
 		<p class="la-ai-settings__privacy">
-			<?php esc_html_e( 'Privacy: analysis is opt-in per click. Nothing is sent to WPFormation — the request goes directly to your own AI connector. In default (minimised) mode, no IP address or username is ever sent in clear.', 'login-armor' ); ?>
+			<?php esc_html_e( 'Privacy: analysis is opt-in per click. Nothing is sent to WPFormation: the request goes directly to your own AI connector. In default (minimised) mode, no IP address or username is ever sent in clear.', 'login-armor' ); ?>
 		</p>
 	</div>
 </section>

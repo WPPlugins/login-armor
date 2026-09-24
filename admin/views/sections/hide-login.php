@@ -1,6 +1,6 @@
 <?php
 /**
- * Hide Login section — Settings tab.
+ * Hide Login section: Settings tab.
  *
  * Hide Login is opt-in. When disabled, this section shows a CTA to enable
  * the feature (with a URL preview). When enabled, it shows the full form
@@ -142,12 +142,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<span class="la-slug-result__label"><?php esc_html_e( 'Your login is at:', 'login-armor' ); ?></span>
 						<a class="la-slug-result__url" href="<?php echo esc_url( $la_login_url ); ?>" target="_blank" data-la-hide-url><?php echo esc_html( $la_login_url ); ?></a>
 						<span class="la-slug-result__note" data-la-redirect-note
-							data-note-404="<?php echo esc_attr__( 'All other paths — /wp-login.php, /wp-admin — return a 404 to scanners and bots.', 'login-armor' ); ?>"
-							data-note-url="<?php echo esc_attr__( 'All other paths — /wp-login.php, /wp-admin — redirect to your custom URL.', 'login-armor' ); ?>"
+							data-note-404="<?php echo esc_attr__( 'All other paths (/wp-login.php, /wp-admin) return a 404 to scanners and bots.', 'login-armor' ); ?>"
+							data-note-url="<?php echo esc_attr__( 'All other paths (/wp-login.php, /wp-admin) redirect to your custom URL.', 'login-armor' ); ?>"
 						><?php
 							echo 'url' === $la_redirect_type
-								? esc_html__( 'All other paths — /wp-login.php, /wp-admin — redirect to your custom URL.', 'login-armor' )
-								: esc_html__( 'All other paths — /wp-login.php, /wp-admin — return a 404 to scanners and bots.', 'login-armor' );
+								? esc_html__( 'All other paths (/wp-login.php, /wp-admin) redirect to your custom URL.', 'login-armor' )
+								: esc_html__( 'All other paths (/wp-login.php, /wp-admin) return a 404 to scanners and bots.', 'login-armor' );
 						?></span>
 					</div>
 				</div>
@@ -209,7 +209,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<?php if ( $la_is_ftp ) : ?>
 						<div class="la-danger-note">
 							<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
-							<span><strong><?php esc_html_e( 'Heads up:', 'login-armor' ); ?></strong> <?php esc_html_e( 'This disables Login Armor entirely. Use only if methods 1 & 2 fail.', 'login-armor' ); ?></span>
+							<span><strong><?php esc_html_e( 'Heads up:', 'login-armor' ); ?></strong> <?php esc_html_e( 'This disables Login Armor entirely, protection included. Try every other method first, safe mode below included.', 'login-armor' ); ?></span>
 						</div>
 					<?php endif; ?>
 				</li>

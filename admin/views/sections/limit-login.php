@@ -1,6 +1,6 @@
 <?php
 /**
- * Brute Force Protection section — Settings tab.
+ * Brute Force Protection section: Settings tab.
  *
  * When disabled, shows a CTA to enable brute force protection.
  * When enabled, shows lockout rules, IP safelist, and notification settings.

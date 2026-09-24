@@ -1,5 +1,5 @@
 /*!
- * LoginArmor — singleton confirmation modal.
+ * LoginArmor: singleton confirmation modal.
  * Exposes window.LA.confirm({...}) => Promise<boolean>.
  * Vanilla, zero dependency, native <dialog>.
  */

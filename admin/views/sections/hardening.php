@@ -1,16 +1,19 @@
 <?php
 /**
- * Hardening section — Settings tab (Lot 18 V8 redesign).
+ * Hardening section: Settings tab (Lot 18 V8 redesign).
  *
- * Renders a navy hero strip with the current X/13 enabled count +
- * progress bar, then groups the 13 toggles into three categories
- * (Surface reduction / Credential hardening / Request filtering).
- * Each row surfaces a RECOMMENDED pill for the 7 default toggles.
+ * Renders a navy hero strip with the current X/16 enabled count +
+ * progress bar, then groups the 16 toggles into four categories
+ * (Surface reduction / Credential hardening / Request filtering /
+ * Account monitoring). Each row surfaces a RECOMMENDED pill for the 7
+ * default toggles.
  *
  * @package LoginArmor
  *
  * @var array<string, bool>  $la_hardening Current hardening settings (key => enabled).
  * @var array<int, array{key: string, label: string, description: string}> $la_toggles Toggle definitions.
+ * @var bool $la_hard_https_on        Whether force_https is STORED on.
+ * @var bool $la_hard_https_effective Whether force_https is enforcing anything right now.
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
@@ -20,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /*
- * Group taxonomy. Keys reference the 15 toggle keys in DEFAULTS.
+ * Group taxonomy. Keys reference the 16 toggle keys in DEFAULTS.
  * Order inside each group is the display order in the UI. Every toggle in
  * get_toggles() MUST appear in exactly one group, or the rendered rows will
  * disagree with the "X of Y" header count (which is count(get_toggles())).
@@ -39,7 +42,7 @@ $la_hard_groups = [
 	'request'    => [
 		'label' => __( 'Request filtering', 'login-armor' ),
 		'hint'  => __( 'Block malformed, malicious, or automated requests.', 'login-armor' ),
-		'keys'  => [ 'block_php_uploads', 'disable_directory_listing', 'restrict_rest_api', 'protect_system_files', 'login_honeypot' ],
+		'keys'  => [ 'block_php_uploads', 'disable_directory_listing', 'restrict_rest_api', 'protect_system_files', 'login_honeypot', 'force_https' ],
 	],
 	'monitoring' => [
 		'label' => __( 'Account monitoring', 'login-armor' ),
@@ -48,7 +51,7 @@ $la_hard_groups = [
 	],
 ];
 
-// Recommended defaults — the 7 toggles set by "Apply recommended defaults".
+// Recommended defaults: the 7 toggles set by "Apply recommended defaults".
 // Must match the recommendedKeys array in admin.js (Lot 14 hardening UX).
 $la_hard_recommended = [
 	'disable_xmlrpc',
@@ -129,6 +132,28 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 										<?php endif; ?>
 									</b>
 									<small><?php echo wp_kses( $la_toggle['description'], [ 'code' => [], 'strong' => [], 'em' => [] ] ); ?></small>
+									<?php
+									/*
+									 * 2.7.0: the one toggle safe mode stands down, said on its own
+									 * row. Same note, same class and same lead sentence as the
+									 * firewall and bot-challenge cards, so the three read as one
+									 * interface rather than three inventions. Shown exactly when
+									 * the stored state and the applied one disagree, which on a
+									 * boolean toggle can only mean "stored on, enforcing nothing".
+									 * The switch beside it keeps the STORED value on purpose:
+									 * pre-unchecking it would turn the next save of this form into
+									 * a silent rollback of a toggle the administrator armed.
+									 */
+									?>
+									<?php if ( 'force_https' === $la_key && $la_hard_https_on && $la_hard_https_on !== $la_hard_https_effective ) : ?>
+										<div class="la-danger-note" data-la-https-safe-mode>
+											<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
+											<span>
+												<strong><?php esc_html_e( 'Safe mode is active.', 'login-armor' ); ?></strong>
+												<?php esc_html_e( 'Force HTTPS enforces nothing right now, whatever the switch beside it shows. Your setting is untouched and comes back the moment you remove LOGIN_ARMOR_SAFE_MODE from wp-config.php.', 'login-armor' ); ?>
+											</span>
+										</div>
+									<?php endif; ?>
 								</div>
 								<label class="la-toggle">
 									<input type="checkbox" name="<?php echo esc_attr( $la_key ); ?>" value="1" <?php checked( $la_is_on ); ?> />
@@ -203,7 +228,7 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 									<?php esc_html_e( 'existing user(s) match this blacklist:', 'login-armor' ); ?>
 									<span data-la-blacklist-warning-list><?php echo esc_html( implode( ', ', $la_blacklist_matches ) ); ?></span>.
 									<br>
-									<?php esc_html_e( 'These users will continue to log in normally — the blacklist applies only to new login attempts and registrations.', 'login-armor' ); ?>
+									<?php esc_html_e( 'These users will continue to log in normally: the blacklist applies only to new login attempts and registrations.', 'login-armor' ); ?>
 								</span>
 							</div>
 						</div>

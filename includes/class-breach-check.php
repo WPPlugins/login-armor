@@ -1,18 +1,18 @@
 <?php
 /**
- * Breach Check module — Lot 21 (v2.0.5).
+ * Breach Check module: Lot 21 (v2.0.5).
  *
  * Detects user passwords and email addresses that appear in public data
  * breach corpora, using two zero-key, zero-cost public APIs:
  *
- * - **Password side** — Have I Been Pwned's Pwned Passwords API
+ * - **Password side**: Have I Been Pwned's Pwned Passwords API
  *   (https://api.pwnedpasswords.com). Uses the k-anonymity range lookup:
  *   only the first 5 hex chars of the SHA-1 hash of the password ever
  *   leave our server. The full password and its full hash stay in
  *   process memory for the duration of the check and are never stored
  *   or logged. The API cannot infer which password we are checking.
  *
- * - **Email side** — XposedOrNot (https://api.xposedornot.com). Returns
+ * - **Email side**, XposedOrNot (https://api.xposedornot.com). Returns
  *   a list of breach names the email address appears in. We store the
  *   count and the breach labels on user meta for surfacing in the admin;
  *   we never store the raw API response.
@@ -21,7 +21,7 @@
  *
  * - **Fail-soft**: every API call has a short timeout (3 s) and any
  *   error (HTTP, JSON, rate-limit) causes the check to silently
- *   abort — we never block or delay a login because an external
+ *   abort: we never block or delay a login because an external
  *   service is down.
  *
  * - **Rate-limited**: positive AND negative results are cached in
@@ -104,7 +104,7 @@ class BreachCheck {
 		// Password check fires on the `authenticate` filter at priority 40,
 		// AFTER WordPress has validated the password but BEFORE it returns
 		// the user. We read the candidate password from $_POST on the same
-		// request — it's the only event where WP hands us both the plaintext
+		// request: it's the only event where WP hands us both the plaintext
 		// password and a confirmed successful auth. We never block; we only
 		// flag user meta.
 		add_filter( 'authenticate', array( $this, 'maybe_check_password_on_login' ), 40, 3 );
@@ -114,7 +114,7 @@ class BreachCheck {
 		add_action( 'wp_login', array( $this, 'maybe_check_email_on_login' ), 10, 2 );
 		add_action( 'profile_update', array( $this, 'maybe_check_email_on_profile_update' ), 10, 2 );
 
-		// Password change events — re-check whenever a user changes their password.
+		// Password change events: re-check whenever a user changes their password.
 		add_action( 'profile_update', array( $this, 'maybe_check_password_on_profile_update' ), 10, 2 );
 		add_action( 'password_reset', array( $this, 'check_password_after_reset' ), 10, 2 );
 
@@ -125,7 +125,7 @@ class BreachCheck {
 		// Surface the banner on the user's own profile.
 		add_action( 'admin_notices', array( $this, 'maybe_render_profile_notice' ) );
 
-		// Optional "force password reset" — redirect flagged users to the
+		// Optional "force password reset": redirect flagged users to the
 		// password reset flow on next admin page load when the option is on.
 		if ( (bool) get_option( self::OPTION_FORCE_RESET, false ) ) {
 			add_action( 'admin_init', array( $this, 'maybe_force_password_reset' ) );
@@ -151,7 +151,7 @@ class BreachCheck {
 	/**
 	 * Whether email checks are enabled (sub-toggle). Defaults OFF because
 	 * XposedOrNot is a separate external API an admin should opt into
-	 * explicitly — no silent network calls to a second vendor.
+	 * explicitly: no silent network calls to a second vendor.
 	 */
 	public static function is_email_check_enabled(): bool {
 		return self::is_enabled() && (bool) get_option( self::OPTION_CHECK_EMAILS, false );
@@ -164,11 +164,11 @@ class BreachCheck {
 	 * @param \WP_User|\WP_Error|null $user     Result from earlier filters.
 	 * @param string                  $username Username supplied.
 	 * @param string                  $password Password supplied.
-	 * @return \WP_User|\WP_Error|null Untouched — we never modify the auth result.
+	 * @return \WP_User|\WP_Error|null Untouched: we never modify the auth result.
 	 */
 	public function maybe_check_password_on_login( $user = null, $username = '', $password = '' ) {
 		if ( ! $user instanceof \WP_User ) {
-			return $user; // Auth failed or not yet resolved — nothing to do.
+			return $user; // Auth failed or not yet resolved: nothing to do.
 		}
 		if ( ! is_string( $password ) || '' === $password ) {
 			return $user;
@@ -177,7 +177,7 @@ class BreachCheck {
 			return $user;
 		}
 
-		// Fire the check but don't await — if the HTTP call takes 3 s we
+		// Fire the check but don't await: if the HTTP call takes 3 s we
 		// don't want it to delay the login. In practice WP is synchronous
 		// so we DO await, but the timeout cap keeps the worst case low.
 		$result = self::check_password( $password );
@@ -238,7 +238,7 @@ class BreachCheck {
 	}
 
 	/**
-	 * Hook: wp_password_reset — fires after a successful lost-password reset.
+	 * Hook: wp_password_reset, fires after a successful lost-password reset.
 	 *
 	 * Parameters untyped with guards: WP core passes ( WP_User, string ) but a
 	 * third-party plugin re-firing `password_reset` may pass a user ID or a
@@ -527,7 +527,7 @@ class BreachCheck {
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( 404 === $code ) {
-			// XposedOrNot returns 404 for clean emails — treat as a
+			// XposedOrNot returns 404 for clean emails: treat as a
 			// successful negative result and cache it.
 			$clean = array( 'leaked' => false, 'breaches' => array() );
 			set_transient( $cache_key, $clean, self::CACHE_TTL );
@@ -566,7 +566,7 @@ class BreachCheck {
 	/**
 	 * Render the breach notice on the user's own profile page.
 	 *
-	 * Admins also see it on other screens — we gate to the profile page
+	 * Admins also see it on other screens: we gate to the profile page
 	 * so the warning attaches to the remediation surface (password field
 	 * is right there).
 	 */
@@ -586,8 +586,8 @@ class BreachCheck {
 		$breaches      = (array) get_user_meta( $user_id, self::META_EMAIL_BREACHES, true );
 
 		if ( $pwd_flagged > 0 ) {
-			echo '<div class="notice notice-warning"><p><strong>' .
-				esc_html__( 'Login Armor — password breach notice', 'login-armor' ) . '</strong><br>';
+			echo '<div class="notice la-notice notice-warning"><p><strong>' .
+				esc_html__( 'Login Armor: password breach notice', 'login-armor' ) . '</strong><br>';
 			if ( $pwd_count > 0 ) {
 				echo esc_html(
 					sprintf(
@@ -608,14 +608,14 @@ class BreachCheck {
 		}
 
 		if ( $email_flagged > 0 && ! empty( $breaches ) ) {
-			echo '<div class="notice notice-info"><p><strong>' .
-				esc_html__( 'Login Armor — email breach notice', 'login-armor' ) . '</strong><br>';
+			echo '<div class="notice la-notice notice-info"><p><strong>' .
+				esc_html__( 'Login Armor: email breach notice', 'login-armor' ) . '</strong><br>';
 			echo esc_html(
 				sprintf(
 					/* translators: %d: number of data breaches in which the user's email address appears. */
 					_n(
-						'Your email address appears in %d publicly disclosed data breach. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password.',
-						'Your email address appears in %d publicly disclosed data breaches. Passwords you may have reused elsewhere could be exposed — make sure this site uses a unique password.',
+						'Your email address appears in %d publicly disclosed data breach. Passwords you may have reused elsewhere could be exposed: make sure this site uses a unique password.',
+						'Your email address appears in %d publicly disclosed data breaches. Passwords you may have reused elsewhere could be exposed: make sure this site uses a unique password.',
 						count( $breaches ),
 						'login-armor'
 					),
@@ -635,11 +635,11 @@ class BreachCheck {
 	/**
 	 * When "force password reset" is on, flagged users are redirected to
 	 * the edit-profile page on every admin load until they change their
-	 * password. We don't lock them out — we just nag persistently.
+	 * password. We don't lock them out: we just nag persistently.
 	 *
 	 * CRITICAL: this runs on admin_init, which fires BEFORE
 	 * get_current_screen() is populated. The v2.0.5 first cut used the
-	 * screen object to detect "user is already on profile.php" — which
+	 * screen object to detect "user is already on profile.php": which
 	 * returned null during admin_init, so profile.php itself triggered
 	 * a redirect to profile.php → ERR_TOO_MANY_REDIRECTS. The fix is
 	 * to use the $pagenow global (which IS set during admin_init) for
@@ -660,7 +660,7 @@ class BreachCheck {
 		}
 
 		// LOOP-BREAKER: on profile.php the user is already on the
-		// remediation screen — never redirect away from it.
+		// remediation screen: never redirect away from it.
 		if ( 'profile.php' === $pagenow || 'user-edit.php' === $pagenow ) {
 			return;
 		}
@@ -690,7 +690,7 @@ class BreachCheck {
 	/**
 	 * Scan every administrator's email address against XposedOrNot on
 	 * module activation (or when the email sub-toggle flips on). We
-	 * cannot do the same for passwords — WordPress stores them as
+	 * cannot do the same for passwords: WordPress stores them as
 	 * one-way bcrypt/phpass hashes, so there is nothing to recover and
 	 * check against HIBP in bulk. Password checks run opportunistically
 	 * on each user's next login, when the plaintext is briefly in scope
@@ -706,7 +706,7 @@ class BreachCheck {
 			array(
 				'role'   => 'administrator',
 				'fields' => array( 'ID', 'user_email' ),
-				'number' => 50, // sanity cap — 99% of sites have 1-5 admins.
+				'number' => 50, // sanity cap: 99% of sites have 1-5 admins.
 			)
 		);
 

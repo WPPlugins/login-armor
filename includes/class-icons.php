@@ -1,6 +1,6 @@
 <?php
 /**
- * Icons — Lucide-style SVG icon registry.
+ * Icons: Lucide-style SVG icon registry.
  *
  * @package LoginArmor
  */
@@ -48,7 +48,7 @@ final class Icons {
 	/**
 	 * Allowlist of SVG tags + attributes used by the icons in self::PATHS.
 	 * Passed to wp_kses() in self::print() so every echo'd icon goes through
-	 * an explicit escape boundary — the pattern WP.org plugin review expects.
+	 * an explicit escape boundary: the pattern WP.org plugin review expects.
 	 *
 	 * @var array<string, array<string, bool>>
 	 */
@@ -78,7 +78,7 @@ final class Icons {
 	 * Return an inline SVG for a named icon.
 	 *
 	 * Callers that immediately echo this value should prefer self::render()
-	 * instead — that path goes through wp_kses() with self::ALLOWED_SVG,
+	 * instead, that path goes through wp_kses() with self::ALLOWED_SVG,
 	 * which is the escape boundary WP.org plugin review expects. This
 	 * getter still exists for callers that compose the SVG into a larger
 	 * pre-escaped string.

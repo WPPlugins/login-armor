@@ -1,6 +1,6 @@
 <?php
 /**
- * Detection & Logs section — Settings tab.
+ * Detection & Logs section: Settings tab.
  *
  * When disabled, shows a CTA to enable detection & logging.
  * When enabled, shows log retention, auto-purge toggle, and manual purge.

@@ -17,7 +17,7 @@
  *
  * - **Confirmed core hooks only**: enforcement rides on three hooks that
  *   have existed since WP 3.5 and fire AFTER core has verified the form
- *   nonce — `registration_errors`, `user_profile_update_errors`, and
+ *   nonce: `registration_errors`, `user_profile_update_errors`, and
  *   `validate_password_reset`. We never depend on a newer filter whose
  *   availability we cannot guarantee on WP 6.8.
  *
@@ -29,7 +29,7 @@
  *
  * - **No lockout from expiration**: expired users are nagged toward the
  *   profile password field via a redirect that uses the same `$pagenow`
- *   loop-breaker proven in BreachCheck — never a hard block.
+ *   loop-breaker proven in BreachCheck: never a hard block.
  *
  * @package LoginArmor
  * @since   2.3.0
@@ -87,7 +87,7 @@ class PasswordPolicy {
 		add_action( 'after_password_reset', [ $this, 'stamp_after_reset' ], 10, 1 );
 		add_action( 'profile_update', [ $this, 'stamp_after_profile_update' ], 10, 2 );
 
-		// Expiration nag — only wired when an expiry window is configured.
+		// Expiration nag: only wired when an expiry window is configured.
 		if ( (int) self::get_settings()['expiration_days'] > 0 ) {
 			// Backfill a baseline timestamp on login so existing users are
 			// measured from "now", never retro-expired into a lockout.
@@ -145,7 +145,7 @@ class PasswordPolicy {
 	 *
 	 * Pure and side-effect free so it can be reused anywhere (admin
 	 * preview, future REST endpoint, CLI). An empty password yields no
-	 * errors — core treats an empty pass field as "no change", and the
+	 * errors: core treats an empty pass field as "no change", and the
 	 * surrounding hooks short-circuit before calling us in that case.
 	 *
 	 * @param string $password Candidate plaintext password.
@@ -193,7 +193,7 @@ class PasswordPolicy {
 			$errors[] = __( 'Password must not contain your username.', 'login-armor' );
 		}
 
-		// Compromised-password check — reuse the shipped HIBP k-anonymity
+		// Compromised-password check: reuse the shipped HIBP k-anonymity
 		// lookup. Only rejects on a CONFIRMED leak; a null result (API down)
 		// is fail-soft and lets the password through.
 		if ( ! empty( $s['block_compromised'] ) && class_exists( '\LoginArmor\BreachCheck' ) ) {
@@ -228,7 +228,7 @@ class PasswordPolicy {
 
 	/**
 	 * Front-end registration. Core registration does not collect a password
-	 * by default, but custom/commerce registration forms add `pass1` — we
+	 * by default, but custom/commerce registration forms add `pass1`: we
 	 * validate defensively when one is present.
 	 *
 	 * Parameter untyped with a default: a third-party plugin filtering
@@ -337,7 +337,7 @@ class PasswordPolicy {
 			return;
 		}
 		if ( '' === self::candidate_password() ) {
-			return; // No password field submitted — nothing changed.
+			return; // No password field submitted: nothing changed.
 		}
 		update_user_meta( $user_id, self::META_SET_AT, time() );
 	}
@@ -370,7 +370,7 @@ class PasswordPolicy {
 		}
 		$set_at = (int) get_user_meta( $user_id, self::META_SET_AT, true );
 		if ( $set_at <= 0 ) {
-			return false; // Unknown — backfilled on next login, never expire blindly.
+			return false; // Unknown: backfilled on next login, never expire blindly.
 		}
 		return ( time() - $set_at ) > ( $days * DAY_IN_SECONDS );
 	}

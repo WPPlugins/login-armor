@@ -34,7 +34,10 @@ class GenericWebhookChannel implements ChannelInterface {
 	 */
 	public function format( array $event ): array {
 		return [
-			'event'     => 'incident_created',
+			// Back-compat: an event with no machine name is an incident, the
+			// only thing this channel ever carried before 2.6.1.
+			'event'     => ( $event['event'] ?? '' ) !== '' ? (string) $event['event'] : 'incident_created',
+			'title'     => (string) ( $event['title'] ?? '' ),
 			'timestamp' => $event['timestamp'] ?? gmdate( 'c' ),
 			'site_url'  => $event['site_url'] ?? home_url(),
 			'data'      => [
@@ -46,6 +49,10 @@ class GenericWebhookChannel implements ChannelInterface {
 				'events_count'     => $event['events_count'] ?? 0,
 				'unique_ips'       => $event['unique_ips'] ?? 0,
 				'unique_usernames' => $event['unique_usernames'] ?? 0,
+				// Alerts the hourly cap refused since suppressed_since, so an
+				// automated consumer sees the gap instead of guessing.
+				'suppressed_count' => (int) ( $event['suppressed_count'] ?? 0 ),
+				'suppressed_since' => (string) ( $event['suppressed_since'] ?? '' ),
 			],
 		];
 	}

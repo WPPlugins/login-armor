@@ -15,6 +15,37 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Contract for notification delivery channels.
+ *
+ * Payload contract (every key is always present, filled by
+ * Dispatcher::build_event(); a channel never has to test for existence):
+ *
+ *  - event            string  Machine name of what happened:
+ *                             'incident_created', 'lockout_threshold',
+ *                             'admin_account_created',
+ *                             'admin_account_promoted', 'settings_imported'.
+ *                             A payload without it is an incident (back-compat).
+ *  - title            string  Human-readable headline for the event.
+ *  - pattern          string  Detection pattern, or the event name for the
+ *                             events that have no detection pattern.
+ *  - severity         int     1 Low, 2 Medium, 3 High, 4 Critical.
+ *  - severity_label   string  English label for the severity.
+ *  - ip               string  Source IP, empty when there is none.
+ *  - target_username  string  Targeted or concerned account, may be empty.
+ *  - events_count     int     Event-specific count (failed attempts, lockouts,
+ *                             settings applied).
+ *  - unique_ips       int     Incidents only, 0 elsewhere.
+ *  - unique_usernames int     Incidents only, 0 elsewhere.
+ *  - site_url         string  home_url() of the site.
+ *  - site_name        string  Blog name.
+ *  - timestamp        string  ISO-8601 UTC.
+ *  - admin_url        string  Deep link to the relevant Login Armor tab.
+ *  - is_test          bool    True only for the manual test send.
+ *
+ * Two keys are present only when the hourly cap swallowed alerts, and a
+ * channel must render them when they are:
+ *
+ *  - suppressed_count int     Alerts refused during the current hour.
+ *  - suppressed_since string  Start of that hour, 'HH:00' UTC.
  */
 interface ChannelInterface {
 

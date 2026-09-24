@@ -48,6 +48,129 @@ class Hardening {
 	/** @var int Upper bound on stored namespaces - a guard against a pasted file. */
 	private const MAX_REST_NAMESPACES = 50;
 
+	// ------------------------------------------------------------------
+	// .htaccess block discipline (2.6.1)
+	//
+	// The marker lines carry an em dash. They are spelled here with a
+	// `\u{2014}` escape so the source file itself stays free of the
+	// character, while the bytes written to disk are exactly the ones
+	// 2.6.0 and earlier wrote: a file produced by an older release must
+	// still be recognised, and its block replaced rather than duplicated.
+	// ------------------------------------------------------------------
+
+	/** @var string BEGIN marker of the uploads PHP-block. */
+	public const MARKER_UPLOADS_BEGIN = "# BEGIN LoginArmor \u{2014} Block PHP execution";
+
+	/** @var string END marker of the uploads PHP-block. */
+	public const MARKER_UPLOADS_END = "# END LoginArmor \u{2014} Block PHP execution";
+
+	/** @var string BEGIN marker of the root directory-listing block. */
+	public const MARKER_INDEXES_BEGIN = "# BEGIN LoginArmor \u{2014} Disable directory listing";
+
+	/** @var string END marker of the root directory-listing block. */
+	public const MARKER_INDEXES_END = "# END LoginArmor \u{2014} Disable directory listing";
+
+	/** @var string find_marked_block(): no marker at all, the block can be appended. */
+	public const BLOCK_ABSENT = 'absent';
+
+	/** @var string find_marked_block(): exactly one BEGIN followed by exactly one END. */
+	public const BLOCK_COMPLETE = 'complete';
+
+	/** @var string find_marked_block(): the block cannot be delimited, so it is left alone. */
+	public const BLOCK_AMBIGUOUS = 'ambiguous';
+
+	/**
+	 * Suffix of the one-shot backup.
+	 *
+	 * Appended to the .htaccess path, so the file is named
+	 * `.htaccess.login-armor.bak`: it still starts with `.ht`, which both
+	 * Apache and LiteSpeed deny serving out of the box.
+	 *
+	 * @var string
+	 */
+	public const HTACCESS_BACKUP_SUFFIX = '.login-armor.bak';
+
+	/**
+	 * Suffix of the advisory lock file.
+	 *
+	 * Also `.ht`-prefixed once appended. The file is deliberately left on
+	 * disk after the lock is released: removing it would race a second
+	 * process that has just opened it, and an empty `.htaccess.*.lock` is
+	 * harmless.
+	 *
+	 * @var string
+	 */
+	public const HTACCESS_LOCK_SUFFIX = '.login-armor.lock';
+
+	/** @var string Transient naming the file whose write failed (I/O). */
+	public const TRANSIENT_HTACCESS_FAILED = 'login_armor_htaccess_write_failed';
+
+	/** @var string Transient naming the file whose block could not be delimited. */
+	public const TRANSIENT_HTACCESS_AMBIGUOUS = 'login_armor_htaccess_ambiguous';
+
+	/**
+	 * @var string Option holding the LAST .htaccess failure, durably.
+	 *
+	 * The two transients above live five minutes, which is right for an admin
+	 * notice and useless for Tools > Site Health: that screen is opened days
+	 * later, once something has gone wrong, and a transient would have told it
+	 * nothing. Shape: array{path:string,kind:string,time:int}, autoload off.
+	 * Cleared by the first sync_htaccess() that completes without a failure.
+	 *
+	 * @since 2.7.0
+	 */
+	public const OPTION_HTACCESS_LAST_FAILURE = 'login_armor_htaccess_last_failure';
+
+	/**
+	 * Every reason a write can be refused, as the code that refused it knows.
+	 *
+	 * 2.7.1. Before this list the nine call sites all recorded `write`, so the
+	 * screen could only ever offer one explanation, and it offered the wrong
+	 * one for most of them: a lock held by a concurrent save was reported as a
+	 * permissions problem on a file whose permissions were correct.
+	 *
+	 * `write` stays in the list as the fallback for a site that forgets to
+	 * name itself, so a new gate still raises something rather than nothing.
+	 *
+	 * @since 2.7.1
+	 */
+	public const KNOWN_HTACCESS_FAILURES = array(
+		'backup',
+		'lock_open',
+		'lock_busy',
+		'read',
+		'partial_write',
+		'rename',
+		'unlink',
+		'ambiguous',
+		'write',
+	);
+
+	/**
+	 * @var int Failures recorded in THIS request.
+	 *
+	 * sync_htaccess() clears the durable record only when its own writers
+	 * recorded nothing, and the writers return void on two of the four paths.
+	 * Counting is the only way to tell a clean run from a silent one without
+	 * re-reading the option, which a concurrent request may have just written.
+	 *
+	 * @since 2.7.0
+	 */
+	private static int $htaccess_failures = 0;
+
+	/**
+	 * Test seam: byte count the next write reports instead of the real one.
+	 *
+	 * A partial write is the one failure mode that cannot be provoked from a
+	 * test without filling the volume, and it is the dangerous one: a short
+	 * `file_put_contents()` returns a number, not false, so a truncated temp
+	 * file would be renamed over a working .htaccess. Honoured only while
+	 * LOGIN_ARMOR_TESTING is defined, so it can never alter a site.
+	 *
+	 * @var int|null
+	 */
+	private static ?int $write_bytes_override = null;
+
 	/**
 	 * Default values for all toggles (all off).
 	 *
@@ -69,6 +192,7 @@ class Hardening {
 		'login_honeypot'           => false,
 		'disable_pingbacks'        => false,
 		'alert_admin_creation'     => false,
+		'force_https'              => false,
 	];
 
 	/** @var array<string, bool> Resolved settings for this request. */
@@ -80,7 +204,7 @@ class Hardening {
 	public function __construct() {
 		$this->settings = self::get_settings();
 
-		// Bail early when every toggle is off — zero overhead.
+		// Bail early when every toggle is off: zero overhead.
 		if ( ! in_array( true, $this->settings, true ) ) {
 			return;
 		}
@@ -144,6 +268,10 @@ class Hardening {
 		if ( ! empty( $this->settings['alert_admin_creation'] ) ) {
 			$this->register_alert_admin_creation();
 		}
+
+		if ( ! empty( $this->settings['force_https'] ) ) {
+			$this->register_force_https();
+		}
 	}
 
 	/**
@@ -160,7 +288,25 @@ class Hardening {
 			$stored = [];
 		}
 
-		return array_merge( self::DEFAULTS, $stored );
+		$settings = array_merge( self::DEFAULTS, $stored );
+
+		// 2.7.0: every value comes back a real boolean, whoever wrote it.
+		// save_settings() casts, but it is not the only writer: WP-CLI stores
+		// what the shell handed it, so `wp option patch update
+		// login_armor_hardening force_https false` writes the STRING "false".
+		// Two things went wrong with that string, and they cancelled each
+		// other out in a way that looked like the feature simply not working:
+		// `! empty( "false" )` is TRUE, so the toggle read as ON; and the
+		// constructor's `in_array( true, $settings, true )` bail is STRICT,
+		// so a module whose only enabled toggle held a string registered
+		// nothing at all. The documented way out of Force HTTPS goes through
+		// exactly that command, so it has to mean what an administrator
+		// typed.
+		foreach ( $settings as $key => $value ) {
+			$settings[ $key ] = LoginArmor::to_bool( $value );
+		}
+
+		return $settings;
 	}
 
 	/**
@@ -265,7 +411,15 @@ class Hardening {
 			[
 				'key'         => 'alert_admin_creation',
 				'label'       => __( 'Alert on new administrator', 'login-armor' ),
-				'description' => __( 'Log an activity entry and fire a notification whenever an account is created with, or promoted to, the administrator role — a common sign of compromise.', 'login-armor' ),
+				'description' => __( 'Log an activity entry and fire a notification whenever an account is created with, or promoted to, the administrator role, a common sign of compromise.', 'login-armor' ),
+			],
+			[
+				'key'         => 'force_https',
+				'label'       => __( 'Force HTTPS', 'login-armor' ),
+				'description' => __( 'Four effects: plain HTTP is redirected to HTTPS (temporary redirect), the admin is served over SSL, the two authentication cookies are marked Secure, and a request forwarded by a proxy listed in Trusted proxies counts as HTTPS for the rest of that request. Enable only from an HTTPS request. Behind a terminator whose address is not listed in Trusted proxies, none of this can be believed, so the option stands down entirely and ENFORCES NOTHING until you declare that proxy: no redirect, no admin over SSL, no Secure cookies. It says so in the admin when it happens. Turning it off removes only what Login Armor adds: WordPress keeps forcing the admin when the site address is HTTPS or FORCE_SSL_ADMIN is set, and a Strict-Transport-Security header that this toggle made effective stays pinned in every browser that already received it. Way out:', 'login-armor' )
+					. ' <code>wp option patch update login_armor_hardening force_https false</code>'
+					. ' ' . __( 'Safe mode stands all four effects down too, without changing this setting, and enforcement comes back the moment you delete the line:', 'login-armor' )
+					. ' <code>define( \'LOGIN_ARMOR_SAFE_MODE\', true );</code>',
 			],
 		];
 	}
@@ -440,6 +594,584 @@ class Hardening {
 	}
 
 	// ------------------------------------------------------------------
+	// Shared .htaccess plumbing (2.6.1)
+	//
+	// Four writers used to carry their own copy of "read, decide, write".
+	// They now share one: find the marked block, refuse when it cannot be
+	// delimited, back the file up once, take an exclusive lock, and write
+	// atomically. There is a single file_put_contents() and a single
+	// rename() left in this module, so no caller can grow a write path that
+	// skips the backup or the lock again.
+	// ------------------------------------------------------------------
+
+	/**
+	 * Locate the LoginArmor block inside an .htaccess payload.
+	 *
+	 * Pure: it touches no file, which is what lets the offline suite drive
+	 * every branch directly.
+	 *
+	 * A block is usable only when exactly one BEGIN line is followed by
+	 * exactly one END line. Anything else is ambiguous and must be left
+	 * alone: without an END marker nothing says where the administrator's
+	 * own rules resume, so guessing would be another way to lose them.
+	 *
+	 * @param string $content Full file contents.
+	 * @param string $begin   BEGIN marker line, without its newline.
+	 * @param string $end     END marker line, without its newline.
+	 * @return array{status:string,start:int,end:int} Offsets bound the whole
+	 *                                                block, the newline that
+	 *                                                closes the END line
+	 *                                                included. They are -1
+	 *                                                unless the status is
+	 *                                                BLOCK_COMPLETE.
+	 */
+	public static function find_marked_block( string $content, string $begin, string $end ): array {
+		$offset       = 0;
+		$begin_starts = [];
+		$end_stops    = [];
+
+		$lines = preg_split( '/(?<=\n)/', $content );
+		foreach ( is_array( $lines ) ? $lines : [] as $line ) {
+			$length = strlen( (string) $line );
+			// Blanks on BOTH sides and the line ending are ignored: a file
+			// saved with CRLF is still recognised, and so is a block someone
+			// indented inside an <IfModule>. Not recognising an indented
+			// block would mean appending a second one.
+			$trimmed = trim( (string) $line );
+			if ( $trimmed === $begin ) {
+				$begin_starts[] = $offset;
+			} elseif ( $trimmed === $end ) {
+				$end_stops[] = $offset + $length;
+			}
+			$offset += $length;
+		}
+
+		if ( [] === $begin_starts && [] === $end_stops ) {
+			return [
+				'status' => self::BLOCK_ABSENT,
+				'start'  => -1,
+				'end'    => -1,
+			];
+		}
+
+		if ( 1 !== count( $begin_starts ) || 1 !== count( $end_stops ) || $end_stops[0] <= $begin_starts[0] ) {
+			return [
+				'status' => self::BLOCK_AMBIGUOUS,
+				'start'  => -1,
+				'end'    => -1,
+			];
+		}
+
+		return [
+			'status' => self::BLOCK_COMPLETE,
+			'start'  => $begin_starts[0],
+			'end'    => $end_stops[0],
+		];
+	}
+
+	/**
+	 * Swap the bytes between two offsets, leaving every other byte in place.
+	 *
+	 * @param string $content Full file contents.
+	 * @param int    $start   First byte of the block.
+	 * @param int    $end     First byte after the block.
+	 * @param string $block   Replacement block, newline-terminated.
+	 * @return string The new contents.
+	 */
+	public static function replace_marked_block( string $content, int $start, int $end, string $block ): string {
+		// A block that ended the file without a final newline keeps that
+		// shape: the point is to change nothing the caller did not ask for.
+		if ( ! str_ends_with( substr( $content, $start, $end - $start ), "\n" ) ) {
+			$block = rtrim( $block, "\r\n" );
+		}
+
+		return substr( $content, 0, $start ) . $block . substr( $content, $end );
+	}
+
+	/**
+	 * The line ending a file mostly uses.
+	 *
+	 * An .htaccess edited on Windows, or served from a checkout with
+	 * `core.autocrlf`, is CRLF throughout. Writing an LF-only block into it
+	 * would make the file mixed, and the next pass would rewrite the block
+	 * again because the bytes never match. The block is therefore rendered
+	 * with whichever ending already dominates.
+	 *
+	 * @param string $content Full file contents.
+	 * @return string "\r\n" or "\n".
+	 */
+	public static function dominant_eol( string $content ): string {
+		$crlf = substr_count( $content, "\r\n" );
+		$bare = substr_count( $content, "\n" ) - $crlf;
+
+		return $crlf > $bare ? "\r\n" : "\n";
+	}
+
+	/**
+	 * Render the canonical block, which is LF-only, with a given line ending.
+	 *
+	 * @param string $block Canonical block.
+	 * @param string $eol   Line ending to use.
+	 * @return string The block, ready to be written.
+	 */
+	public static function render_block( string $block, string $eol ): string {
+		if ( "\n" === $eol ) {
+			return $block;
+		}
+
+		return str_replace( "\n", $eol, $block );
+	}
+
+	/**
+	 * Append the block to a file that does not carry one yet.
+	 *
+	 * @param string $content Full file contents.
+	 * @param string $block   Block to append, newline-terminated.
+	 * @param string $eol     Line ending to close the last line with when the
+	 *                        file does not end with one.
+	 * @return string The new contents.
+	 */
+	public static function append_marked_block( string $content, string $block, string $eol = "\n" ): string {
+		if ( '' === $content ) {
+			return $block;
+		}
+		if ( ! str_ends_with( $content, "\n" ) ) {
+			$content .= $eol;
+		}
+
+		return $content . $block;
+	}
+
+	/**
+	 * Record, durably, that one .htaccess file could not be brought in line.
+	 *
+	 * Called from every path that sets one of the two short-lived transients,
+	 * which are kept exactly as they were: the admin notices and
+	 * Settings\Importer read them, and five minutes is the right life there.
+	 * This is the copy Site Health reads, long after the notice has gone.
+	 *
+	 * @since 2.7.0
+	 *
+	 * The REASON is kept, not flattened to one word.
+	 *
+	 * 2.7.1: nine call sites recorded `write`, covering seven different
+	 * causes, and one of them is a lock held by a concurrent save. The screen
+	 * then told the administrator to check permissions on a file whose
+	 * permissions were correct, about a condition that repairs itself on the
+	 * next save. Measured on a real site: every gate of the write sequence
+	 * succeeded when replayed as the site's own user, while the record still
+	 * said `write`. The code knew which gate refused and threw it away.
+	 *
+	 * An unknown reason is kept as `write` rather than dropped: a new call
+	 * site that forgets to name itself must still raise something, and the
+	 * wording for `write` stays the cautious generic one.
+	 *
+	 * @param string $path Full path to the .htaccess file.
+	 * @param string $kind One of KNOWN_HTACCESS_FAILURES. Anything else is
+	 *                     recorded as the generic `write`.
+	 */
+	public static function record_htaccess_failure( string $path, string $kind ): void {
+		++self::$htaccess_failures;
+
+		update_option(
+			self::OPTION_HTACCESS_LAST_FAILURE,
+			array(
+				'path' => $path,
+				'kind' => in_array( $kind, self::KNOWN_HTACCESS_FAILURES, true ) ? $kind : 'write',
+				'time' => time(),
+			),
+			false
+		);
+	}
+
+	/**
+	 * Whether a recorded failure is one that repairs itself.
+	 *
+	 * A lock held by another request means a second save was running at that
+	 * instant, and the next save takes the lock and writes. Telling somebody
+	 * to go and inspect their server for that is worse than saying nothing:
+	 * it sends them looking for a fault that is not there, and it teaches
+	 * them to ignore the next notice, which may be real.
+	 *
+	 * @param string $kind Recorded reason.
+	 */
+	public static function htaccess_failure_is_transient( string $kind ): bool {
+		return 'lock_busy' === $kind;
+	}
+
+	/**
+	 * One sentence per reason, said the same way everywhere.
+	 *
+	 * The notice, the answer the Hardening tab gets when it saves, and the
+	 * Site Health test all read this, so an administrator who sees the problem
+	 * twice sees the same words and the same advice. Three of them are
+	 * genuinely about permissions and say so; the others are not, and used to
+	 * say so anyway.
+	 *
+	 * @param string $kind Recorded reason.
+	 * @param string $path Full path, already known to the caller.
+	 */
+	public static function htaccess_failure_message( string $kind, string $path ): string {
+		$file = '' === $path ? __( 'the .htaccess file', 'login-armor' ) : $path;
+
+		switch ( $kind ) {
+			case 'lock_busy':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'Another save was writing %s at that moment, so this one stood aside rather than risk a half-written file. Nothing is wrong with the file: save the Hardening tab again and the rule is applied.', 'login-armor' ),
+					$file
+				);
+
+			case 'lock_open':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'Login Armor could not create its lock file next to %s, so it changed nothing. The directory itself has to be writable, not only the file.', 'login-armor' ),
+					$file
+				);
+
+			case 'backup':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'Login Armor could not copy %s aside, so it changed nothing: it never edits that file without a backup, because that is how hand-written rules get lost. Check that the directory is writable and that the volume is not full.', 'login-armor' ),
+					$file
+				);
+
+			case 'read':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'Login Armor could not read %s, so it did not try to change it and a rule you switched on is saved but not applied. Check the file permissions.', 'login-armor' ),
+					$file
+				);
+
+			case 'partial_write':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'The new %s came back short and was discarded, so the original is untouched and a rule you switched on is saved but not applied. That usually means the volume is full.', 'login-armor' ),
+					$file
+				);
+
+			case 'rename':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'Login Armor prepared the new %s but could not put it in place, so the original is untouched and a rule you switched on is saved but not applied. Check that the directory is writable.', 'login-armor' ),
+					$file
+				);
+
+			case 'unlink':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'The rule was removed from %s, but the now empty file could not be deleted. Nothing is broken: the file is simply still there.', 'login-armor' ),
+					$file
+				);
+
+			case 'ambiguous':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'The Login Armor markers in %s do not form exactly one complete block, so nothing says where your own rules resume and Login Armor refuses to touch it. Repair the marker lines by hand, then save the Hardening tab again.', 'login-armor' ),
+					$file
+				);
+		}
+
+		return sprintf(
+			/* translators: %s: full path of the .htaccess file. */
+			__( 'Login Armor could not write to %s, so a rule you switched on is saved but not applied. Check the file permissions and the free space on the volume.', 'login-armor' ),
+			$file
+		);
+	}
+
+	/**
+	 * Copy an existing .htaccess aside, once and only once.
+	 *
+	 * The copy is taken before the first modification and never refreshed:
+	 * its value is precisely that it predates anything this plugin did. A
+	 * backup that cannot be taken refuses the write, because the whole point
+	 * of the 2.6.1 fix is that an administrator never loses rules silently.
+	 *
+	 * @param string $path Full path to the .htaccess file.
+	 * @return bool True when a usable backup exists, or when there was
+	 *              nothing to back up because the file does not exist yet.
+	 */
+	public static function backup_htaccess_once( string $path ): bool {
+		if ( ! file_exists( $path ) ) {
+			return true;
+		}
+
+		$backup = $path . self::HTACCESS_BACKUP_SUFFIX;
+		// is_file(), not file_exists(): a directory sitting at that name is
+		// not a backup, and copy() would fail on it.
+		if ( is_file( $backup ) ) {
+			return true;
+		}
+
+		// copy() rather than read-then-write: one syscall, and it cannot
+		// half-succeed the way a truncating rewrite can.
+		if ( ! @copy( $path, $backup ) ) {
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'backup' );
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Take the exclusive advisory lock guarding one .htaccess file.
+	 *
+	 * Non-blocking on purpose: a busy lock means another request is already
+	 * rewriting this exact file, and waiting inside a page load would be
+	 * worse than refusing. The caller surfaces the refusal through the
+	 * failure transient, and the admin re-toggles.
+	 *
+	 * @param string $path Full path to the .htaccess file.
+	 * @return resource|false The locked handle, or false when the lock is busy
+	 *                        or could not be created.
+	 */
+	private static function lock_htaccess( string $path ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		$handle = @fopen( $path . self::HTACCESS_LOCK_SUFFIX, 'c' );
+		if ( false === $handle ) {
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'lock_open' );
+			return false;
+		}
+
+		if ( ! @flock( $handle, LOCK_EX | LOCK_NB ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			@fclose( $handle );
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'lock_busy' );
+			return false;
+		}
+
+		return $handle;
+	}
+
+	/**
+	 * Release a lock taken by lock_htaccess().
+	 *
+	 * The lock file itself is left on disk: unlinking it would race a second
+	 * process that has already opened it and would then be locking a name
+	 * nobody else sees.
+	 *
+	 * @param resource $handle Handle returned by lock_htaccess().
+	 */
+	private static function release_htaccess_lock( $handle ): void {
+		@flock( $handle, LOCK_UN );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		@fclose( $handle );
+	}
+
+	/**
+	 * Make the next atomic write report this byte count. Tests only.
+	 *
+	 * Ignored outside the offline suite: see `$write_bytes_override`.
+	 *
+	 * @param int|null $bytes Byte count to report, or null to stop pretending.
+	 */
+	public static function set_write_bytes_override( ?int $bytes ): void {
+		if ( ! defined( 'LOGIN_ARMOR_TESTING' ) || ! LOGIN_ARMOR_TESTING ) {
+			return;
+		}
+		self::$write_bytes_override = $bytes;
+	}
+
+	/**
+	 * The module's one and only .htaccess write.
+	 *
+	 * Renders to a temp file in the same directory, then renames onto the
+	 * final path, so a failed flush can never leave a truncated .htaccess.
+	 * The path is always a parameter: nothing here computes it from ABSPATH,
+	 * which keeps Plugin Check's ABSPATH sniff scoped to the two root
+	 * helpers that legitimately need it.
+	 *
+	 * A short write is treated exactly like a failed one. On a full volume
+	 * `file_put_contents()` returns the number of bytes it managed to write
+	 * rather than false, and renaming that truncated temp over the real file
+	 * is the very data loss this module now exists to prevent. The temp file
+	 * is removed on every failure path, including the one where the write
+	 * reported false after creating it.
+	 *
+	 * @param string $path     Full path to the .htaccess file.
+	 * @param string $contents Full new contents.
+	 * @return bool True on success.
+	 */
+	private static function write_htaccess_atomic( string $path, string $contents ): bool {
+		$tmp = $path . '.tmp-' . wp_generate_password( 8, false );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$bytes = @file_put_contents( $tmp, $contents, LOCK_EX );
+
+		if ( null !== self::$write_bytes_override && defined( 'LOGIN_ARMOR_TESTING' ) && LOGIN_ARMOR_TESTING ) {
+			$bytes = self::$write_bytes_override;
+		}
+
+		if ( false === $bytes || strlen( $contents ) !== $bytes ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			@unlink( $tmp );
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'partial_write' );
+			return false;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		if ( ! @rename( $tmp, $path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			@unlink( $tmp );
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'rename' );
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Insert or refresh a marked block, preserving everything around it.
+	 *
+	 * The contract, in order:
+	 *   1. take the exclusive lock, or refuse at once (failure transient);
+	 *   2. read the file, or refuse when it exists and cannot be read;
+	 *   3. an ambiguous block is never touched (ambiguity transient);
+	 *   4. a complete block is replaced precisely, byte for byte outside it,
+	 *      and rendered with the line ending the file already uses;
+	 *   5. no block at all means append, on a line of its own;
+	 *   6. a missing file is created with the block alone;
+	 *   7. contents already correct means no write at all, and no backup;
+	 *   8. otherwise back the file up once, then write atomically.
+	 *
+	 * @param string $path  Full path to the .htaccess file.
+	 * @param string $block Canonical block, newline-terminated.
+	 * @param string $begin BEGIN marker line.
+	 * @param string $end   END marker line.
+	 * @return bool True when the file holds the wanted block afterwards.
+	 */
+	private static function sync_marked_block( string $path, string $block, string $begin, string $end ): bool {
+		$lock = self::lock_htaccess( $path );
+		if ( false === $lock ) {
+			return false;
+		}
+
+		try {
+			$exists   = file_exists( $path );
+			$contents = '';
+			if ( $exists ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+				$read = @file_get_contents( $path );
+				if ( false === $read ) {
+					set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+					self::record_htaccess_failure( $path, 'read' );
+					return false;
+				}
+				$contents = (string) $read;
+			}
+
+			if ( ! $exists ) {
+				$wanted = $block;
+			} else {
+				$found = self::find_marked_block( $contents, $begin, $end );
+				if ( self::BLOCK_AMBIGUOUS === $found['status'] ) {
+					set_transient( self::TRANSIENT_HTACCESS_AMBIGUOUS, $path, MINUTE_IN_SECONDS * 5 );
+					self::record_htaccess_failure( $path, 'ambiguous' );
+					return false;
+				}
+				$eol      = self::dominant_eol( $contents );
+				$rendered = self::render_block( $block, $eol );
+				$wanted   = self::BLOCK_COMPLETE === $found['status']
+					? self::replace_marked_block( $contents, $found['start'], $found['end'], $rendered )
+					: self::append_marked_block( $contents, $rendered, $eol );
+			}
+
+			if ( $exists && $wanted === $contents ) {
+				return true;
+			}
+
+			if ( ! self::backup_htaccess_once( $path ) ) {
+				return false;
+			}
+
+			return self::write_htaccess_atomic( $path, $wanted );
+		} finally {
+			self::release_htaccess_lock( $lock );
+		}
+	}
+
+	/**
+	 * Remove a marked block, preserving everything around it.
+	 *
+	 * Same discipline as `sync_marked_block()`: an ambiguous block is never
+	 * stripped, and the file is backed up once before it is changed.
+	 *
+	 * @param string $path              Full path to the .htaccess file.
+	 * @param string $begin             BEGIN marker line.
+	 * @param string $end               END marker line.
+	 * @param string $legacy            Verbatim block written by releases that
+	 *                                  predate the BEGIN/END markers, or ''.
+	 * @param bool   $delete_when_empty Delete the file when stripping leaves
+	 *                                  nothing but whitespace.
+	 * @return bool True when the file is in the wanted state afterwards.
+	 */
+	private static function strip_marked_block( string $path, string $begin, string $end, string $legacy, bool $delete_when_empty ): bool {
+		if ( ! file_exists( $path ) ) {
+			return true;
+		}
+
+		$lock = self::lock_htaccess( $path );
+		if ( false === $lock ) {
+			return false;
+		}
+
+		try {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$read = @file_get_contents( $path );
+			if ( false === $read ) {
+				set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+				self::record_htaccess_failure( $path, 'read' );
+				return false;
+			}
+
+			$contents = (string) $read;
+			if ( '' === $contents ) {
+				return true;
+			}
+
+			$found = self::find_marked_block( $contents, $begin, $end );
+			if ( self::BLOCK_AMBIGUOUS === $found['status'] ) {
+				set_transient( self::TRANSIENT_HTACCESS_AMBIGUOUS, $path, MINUTE_IN_SECONDS * 5 );
+				self::record_htaccess_failure( $path, 'ambiguous' );
+				return false;
+			}
+
+			$cleaned = self::BLOCK_COMPLETE === $found['status']
+				? substr( $contents, 0, $found['start'] ) . substr( $contents, $found['end'] )
+				: $contents;
+
+			if ( '' !== $legacy ) {
+				$cleaned = str_replace( $legacy, '', $cleaned );
+			}
+
+			if ( $cleaned === $contents ) {
+				return true;
+			}
+
+			if ( ! self::backup_htaccess_once( $path ) ) {
+				return false;
+			}
+
+			if ( $delete_when_empty && '' === trim( $cleaned ) ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+				if ( ! @unlink( $path ) ) {
+					set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+					self::record_htaccess_failure( $path, 'unlink' );
+					return false;
+				}
+				return true;
+			}
+
+			return self::write_htaccess_atomic( $path, $cleaned );
+		} finally {
+			self::release_htaccess_lock( $lock );
+		}
+	}
+
+	// ------------------------------------------------------------------
 	// Toggle: block_php_uploads
 	// ------------------------------------------------------------------
 
@@ -450,7 +1182,7 @@ class Hardening {
 	 * via the update_option hook (see register_htaccess_sync).
 	 */
 	private function register_block_php_uploads(): void {
-		// The .htaccess is written/removed by the save hook — nothing to do at runtime.
+		// The .htaccess is written/removed by the save hook: nothing to do at runtime.
 		// On first activation, ensure the file exists.
 		$this->maybe_write_uploads_htaccess();
 	}
@@ -470,108 +1202,69 @@ class Hardening {
 	}
 
 	/**
-	 * Write the .htaccess file that blocks PHP execution.
+	 * Canonical block that blocks PHP execution in a directory.
 	 *
-	 * Wraps the rules in `# BEGIN/END LoginArmor` markers so the toggle-off
-	 * path (`remove_uploads_htaccess`) can strip just our block instead of
-	 * deleting the whole file — important on sites where the uploads
-	 * directory already had admin-authored rules (hotlink protection,
-	 * mime restrictions, etc.).
+	 * @return string BEGIN line, rules and END line, newline-terminated.
+	 */
+	public static function uploads_block(): string {
+		return self::MARKER_UPLOADS_BEGIN . "\n"
+			. "<Files *.php>\n"
+			. "deny from all\n"
+			. "</Files>\n"
+			. self::MARKER_UPLOADS_END . "\n";
+	}
+
+	/**
+	 * Write, or refresh, the .htaccess block that stops PHP in uploads.
 	 *
-	 * Atomic write: render to a temp file in the same directory, then rename
-	 * onto the final path. A failed write surfaces an admin notice instead of
-	 * silently leaving the toggle UI out of sync with the on-disk state.
+	 * Until 2.6.0 this function rendered the five lines above and wrote them
+	 * over the WHOLE file, on every Hardening save and on every
+	 * `SafeBaseline::apply()`. An administrator's own rules (hotlink
+	 * protection, MIME restrictions) were destroyed each time, although this
+	 * very docblock promised the opposite. Since 2.6.1 only the marked block
+	 * is ever rewritten; see `sync_marked_block()` for the full contract.
 	 *
 	 * @param string $path Full path to the .htaccess file.
-	 * @return bool True on success.
+	 * @return bool True when the file holds the wanted block afterwards.
 	 */
 	public static function write_uploads_htaccess( string $path ): bool {
-		$rules  = "# BEGIN LoginArmor — Block PHP execution\n";
-		$rules .= "<Files *.php>\n";
-		$rules .= "deny from all\n";
-		$rules .= "</Files>\n";
-		$rules .= "# END LoginArmor — Block PHP execution\n";
-
-		$tmp = $path . '.tmp-' . wp_generate_password( 8, false );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$bytes = @file_put_contents( $tmp, $rules, LOCK_EX );
-		if ( false === $bytes ) {
-			set_transient( 'login_armor_htaccess_write_failed', $path, MINUTE_IN_SECONDS * 5 );
-			return false;
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-		if ( ! @rename( $tmp, $path ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			@unlink( $tmp );
-			set_transient( 'login_armor_htaccess_write_failed', $path, MINUTE_IN_SECONDS * 5 );
-			return false;
-		}
-		return true;
+		return self::sync_marked_block(
+			$path,
+			self::uploads_block(),
+			self::MARKER_UPLOADS_BEGIN,
+			self::MARKER_UPLOADS_END
+		);
 	}
 
 	/**
 	 * Remove LoginArmor's PHP-block rules from uploads/.htaccess.
 	 *
-	 * Strips only the LoginArmor BEGIN/END block (or the legacy single-line
-	 * marker written by v2.0.4 and earlier) so admin-authored rules are
-	 * preserved. If the file becomes empty after stripping, it is removed
-	 * altogether to keep the directory tidy.
+	 * Strips only the LoginArmor BEGIN/END block (or the legacy marker
+	 * written by v2.0.4 and earlier) so admin-authored rules are preserved.
+	 * If nothing but whitespace is left, the file is removed altogether to
+	 * keep the directory tidy, which is the behaviour this module has always
+	 * had here.
 	 *
-	 * Mirrors the safe-strip pattern already used by
-	 * `remove_directory_listing_htaccess()`.
+	 * The two sidecars stay behind on purpose. `.htaccess.login-armor.bak`
+	 * is the administrator's copy of the file as it was before this plugin
+	 * ever touched it, and deleting it here would throw away the only thing
+	 * that survives a mistake. `.htaccess.login-armor.lock` is left because
+	 * unlinking it would race a process that has already opened it. Both are
+	 * `.ht`-prefixed, so Apache and LiteSpeed deny serving them, and both are
+	 * empty of anything an attacker could want beyond the rules themselves.
 	 */
 	public static function remove_uploads_htaccess(): void {
 		$upload_dir = wp_get_upload_dir();
 		$htaccess   = trailingslashit( $upload_dir['basedir'] ) . '.htaccess';
 
-		if ( ! file_exists( $htaccess ) ) {
-			return;
-		}
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$contents = (string) @file_get_contents( $htaccess );
-		if ( '' === $contents ) {
-			return;
-		}
-
-		// Strip the modern BEGIN/END block.
-		$cleaned = preg_replace(
-			'/\n?# BEGIN LoginArmor — Block PHP execution.*?# END LoginArmor — Block PHP execution\n?/s',
-			'',
-			$contents
+		self::strip_marked_block(
+			$htaccess,
+			self::MARKER_UPLOADS_BEGIN,
+			self::MARKER_UPLOADS_END,
+			// Legacy block written before BEGIN/END markers existed (v2.0.4 and earlier).
+			"# LoginArmor \u{2014} Block PHP execution\n<Files *.php>\ndeny from all\n</Files>\n",
+			true
 		);
-		// Legacy block written before BEGIN/END markers existed (v2.0.4 and earlier).
-		$cleaned = str_replace(
-			"# LoginArmor — Block PHP execution\n<Files *.php>\ndeny from all\n</Files>\n",
-			'',
-			(string) $cleaned
-		);
-
-		if ( $cleaned === $contents ) {
-			return;
-		}
-
-		// File is now empty (or just whitespace) → remove it; otherwise
-		// rewrite atomically so admin rules are preserved.
-		if ( '' === trim( (string) $cleaned ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			@unlink( $htaccess );
-			return;
-		}
-
-		$tmp = $htaccess . '.tmp-' . wp_generate_password( 8, false );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$bytes = @file_put_contents( $tmp, $cleaned, LOCK_EX );
-		if ( false === $bytes ) {
-			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
-			return;
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-		if ( ! @rename( $tmp, $htaccess ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			@unlink( $tmp );
-			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
-		}
 	}
 
 	// ------------------------------------------------------------------
@@ -582,7 +1275,7 @@ class Hardening {
 	 * Register hooks to prevent author enumeration via ?author=N and REST API.
 	 *
 	 * Scope expanded in 2.0.5: removing only the `/wp/v2/users` endpoint left
-	 * three sibling leaks unaddressed — `/wp/v2/posts?_embed=1` carries
+	 * three sibling leaks unaddressed: `/wp/v2/posts?_embed=1` carries
 	 * `_embedded.author[].name`, the `/oembed/` family returns `author_name`
 	 * and `author_url`, and `wp-sitemap-users-N.xml` enumerates every
 	 * publishing account by login. All four surfaces are now gated together
@@ -796,7 +1489,7 @@ class Hardening {
 	 * Replace the user_nicename segment in an author URL with the obfuscated slug.
 	 *
 	 * Uses a scoped regex (`/author/<nicename>(/|$)`) so the substitution can
-	 * only hit the author permalink segment — never arbitrary occurrences of
+	 * only hit the author permalink segment: never arbitrary occurrences of
 	 * the nicename elsewhere in the URL.
 	 *
 	 * @param string $link      The original author URL.
@@ -829,7 +1522,7 @@ class Hardening {
 	 *
 	 * Swaps the `author_name` query var for `author` (numeric) so the query
 	 * hits the correct user. Requests with a non-matching slug fall through
-	 * unchanged, producing a 404 — never a disclosure of valid user_logins.
+	 * unchanged, producing a 404: never a disclosure of valid user_logins.
 	 *
 	 * @param array<string, mixed> $query_vars Parsed query vars.
 	 * @return array<string, mixed>
@@ -1159,100 +1852,94 @@ class Hardening {
 	private function maybe_write_directory_listing_htaccess(): void {
 		$htaccess = ABSPATH . '.htaccess';
 
+		// A site without a root .htaccess is not running Apache-style config;
+		// creating one here would be a surprise, so this path stays read-only.
 		if ( ! file_exists( $htaccess ) ) {
 			return;
 		}
 
+		self::write_directory_listing_block( $htaccess );
+	}
+
+	/**
+	 * Write, or refresh, the directory-listing block in an .htaccess file.
+	 *
+	 * Split out of `maybe_write_directory_listing_htaccess()` so the path is
+	 * a parameter rather than an ABSPATH computation: the shared writers must
+	 * stay reusable and testable off a real WordPress root.
+	 *
+	 * @param string $path Full path to the root .htaccess file.
+	 * @return bool True when the file holds the wanted block afterwards.
+	 */
+	public static function write_directory_listing_block( string $path ): bool {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$contents = (string) @file_get_contents( $htaccess );
+		$read = @file_get_contents( $path );
+		if ( false === $read ) {
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'read' );
+			return false;
+		}
+
+		$contents = (string) $read;
 		if ( '' === $contents ) {
-			return;
+			return true;
 		}
 
-		if ( false !== strpos( $contents, 'Options -Indexes' ) ) {
-			return;
+		// Someone else (the admin, another plugin) may already disable the
+		// listing outside our markers; a second directive would be noise.
+		// Our own block does not count, or the toggle could never refresh it.
+		$found = self::find_marked_block( $contents, self::MARKER_INDEXES_BEGIN, self::MARKER_INDEXES_END );
+		if ( self::BLOCK_ABSENT === $found['status'] && str_contains( $contents, 'Options -Indexes' ) ) {
+			return true;
 		}
 
-		$rule = "\n# BEGIN LoginArmor — Disable directory listing\nOptions -Indexes\n# END LoginArmor — Disable directory listing\n";
+		$block = self::MARKER_INDEXES_BEGIN . "\nOptions -Indexes\n" . self::MARKER_INDEXES_END . "\n";
 
-		$tmp = $htaccess . '.tmp-' . wp_generate_password( 8, false );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$bytes = @file_put_contents( $tmp, $contents . $rule, LOCK_EX );
-		if ( false === $bytes ) {
-			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
-			return;
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-		if ( ! @rename( $tmp, $htaccess ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			@unlink( $tmp );
-			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
-		}
+		return self::sync_marked_block( $path, $block, self::MARKER_INDEXES_BEGIN, self::MARKER_INDEXES_END );
 	}
 
 	/**
 	 * Remove the Options -Indexes line from root .htaccess.
 	 *
-	 * Uses a regex bounded by `# BEGIN/END LoginArmor` markers so that admin
-	 * edits to whitespace or surrounding rules do not prevent removal.
-	 * Falls back to the legacy single-block string for sites upgraded from
-	 * an older version that did not write the END marker.
+	 * Strips only the bytes between the `# BEGIN/END LoginArmor` markers, so
+	 * admin rules on either side survive. Falls back to the legacy block
+	 * string for sites upgraded from a version that never wrote an END
+	 * marker. An ambiguous block is reported and left alone. Unlike the
+	 * uploads file, the root .htaccess is never deleted, even when nothing
+	 * but whitespace is left: other software expects it to exist.
 	 */
 	public static function remove_directory_listing_htaccess(): void {
 		$htaccess = ABSPATH . '.htaccess';
 
-		if ( ! file_exists( $htaccess ) ) {
-			return;
-		}
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$contents = (string) @file_get_contents( $htaccess );
-		if ( '' === $contents ) {
-			return;
-		}
-
-		$cleaned = preg_replace(
-			'/\n?# BEGIN LoginArmor — Disable directory listing.*?# END LoginArmor — Disable directory listing\n?/s',
-			'',
-			$contents
+		self::strip_marked_block(
+			$htaccess,
+			self::MARKER_INDEXES_BEGIN,
+			self::MARKER_INDEXES_END,
+			// Legacy block written before BEGIN/END markers existed.
+			"\n# LoginArmor \u{2014} Disable directory listing\nOptions -Indexes\n",
+			false
 		);
-		// Legacy block written before BEGIN/END markers existed.
-		$cleaned = str_replace(
-			"\n# LoginArmor — Disable directory listing\nOptions -Indexes\n",
-			'',
-			(string) $cleaned
-		);
-
-		if ( $cleaned === $contents ) {
-			return;
-		}
-
-		$tmp = $htaccess . '.tmp-' . wp_generate_password( 8, false );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$bytes = @file_put_contents( $tmp, $cleaned, LOCK_EX );
-		if ( false === $bytes ) {
-			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
-			return;
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-		if ( ! @rename( $tmp, $htaccess ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			@unlink( $tmp );
-			set_transient( 'login_armor_htaccess_write_failed', $htaccess, MINUTE_IN_SECONDS * 5 );
-		}
 	}
 
 	// ------------------------------------------------------------------
-	// .htaccess sync — toggle changes write/remove rules
+	// .htaccess sync: toggle changes write/remove rules
 	// ------------------------------------------------------------------
 
 	/**
 	 * Sync .htaccess rules when hardening settings are updated.
 	 *
-	 * Called from Admin::ajax_save_hardening() after save_settings().
+	 * Three callers, all after the toggles have been persisted:
+	 *   - Admin::ajax_save_hardening(), when an admin saves the tab;
+	 *   - Setup\SafeBaseline::apply(), when the guided baseline runs;
+	 *   - Settings\Importer::apply(), when an import changes either of the
+	 *     two toggles backed by an .htaccess file.
+	 *
+	 * None of them can be trusted to run on a file this plugin alone owns,
+	 * which is why every writer below only ever rewrites its own block.
 	 */
-	public static function sync_htaccess(): void {
+	public static function sync_htaccess(): bool {
 		$settings = self::get_settings();
+		$before   = self::$htaccess_failures;
 
 		// Block PHP in uploads.
 		$upload_dir = wp_get_upload_dir();
@@ -1270,6 +1957,23 @@ class Hardening {
 		} else {
 			self::remove_directory_listing_htaccess();
 		}
+
+		// Nothing recorded a failure or an ambiguity: whatever went wrong last
+		// time has been repaired, and a record that outlives its problem sends
+		// its reader chasing something that is already fixed.
+		if ( $before === self::$htaccess_failures ) {
+			delete_option( self::OPTION_HTACCESS_LAST_FAILURE );
+
+			return true;
+		}
+
+		// 2.7.1: this used to return void, and every caller ignored it because
+		// there was nothing to ignore. ajax_save_hardening() therefore answered
+		// `saved: true` whatever happened here, so the toggle showed as ON
+		// while the file did not carry the rule. A protection displayed as
+		// active but not applied is the worst thing a security plugin can put
+		// on a screen, and it was reachable from one failed file write.
+		return false;
 	}
 
 	// ------------------------------------------------------------------
@@ -1351,7 +2055,7 @@ class Hardening {
 
 	/**
 	 * Fire an alert when an existing account is promoted to administrator.
-	 * The creation-time role assignment (empty $old_roles) is skipped — that
+	 * The creation-time role assignment (empty $old_roles) is skipped: that
 	 * case is already covered by {@see check_new_user_role()} on user_register.
 	 *
 	 * @param int      $user_id   The user whose role changed.
@@ -1368,7 +2072,7 @@ class Hardening {
 
 	/**
 	 * Notify the site administrator and fire an extensibility hook when an
-	 * administrator account appears. Never blocks the operation — this is a
+	 * administrator account appears. Never blocks the operation: this is a
 	 * detection signal, not an access control.
 	 *
 	 * @param int    $user_id The affected user ID.
@@ -1411,8 +2115,674 @@ class Hardening {
 			);
 		}
 
-		$body = $line . "\n\n" . __( 'If this was expected, no action is needed. If not, review the account immediately — unexpected administrator accounts are a common sign of compromise.', 'login-armor' );
+		$body = $line . "\n\n" . __( 'If this was expected, no action is needed. If not, review the account immediately: unexpected administrator accounts are a common sign of compromise.', 'login-armor' );
 
 		wp_mail( (string) get_option( 'admin_email' ), $subject, $body );
+	}
+
+	// ------------------------------------------------------------------
+	// Toggle: force_https (2.7.0)
+	//
+	// Three effects, and nothing else:
+	//   1. an HTTP request is answered with a redirect to the same URL on
+	//      https, computed from the site's own address (never from a Host
+	//      header the client controls);
+	//   2. force_ssl_admin( true ), so WordPress builds admin URLs on https
+	//      and auth_redirect() refuses a plain-HTTP admin;
+	//   3. the two auth cookies are marked Secure.
+	//
+	// ROLLBACK PROMISE. Turning the toggle off removes exactly those three
+	// and nothing more. It does not touch `home`, `siteurl`, `.htaccess`,
+	// FORCE_SSL_ADMIN or any HSTS header: if WordPress still forces the
+	// admin afterwards, it is because the site address is https:// or the
+	// constant is defined in wp-config.php, and neither is ours to undo.
+	//
+	// A FOURTH effect, which is per-request and leaves nothing behind but is
+	// the widest of the four: $_SERVER['HTTPS'] is set to 'on' when a
+	// TRUSTED proxy reports https. That flips is_ssl() for the whole
+	// request, and is_ssl() decides the scheme get_home_url() returns, which
+	// auth cookie core writes and reads, and whether LoginHeaders sends
+	// HSTS. Nothing of it survives the request, so the rollback promise
+	// holds; but the enumeration would be wrong at three without it.
+	//
+	// BEHIND A TERMINATOR. PHP sees a plain HTTP connection from the proxy,
+	// so is_ssl() is false and core's own `force_ssl_admin() && ! is_ssl()`
+	// redirect in wp-login.php would bounce forever. That is why
+	// $_SERVER['HTTPS'] is set to 'on' as soon as the forwarded protocol is
+	// https AND the peer is on the trusted-proxy list: from that point core
+	// agrees with reality and no loop can form.
+	//
+	// THE LOOP GUARD, and why it gates all four effects rather than just the
+	// redirect. A terminator that is not on the trusted list is not a
+	// hypothetical: a CDN egress range rotates, a load balancer gets a new
+	// address, a site moves behind another proxy. No administrator acts, and
+	// the enable-time refusal never gets a chance to fire. In that state
+	// is_ssl() is false on every request, and each of the three visible
+	// effects is independently fatal:
+	//
+	//   - the redirect sends an https client back to the same https URL,
+	//     forever;
+	//   - force_ssl_admin( true ) makes core's own auth_redirect() do the
+	//     same for /wp-admin, so removing only our redirect would move the
+	//     loop into core rather than close it;
+	//   - the cookie filters are worse than either. wp_set_auth_cookie()
+	//     writes SECURE_AUTH_COOKIE when the filter says secure, while
+	//     wp_parse_auth_cookie() reads AUTH_COOKIE when is_ssl() is false.
+	//     The cookie that gets minted is one nothing ever reads back, so
+	//     nobody can stay signed in at all.
+	//
+	// So when something upstream says https and this site may not believe
+	// it, the module registers NOTHING, records a marker, and says so in the
+	// admin. The site keeps working over the TLS its terminator is already
+	// doing; declaring the proxy brings every effect back, and the marker
+	// removes itself. Refusing to believe the header for anything
+	// security-bearing is unchanged: all an attacker gains by sending it is
+	// not being redirected to https for their own request, which they could
+	// have had by not following the redirect.
+	// ------------------------------------------------------------------
+
+	/**
+	 * Set while a terminator reports https from an address this site does not
+	 * declare as a proxy. Autoload is off: it is absent on every healthy
+	 * site, so WordPress's notoptions cache makes the read free anyway.
+	 *
+	 * @since 2.7.0
+	 */
+	public const OPTION_TERMINATOR_UNDECLARED = 'login_armor_https_terminator_undeclared';
+
+	// ------------------------------------------------------------------
+	// WHOSE ADDRESS IS IN THAT MARKER, and why it is not an instruction.
+	//
+	// The marker is written exactly when an UNTRUSTED peer sends a
+	// forwarded-protocol header claiming https. Any visitor can produce that
+	// with one request. So a notice that told an administrator to add the
+	// recorded address to Trusted proxies would be a way for an attacker to
+	// have this plugin ask its own administrator to trust the attacker: and
+	// an address on that list is believed when it declares the visitor's IP,
+	// which is the identity every lockout, quota and ban in this plugin rests
+	// on. That would be a worse outcome than the redirect loop the marker
+	// exists to report.
+	//
+	// Three things keep it honest, and none of them costs the legitimate case
+	// anything, because a real terminator is in front of EVERY request while
+	// a probe is usually one:
+	//
+	//   1. the notice presents an OBSERVATION, never an instruction, and says
+	//      in the same breath that anyone on the internet can cause it, so
+	//      the address has to be confirmed against what the host or the CDN
+	//      documents before it is trusted;
+	//   2. the distinct peers are counted, to a small bound, because that is
+	//      the one thing that tells the two apart: a terminator is one
+	//      address or a small stable set, forgery is many. The notice says so
+	//      out loud as soon as a second address appears;
+	//   3. nothing is shown at all until the SAME peer has been seen twice,
+	//      which a terminator reaches on its second request and a one-shot
+	//      probe never reaches.
+	//
+	// The write rate is bounded by construction, so no amount of traffic can
+	// make the notice churn: a peer whose count has reached the threshold is
+	// never written again, new peers stop being recorded at the cap, and the
+	// "more than we record" flag is written once. Over the whole life of the
+	// situation that is at most MAX_TERMINATOR_PEERS * TERMINATOR_SIGHTINGS
+	// + 1 writes, whoever sends what, in whatever order.
+	// ------------------------------------------------------------------
+
+	/** How many distinct peers are recorded before the rest become a count. */
+	private const MAX_TERMINATOR_PEERS = 5;
+
+	/** How often one peer must be seen before the notice says anything. */
+	private const TERMINATOR_SIGHTINGS = 2;
+
+	/**
+	 * Whether the plugin's redirect must exit the request. Tests only.
+	 *
+	 * Honoured only while LOGIN_ARMOR_TESTING is defined, exactly like
+	 * `$write_bytes_override`: a site can never reach this.
+	 */
+	private static bool $exit_on_redirect = true;
+
+	/**
+	 * Let the offline suite observe the redirect instead of dying on it.
+	 *
+	 * @param bool $exit Whether send_redirect() should still exit().
+	 */
+	public static function set_exit_on_redirect( bool $exit ): void {
+		if ( ! defined( 'LOGIN_ARMOR_TESTING' ) || ! LOGIN_ARMOR_TESTING ) {
+			return;
+		}
+		self::$exit_on_redirect = $exit;
+	}
+
+	/**
+	 * Register the three effects of the toggle.
+	 *
+	 * WP-CLI and cron are excluded: both run without a browser, both are
+	 * routinely driven over the loopback in plain HTTP, and a redirect there
+	 * would turn `wp option patch update ... force_https false` (the
+	 * documented way out) into a command that cannot run.
+	 */
+	private function register_force_https(): void {
+		// SAFE MODE, and the WHOLE module rather than the redirect alone, for
+		// the same reason the undeclared-terminator guard below stands it all
+		// down: force_ssl_admin( true ) on its own moves the loop into core's
+		// auth_redirect(), and the two cookie filters on their own are worse
+		// still, because wp_set_auth_cookie() takes SECURE_AUTH_COOKIE from
+		// the FILTERED value while wp_parse_auth_cookie() takes the name from
+		// is_ssl(), so a session is minted that nothing reads back. Half a
+		// stand-down is a hard lockout, and this constant exists to END one.
+		//
+		// First, before trust_forwarded_https(): that one writes to $_SERVER
+		// and flips is_ssl() for everything downstream, so a check placed any
+		// later would leave the widest of the four effects standing.
+		if ( ! self::force_https_effective() ) {
+			return;
+		}
+
+		if ( ! self::force_https_applies( defined( 'WP_CLI' ) && WP_CLI, wp_doing_cron() ) ) {
+			return;
+		}
+
+		self::trust_forwarded_https();
+
+		// The loop guard. `! request_is_https() && forwarded_proto_is_https()`
+		// is exactly "something upstream says https and we may not believe
+		// it": had the peer been trusted, the first half would be false.
+		if ( ! LoginArmor::request_is_https() && LoginArmor::forwarded_proto_is_https() ) {
+			self::flag_undeclared_terminator();
+			return;
+		}
+		self::clear_undeclared_terminator();
+
+		force_ssl_admin( true );
+		add_filter( 'secure_auth_cookie', [ $this, 'force_secure_cookie' ] );
+		add_filter( 'secure_logged_in_cookie', [ $this, 'force_secure_cookie' ] );
+
+		// init, priority 0: after every plugin has loaded (so a site can still
+		// unhook this), and before auth_redirect() and before wp-login.php's
+		// own force_ssl_admin() check, both of which run after init.
+		add_action( 'init', [ $this, 'maybe_redirect_to_https' ], 0 );
+	}
+
+	/**
+	 * Count one sighting of an undeclared terminator, or forgery of one.
+	 *
+	 * Every exit that is not a write is deliberate: see the block above the
+	 * two constants for why the rate is bounded and what the counts are for.
+	 */
+	private static function flag_undeclared_terminator(): void {
+		$peer = isset( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+		if ( '' === $peer ) {
+			return;
+		}
+
+		$state = self::terminator_state();
+
+		if ( isset( $state['peers'][ $peer ] ) ) {
+			if ( $state['peers'][ $peer ] >= self::TERMINATOR_SIGHTINGS ) {
+				// Nothing left to learn about this one. This is what stops a
+				// peer that alternates with another from making the marker,
+				// and the notice, flap.
+				return;
+			}
+			++$state['peers'][ $peer ];
+		} elseif ( count( $state['peers'] ) < self::MAX_TERMINATOR_PEERS ) {
+			$state['peers'][ $peer ] = 1;
+		} elseif ( ! $state['more'] ) {
+			// Past the cap the addresses stop mattering: what matters is that
+			// there are more of them than a terminator could have.
+			$state['more'] = true;
+		} else {
+			return;
+		}
+
+		$state['seen'] = time();
+		update_option( self::OPTION_TERMINATOR_UNDECLARED, $state, false );
+	}
+
+	/**
+	 * The stored marker, in a shape the rest of this file can rely on.
+	 *
+	 * @return array{peers:array<string,int>,more:bool,seen:int}
+	 */
+	private static function terminator_state(): array {
+		$stored = get_option( self::OPTION_TERMINATOR_UNDECLARED, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		$peers  = array();
+		foreach ( (array) ( $stored['peers'] ?? array() ) as $peer => $count ) {
+			// An array key is always int|string, and PHP turns a numeric
+			// string key into an int, so the cast is what normalises it back.
+			// The cap is applied on READ as well as on write: a stored value
+			// that grew by some other route still cannot be walked forever.
+			if ( '' !== (string) $peer && count( $peers ) < self::MAX_TERMINATOR_PEERS ) {
+				$peers[ (string) $peer ] = max( 1, (int) $count );
+			}
+		}
+
+		return array(
+			'peers' => $peers,
+			'more'  => ! empty( $stored['more'] ),
+			'seen'  => (int) ( $stored['seen'] ?? 0 ),
+		);
+	}
+
+	/**
+	 * Forget it again, the moment the terminator is declared.
+	 *
+	 * Read before write: on a healthy site the option is absent, WordPress
+	 * serves that from its notoptions cache, and nothing is written.
+	 */
+	private static function clear_undeclared_terminator(): void {
+		if ( false !== get_option( self::OPTION_TERMINATOR_UNDECLARED, false ) ) {
+			delete_option( self::OPTION_TERMINATOR_UNDECLARED );
+		}
+	}
+
+	/**
+	 * What the admin notice is allowed to say, or null for "say nothing yet".
+	 *
+	 * Null until at least one peer has been seen TERMINATOR_SIGHTINGS times.
+	 * A real terminator reaches that on its second request; a single forged
+	 * probe never does, and a single forged probe is all it takes to write a
+	 * marker, which is why the threshold exists.
+	 *
+	 * @return array{peers:string[],distinct:int,more:bool,seen:int}|null
+	 */
+	public static function undeclared_terminator(): ?array {
+		if ( false === get_option( self::OPTION_TERMINATOR_UNDECLARED, false ) ) {
+			return null;
+		}
+		$state     = self::terminator_state();
+		$confirmed = array();
+		foreach ( $state['peers'] as $peer => $count ) {
+			if ( $count >= self::TERMINATOR_SIGHTINGS ) {
+				$confirmed[] = (string) $peer;
+			}
+		}
+		if ( empty( $confirmed ) ) {
+			return null;
+		}
+		sort( $confirmed );
+
+		return array(
+			'peers'    => $confirmed,
+			'distinct' => count( $state['peers'] ),
+			'more'     => $state['more'],
+			'seen'     => $state['seen'],
+		);
+	}
+
+	/**
+	 * Tell core the truth about a request that reached a trusted terminator
+	 * over TLS.
+	 *
+	 * Writes to $_SERVER on purpose, and only in the one direction that can
+	 * be proved: never from a header alone, always from a header sent by a
+	 * peer the administrator listed as a proxy. An existing HTTPS value is
+	 * left alone, so this can only ever add knowledge.
+	 */
+	private static function trust_forwarded_https(): void {
+		if ( ! is_ssl() && LoginArmor::request_is_https() ) {
+			$_SERVER['HTTPS'] = 'on';
+		}
+	}
+
+	/**
+	 * Mark the auth cookies Secure.
+	 *
+	 * Untyped with a default: `secure_auth_cookie` and
+	 * `secure_logged_in_cookie` are core filters and a third party may refire
+	 * them with a degraded arity.
+	 *
+	 * @param mixed $secure Current value.
+	 * @return bool
+	 */
+	public function force_secure_cookie( $secure = false ) {
+		unset( $secure );
+		return true;
+	}
+
+	/**
+	 * Send the plain-HTTP request to its https twin.
+	 */
+	public function maybe_redirect_to_https(): void {
+		// SAFE MODE, a second time. register_force_https() already refuses to
+		// hook this while the constant is set, so on the site's own path this
+		// line is unreachable; the callback is PUBLIC and sits on a core hook,
+		// and a theme that refires `init` or calls it outright is not on the
+		// site's own path. Sending a locked-out administrator to an https
+		// endpoint their site may not answer on is the one thing safe mode
+		// exists to stop, so it is stopped by both routes.
+		if ( ! self::force_https_effective() ) {
+			return;
+		}
+
+		if ( LoginArmor::request_is_https() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- force_https_target() is the sanitiser: sanitize_text_field() on a REQUEST_URI would destroy every %XX sequence (2.5.2).
+		$server = $_SERVER;
+
+		$target = self::force_https_target(
+			$server,
+			self::url_authority( home_url( '/' ) ),
+			self::url_authority( site_url() )
+		);
+		if ( null === $target ) {
+			return;
+		}
+
+		self::send_redirect( $target, self::force_https_status( $server ) );
+	}
+
+	/**
+	 * The https URL this request should have been made to, or null.
+	 *
+	 * Pure: everything it reads is a parameter, so the whole decision is
+	 * testable without a web server. Shaped like core's own redirect in
+	 * wp-login.php ("https://" . HTTP_HOST . REQUEST_URI), with the one
+	 * thing core can afford to skip there and this cannot: the Host header
+	 * is validated against the site's own addresses before being reused, so
+	 * a forged `Host:` can never turn this into an open redirect.
+	 *
+	 * @param array<string,mixed> $server    A $_SERVER-shaped array.
+	 * @param string              $home_host Authority of home_url(), host[:port].
+	 * @param string              $site_host Authority of site_url(), host[:port].
+	 * @return string|null Absolute https URL, or null when there is nothing to do.
+	 */
+	public static function force_https_target( array $server, string $home_host, string $site_host ): ?string {
+		$https = isset( $server['HTTPS'] ) ? strtolower( trim( (string) $server['HTTPS'] ) ) : '';
+		if ( 'on' === $https || '1' === $https ) {
+			return null;
+		}
+
+		$home_host = trim( $home_host );
+		$raw_host  = isset( $server['HTTP_HOST'] ) ? trim( (string) $server['HTTP_HOST'] ) : '';
+		if ( 1 !== preg_match( '/^[A-Za-z0-9._\-\[\]:]+$/', $raw_host ) || ! self::host_port_is_valid( $raw_host ) ) {
+			$raw_host = '';
+		}
+
+		// The NAME decides which of the site's two addresses we are on; the
+		// AUTHORITY, port included, always comes from that address and never
+		// from the request.
+		//
+		// Taking the port from the request was wrong in the one shape that
+		// matters here. A site whose address is example.test:8443 over TLS may
+		// well also answer plain HTTP on 8080. The name matches, so the old
+		// code kept `example.test:8080` and redirected to
+		// https://example.test:8080, which is the port that speaks HTTP. The
+		// browser cannot open that, and the visitor is stranded on the very
+		// request Force HTTPS exists to rescue.
+		//
+		// home_url() and site_url() are what the site declares itself to be,
+		// so their authority is the only one known to answer over TLS. On a
+		// multisite the two can differ, hence picking the one whose name
+		// matched rather than always falling back to home.
+		// The exact authority wins before the name does. On a site where home
+		// and site share a hostname and differ only in port (home
+		// example.com, siteurl example.com:8443, the admin served on its own
+		// port), matching on the name alone would always resolve to home and
+		// send an admin request arriving on :8443 to port 443, where the admin
+		// vhost does not live. Stranding the administrator is the one outcome
+		// this feature must never produce, so the address the request is
+		// actually on is preferred when the site declares it.
+		$host = $home_host;
+		$name = self::host_name( $raw_host );
+		if ( '' !== $raw_host && $raw_host === $site_host ) {
+			$host = $site_host;
+		} elseif ( '' !== $raw_host && $raw_host === $home_host ) {
+			$host = $home_host;
+		} elseif ( '' !== $name ) {
+			if ( $name === self::host_name( $home_host ) ) {
+				$host = $home_host;
+			} elseif ( $name === self::host_name( $site_host ) ) {
+				$host = $site_host;
+			}
+		}
+
+		// Lower-cased before it is used, not only before it is compared:
+		// wp_validate_redirect() matches the host CASE-SENSITIVELY against
+		// home_url()'s, so `Host: EXAMPLE.test` would otherwise build a target
+		// core refuses, and every visitor would land on /wp-admin/ instead.
+		$host = strtolower( $host );
+
+		// The one guard on the host we ended up with, covering two cases that
+		// both mean "no target can be built here".
+		//
+		// EMPTY: the site has no address to fall back on, and a redirect
+		// built from a request header alone is an open redirect. (A Host that
+		// matched site_url() is not that case: the site really is that host.)
+		//
+		// IPv6 LITERAL: wp_validate_redirect() rejects any host containing a
+		// colon, through its strpbrk guard, so the bracketed form can only
+		// ever reach the fallback, and a fallback here means sending every
+		// visitor of the site to /wp-admin/. Not redirecting is the lesser of
+		// the two, and it is stated rather than stumbled into.
+		if ( '' === $host || '[' === $host[0] ) {
+			return null;
+		}
+
+		$uri = isset( $server['REQUEST_URI'] ) ? (string) $server['REQUEST_URI'] : '/';
+		$uri = self::sanitize_request_uri( $uri );
+		if ( '' === $uri || '/' !== $uri[0] ) {
+			// Some SAPIs hand over an absolute URI. Reusing it would move the
+			// redirect to another host entirely.
+			$uri = '/';
+		}
+
+		return 'https://' . $host . $uri;
+	}
+
+	/**
+	 * 302 for a request a browser may safely replay, 307 for the rest.
+	 *
+	 * 307 preserves the method and the body, so a POST that arrived on the
+	 * plain port is not silently downgraded to a GET and lost.
+	 *
+	 * @param array<string,mixed> $server A $_SERVER-shaped array.
+	 */
+	public static function force_https_status( array $server ): int {
+		$method = strtoupper( trim( (string) ( $server['REQUEST_METHOD'] ?? 'GET' ) ) );
+
+		return ( 'GET' === $method || 'HEAD' === $method ) ? 302 : 307;
+	}
+
+	/**
+	 * Whether this save may switch the toggle on.
+	 *
+	 * Enabling from a request that is not demonstrably HTTPS is the one way
+	 * to lock an administrator out of the site with this toggle, so it is
+	 * refused. Everything else, turning it off included, is always allowed.
+	 *
+	 * @param bool $currently_on   Whether the stored toggle is already on.
+	 * @param bool $request_https  Whether this very request is HTTPS.
+	 */
+	public static function can_enable_force_https( bool $currently_on, bool $request_https ): bool {
+		return $currently_on || $request_https;
+	}
+
+	/**
+	 * Whether an import may switch the toggle on.
+	 *
+	 * Same rule as the admin one, with the one difference WP-CLI forces: a
+	 * file applied from the command line has no browser request to judge, so
+	 * the site's own address is what says whether this site speaks HTTPS.
+	 *
+	 * @param string $source        'admin' or 'cli'.
+	 * @param string $home_url      The site address, as home_url() returns it.
+	 * @param bool   $request_https Whether the current request is HTTPS.
+	 */
+	public static function can_import_force_https( string $source, string $home_url, bool $request_https ): bool {
+		if ( 'cli' === $source ) {
+			return str_starts_with( strtolower( trim( $home_url ) ), 'https://' );
+		}
+
+		return $request_https;
+	}
+
+	/**
+	 * Whether this execution context may be redirected at all.
+	 *
+	 * @param bool $is_cli  Whether WP-CLI is driving this request.
+	 * @param bool $is_cron Whether this is a cron run.
+	 */
+	public static function force_https_applies( bool $is_cli, bool $is_cron ): bool {
+		return ! $is_cli && ! $is_cron;
+	}
+
+	/**
+	 * Whether the toggle enforces anything at all right now.
+	 *
+	 * Safe mode brings it down to nothing without touching the option, the
+	 * same way Firewall::effective_mode() and PowChallenge::effective_mode()
+	 * bring their modules down to observation. That matters twice over: an
+	 * administrator who added LOGIN_ARMOR_SAFE_MODE to wp-config.php to get
+	 * back in must not then have to remember what was armed before, and the
+	 * settings screen must keep showing them the value they chose, or the next
+	 * save of that form would switch off a toggle nobody asked to switch off.
+	 *
+	 * Deleting the line restores enforcement on the very next request, with no
+	 * further action.
+	 *
+	 * @since 2.7.0
+	 */
+	public static function force_https_effective(): bool {
+		if ( LoginArmor::is_safe_mode() ) {
+			return false;
+		}
+
+		return ! empty( self::get_settings()['force_https'] );
+	}
+
+	/**
+	 * Strip what may never travel in a redirect target, and nothing else.
+	 *
+	 * NUL and CR/LF only, raw or percent-encoded: a header injection is the
+	 * whole risk here. Every other %XX sequence is preserved, because
+	 * sanitize_text_field() removes them all and that is exactly how the
+	 * password-reset link broke in 2.5.2 (login=jean%40client.fr became
+	 * login=jeanclient.fr).
+	 */
+	private static function sanitize_request_uri( string $uri ): string {
+		$uri = wp_kses_no_null( $uri );
+		$uri = str_replace( array( "\r", "\n", "\t" ), '', $uri );
+
+		return (string) _deep_replace( array( '%0d', '%0a', '%0D', '%0A', '%00' ), $uri );
+	}
+
+	/**
+	 * Whether an authority's port, if it has one, is a port at all.
+	 *
+	 * `Host: example.test:8080abc` passes the character class above and
+	 * builds a target parse_url() refuses, which wp_validate_redirect()
+	 * answers with its fallback. Caught here instead.
+	 */
+	private static function host_port_is_valid( string $host ): bool {
+		$port = '';
+		if ( '' !== $host && '[' === $host[0] ) {
+			$end = strpos( $host, ']' );
+			if ( false === $end ) {
+				return false;
+			}
+			$rest = substr( $host, $end + 1 );
+			if ( '' === $rest ) {
+				return true;
+			}
+			if ( ':' !== $rest[0] ) {
+				return false;
+			}
+			$port = substr( $rest, 1 );
+		} elseif ( 1 === substr_count( $host, ':' ) ) {
+			$port = substr( $host, (int) strpos( $host, ':' ) + 1 );
+		} else {
+			return true;
+		}
+
+		return '' !== $port && ctype_digit( $port ) && (int) $port >= 1 && (int) $port <= 65535;
+	}
+
+	/**
+	 * The bare hostname of an authority: no port, lower-cased, no brackets.
+	 */
+	private static function host_name( string $host ): string {
+		$host = strtolower( trim( $host ) );
+		if ( '' === $host ) {
+			return '';
+		}
+		if ( '[' === $host[0] ) {
+			$end = strpos( $host, ']' );
+
+			return false === $end ? '' : substr( $host, 1, $end - 1 );
+		}
+		if ( 1 === substr_count( $host, ':' ) ) {
+			return substr( $host, 0, (int) strpos( $host, ':' ) );
+		}
+
+		// No colon at all, or several: a bare IPv6 literal, kept whole.
+		return $host;
+	}
+
+	/**
+	 * The authority of a URL: host, bracketed when it is an IPv6 literal,
+	 * with its port when the URL carries one.
+	 */
+	private static function url_authority( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$host = (string) $parts['host'];
+		if ( false !== strpos( $host, ':' ) && '[' !== $host[0] ) {
+			$host = '[' . $host . ']';
+		}
+
+		return isset( $parts['port'] ) ? $host . ':' . (int) $parts['port'] : $host;
+	}
+
+	/**
+	 * Add site_url()'s host to what wp_safe_redirect() will accept.
+	 *
+	 * Core allows home_url()'s host and nothing else, so on a site where
+	 * WordPress lives in its own directory under another hostname, the
+	 * target this module legitimately built from site_url() would be thrown
+	 * away for /wp-admin/. Added for the length of our own redirect and
+	 * removed immediately after, so no other redirect in the request gains
+	 * anything from it.
+	 *
+	 * Untyped with a default: `allowed_redirect_hosts` is a core filter.
+	 *
+	 * @param mixed $hosts Allowed hosts so far.
+	 * @return array<int,string>
+	 */
+	public static function allow_site_url_host( $hosts = array() ) {
+		$hosts = is_array( $hosts ) ? $hosts : array();
+		$host  = self::host_name( self::url_authority( site_url() ) );
+		if ( '' !== $host && ! in_array( $host, $hosts, true ) ) {
+			$hosts[] = $host;
+		}
+
+		return $hosts;
+	}
+
+	/**
+	 * The one place this module answers a request.
+	 *
+	 * nocache_headers() first: without it a full-page cache or a CDN is free
+	 * to store this 302 and keep serving it long after the toggle is off,
+	 * which would turn a reversible setting into an outage nobody can
+	 * explain.
+	 */
+	private static function send_redirect( string $target, int $status ): void {
+		nocache_headers();
+
+		add_filter( 'allowed_redirect_hosts', array( __CLASS__, 'allow_site_url_host' ) );
+		wp_safe_redirect( $target, $status );
+		remove_filter( 'allowed_redirect_hosts', array( __CLASS__, 'allow_site_url_host' ) );
+
+		if ( self::$exit_on_redirect ) {
+			exit;
+		}
 	}
 }

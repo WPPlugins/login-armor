@@ -1,6 +1,6 @@
 <?php
 /**
- * AI security briefing — an analyst-grade read of the site: a one-line verdict,
+ * AI security briefing, an analyst-grade read of the site: a one-line verdict,
  * the state of recent events ("all quiet for X days" vs what deserves
  * attention), the IP picture (who recurs, who is blocked, is the admin
  * whitelisted), and prioritised, data-specific recommendations.
@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class PostureAdvisor {
 
-	/** Cache lifetime — short, since the threat picture drifts. */
+	/** Cache lifetime: short, since the threat picture drifts. */
 	const CACHE_TTL = 3 * HOUR_IN_SECONDS;
 
 	/** How many top source IPs to inspect. */
@@ -94,7 +94,7 @@ class PostureAdvisor {
 	}
 
 	/**
-	 * Deterministic security facts as safe HTML — shown when the AI layer is NOT
+	 * Deterministic security facts as safe HTML: shown when the AI layer is NOT
 	 * producing advice (no connector, admin-disabled, or pending approval), so the
 	 * briefing card stays useful without any AI. No PII, no network, all verified.
 	 *
@@ -104,7 +104,7 @@ class PostureAdvisor {
 	 */
 	public static function facts_html(): string {
 		// Fold the pending-update counts into the cache key so the panel refreshes
-		// the INSTANT an admin updates a plugin/theme/core — otherwise this 5-min
+		// the INSTANT an admin updates a plugin/theme/core: otherwise this 5-min
 		// HTML cache would keep showing "1 plugin to update" after it's done.
 		$cache_key = 'login_armor_ai_facts_' . substr( md5( (string) get_user_locale() . '|' . self::pending_updates_fp() ), 0, 12 );
 		$cached    = get_transient( $cache_key );
@@ -121,14 +121,14 @@ class PostureAdvisor {
 		$legit    = self::collect_legit_logins();
 
 		// Each row is [ severity, label, value, $is_html=false ]. Values are
-		// esc_html'd at render time UNLESS $is_html is true — in which case the
+		// esc_html'd at render time UNLESS $is_html is true: in which case the
 		// value MUST be built by a helper that escapes every dynamic fragment
 		// (see env_chip()). Labels are always esc_html'd.
 		$rows = array();
 
 		// Login activity.
 		if ( ! $events['ever'] || 0 === (int) $events['events_30d'] ) {
-			$rows[] = array( 'ok', __( 'Login activity', 'login-armor' ), __( 'No attempts in the last 30 days — all quiet.', 'login-armor' ) );
+			$rows[] = array( 'ok', __( 'Login activity', 'login-armor' ), __( 'No attempts in the last 30 days: all quiet.', 'login-armor' ) );
 		} else {
 			$activity = sprintf(
 				/* translators: 1: number of failed attempts, 2: number of successful logins (last 7 days). Label form avoids gender/number agreement. */
@@ -143,14 +143,14 @@ class PostureAdvisor {
 			$rows[] = array( 'info', __( 'Login activity', 'login-armor' ), $activity );
 		}
 
-		// Legitimate sign-ins (who actually logged in) — local render, real roles.
+		// Legitimate sign-ins (who actually logged in): local render, real roles.
 		if ( (int) $legit['total_30d'] > 0 ) {
 			$rows[] = array(
 				'ok',
 				__( 'Legitimate sign-ins', 'login-armor' ),
 				sprintf(
 					/* translators: 1: admins, 2: editors/authors, 3: other roles, 4: total successful sign-ins (30 days). */
-					__( 'Admins: %1$d · Authors: %2$d · Others: %3$d — %4$d sign-ins (30 days).', 'login-armor' ),
+					__( 'Admins: %1$d · Authors: %2$d · Others: %3$d · %4$d sign-ins (30 days).', 'login-armor' ),
 					(int) $legit['by_role']['admins'],
 					(int) $legit['by_role']['authors'],
 					(int) $legit['by_role']['others'],
@@ -177,14 +177,14 @@ class PostureAdvisor {
 
 		// Admin IP whitelist (only surface when it is a risk).
 		if ( ! $ipsum['admin_whitelisted'] ) {
-			$rows[] = array( 'warn', __( 'Your admin IP', 'login-armor' ), __( 'Not whitelisted — risk of locking yourself out.', 'login-armor' ) );
+			$rows[] = array( 'warn', __( 'Your admin IP', 'login-armor' ), __( 'Not whitelisted: risk of locking yourself out.', 'login-armor' ) );
 		}
 
 		// Module on/off states (Two-Factor, Password Policy, Session Management,
 		// Request Firewall) and the hardening count are intentionally NOT repeated
 		// here: they already appear as cards in the Overview module grid above, so
 		// echoing them in this panel was pure duplication. This panel keeps only
-		// what those cards don't convey — login activity, legitimate sign-ins,
+		// what those cards don't convey: login activity, legitimate sign-ins,
 		// incidents, the score, admin changes, environment and updates.
 		if ( null !== $config['score'] ) {
 			$score    = (int) $config['score'];
@@ -199,10 +199,10 @@ class PostureAdvisor {
 			);
 		}
 
-		// Admin changes (content / plugins / users …) — counts only here; the
+		// Admin changes (content / plugins / users …): counts only here; the
 		// detailed recent events go to the AI prompt (minimised vs deep).
 		if ( ! $changes['enabled'] ) {
-			$rows[] = array( 'info', __( 'Admin changes', 'login-armor' ), __( 'Activity log disabled — enable it to track content and plugin changes.', 'login-armor' ) );
+			$rows[] = array( 'info', __( 'Admin changes', 'login-armor' ), __( 'Activity log disabled: enable it to track content and plugin changes.', 'login-armor' ) );
 		} elseif ( 0 === (int) $changes['total_30d'] ) {
 			$rows[] = array( 'ok', __( 'Admin changes (30 days)', 'login-armor' ), __( 'No content or plugin changes.', 'login-armor' ) );
 		} else {
@@ -229,7 +229,7 @@ class PostureAdvisor {
 			);
 		}
 
-		// Environment — versions (PHP / database), as green-bold OK chips.
+		// Environment: versions (PHP / database), as green-bold OK chips.
 		$env_chips   = array();
 		$env_chips[] = self::env_chip( 'PHP ' . $env['php_version'], ! $env['php_below_min'] );
 		if ( '' !== $env['db_version'] ) {
@@ -242,7 +242,7 @@ class PostureAdvisor {
 			true,
 		);
 
-		// Updates — WordPress core / plugins / theme "up to date?" chips (request 3).
+		// Updates: WordPress core / plugins / theme "up to date?" chips (request 3).
 		// Pending chips link to the WordPress updates screen so the admin can act
 		// on them directly from the briefing.
 		$updates_url = admin_url( 'update-core.php' );
@@ -263,7 +263,7 @@ class PostureAdvisor {
 			true,
 		);
 
-		// Environment — things to harden (only when present).
+		// Environment: things to harden (only when present).
 		$env_warn = array();
 		if ( $env['auto_updates_disabled'] ) {
 			$env_warn[] = __( 'core auto-updates off', 'login-armor' );
@@ -514,7 +514,7 @@ class PostureAdvisor {
 	 * @return array<string,mixed>
 	 */
 	private static function collect_threat(): array {
-		// Detection module (Incident) may be disabled/unloaded — degrade to zeros
+		// Detection module (Incident) may be disabled/unloaded: degrade to zeros
 		// rather than fatal, since facts_html() runs on every overview load.
 		if ( ! class_exists( '\LoginArmor\Detection\Incident' ) ) {
 			return array(
@@ -555,10 +555,10 @@ class PostureAdvisor {
 	}
 
 	/* ---------------------------------------------------------------------
-	 * Environment / Site Health snapshot — verified, 100% local, non-PII.
+	 * Environment / Site Health snapshot: verified, 100% local, non-PII.
 	 *
 	 * Every signal here is read from PHP constants, $wpdb, or caches WP already
-	 * filled — NO fresh network call is ever triggered. "Up to date?" signals
+	 * filled: NO fresh network call is ever triggered. "Up to date?" signals
 	 * (core/plugins) reflect the last known cached state, flagged as such.
 	 * ------------------------------------------------------------------- */
 
@@ -568,11 +568,11 @@ class PostureAdvisor {
 	private static function collect_environment(): array {
 		global $wpdb;
 
-		// PHP — hard-coded thresholds keep this 100% local (Serve Happy is HTTP).
+		// PHP: hard-coded thresholds keep this 100% local (Serve Happy is HTTP).
 		$php_below_min = version_compare( PHP_VERSION, '7.4', '<' );
 		$php_below_rec = version_compare( PHP_VERSION, '8.0', '<' );
 
-		// Database — Site Health's own method. db_version() truncates MariaDB to
+		// Database: Site Health's own method. db_version() truncates MariaDB to
 		// 5.5.5, so read the raw server string + SELECT VERSION() like core does.
 		$db_raw     = method_exists( $wpdb, 'db_server_info' ) ? (string) $wpdb->db_server_info() : '';
 		$is_mariadb = '' !== $db_raw && false !== stristr( $db_raw, 'mariadb' );
@@ -589,7 +589,7 @@ class PostureAdvisor {
 		// Default table prefix (base_prefix is multisite-safe).
 		$default_prefix = ( 'wp_' === $wpdb->base_prefix );
 
-		// Core auto-updates — WP_Automatic_Updater::is_disabled() aggregates
+		// Core auto-updates, WP_Automatic_Updater::is_disabled() aggregates
 		// DISALLOW_FILE_MODS + AUTOMATIC_UPDATER_DISABLED + the filter.
 		$updater_file = ABSPATH . 'wp-admin/includes/class-wp-automatic-updater.php';
 		if ( ! class_exists( 'WP_Automatic_Updater' ) && is_readable( $updater_file ) ) {
@@ -598,7 +598,7 @@ class PostureAdvisor {
 		$auto_disabled     = class_exists( 'WP_Automatic_Updater' ) ? (bool) ( new \WP_Automatic_Updater() )->is_disabled() : false;
 		$core_const_blocks = defined( 'WP_AUTO_UPDATE_CORE' ) && ! in_array( WP_AUTO_UPDATE_CORE, array( true, 'beta', 'rc', 'development', 'branch-development', 'minor' ), true );
 
-		// HTTPS (site config — avoid loopback probes).
+		// HTTPS (site config: avoid loopback probes).
 		$using_https = function_exists( 'wp_is_using_https' ) ? wp_is_using_https() : is_ssl();
 
 		// Debug exposed (real-risk reading: WP_DEBUG_DISPLAY defaults to true).
@@ -611,7 +611,7 @@ class PostureAdvisor {
 
 		$env_type = function_exists( 'wp_get_environment_type' ) ? (string) wp_get_environment_type() : 'production';
 
-		// WP core — installed version is local; "pending?" is the last cached state.
+		// WP core: installed version is local; "pending?" is the last cached state.
 		$wp_version   = get_bloginfo( 'version' );
 		$core_pending = false;
 		if ( function_exists( 'get_core_updates' ) ) {
@@ -620,7 +620,7 @@ class PostureAdvisor {
 				&& ! in_array( $cu[0]->response, array( 'development', 'latest' ), true );
 		}
 
-		// Plugins / themes with a pending update — read the transients directly
+		// Plugins / themes with a pending update: read the transients directly
 		// (no caps bias). "Pending?" reflects the last cached state, like core.
 		$up              = get_site_transient( 'update_plugins' );
 		$plugins_pending = ( is_object( $up ) && ! empty( $up->response ) && is_array( $up->response ) ) ? count( $up->response ) : 0;
@@ -649,7 +649,7 @@ class PostureAdvisor {
 	}
 
 	/**
-	 * Light IP summary for the deterministic facts panel — avoids the heavier
+	 * Light IP summary for the deterministic facts panel: avoids the heavier
 	 * top-sources GROUP BY of collect_ips(), so it is cheap on every overview load.
 	 *
 	 * @return array{locked_now:int, admin_whitelisted:bool}
@@ -666,13 +666,13 @@ class PostureAdvisor {
 	}
 
 	/* ---------------------------------------------------------------------
-	 * Legitimate activity snapshots — who actually signs in, and what changed.
+	 * Legitimate activity snapshots: who actually signs in, and what changed.
 	 * ------------------------------------------------------------------- */
 
 	/**
 	 * Legitimate sign-ins: successful logins resolved to a role bucket. The logs
 	 * table has no role, so distinct successful usernames (bounded) are resolved
-	 * via get_user_by(). Cheap — very few users ever sign in successfully.
+	 * via get_user_by(). Cheap: very few users ever sign in successfully.
 	 *
 	 * @return array{by_role:array<string,int>, total_7d:int, total_30d:int, distinct_users_30d:int}
 	 */
@@ -747,7 +747,7 @@ class PostureAdvisor {
 			$total_30d += $c30;
 		}
 
-		// Recent high-signal events (last 7 days, up to 3) — exclude noisy updates.
+		// Recent high-signal events (last 7 days, up to 3): exclude noisy updates.
 		$high_signal = array(
 			'post_created', 'post_deleted', 'post_trashed',
 			'plugin_activated', 'plugin_deactivated', 'plugin_installed', 'plugin_deleted', 'plugin_updated',
@@ -793,7 +793,7 @@ class PostureAdvisor {
 	}
 
 	/* ---------------------------------------------------------------------
-	 * Prompt assembly (French literal — internal model input, never displayed).
+	 * Prompt assembly (French literal: internal model input, never displayed).
 	 * ------------------------------------------------------------------- */
 
 	/**
@@ -838,15 +838,15 @@ class PostureAdvisor {
 
 		if ( ! empty( $ips['top'] ) ) {
 			if ( $deep ) {
-				$L[] = '- Sources les plus actives (IP réelles — mode approfondi autorisé par l’admin) :';
+				$L[] = '- Sources les plus actives (IP réelles, mode approfondi autorisé par l’admin) :';
 				foreach ( $ips['top'] as $s ) {
 					$flag  = ! empty( $s['blocked'] ) ? 'bloquée' : ( ! empty( $s['whitelist'] ) ? 'liste blanche' : 'NON bloquée' );
-					$L[]   = sprintf( '  - %s (%s) — %d tentatives, %d succès — %s', $s['ip'], $s['subnet'], (int) $s['attempts'], (int) $s['success'], $flag );
+					$L[]   = sprintf( '  - %s (%s) : %d tentatives, %d succès, %s', $s['ip'], $s['subnet'], (int) $s['attempts'], (int) $s['success'], $flag );
 				}
 			} else {
 				$top = $ips['top'][0];
 				$L[] = sprintf(
-					'- Source la plus active : %d tentatives (%s) ; %d des sources principales sont bloquées, %d en liste blanche. (Valeurs d’IP masquées — mode minimisé.)',
+					'- Source la plus active : %d tentatives (%s) ; %d des sources principales sont bloquées, %d en liste blanche. (Valeurs d’IP masquées, mode minimisé.)',
 					(int) $top['attempts'],
 					! empty( $top['blocked'] ) ? 'bloquée' : 'NON bloquée',
 					(int) $ips['blocked_sources'],
@@ -855,7 +855,7 @@ class PostureAdvisor {
 			}
 		}
 
-		// Legitimate activity — who actually signs in.
+		// Legitimate activity: who actually signs in.
 		$L[] = '';
 		$L[] = '## ACTIVITÉ LÉGITIME (qui se connecte)';
 		if ( (int) $legit['total_30d'] > 0 ) {
@@ -871,7 +871,7 @@ class PostureAdvisor {
 		$L[] = '';
 		$L[] = '## CHANGEMENTS ADMINISTRATIFS (journal d’activité)';
 		if ( ! $activity['enabled'] ) {
-			$L[] = '- Journal d’activité désactivé — aucun changement de contenu/extension n’est suivi.';
+			$L[] = '- Journal d’activité désactivé : aucun changement de contenu/extension n’est suivi.';
 		} elseif ( 0 === (int) $activity['total_30d'] ) {
 			$L[] = '- Aucun changement de contenu, d’extension ou de compte sur 30 jours.';
 		} else {
@@ -897,9 +897,9 @@ class PostureAdvisor {
 					if ( $deep ) {
 						$name = '' !== $ev['name'] ? ( ' « ' . mb_substr( (string) $ev['name'], 0, 60 ) . ' »' ) : '';
 						$who  = '' !== $ev['actor'] ? ( $ev['actor'] . ' (' . self::role_label( (string) $ev['role'] ) . ')' ) : self::role_label( (string) $ev['role'] );
-						$L[]  = sprintf( '  - il y a %s — %s : %s%s', $ev['ago'], $who, $action, $name );
+						$L[]  = sprintf( '  - il y a %s, %s : %s%s', $ev['ago'], $who, $action, $name );
 					} else {
-						$L[] = sprintf( '  - il y a %s — %s par un %s', $ev['ago'], $action, self::role_label( (string) $ev['role'] ) );
+						$L[] = sprintf( '  - il y a %s, %s par un %s', $ev['ago'], $action, self::role_label( (string) $ev['role'] ) );
 					}
 				}
 			}
@@ -929,8 +929,8 @@ class PostureAdvisor {
 		$fw  = $config['firewall'];
 		$L[] = $fw['enabled']
 			? ( 'enforce' === $fw['mode']
-				? '- Pare-feu de requêtes : activé (mode blocage — bloque les requêtes malveillantes)'
-				: '- Pare-feu de requêtes : activé (mode surveillance — journalise sans bloquer)' )
+				? '- Pare-feu de requêtes : activé (mode blocage, bloque les requêtes malveillantes)'
+				: '- Pare-feu de requêtes : activé (mode surveillance, journalise sans bloquer)' )
 			: '- Pare-feu de requêtes : désactivé';
 		$hard     = $config['hardening'];
 		$hard_off = array();
@@ -941,14 +941,14 @@ class PostureAdvisor {
 		}
 		$L[] = sprintf( '- Durcissement : %d/%d actifs. Inactifs : %s', count( $hard ) - count( $hard_off ), count( $hard ), empty( $hard_off ) ? 'aucun' : implode( ', ', $hard_off ) );
 
-		// Environment hygiene — SECONDARY. Listed last; the system instruction
+		// Environment hygiene: SECONDARY. Listed last; the system instruction
 		// forbids leading with it. All values are verified, local, non-PII.
 		$L[] = '';
-		$L[] = '## ENVIRONNEMENT DU SITE (hygiène — secondaire, à ne citer qu’en complément)';
+		$L[] = '## ENVIRONNEMENT DU SITE (hygiène secondaire, à ne citer qu’en complément)';
 		$L[] = sprintf(
 			'- WordPress %s%s ; PHP %s%s ; %s %s%s',
 			$env['wp_version'],
-			$env['core_pending'] ? ' (mise à jour du cœur en attente — dernier état connu)' : ' (cœur à jour — dernier état connu)',
+			$env['core_pending'] ? ' (mise à jour du cœur en attente, dernier état connu)' : ' (cœur à jour, dernier état connu)',
 			$env['php_version'],
 			$env['php_below_min'] ? ' (NON supporté, < 7.4)' : ( $env['php_below_rec'] ? ' (ancien, < 8.0)' : ' (OK)' ),
 			$env['is_mariadb'] ? 'MariaDB' : 'MySQL',
@@ -956,7 +956,7 @@ class PostureAdvisor {
 			$env['db_below_min'] ? ' (trop ancien)' : ( $env['db_below_rec'] ? ' (ancien)' : ' (OK)' )
 		);
 		$L[] = '- Mises à jour automatiques du cœur : ' . ( $env['auto_updates_disabled'] ? 'DÉSACTIVÉES (plus de correctifs de sécurité automatiques)' : 'activées' );
-		$L[] = '- Préfixe de base de données : ' . ( $env['default_prefix'] ? 'par défaut « wp_ » (durcissement par obscurité non appliqué — bénéfice marginal)' : 'personnalisé' );
+		$L[] = '- Préfixe de base de données : ' . ( $env['default_prefix'] ? 'par défaut « wp_ » (durcissement par obscurité non appliqué, bénéfice marginal)' : 'personnalisé' );
 		$L[] = sprintf(
 			'- Mises à jour en attente (dernier état connu) : cœur=%s, extensions=%d, thèmes=%d',
 			$env['core_pending'] ? 'oui' : 'non',
@@ -985,25 +985,25 @@ class PostureAdvisor {
 
 		$rules =
 			"Tu es un analyste SOC senior. Tu produis un briefing de sécurité pour l’administrateur (non expert) d’un site WordPress protégé par LoginArmor.\n\n"
-			. "ORDRE DE PRIORITÉ — respecte-le, ne l’inverse JAMAIS :\n"
+			. "ORDRE DE PRIORITÉ, respecte-le, ne l’inverse JAMAIS :\n"
 			. "1. le login et les sources (IP) ; 2. les incidents classés ; 3. les événements de connexion ; 4. l’ACTIVITÉ LÉGITIME (qui se connecte) et les CHANGEMENTS ADMINISTRATIFS (journal d’activité) ; 5. les réglages LoginArmor (modules, 2FA, durcissement, notifications).\n"
 			. "L’ENVIRONNEMENT / SANTÉ DU SITE (versions WP/PHP/MySQL, mises à jour en attente, préfixe, HTTPS, debug) vient EN COMPLÉMENT, jamais en tête.\n\n"
 			. "STRUCTURE IMPOSÉE :\n"
 			. "1. **Verdict** en une phrase : calme / sous surveillance / sous attaque.\n"
 			. "2. **Ce qui se passe** : donne de la MATIÈRE. Couvre, quand les données le justifient : (a) les menaces (événements, incidents, sources non bloquées) ; (b) QUI se connecte légitimement (combien d’administrateurs/auteurs) ; (c) les CHANGEMENTS administratifs notables (extensions activées/supprimées, comptes créés, rôles modifiés, réglages critiques) ; (d) une phrase de santé du site si un point le mérite (cœur/PHP/MySQL obsolète, MAJ auto désactivées, préfixe par défaut, extensions/thème à mettre à jour). Si tout est calme, dis-le franchement (« RAS depuis X jours ») et NE FABRIQUE PAS d’urgence.\n"
-			. "3. **Actions prioritaires** (2 à 5), classées, CHACUNE justifiée par une donnée précise du briefing — sécurité du login d’abord, hygiène du site ensuite.\n\n"
+			. "3. **Actions prioritaires** (2 à 5), classées, CHACUNE justifiée par une donnée précise du briefing : sécurité du login d’abord, hygiène du site ensuite.\n\n"
 			. "RÈGLES STRICTES :\n"
 			. "- Interdiction de te contenter de « activez le module X ». Chaque conseil s’appuie sur un chiffre, une IP, un sous-réseau, un réglage, un changement journalisé ou un fait observé.\n"
 			. "- Si l’IP d’administration n’est pas en liste blanche ET que le lockout est agressif, signale le risque d’auto-blocage en priorité.\n"
 			. "- Si une source très active n’est pas bloquée, dis-le et propose une action concrète (blocage IP ou de sous-réseau).\n"
-			. "- Pour les CHANGEMENTS administratifs : appuie-toi UNIQUEMENT sur les événements fournis ; n’extrapole pas d’intention malveillante quand l’auteur est un administrateur légitime connu — présente-les comme information, et n’alerte que si un schéma est réellement suspect (ex. création de compte administrateur inattendue, désactivation d’un module de sécurité).\n"
+			. "- Pour les CHANGEMENTS administratifs : appuie-toi UNIQUEMENT sur les événements fournis ; n’extrapole pas d’intention malveillante quand l’auteur est un administrateur légitime connu, présente-les comme information, et n’alerte que si un schéma est réellement suspect (ex. création de compte administrateur inattendue, désactivation d’un module de sécurité).\n"
 			. "- N’invente AUCUNE donnée non fournie (pas de pays, pas de réputation d’IP, pas de version logicielle, pas de CVE).\n"
 			. "- N’invente JAMAIS un chemin de menu ni un nom d’écran. Pour renvoyer à un réglage, utilise EXACTEMENT les libellés fournis dans ces instructions, sans rien y ajouter.\n"
 			. "- Maximum 350 mots. Markdown léger (titres `##`/`###` courts, listes, gras). Réponds dans la langue de la locale WordPress « %s » (français par défaut).";
 
 		$rules .= $deep
 			? "\n- Le mode approfondi est actif : tu PEUX nommer les adresses IP, les sous-réseaux réels et les acteurs/objets des changements administratifs fournis."
-			: "\n- Le mode minimisé est actif : ni les valeurs d’IP ni les noms d’acteurs/objets des changements ne te sont fournis (catégories et compteurs uniquement). Produis QUAND MÊME un briefing substantiel — ne te défausse pas sur l’absence de détails nominatifs. Tu peux, si c’est pertinent, suggérer d’activer le mode approfondi via le libellé EXACT « Réglages → Assistant IA → Analyse approfondie » pour des recommandations nominatives, sans en faire l’objet principal.";
+			: "\n- Le mode minimisé est actif : ni les valeurs d’IP ni les noms d’acteurs/objets des changements ne te sont fournis (catégories et compteurs uniquement). Produis QUAND MÊME un briefing substantiel, ne te défausse pas sur l’absence de détails nominatifs. Tu peux, si c’est pertinent, suggérer d’activer le mode approfondi via le libellé EXACT « Réglages → Assistant IA → Analyse approfondie » pour des recommandations nominatives, sans en faire l’objet principal.";
 
 		return sprintf( $rules, $locale );
 	}

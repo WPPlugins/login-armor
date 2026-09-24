@@ -1,6 +1,6 @@
 <?php
 /**
- * AI incident explainer — turns one classified incident into an analyst-grade
+ * AI incident explainer: turns one classified incident into an analyst-grade
  * read: what happened, intent, real risk (factoring whether the source is
  * already blocked), and concrete next actions.
  *
@@ -31,27 +31,35 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class IncidentExplainer {
 
-	const CACHE_TTL     = 12 * HOUR_IN_SECONDS;
 	const UA_SCAN_LIMIT = 200;
 
 	/**
 	 * Explain an incident. Returns ready-to-display safe HTML, or a WP_Error.
 	 *
-	 * @param Incident $inc   The incident to explain.
-	 * @param bool     $force Bypass the cache and regenerate.
+	 * @param Incident  $inc       The incident to explain.
+	 * @param bool      $force     Bypass the stored analysis and regenerate.
+	 * @param bool|null $persisted Set to whether the reading returned will
+	 *                             still be there on the next page load. False
+	 *                             means it was generated and billed but could
+	 *                             not be kept, which the caller must say out
+	 *                             loud rather than offer the button again as
+	 *                             if nothing had happened (2.7.2).
 	 * @return string|\WP_Error
 	 */
-	public static function explain( Incident $inc, bool $force = false ) {
+	public static function explain( Incident $inc, bool $force = false, ?bool &$persisted = null ) {
+		$persisted = null;
+
 		if ( $inc->id <= 0 ) {
 			return new \WP_Error( 'login_armor_ai_bad_incident', __( 'Incident not found.', 'login-armor' ) );
 		}
 
-		$deep      = Client::is_deep();
-		$cache_key = self::cache_key( $inc, $deep );
+		$deep        = Client::is_deep();
+		$fingerprint = self::fingerprint( $inc, $deep );
 		if ( ! $force ) {
-			$cached = get_transient( $cache_key );
-			if ( is_string( $cached ) && '' !== $cached ) {
-				return $cached;
+			$stored = self::stored( $inc );
+			if ( null !== $stored && ! $stored['stale'] ) {
+				$persisted = true;
+				return $stored['html'];
 			}
 		}
 
@@ -72,17 +80,55 @@ class IncidentExplainer {
 			return new \WP_Error( 'login_armor_ai_empty', __( 'The AI response was empty. Try again.', 'login-armor' ) );
 		}
 
-		set_transient( $cache_key, $html, self::CACHE_TTL );
+		$persisted = Incident::store_analysis( $inc->id, $html, $fingerprint );
 		return $html;
 	}
 
-	private static function cache_key( Incident $inc, bool $deep ): string {
+	/**
+	 * Fingerprint of the incident state an analysis describes.
+	 *
+	 * Folding `last_seen_at`, `events_count` and `severity` in is what makes an
+	 * evolving incident get a fresh reading instead of a stale one: the moment
+	 * the attack moves, the stored analysis no longer matches. The deep cursor
+	 * is in there too, because an analysis written without the IP answers a
+	 * different question from one written with it.
+	 *
+	 * @param Incident $inc  Incident to fingerprint.
+	 * @param bool     $deep Whether the deep-analysis cursor was on.
+	 */
+	public static function fingerprint( Incident $inc, bool $deep ): string {
 		$fp = ( $deep ? 'd1|' : 'd0|' ) . $inc->last_seen_at . '|' . $inc->events_count . '|' . $inc->severity;
-		return 'login_armor_ai_inc_' . $inc->id . '_' . substr( md5( $fp ), 0, 8 );
+		return substr( md5( $fp ), 0, 8 );
+	}
+
+	/**
+	 * Return the analysis stored on an incident row, or null when there is none.
+	 *
+	 * Read-only and free: no AI call, no network. This is what the drill-down
+	 * calls on render, so an administrator who already paid for an analysis
+	 * gets it back instead of being asked to generate the same text again.
+	 *
+	 * `stale` is true when the incident has moved on since the text was
+	 * written. The caller must never present a stale analysis as describing the
+	 * current state; the panel labels it as an earlier reading.
+	 *
+	 * @param Incident $inc Incident to read.
+	 * @return array{html:string, produced_at:string, stale:bool}|null
+	 */
+	public static function stored( Incident $inc ): ?array {
+		if ( $inc->id <= 0 || '' === trim( $inc->ai_analysis ) ) {
+			return null;
+		}
+
+		return array(
+			'html'        => $inc->ai_analysis,
+			'produced_at' => $inc->ai_analysed_at,
+			'stale'       => $inc->ai_analysis_fp !== self::fingerprint( $inc, Client::is_deep() ),
+		);
 	}
 
 	/* ---------------------------------------------------------------------
-	 * Signal extraction — the data-minimisation boundary.
+	 * Signal extraction: the data-minimisation boundary.
 	 * ------------------------------------------------------------------- */
 
 	/**
@@ -261,8 +307,8 @@ class IncidentExplainer {
 		if ( ! empty( $s['deep'] ) ) {
 			$lines[] = '';
 			$lines[] = 'Détails (mode approfondi autorisé par l’admin) :';
-			$lines[] = '- Adresse IP source : ' . ( '' !== $s['ip'] ? $s['ip'] : '—' );
-			$lines[] = '- Sous-réseau : ' . ( '' !== $s['subnet'] ? $s['subnet'] : '—' );
+			$lines[] = '- Adresse IP source : ' . ( '' !== $s['ip'] ? $s['ip'] : '-' );
+			$lines[] = '- Sous-réseau : ' . ( '' !== $s['subnet'] ? $s['subnet'] : '-' );
 			$lines[] = '- Statut de cette IP dans LoginArmor : ' . $s['ip_status'];
 			// The targeted login is raw attacker-submitted input. Neutralise it
 			// (strip newlines/control chars, cap length, delimit) and flag it as
@@ -307,9 +353,9 @@ class IncidentExplainer {
 		$base =
 			"Tu es un analyste SOC qui aide l’administrateur (non expert) d’un site WordPress à comprendre un incident de connexion détecté par LoginArmor.\n\n"
 			. "Produis :\n"
-			. "1. **Ce qui se passe** — une phrase claire.\n"
+			. "1. **Ce qui se passe** : une phrase claire.\n"
 			. "2. **Intention probable** de l’attaquant.\n"
-			. "3. **Risque réel pour CE site** — tiens compte du statut : si la source est déjà bloquée ou si l’identifiant ciblé n’existe pas, le risque immédiat est faible ; dis-le.\n"
+			. "3. **Risque réel pour CE site**, tiens compte du statut : si la source est déjà bloquée ou si l’identifiant ciblé n’existe pas, le risque immédiat est faible ; dis-le.\n"
 			. "4. **Actions** (2 à 3), CONCRÈTES. Si la source n’est pas encore bloquée et qu’elle est agressive, recommande le blocage de l’IP ou du sous-réseau. Sinon, privilégie les réglages LoginArmor pertinents (limitation, masquage de l’URL, 2FA, durcissement XML-RPC/REST).\n\n"
 			. "RÈGLES : maximum 190 mots, jamais alarmiste, appuie chaque point sur un signal fourni. N’invente AUCUNE donnée (pas de pays, pas de réputation d’IP). Markdown léger. Réponds dans la langue de la locale WordPress « %s » (français par défaut).";
 

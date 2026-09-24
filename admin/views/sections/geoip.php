@@ -1,10 +1,11 @@
 <?php
 /**
- * GeoIP section — Settings tab.
+ * GeoIP section, Settings tab.
  *
  * Single opt-in toggle. When on, the IPs Login Armor already displays
- * (incidents, login events) are resolved to a country flag, lazily and
- * cached for 30 days. Discloses the external service inline.
+ * (incidents, login events) are resolved to a country by a background task
+ * and cached for 30 days. Nothing is looked up while a page is rendered.
+ * Discloses the external service inline.
  *
  * @package LoginArmor
  *
@@ -60,11 +61,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="la-hide-disabled">
 				<div class="la-hide-disabled__body">
 					<p class="la-hide-disabled__desc">
-						<?php esc_html_e( 'When enabled, the IP addresses Login Armor already shows you (failed logins, lockouts, incidents) are resolved to a country flag, so you can tell at a glance where attacks come from. Lookups happen only when you open an admin screen that lists IPs, and each result is cached for 30 days — there is no impact on your visitors or on the login page.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When enabled, the IP addresses Login Armor already shows you (failed logins, lockouts, incidents) are resolved to a country, so you can tell at a glance where attacks come from. The work happens in a background task, never while you are waiting for a page: an address gets its country within a few minutes of appearing, and each result is cached for 30 days. There is no impact on your visitors or on the login page.', 'login-armor' ); ?>
 					</p>
 					<p class="la-hide-disabled__desc">
 						<strong><?php esc_html_e( 'External service:', 'login-armor' ); ?></strong>
-						<?php esc_html_e( 'this feature sends the IP address being displayed to the keyless public geolocation API ipwho.is, which returns the country. No API key or account is required. Private and reserved IP ranges are never sent. Developers can replace the source with an offline database via the login_armor_geoip_lookup filter to make zero external calls. See the External Services section of the plugin readme.', 'login-armor' ); ?>
+						<?php esc_html_e( 'this feature sends public IP addresses recorded in the login log or in an incident to the keyless public geolocation API ipwho.is, which returns the country. No API key or account is required. Addresses are sent in a background task: at most 20 addresses every five minutes, no request is made while an admin page is being rendered, and there is no request at all for five minutes after an API failure. Private and reserved IP ranges are never sent. Developers can replace the source with an offline database via the login_armor_geoip_lookup filter to make zero external calls. See the External Services section of the plugin readme.', 'login-armor' ); ?>
+					</p>
+					<p class="la-hide-disabled__desc">
+						<?php esc_html_e( 'The compromise: the background task is a WordPress scheduled event. On a site where WP-Cron is disabled and no system cron calls wp-cron.php, nothing resolves and the country badges stay empty.', 'login-armor' ); ?>
 					</p>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -84,11 +88,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="la-card-body">
 			<div class="la-field">
 				<p class="la-field__desc">
-					<?php esc_html_e( 'Geolocation is active. Country flags appear next to IP addresses on the Incidents and Events tabs. Results are cached for 30 days.', 'login-armor' ); ?>
+					<?php esc_html_e( 'Geolocation is active. Country codes appear next to IP addresses on the Incidents and Events tabs, filled in by a background task within a few minutes of an address appearing. Results are cached for 30 days.', 'login-armor' ); ?>
 				</p>
 				<p class="la-field__desc">
 					<strong><?php esc_html_e( 'External service:', 'login-armor' ); ?></strong>
-					<?php esc_html_e( 'displayed IPs are sent to the keyless public API ipwho.is to obtain a country. Private/reserved ranges are never sent. Disclosed in the plugin readme under External Services.', 'login-armor' ); ?>
+					<?php esc_html_e( 'public IP addresses recorded in the login log or in an incident are sent to the keyless public API ipwho.is to obtain a country, in a background task: at most 20 addresses every five minutes, no request is made while an admin page is being rendered, and there is no request at all for five minutes after an API failure. Private and reserved ranges are never sent. The compromise: the background task is a WordPress scheduled event, so on a site where WP-Cron is disabled and no system cron calls wp-cron.php, the badges stay empty. Disclosed in the plugin readme under External Services.', 'login-armor' ); ?>
 				</p>
 			</div>
 		</div>

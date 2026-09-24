@@ -1,6 +1,6 @@
 <?php
 /**
- * Security score — weighted 0-100 from enabled modules.
+ * Security score: weighted 0-100 from enabled modules.
  *
  * @package LoginArmor
  */
@@ -20,14 +20,18 @@ final class SecurityScore {
 	 *
 	 * Audit: the score card once read "4 of 8 modules active" (score 44)
 	 * while 6 modules were actually running, because compute()/next_action()
-	 * read a bare get_option() (default false) on Brute Force and Detection
-	 * — both default-true modules — whereas the runtime (class-limit-login,
+	 * read a bare get_option() (default false) on Brute Force and Detection,
+	 * both default-true modules, whereas the runtime (class-limit-login,
 	 * Detection/Classifier) and the overview/settings pills read
 	 * get_option( …, true ). The two default-true options below are the fix.
 	 *
+	 * Public since 2.7.0: the Site Health debug panel reports what is running,
+	 * and a second list of predicates there could only ever disagree with the
+	 * score card. One map, two readers.
+	 *
 	 * @return array<string,bool> Option name → whether the module is active.
 	 */
-	private static function module_states(): array {
+	public static function module_states(): array {
 		return array(
 			'login_armor_hide_enabled'          => class_exists( '\LoginArmor\HideLogin' )
 				? \LoginArmor\HideLogin::is_enabled()
@@ -67,7 +71,7 @@ final class SecurityScore {
 		// Core + account-security modules (84 points) + Request Firewall (6) = 90,
 		// plus 10 prorated hardening = 100 max. v2.4.0 folds the Request Firewall
 		// into the scored surface (Fabrice's call), trimming 6 points from the
-		// larger weights to make room. GeoIP / Notifications / AI stay UNSCORED —
+		// larger weights to make room. GeoIP / Notifications / AI stay UNSCORED:
 		// they are observability and block nothing. Breakdown:
 		//   16+11+11+9+7+8+7 (7 core) + 9+6 (2 account) = 84, + firewall 6 = 90.
 		$weights = array(
@@ -140,11 +144,11 @@ final class SecurityScore {
 			array( 'name' => __( 'Login Headers', 'login-armor' ),   'opt' => 'login_armor_login_headers_enabled', 'points' => 8,  'anchor' => '#login-headers' ),
 			array( 'name' => __( 'Session Management', 'login-armor' ), 'opt' => 'login_armor_session',           'points' => 6,  'anchor' => '#session' ),
 			// Firewall is opt-in and starts in monitor mode (+3), so it is offered
-			// last — only once the core protections are already on.
+			// last: only once the core protections are already on.
 			array( 'name' => __( 'Request Firewall', 'login-armor' ), 'opt' => 'login_armor_firewall',          'points' => 3,  'anchor' => '#firewall' ),
 		);
 
-		// Shared source of truth — same predicates as compute() and the UI pills.
+		// Shared source of truth: same predicates as compute() and the UI pills.
 		$states        = self::module_states();
 		$total_modules = 11; // 7 core + 2 account-security + firewall + hardening as 1.
 		$active_count  = count( array_filter( $states ) );
@@ -166,9 +170,9 @@ final class SecurityScore {
 		}
 
 		// Clarifier appended to every body: the "X of Y" count is the scored
-		// defensive protections only — not the full list of feature cards in
+		// defensive protections only: not the full list of feature cards in
 		// Settings. Observability/alerting features deliberately earn no points.
-		$scope_note = __( 'Observability — IP Geolocation, Notifications, the AI assistant — is not scored.', 'login-armor' );
+		$scope_note = __( 'Observability (IP Geolocation, Notifications, the AI assistant) is not scored.', 'login-armor' );
 
 		if ( empty( $missing ) ) {
 			return array(
@@ -212,7 +216,7 @@ final class SecurityScore {
 			? __( 'Good, but Two-Factor would close the gap.', 'login-armor' )
 			: sprintf(
 				/* translators: %s: module name. */
-				__( 'Good — %s is your next quick win.', 'login-armor' ),
+				__( 'Good: %s is your next quick win.', 'login-armor' ),
 				(string) $first['name']
 			);
 

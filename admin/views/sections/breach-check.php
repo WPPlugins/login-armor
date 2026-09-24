@@ -1,10 +1,10 @@
 <?php
 /**
- * Breach Check section — Settings tab.
+ * Breach Check section: Settings tab.
  *
  * Enables the HIBP password check + optional XposedOrNot email check,
  * and lets the admin opt into forcing a password reset for flagged users.
- * No API key required — both services are called via zero-cost public
+ * No API key required: both services are called via zero-cost public
  * endpoints (HIBP uses k-anonymity; XposedOrNot is keyless).
  *
  * @package LoginArmor
@@ -73,12 +73,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 					<div class="la-hide-disabled__warning-text">
 						<strong><?php esc_html_e( 'Breach Check is disabled', 'login-armor' ); ?></strong>
-						<span><?php esc_html_e( 'The first cause of account takeover today is credential reuse — users logging in with a password that already leaked somewhere else. This module detects that condition passively, without blocking anyone.', 'login-armor' ); ?></span>
+						<span><?php esc_html_e( 'The first cause of account takeover today is credential reuse: users logging in with a password that already leaked somewhere else. This module detects that condition passively, without blocking anyone.', 'login-armor' ); ?></span>
 					</div>
 				</div>
 				<div class="la-hide-disabled__body">
 					<p class="la-hide-disabled__desc">
-						<?php esc_html_e( 'When a user logs in, Login Armor checks the password against the public Have I Been Pwned corpus using a privacy-preserving range lookup — only the first 5 characters of a one-way hash ever leave your server. If a match is found, the user gets a friendly warning on their profile page inviting them to change their password. Admins see the count of flagged users on the overview.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When a user logs in, Login Armor checks the password against the public Have I Been Pwned corpus using a privacy-preserving range lookup: only the first 5 characters of a one-way hash ever leave your server. If a match is found, the user gets a friendly warning on their profile page inviting them to change their password. Admins see the count of flagged users on the overview.', 'login-armor' ); ?>
 					</p>
 					<p class="la-hide-disabled__desc">
 						<strong><?php esc_html_e( 'Zero dependencies, zero keys, zero data leakage.', 'login-armor' ); ?></strong>
@@ -130,7 +130,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Password check', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
-						<?php esc_html_e( 'On each successful login, check the password against the Have I Been Pwned corpus via its k-anonymity range API. Only the first 5 characters of a SHA-1 hash of the password leave your server — the password itself is never transmitted, not even in hashed form.', 'login-armor' ); ?>
+						<?php esc_html_e( 'On each successful login, check the password against the Have I Been Pwned corpus via its k-anonymity range API. Only the first 5 characters of a SHA-1 hash of the password leave your server: the password itself is never transmitted, not even in hashed form.', 'login-armor' ); ?>
 					</p>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
@@ -174,7 +174,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Force password reset for flagged users', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
-						<?php esc_html_e( 'When on, a user whose password has been flagged as breached is automatically redirected to their profile page on every admin screen until they change the password. The user is not locked out — they can still access their account, they are just nagged until the issue is resolved. Off by default; turn on if you want zero-tolerance enforcement.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When on, a user whose password has been flagged as breached is automatically redirected to their profile page on every admin screen until they change the password. The user is not locked out: they can still access their account, they are just nagged until the issue is resolved. Off by default; turn on if you want zero-tolerance enforcement.', 'login-armor' ); ?>
 					</p>
 					<div class="la-toggle-row">
 						<label class="la-toggle">

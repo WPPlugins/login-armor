@@ -174,7 +174,7 @@ class BackupCodes {
 		$lines     = [];
 		$lines[]   = sprintf(
 			/* translators: %s: site name */
-			__( 'Login Armor Backup Codes — %s', 'login-armor' ),
+			__( 'Login Armor Backup Codes: %s', 'login-armor' ),
 			$site_name
 		);
 		$lines[] = str_repeat( '-', 40 );

@@ -1,6 +1,6 @@
 <?php
 /**
- * Two-Factor Authentication section — Settings tab.
+ * Two-Factor Authentication section: Settings tab.
  *
  * When disabled, shows a CTA to enable 2FA module.
  * When enabled, shows method selection, enforcement, grace period.

@@ -8,8 +8,10 @@
  * @package LoginArmor
  *
  * @var bool   $la_pow_enabled    Whether the module is on.
- * @var string $la_pow_mode       'log_only' | 'enforce'.
+ * @var string $la_pow_mode       'log_only' | 'enforce', as stored.
+ * @var string $la_pow_effective  'log_only' | 'enforce', as actually applied right now.
  * @var string $la_pow_difficulty 'low' | 'standard' | 'high'.
+ * @var bool   $la_pow_class      Whether the PowChallenge class is loaded.
  * @var int    $la_pow_softfails  Submissions without a valid proof (7-day window).
  */
 
@@ -32,7 +34,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div>
 				<h2 class="la-card-title">
 					<?php esc_html_e( 'Bot Challenge', 'login-armor' ); ?>
-					<?php if ( $la_pow_enabled && 'enforce' === $la_pow_mode ) : ?>
+					<?php if ( $la_pow_enabled && 'enforce' === $la_pow_effective ) : ?>
 						<span class="la-status-pill la-status-pill--on"><?php esc_html_e( 'ENFORCING', 'login-armor' ); ?></span>
 					<?php elseif ( $la_pow_enabled ) : ?>
 						<span class="la-status-pill la-status-pill--on"><?php esc_html_e( 'MONITORING', 'login-armor' ); ?></span>
@@ -87,6 +89,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="la-card-body">
 			<div data-la-pow-form>
 
+				<?php if ( $la_pow_enabled && $la_pow_mode !== $la_pow_effective ) : ?>
+					<div class="la-danger-note" data-la-pow-safe-mode>
+						<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
+						<span>
+							<strong><?php esc_html_e( 'Safe mode is active.', 'login-armor' ); ?></strong>
+							<?php esc_html_e( 'This module is only logging right now, whatever the mode selected below. Your setting is untouched and comes back the moment you remove LOGIN_ARMOR_SAFE_MODE from wp-config.php.', 'login-armor' ); ?>
+						</span>
+					</div>
+				<?php endif; ?>
+
 				<?php if ( $la_pow_softfails > 0 ) : ?>
 					<p class="la-field__desc" style="margin-top:0;">
 						<strong><?php echo esc_html( (string) $la_pow_softfails ); ?></strong>
@@ -99,6 +111,49 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<p class="la-field__desc" style="margin-top:0;">
 						<?php esc_html_e( 'No login submission without a valid proof in the current 7-day window.', 'login-armor' ); ?>
 					</p>
+				<?php endif; ?>
+
+				<?php
+				/*
+				 * 2.7.0: the deterministic half of the "switch to Enforce"
+				 * nudge. The Overview advice only renders in the all-quiet
+				 * state, and a monitor-mode soft failure opens an ACTIVE
+				 * incident, so the very sites with something to report are the
+				 * ones that never see it there. This banner has no such
+				 * condition: it appears on the module's own screen, right
+				 * above the mode selector it is talking about.
+				 */
+				$la_pow_monitor_days = $la_pow_class ? \LoginArmor\PowChallenge::monitoring_days() : 0;
+				if ( $la_pow_monitor_days >= \LoginArmor\Overview::ENFORCE_ADVICE_MIN_DAYS ) :
+					?>
+					<div class="la-enforce-hint">
+						<?php
+						/*
+						 * Two sentences, two plurals: see the same block in
+						 * sections/firewall.php.
+						 */
+						printf(
+							esc_html(
+								/* translators: %d: number of days in monitor mode. */
+								_n( 'Monitoring for %d day.', 'Monitoring for %d days.', (int) $la_pow_monitor_days, 'login-armor' )
+							),
+							(int) $la_pow_monitor_days
+						);
+						echo ' ';
+						printf(
+							esc_html(
+								/* translators: %d: number of submissions without a valid proof over the last 7 days. */
+								_n(
+									'%d match over the last week: switch to Enforce below to start rejecting instead of only counting.',
+									'%d matches over the last week: switch to Enforce below to start rejecting instead of only counting.',
+									(int) $la_pow_softfails,
+									'login-armor'
+								)
+							),
+							(int) $la_pow_softfails
+						);
+						?>
+					</div>
 				<?php endif; ?>
 
 				<!-- Mode -->

@@ -1,6 +1,6 @@
 <?php
 /**
- * Two-factor recovery — admin confirmation.
+ * Two-factor recovery: admin confirmation.
  *
  * Renders:
  *   - GET:  confirmation form with context (target user, IP, UA)
@@ -67,10 +67,10 @@ login_header( esc_html__( 'Authorize 2FA reset', 'login-armor' ) );
 		<dd><?php echo esc_html( $la_recov_target->user_login ); ?> (<?php echo esc_html( $la_recov_target->user_email ); ?>)</dd>
 
 		<dt><?php esc_html_e( 'Requester IP', 'login-armor' ); ?></dt>
-		<dd><?php echo esc_html( '' === $la_recov_ip ? '—' : $la_recov_ip ); ?></dd>
+		<dd><?php echo esc_html( '' === $la_recov_ip ? '-' : $la_recov_ip ); ?></dd>
 
 		<dt><?php esc_html_e( 'Requester User-Agent', 'login-armor' ); ?></dt>
-		<dd><?php echo esc_html( '' === $la_recov_ua ? '—' : $la_recov_ua ); ?></dd>
+		<dd><?php echo esc_html( '' === $la_recov_ua ? '-' : $la_recov_ua ); ?></dd>
 	</dl>
 
 	<?php wp_nonce_field( 'login_armor_2fa_recovery_confirm' ); ?>

@@ -32,9 +32,9 @@ class UserLogger extends ActivityLogger {
 		add_action( 'set_user_role', [ $this, 'on_role_changed' ], 10, 3 );
 		add_action( 'profile_update', [ $this, 'on_profile_update' ], 10, 3 );
 		// Lost Password flow uses wp_set_password() directly, NOT wp_update_user(),
-		// so profile_update never fires — `after_password_reset` is the only
+		// so profile_update never fires: `after_password_reset` is the only
 		// reliable signal for password changes via the recovery email link.
-		// (V2.1.16 — the anti-gravity audit mis-identified profile_update as the
+		// (V2.1.16: the anti-gravity audit mis-identified profile_update as the
 		// fired hook; even fixing the exists() guard wouldn't catch this flow.)
 		add_action( 'after_password_reset', [ $this, 'on_after_password_reset' ] );
 	}
@@ -51,7 +51,7 @@ class UserLogger extends ActivityLogger {
 			return;
 		}
 		// Self-registration on the frontend (WooCommerce my-account, native
-		// `/wp-login.php?action=register`, MemberPress, etc.) runs anonymous —
+		// `/wp-login.php?action=register`, MemberPress, etc.) runs anonymous:
 		// without explicit attribution the entry would be dropped by the base
 		// logger's exists() guard. Attribute the creation to the user that was
 		// just created; the description still tells "what" happened.
@@ -106,7 +106,7 @@ class UserLogger extends ActivityLogger {
 			return;
 		}
 
-		// Detect the "Lost Password" flow (wp-login.php?action=resetpass) —
+		// Detect the "Lost Password" flow (wp-login.php?action=resetpass):
 		// at this point the user is NOT logged in yet, but `password_reset`
 		// fires immediately before WP calls `wp_update_user()`, so checking
 		// did_action() is the most reliable hook-order-based signal. Same

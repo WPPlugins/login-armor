@@ -1,6 +1,6 @@
 <?php
 /**
- * Login Honeypot — an invisible form field that only a bot would fill in.
+ * Login Honeypot: an invisible form field that only a bot would fill in.
  *
  * A hit is treated as a strong bot signal and recorded. A reliable client IP
  * is banned only after repeated hits inside a short window, avoiding a
@@ -49,7 +49,7 @@ class Honeypot {
 	/**
 	 * Emit the honeypot field inside a login/register/lostpassword form.
 	 *
-	 * Primary protection: <input type="hidden"> — HTML-level invisibility
+	 * Primary protection: <input type="hidden">, HTML-level invisibility
 	 * survives any theme that strips inline styles (audit S-22). Defense-in-
 	 * depth layer 2: wrapping div + inject_inline_css() keep the field
 	 * visually hidden even if some upstream layer mutates the type attribute.
@@ -99,7 +99,7 @@ class Honeypot {
 	 *    <form> on the page and clones the honeypot wrapper into any form
 	 *    that looks like a login/register/lost-password form. Limitation:
 	 *    pure-REST/AJAX login flows that build the request body in JS are
-	 *    not covered — those have to use the `caught()` check directly or
+	 *    not covered: those have to use the `caught()` check directly or
 	 *    extend the hook list themselves.
 	 */
 	public static function register(): void {
@@ -135,7 +135,7 @@ class Honeypot {
 	 * @since 2.1.16
 	 */
 	public static function inject_frontend_script(): void {
-		// Skip admin and feeds — saves a few bytes on every page render.
+		// Skip admin and feeds: saves a few bytes on every page render.
 		if ( is_admin() || is_feed() ) {
 			return;
 		}
@@ -145,7 +145,7 @@ class Honeypot {
 		// Build the wrapper HTML once on the server so we keep one source of
 		// truth (inject_field()) and the JS only has to clone it. The wrapper
 		// already runs esc_attr() / esc_html__() internally, and we re-encode
-		// via wp_json_encode() for the JS string literal — double-safe.
+		// via wp_json_encode() for the JS string literal: double-safe.
 		ob_start();
 		self::inject_field();
 		$wrapper_html = (string) ob_get_clean();
@@ -257,7 +257,7 @@ class Honeypot {
 	/**
 	 * Insert a lockout record into the LoginArmor attempts table.
 	 *
-	 * LimitLogin has no public ban_ip() API — lockouts are implicit rows
+	 * LimitLogin has no public ban_ip() API: lockouts are implicit rows
 	 * with status='lockout' and a duration computed by the brute-force
 	 * configuration. Writing a row directly keeps the honeypot consistent
 	 * with the rest of the plugin's lockout view, CLI unblock, etc.

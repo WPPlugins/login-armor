@@ -1,5 +1,5 @@
 /*!
- * LoginArmor confirmation modal — singleton <dialog>
+ * LoginArmor confirmation modal: singleton <dialog>
  * Variants: danger (--la-attack), primary (--la-accent), neutral (--la-border-strong)
  */
 
@@ -52,7 +52,7 @@ dialog.la-confirm::backdrop {
     font-size: 13px;
     cursor: pointer;
 }
-/* Respect the `hidden` attribute — `display:flex` above would override it otherwise. */
+/* Respect the `hidden` attribute, `display:flex` above would override it otherwise. */
 .la-confirm__checkbox[hidden] { display: none !important; }
 
 .la-confirm__checkbox input {

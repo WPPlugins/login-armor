@@ -1,5 +1,5 @@
 /*!
- * LoginArmor — pre-activation modal for Email 2FA.
+ * LoginArmor: pre-activation modal for Email 2FA.
  * Two-step gate (mail delivery test + safety-net checkbox) before
  * the user commits to Email-based two-factor auth.
  */

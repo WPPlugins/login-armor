@@ -1,6 +1,6 @@
 <?php
 /**
- * Notifications section — Settings tab.
+ * Notifications section: Settings tab.
  *
  * When the channel is 'disabled', shows an amber warning + gold CTA to
  * enable. When a real channel is configured, shows the full form plus
@@ -13,6 +13,8 @@
  * @var string $la_notif_webhook_url  Webhook URL or email address.
  * @var int    $la_notif_min_severity Minimum severity (1-4).
  * @var int    $la_notif_rate_limit   Max notifications per hour.
+ * @var string $la_notif_digest       Scheduled digest period (off, weekly, monthly).
+ * @var int    $la_notif_digest_last  Unix time of the last digest sent, 0 when none.
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
@@ -22,6 +24,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $la_notif_disabled = ( 'disabled' === $la_notif_channel );
+
+$la_notif_suppressed = class_exists( '\\LoginArmor\\Notifications\\Dispatcher' )
+	? \LoginArmor\Notifications\Dispatcher::get_suppressed()
+	: array( 'hour' => gmdate( 'YmdH' ), 'count' => 0, 'max_severity' => 0, 'last_pattern' => '', 'raw' => '' );
 
 $la_last_error = get_option( 'login_armor_last_notif_error', [] );
 $la_has_error  = is_array( $la_last_error )
@@ -83,7 +89,7 @@ $la_has_error  = is_array( $la_last_error )
 				</div>
 				<div class="la-hide-disabled__body">
 					<p class="la-hide-disabled__desc">
-						<?php esc_html_e( 'When enabled, LoginArmor sends an alert to the channel of your choice — email, Slack, Discord, or a generic JSON webhook — as soon as an incident crosses your severity threshold.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When enabled, LoginArmor sends an alert to the channel of your choice (email, Slack, Discord, or a generic JSON webhook) as soon as an incident crosses your severity threshold.', 'login-armor' ); ?>
 					</p>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -173,6 +179,32 @@ $la_has_error  = is_array( $la_last_error )
 
 				<div class="la-inner-sep"></div>
 
+				<!-- Field 5: Scheduled digest (2.7.0) -->
+				<div class="la-field" data-la-notif-field>
+					<h4 class="la-field__label"><?php esc_html_e( 'Scheduled digest', 'login-armor' ); ?></h4>
+					<p class="la-field__desc">
+						<?php esc_html_e( 'A summary of the period through the channel above, whether or not anything happened. Alerts are silent on a quiet site, which is exactly the site nobody checks. It carries no IP address.', 'login-armor' ); ?>
+					</p>
+					<select class="la-select" name="notif_digest">
+						<option value="off" <?php selected( $la_notif_digest, 'off' ); ?>><?php esc_html_e( 'Off', 'login-armor' ); ?></option>
+						<option value="weekly" <?php selected( $la_notif_digest, 'weekly' ); ?>><?php esc_html_e( 'Weekly', 'login-armor' ); ?></option>
+						<option value="monthly" <?php selected( $la_notif_digest, 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'login-armor' ); ?></option>
+					</select>
+					<?php if ( $la_notif_digest_last > 0 ) : ?>
+						<p class="la-field__desc">
+							<?php
+							printf(
+								/* translators: %s: human-readable elapsed time, e.g. "6 days". */
+								esc_html__( 'Last sent: %s ago.', 'login-armor' ),
+								esc_html( human_time_diff( $la_notif_digest_last ) )
+							);
+							?>
+						</p>
+					<?php endif; ?>
+				</div>
+
+				<div class="la-inner-sep"></div>
+
 				<!-- Test Button -->
 				<div class="la-field" data-la-notif-field>
 					<button type="button" class="la-btn la-btn--ghost" data-la-action="notif-test">
@@ -180,6 +212,22 @@ $la_has_error  = is_array( $la_last_error )
 					</button>
 					<span class="la-notif-test-result" data-la-notif-test-result></span>
 				</div>
+
+				<?php if ( $la_notif_suppressed['count'] > 0 ) : ?>
+					<div class="la-inner-sep"></div>
+					<div class="la-field">
+						<p class="la-field__desc">
+							<?php
+							printf(
+								/* translators: 1: number of alerts not sent, 2: start of the hour in UTC, e.g. 13:00 UTC. */
+								esc_html__( 'Hourly cap: %1$d alerts were not sent since %2$s. The next alert that goes out will say so, and clear this counter.', 'login-armor' ),
+								(int) $la_notif_suppressed['count'],
+								esc_html( \LoginArmor\Notifications\Dispatcher::suppressed_since_label( (string) $la_notif_suppressed['hour'] ) . ' UTC' )
+							);
+							?>
+						</p>
+					</div>
+				<?php endif; ?>
 
 				<?php if ( $la_has_error ) : ?>
 					<div class="la-inner-sep"></div>

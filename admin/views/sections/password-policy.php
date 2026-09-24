@@ -1,6 +1,6 @@
 <?php
 /**
- * Password Policy section — Settings tab.
+ * Password Policy section: Settings tab.
  *
  * Enforces password rules at every core password-set surface (registration,
  * profile edit, lost-password reset), optionally rejecting compromised
@@ -69,12 +69,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 					<div class="la-hide-disabled__warning-text">
 						<strong><?php esc_html_e( 'Password policy is disabled', 'login-armor' ); ?></strong>
-						<span><?php esc_html_e( 'WordPress accepts any password by default — including ones already exposed in public breaches. A policy stops weak and reused passwords at the door.', 'login-armor' ); ?></span>
+						<span><?php esc_html_e( 'WordPress accepts any password by default, including ones already exposed in public breaches. A policy stops weak and reused passwords at the door.', 'login-armor' ); ?></span>
 					</div>
 				</div>
 				<div class="la-hide-disabled__body">
 					<p class="la-hide-disabled__desc">
-						<?php esc_html_e( 'When enabled, Login Armor validates every password as it is set — at registration, on the profile screen, and during a lost-password reset. You choose the minimum length and character requirements, and can reject passwords found in public data breaches using the same privacy-preserving Have I Been Pwned lookup as Breach Check.', 'login-armor' ); ?>
+						<?php esc_html_e( 'When enabled, Login Armor validates every password as it is set: at registration, on the profile screen, and during a lost-password reset. You choose the minimum length and character requirements, and can reject passwords found in public data breaches using the same privacy-preserving Have I Been Pwned lookup as Breach Check.', 'login-armor' ); ?>
 					</p>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -182,7 +182,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Password expiration', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
-						<?php esc_html_e( 'Nag users to change their password after this many days. Set to 0 to never expire. Users are redirected to their profile until they change it — they are never locked out. Existing accounts are measured from their next login, never retro-expired.', 'login-armor' ); ?>
+						<?php esc_html_e( 'Nag users to change their password after this many days. Set to 0 to never expire. Users are redirected to their profile until they change it: they are never locked out. Existing accounts are measured from their next login, never retro-expired.', 'login-armor' ); ?>
 					</p>
 					<div class="la-bf-field">
 						<input

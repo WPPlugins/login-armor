@@ -1,6 +1,6 @@
 <?php
 /**
- * Request Firewall section — Settings tab.
+ * Request Firewall section: Settings tab.
  *
  * Renders the enable/disable control, the Monitor/Enforce mode selector, the
  * conservative + aggressive rule-family toggles, the IP/path allowlists, and a
@@ -11,8 +11,10 @@
  *
  * @var array  $la_fw          Resolved firewall settings.
  * @var bool   $la_fw_enabled  Whether the module is on.
- * @var string $la_fw_mode     'log_only' | 'enforce'.
+ * @var string $la_fw_mode      'log_only' | 'enforce', as stored.
+ * @var string $la_fw_effective 'log_only' | 'enforce', as actually applied right now.
  * @var string $la_fw_server   apache|nginx|litespeed|iis|unknown.
+ * @var bool   $la_fw_class    Whether the Firewall class is loaded.
  * @var int    $la_fw_blocks30 Block count over the last 30 days.
  * @var \LoginArmor\Detection\Incident[] $la_fw_recent Recent firewall-block incidents.
  */
@@ -37,7 +39,7 @@ $la_fw_labels = array(
 $la_fw_server_note = array(
 	'apache'    => __( 'Your server supports .htaccess too, but this PHP filter is portable and every block is logged here.', 'login-armor' ),
 	'litespeed' => __( 'Your server supports .htaccess too, but this PHP filter is portable and every block is logged here.', 'login-armor' ),
-	'nginx'     => __( 'Nginx ignores .htaccess — this PHP-level firewall is the right tool for your stack.', 'login-armor' ),
+	'nginx'     => __( 'Nginx ignores .htaccess: this PHP-level firewall is the right tool for your stack.', 'login-armor' ),
 	'iis'       => __( 'On IIS this PHP-level firewall works without any web-server configuration.', 'login-armor' ),
 	'unknown'   => __( 'This firewall runs in PHP, so it works regardless of your web server.', 'login-armor' ),
 );
@@ -54,7 +56,7 @@ $la_fw_server_note = array(
 			<div>
 				<h2 class="la-card-title">
 					<?php esc_html_e( 'Request Firewall', 'login-armor' ); ?>
-					<?php if ( $la_fw_enabled && 'enforce' === $la_fw_mode ) : ?>
+					<?php if ( $la_fw_enabled && 'enforce' === $la_fw_effective ) : ?>
 						<span class="la-status-pill la-status-pill--on"><?php esc_html_e( 'ENFORCING', 'login-armor' ); ?></span>
 					<?php elseif ( $la_fw_enabled ) : ?>
 						<span class="la-status-pill la-status-pill--warn"><?php esc_html_e( 'MONITORING', 'login-armor' ); ?></span>
@@ -63,7 +65,7 @@ $la_fw_server_note = array(
 					<?php endif; ?>
 				</h2>
 				<p class="la-card-subtitle">
-					<?php esc_html_e( 'Blocks malicious requests in PHP before WordPress processes them — bad query strings, traversal, SQLi/XSS probes, disallowed HTTP methods. Inspired by the 8G firewall.', 'login-armor' ); ?>
+					<?php esc_html_e( 'Blocks malicious requests in PHP before WordPress processes them: bad query strings, traversal, SQLi/XSS probes, disallowed HTTP methods. Inspired by the 8G firewall.', 'login-armor' ); ?>
 				</p>
 			</div>
 		</div>
@@ -90,7 +92,7 @@ $la_fw_server_note = array(
 					</div>
 					<div class="la-hide-disabled__warning-text">
 						<strong><?php esc_html_e( 'The request firewall is off', 'login-armor' ); ?></strong>
-						<span><?php esc_html_e( 'Common automated probes (SQL injection, traversal, scanner tools) reach WordPress unfiltered. Enabling starts in monitor mode — it logs would-be blocks without blocking anything, so you can review before enforcing.', 'login-armor' ); ?></span>
+						<span><?php esc_html_e( 'Common automated probes (SQL injection, traversal, scanner tools) reach WordPress unfiltered. Enabling starts in monitor mode: it logs would-be blocks without blocking anything, so you can review before enforcing.', 'login-armor' ); ?></span>
 					</div>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -110,14 +112,71 @@ $la_fw_server_note = array(
 		<div class="la-card-body">
 			<div data-la-firewall-form>
 
+				<?php if ( $la_fw_enabled && $la_fw_mode !== $la_fw_effective ) : ?>
+					<div class="la-danger-note" data-la-fw-safe-mode>
+						<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
+						<span>
+							<strong><?php esc_html_e( 'Safe mode is active.', 'login-armor' ); ?></strong>
+							<?php esc_html_e( 'This module is only logging right now, whatever the mode selected below. Your setting is untouched and comes back the moment you remove LOGIN_ARMOR_SAFE_MODE from wp-config.php.', 'login-armor' ); ?>
+						</span>
+					</div>
+				<?php endif; ?>
+
 				<?php if ( $la_fw_blocks30 > 0 ) : ?>
 					<p class="la-field__desc" style="margin-top:0;">
 						<strong><?php echo esc_html( (string) $la_fw_blocks30 ); ?></strong>
 						<?php esc_html_e( 'firewall matches in the last 30 days.', 'login-armor' ); ?>
 						<?php if ( 'log_only' === $la_fw_mode ) : ?>
-							<?php esc_html_e( '(Monitor mode — these were logged, not blocked.)', 'login-armor' ); ?>
+							<?php esc_html_e( '(Monitor mode: these were logged, not blocked.)', 'login-armor' ); ?>
 						<?php endif; ?>
 					</p>
+				<?php endif; ?>
+
+				<?php
+				/*
+				 * 2.7.0: the deterministic half of the "switch to Enforce"
+				 * nudge. The Overview advice only renders in the all-quiet
+				 * state, and a monitor-mode match opens an ACTIVE incident,
+				 * so the very sites with something to report are the ones
+				 * that never see it there. This banner has no such condition:
+				 * it appears on the module's own screen, right above the mode
+				 * selector it is talking about.
+				 */
+				$la_fw_monitor_days = $la_fw_class ? \LoginArmor\Firewall\Firewall::monitoring_days() : 0;
+				if ( $la_fw_monitor_days >= \LoginArmor\Overview::ENFORCE_ADVICE_MIN_DAYS ) :
+					$la_fw_monitor_matches = \LoginArmor\Firewall\Firewall::count_blocks( '7d' );
+					?>
+					<div class="la-enforce-hint">
+						<?php
+						/*
+						 * Two sentences, two plurals. A single sentence
+						 * carrying both counts has to pick ONE of them for
+						 * _n(), and the agreement of the other then follows
+						 * the wrong number in every language with more than
+						 * two plural forms.
+						 */
+						printf(
+							esc_html(
+								/* translators: %d: number of days in monitor mode. */
+								_n( 'Monitoring for %d day.', 'Monitoring for %d days.', (int) $la_fw_monitor_days, 'login-armor' )
+							),
+							(int) $la_fw_monitor_days
+						);
+						echo ' ';
+						printf(
+							esc_html(
+								/* translators: %d: number of matches over the last 7 days. */
+								_n(
+									'%d match over the last week: switch to Enforce below to start blocking instead of only logging.',
+									'%d matches over the last week: switch to Enforce below to start blocking instead of only logging.',
+									(int) $la_fw_monitor_matches,
+									'login-armor'
+								)
+							),
+							(int) $la_fw_monitor_matches
+						);
+						?>
+					</div>
 				<?php endif; ?>
 
 				<!-- Mode -->
@@ -171,7 +230,7 @@ $la_fw_server_note = array(
 								<span class="la-toggle__track"></span>
 							</label>
 							<span class="la-toggle-row__label">
-								<strong><?php echo esc_html( $la_fw_labels[ $la_k ] ); ?></strong> — <?php echo esc_html( $la_desc ); ?>
+								<strong><?php echo esc_html( $la_fw_labels[ $la_k ] ); ?></strong>: <?php echo esc_html( $la_desc ); ?>
 							</span>
 						</div>
 					<?php endforeach; ?>
@@ -183,7 +242,7 @@ $la_fw_server_note = array(
 				<div class="la-field">
 					<h4 class="la-field__label"><?php esc_html_e( 'Aggressive rules', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
-						<?php esc_html_e( 'Higher false-positive risk — these can hit legitimate clients (uptime monitors, Jetpack/XML-RPC, author pages). Enable only if you understand the trade-off, and test in Monitor first.', 'login-armor' ); ?>
+						<?php esc_html_e( 'Higher false-positive risk: these can hit legitimate clients (uptime monitors, Jetpack/XML-RPC, author pages). Enable only if you understand the trade-off, and test in Monitor first.', 'login-armor' ); ?>
 					</p>
 					<?php
 					$la_fw_aggressive = array(
@@ -199,7 +258,7 @@ $la_fw_server_note = array(
 								<span class="la-toggle__track"></span>
 							</label>
 							<span class="la-toggle-row__label">
-								<strong><?php echo esc_html( $la_fw_labels[ $la_k ] ); ?></strong> — <?php echo esc_html( $la_desc ); ?>
+								<strong><?php echo esc_html( $la_fw_labels[ $la_k ] ); ?></strong>: <?php echo esc_html( $la_desc ); ?>
 							</span>
 						</div>
 					<?php endforeach; ?>

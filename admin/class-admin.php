@@ -21,6 +21,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Admin {
 
+	/**
+	 * Cache-exclusion notice: the set of caches whose exclusion was confirmed.
+	 *
+	 * Holds PluginDetection::cache_set_key() as it stood when an administrator
+	 * dismissed the notice, never a boolean. Non-autoloaded: it is read on the
+	 * plugin's own admin screen and nowhere else, so it has no business being
+	 * in the alloptions blob of every front-end request.
+	 *
+	 * @since 2.7.1
+	 * @var string
+	 */
+	public const OPTION_CACHE_NOTICE_DISMISSED = 'login_armor_cache_notice_dismissed';
+
 	/** @var string Current admin page hook suffix. */
 	private string $hook_suffix = '';
 
@@ -39,6 +52,7 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_purge_logs', [ $this, 'ajax_purge_logs' ] );
 		add_action( 'wp_ajax_login_armor_overview_data', [ $this, 'ajax_overview_data' ] );
 		add_action( 'wp_ajax_login_armor_skip_advice', [ $this, 'ajax_skip_advice' ] );
+		add_action( 'wp_ajax_login_armor_dismiss_cache_notice', [ $this, 'ajax_dismiss_cache_notice' ] );
 		add_action( 'wp_ajax_login_armor_incident_resolve', [ $this, 'ajax_incident_resolve' ] );
 		add_action( 'wp_ajax_login_armor_incident_ignore', [ $this, 'ajax_incident_ignore' ] );
 		add_action( 'wp_ajax_login_armor_incidents_bulk', [ $this, 'ajax_incidents_bulk' ] );
@@ -48,45 +62,45 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_events_export', [ $this, 'ajax_events_export' ] );
 		add_action( 'wp_ajax_login_armor_activity_export', [ $this, 'ajax_activity_export' ] );
 
-		// Lot 5 — Hide Login AJAX endpoints.
+		// Lot 5: Hide Login AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_regenerate_slug', [ $this, 'ajax_regenerate_slug' ] );
 		add_action( 'wp_ajax_login_armor_save_hide_settings', [ $this, 'ajax_save_hide_settings' ] );
 		add_action( 'wp_ajax_login_armor_email_slug', [ $this, 'ajax_email_slug' ] );
 		add_action( 'wp_ajax_login_armor_enable_hide', [ $this, 'ajax_enable_hide' ] );
 		add_action( 'wp_ajax_login_armor_disable_hide', [ $this, 'ajax_disable_hide' ] );
 
-		// Lot 5bis — Hardening AJAX endpoint.
+		// Lot 5bis: Hardening AJAX endpoint.
 		add_action( 'wp_ajax_login_armor_save_hardening', [ $this, 'ajax_save_hardening' ] );
 
-		// Lot 14 — Username blacklist inline save.
+		// Lot 14: Username blacklist inline save.
 		add_action( 'wp_ajax_login_armor_save_username_blacklist', [ $this, 'ajax_save_username_blacklist' ] );
 
 		// 2.5.1 - Public REST namespaces inline save.
 		add_action( 'wp_ajax_login_armor_save_rest_namespaces', [ $this, 'ajax_save_rest_namespaces' ] );
 
-		// Lot 6 — Limit Login AJAX endpoints.
+		// Lot 6: Limit Login AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_limit_settings', [ $this, 'ajax_save_limit_settings' ] );
 		add_action( 'wp_ajax_login_armor_enable_limit', [ $this, 'ajax_enable_limit' ] );
 		add_action( 'wp_ajax_login_armor_disable_limit', [ $this, 'ajax_disable_limit' ] );
 		add_action( 'wp_ajax_login_armor_get_current_ip', [ $this, 'ajax_get_current_ip' ] );
 
-		// Lot 6 — Detection & Logs AJAX endpoints.
+		// Lot 6: Detection & Logs AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_detection_settings', [ $this, 'ajax_save_detection_settings' ] );
 		add_action( 'wp_ajax_login_armor_enable_detection', [ $this, 'ajax_enable_detection' ] );
 		add_action( 'wp_ajax_login_armor_disable_detection', [ $this, 'ajax_disable_detection' ] );
 		add_action( 'wp_ajax_login_armor_purge_logs_manual', [ $this, 'ajax_purge_logs_manual' ] );
-		// 2.0.1 — full wipe (destructive, distinct from retention-based purge above).
+		// 2.0.1: full wipe (destructive, distinct from retention-based purge above).
 		add_action( 'wp_ajax_login_armor_reset_detection_data', [ $this, 'ajax_reset_detection_data' ] );
 
-		// Lot 9 — Activity Log AJAX endpoints.
+		// Lot 9: Activity Log AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_activity', [ $this, 'ajax_enable_activity' ] );
 		add_action( 'wp_ajax_login_armor_disable_activity', [ $this, 'ajax_disable_activity' ] );
 		add_action( 'wp_ajax_login_armor_save_activity_settings', [ $this, 'ajax_save_activity_settings' ] );
 		add_action( 'wp_ajax_login_armor_purge_activity', [ $this, 'ajax_purge_activity' ] );
-		// 2.0.1 — full wipe of admin activity log.
+		// 2.0.1: full wipe of admin activity log.
 		add_action( 'wp_ajax_login_armor_reset_activity_data', [ $this, 'ajax_reset_activity_data' ] );
 
-		// Lot 10 — Two-Factor Authentication AJAX endpoints.
+		// Lot 10: Two-Factor Authentication AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_2fa', [ $this, 'ajax_enable_2fa' ] );
 		add_action( 'wp_ajax_login_armor_disable_2fa', [ $this, 'ajax_disable_2fa' ] );
 		add_action( 'wp_ajax_login_armor_save_2fa_settings', [ $this, 'ajax_save_2fa_settings' ] );
@@ -100,29 +114,29 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_2fa_revoke_trusted_device', [ $this, 'ajax_2fa_revoke_trusted_device' ] );
 		add_action( 'wp_ajax_login_armor_2fa_revoke_all_trusted_devices', [ $this, 'ajax_2fa_revoke_all_trusted_devices' ] );
 
-		// Lot 10 — Profile page hooks.
+		// Lot 10: Profile page hooks.
 		add_action( 'show_user_profile', [ $this, 'render_2fa_profile_section' ] );
 		add_action( 'edit_user_profile', [ $this, 'render_2fa_profile_section' ] );
 
-		// 2.4.3 — Admin recovery for users hard-blocked by mandatory 2FA:
+		// 2.4.3, Admin recovery for users hard-blocked by mandatory 2FA:
 		// a "restart 2FA grace" row action on the Users list + its handler, so an
 		// admin can re-open the setup window without needing WP-CLI.
 		add_filter( 'user_row_actions', [ $this, 'add_2fa_grace_row_action' ], 10, 2 );
 		add_action( 'admin_post_login_armor_restart_2fa_grace', [ $this, 'handle_restart_2fa_grace' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_grace_reset_notice' ] );
 
-		// Lot 7 — Notifications AJAX endpoints.
+		// Lot 7: Notifications AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_save_notifications', [ $this, 'ajax_save_notifications' ] );
 		add_action( 'wp_ajax_login_armor_test_notification', [ $this, 'ajax_test_notification' ] );
 		add_action( 'wp_ajax_login_armor_enable_notifications', [ $this, 'ajax_enable_notifications' ] );
 		add_action( 'wp_ajax_login_armor_disable_notifications', [ $this, 'ajax_disable_notifications' ] );
 
-		// Lot 13 — Login Page Security Headers AJAX endpoints.
+		// Lot 13: Login Page Security Headers AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_login_headers', [ $this, 'ajax_enable_login_headers' ] );
 		add_action( 'wp_ajax_login_armor_disable_login_headers', [ $this, 'ajax_disable_login_headers' ] );
 		add_action( 'wp_ajax_login_armor_save_login_headers', [ $this, 'ajax_save_login_headers' ] );
 
-		// Lot 21 — Breach Check AJAX endpoints.
+		// Lot 21: Breach Check AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_breach_check', [ $this, 'ajax_enable_breach_check' ] );
 		add_action( 'wp_ajax_login_armor_disable_breach_check', [ $this, 'ajax_disable_breach_check' ] );
 		add_action( 'wp_ajax_login_armor_save_breach_check', [ $this, 'ajax_save_breach_check' ] );
@@ -160,7 +174,7 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_settings_export', [ $this, 'ajax_settings_export' ] );
 		add_action( 'wp_ajax_login_armor_settings_import', [ $this, 'ajax_settings_import' ] );
 
-		// V2.1.1 B10 — Activity Log integrity + Webhook AJAX endpoints.
+		// V2.1.1 B10: Activity Log integrity + Webhook AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_activity_verify_chain', [ $this, 'ajax_activity_verify_chain' ] );
 		add_action( 'wp_ajax_login_armor_activity_repair_chain', [ $this, 'ajax_activity_repair_chain' ] );
 		add_action( 'wp_ajax_login_armor_activity_reset_chain', [ $this, 'ajax_activity_reset_chain' ] );
@@ -168,20 +182,26 @@ class Admin {
 		add_action( 'wp_ajax_login_armor_webhook_regenerate_secret', [ $this, 'ajax_webhook_regenerate_secret' ] );
 		add_action( 'wp_ajax_login_armor_webhook_save', [ $this, 'ajax_webhook_save' ] );
 
-		// AI layer — WP7 native AI Client analysis (on-demand, read-only).
+		// AI layer: WP7 native AI Client analysis (on-demand, read-only).
 		add_action( 'wp_ajax_login_armor_ai_explain_incident', [ $this, 'ajax_ai_explain_incident' ] );
 		add_action( 'wp_ajax_login_armor_ai_posture', [ $this, 'ajax_ai_posture' ] );
 		add_action( 'wp_ajax_login_armor_ai_approve', [ $this, 'ajax_ai_approve' ] );
 		add_action( 'wp_ajax_login_armor_ai_revoke', [ $this, 'ajax_ai_revoke' ] );
 		add_action( 'wp_ajax_login_armor_ai_save_settings', [ $this, 'ajax_ai_save_settings' ] );
 
-		// Lot 8d — WP Dashboard widget.
+		// Lot 8d: WP Dashboard widget.
 		add_action( 'wp_dashboard_setup', [ $this, 'register_dashboard_widget' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_enqueue_widget_css' ] );
 
+		add_action( 'admin_notices', [ $this, 'safe_mode_notice' ] );
+		add_action( 'admin_notices', [ $this, 'safe_mode_unblocked_notice' ] );
+		add_action( 'admin_post_login_armor_safe_mode_unblock', [ $this, 'handle_safe_mode_unblock' ] );
 		add_action( 'admin_notices', [ $this, 'conflict_notice' ] );
 		add_action( 'admin_notices', [ $this, 'htaccess_write_failed_notice' ] );
+		add_action( 'admin_notices', [ $this, 'htaccess_ambiguous_notice' ] );
 		add_action( 'admin_notices', [ $this, 'ip_identity_notice' ] );
+		add_action( 'admin_notices', [ $this, 'https_terminator_notice' ] );
+		add_action( 'admin_notices', [ $this, 'notif_suppressed_notice' ] );
 
 		// LoginArmor admin page isolation.
 		add_action( 'in_admin_header', [ $this, 'maybe_suppress_admin_notices' ] );
@@ -193,7 +213,7 @@ class Admin {
 	 * Register LoginArmor as a top-level admin menu entry.
 	 *
 	 * LoginArmor is a monitoring tool (detection dashboard, incidents, events),
-	 * consulted multiple times a day — it belongs at the top level, not buried
+	 * consulted multiple times a day: it belongs at the top level, not buried
 	 * under Settings. The menu icon reuses the brand shield SVG (polygon); WP
 	 * recolors it automatically to match the admin color scheme.
 	 */
@@ -228,7 +248,7 @@ class Admin {
 		$css_path = LOGIN_ARMOR_DIR . 'admin/assets/css/admin.css';
 		$js_path  = LOGIN_ARMOR_DIR . 'admin/assets/js/admin.js';
 
-		// Use file content hash as version — filemtime() is unreliable through Windows symlinks.
+		// Use file content hash as version: filemtime() is unreliable through Windows symlinks.
 		$css_version = file_exists( $css_path ) ? substr( md5_file( $css_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
 		$js_version  = file_exists( $js_path ) ? substr( md5_file( $js_path ), 0, 8 ) : LOGIN_ARMOR_VERSION;
 
@@ -336,6 +356,10 @@ class Admin {
 					'failed'    => __( 'AI analysis failed.', 'login-armor' ),
 					'network'   => __( 'Network error.', 'login-armor' ),
 					'saved'     => __( 'Saved.', 'login-armor' ),
+					// Replaces the stored analysis stamp after a regeneration: the
+					// date and the "earlier state" warning on screen describe the
+					// text that was just replaced, and must not outlive it.
+					'justNow'   => __( 'Analysis produced just now.', 'login-armor' ),
 				]
 			);
 		}
@@ -377,11 +401,16 @@ class Admin {
 					'Login headers enabled.'                  => __( 'Login headers enabled.', 'login-armor' ),
 					'Login headers disabled.'                 => __( 'Login headers disabled.', 'login-armor' ),
 					'Login headers saved.'                    => __( 'Login headers saved.', 'login-armor' ),
-					'Notifications enabled — defaulting to Email. Configure channel below.' => __( 'Notifications enabled — defaulting to Email. Configure channel below.', 'login-armor' ),
+					'Notifications enabled: defaulting to Email. Configure channel below.' => __( 'Notifications enabled: defaulting to Email. Configure channel below.', 'login-armor' ),
 					'Notifications disabled.'                 => __( 'Notifications disabled.', 'login-armor' ),
 					'Test notification sent.'                 => __( 'Test notification sent.', 'login-armor' ),
 					'Two-factor authentication enabled.'      => __( 'Two-factor authentication enabled.', 'login-armor' ),
 					'Two-factor authentication disabled.'     => __( 'Two-factor authentication disabled.', 'login-armor' ),
+					// Trusted-device panel of the 2FA profile screen (two-factor.js).
+					'Device revoked.'                         => __( 'Device revoked.', 'login-armor' ),
+					'Revoke failed.'                          => __( 'Revoke failed.', 'login-armor' ),
+					'All devices revoked.'                    => __( 'All devices revoked.', 'login-armor' ),
+					'Revoke all failed.'                      => __( 'Revoke all failed.', 'login-armor' ),
 					'Enable failed.'                          => __( 'Enable failed.', 'login-armor' ),
 					'Disable failed.'                         => __( 'Disable failed.', 'login-armor' ),
 					'Email failed.'                           => __( 'Email failed.', 'login-armor' ),
@@ -405,13 +434,19 @@ class Admin {
 					'hint'   => __( 'Enables the 7 most common security toggles at once.', 'login-armor' ),
 					'allOn'  => __( 'All 7 recommended defaults are already active.', 'login-armor' ),
 				],
+				'settingsSearch' => [
+					/* translators: %d: number of settings modules matching what was typed in the Settings search box. */
+					'results'     => __( '%d matching modules', 'login-armor' ),
+					'resultsOne'  => __( '1 matching module', 'login-armor' ),
+					'resultsNone' => __( 'No matching module', 'login-armor' ),
+				],
 				'liveEvents'     => [
 					'statusOk'        => __( 'OK', 'login-armor' ),
 					'statusFail'      => __( 'FAIL', 'login-armor' ),
 					'statusLock'      => __( 'BLOCKED', 'login-armor' ),
 					'actionSuccess'   => __( 'Successful sign-in', 'login-armor' ),
 					'actionLocked'    => __( 'Locked out', 'login-armor' ),
-					'actionDenied'    => __( 'Auth denied — wrong password', 'login-armor' ),
+					'actionDenied'    => __( 'Auth denied: wrong password', 'login-armor' ),
 					'empty'           => __( 'No events recorded yet.', 'login-armor' ),
 					'uaChromeMac'     => __( 'Chrome on macOS', 'login-armor' ),
 					'uaChromeWindows' => __( 'Chrome on Windows', 'login-armor' ),
@@ -441,13 +476,13 @@ class Admin {
 					'slugLabel'        => __( 'Your login slug', 'login-armor' ),
 					'slugHint'         => __( 'Lowercase letters, digits, and hyphens. 3 to 64 characters.', 'login-armor' ),
 					'regenerate'       => __( 'Regenerate', 'login-armor' ),
-					'emailLabel'       => __( 'Email me this URL (recommended — you will need it to log in).', 'login-armor' ),
+					'emailLabel'       => __( 'Email me this URL (recommended, you will need it to log in).', 'login-armor' ),
 					'cancel'           => __( 'Cancel', 'login-armor' ),
 					'activate'         => __( 'Activate Hide Login', 'login-armor' ),
 					'invalidSlug'      => __( 'This slug cannot be used. Try another or click Regenerate.', 'login-armor' ),
 					'genericError'     => __( 'Something went wrong. Try again.', 'login-armor' ),
 				],
-				// V2.1.1 B12 — Activity Webhook UI strings (admin.js Copy / Regenerate / Test handlers).
+				// V2.1.1 B12: Activity Webhook UI strings (admin.js Copy / Regenerate / Test handlers).
 				'webhook'        => [
 					'secret_copied'        => __( 'Secret copied to clipboard.', 'login-armor' ),
 					'copy_failed'          => __( 'Copy failed; select and copy manually.', 'login-armor' ),
@@ -459,7 +494,7 @@ class Admin {
 					'test_delivered'       => __( 'Test event delivered: %s', 'login-armor' ),
 					'test_failed'          => __( 'Test failed.', 'login-armor' ),
 				],
-				// V2.1.1 — Integrity panel UI strings (admin.js verify/repair handlers + in-place DOM patch).
+				// V2.1.1: Integrity panel UI strings (admin.js verify/repair handlers + in-place DOM patch).
 				'integrity'      => [
 					'verifying'   => __( 'Verifying…', 'login-armor' ),
 					'repairing'   => __( 'Repairing…', 'login-armor' ),
@@ -501,6 +536,28 @@ class Admin {
 	 */
 	private static function get_admin_js_strings(): array {
 		return [
+			// Incident bulk actions (2.7.1). Two confirmation sentences, not
+			// one: applying an operation to the 25 rows on screen and applying
+			// it to all 235 the filter matches are materially different acts,
+			// and the dialog is the last place the difference can be stated.
+			// The result sentence carries the server's own count, and says so
+			// when rows are left, because a filtered run stops at a ceiling.
+			'incidentBulk'      => [
+				'titleResolve' => __( 'Resolve incidents', 'login-armor' ),
+				'titleIgnore'  => __( 'Ignore incidents', 'login-armor' ),
+				/* translators: %s: number of incidents ticked on the current page. */
+				'body'         => __( 'Apply to the %s selected incident(s)?', 'login-armor' ),
+				/* translators: %s: total number of incidents matching the current filter. */
+				'bodyFiltered' => __( 'Apply to ALL %s incidents matching the current filter, including those on the other pages?', 'login-armor' ),
+				'confirmLabel' => __( 'Confirm', 'login-armor' ),
+				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
+				/* translators: %s: number of incidents actually marked resolved. */
+				'doneResolved' => __( '%s incident(s) marked resolved.', 'login-armor' ),
+				/* translators: %s: number of incidents actually ignored. */
+				'doneIgnored'  => __( '%s incident(s) ignored.', 'login-armor' ),
+				/* translators: %s: number of incidents still matching the filter after the operation. */
+				'remaining'    => __( '%s still match the filter: run it again to continue.', 'login-armor' ),
+			],
 			'subnetBlock'       => [
 				'title'        => __( 'Block subnet?', 'login-armor' ),
 				/* translators: %s: IP address contained in the /24 subnet. */
@@ -591,13 +648,13 @@ class Admin {
 			'activityPurge'     => [
 				'title'        => __( 'Delete old admin activity logs?', 'login-armor' ),
 				/* translators: %s: retention threshold in days. */
-				'body'         => __( 'Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected — they have their own retention in Detection & Logs. This cannot be undone.', 'login-armor' ),
+				'body'         => __( 'Delete every admin-action log (user edits, plugin changes, settings updates, etc.) older than %s days. Login events and incidents are not affected: they have their own retention in Detection & Logs. This cannot be undone.', 'login-armor' ),
 				'confirmLabel' => __( 'Delete', 'login-armor' ),
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
 			],
 			'activityReset'     => [
 				'title'        => __( 'Reset the entire admin activity log?', 'login-armor' ),
-				'body'         => __( 'This deletes every admin-action row, regardless of age. Login events and incidents are not affected — they have their own reset in Detection & Logs. This cannot be undone.', 'login-armor' ),
+				'body'         => __( 'This deletes every admin-action row, regardless of age. Login events and incidents are not affected: they have their own reset in Detection & Logs. This cannot be undone.', 'login-armor' ),
 				'confirmLabel' => __( 'Reset everything', 'login-armor' ),
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
 			],
@@ -621,7 +678,7 @@ class Admin {
 			],
 			'breachCheckOff'    => [
 				'title'        => __( 'Disable Breach Check?', 'login-armor' ),
-				'body'         => __( 'New logins and profile updates will no longer be checked against public breach corpora. Existing flags on user accounts are kept — they clear automatically when the user changes their password.', 'login-armor' ),
+				'body'         => __( 'New logins and profile updates will no longer be checked against public breach corpora. Existing flags on user accounts are kept: they clear automatically when the user changes their password.', 'login-armor' ),
 				'confirmLabel' => __( 'Disable', 'login-armor' ),
 				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
 			],
@@ -705,7 +762,11 @@ class Admin {
 			],
 			'safeBaseline'      => [
 				'title'        => __( 'Apply the safe baseline?', 'login-armor' ),
-				'body'         => __( 'This turns on brute-force protection, attack detection, login-page headers, the activity log and the 7 safest hardening toggles. It never changes Hide Login, Two-Factor or the firewall, and never disables anything.', 'login-armor' ),
+				// 2.7.1: this text still described the 2.6.x baseline. Since
+				// 2.7.0 the baseline also enables the request firewall and the
+				// bot challenge, in monitor mode, so the dialog was promising
+				// the opposite of what the button was about to do.
+				'body'         => __( 'This turns on brute-force protection, attack detection, login-page headers, the activity log, the 7 safest hardening toggles, and the request firewall and bot challenge in monitor mode, where they record without blocking. It never changes Hide Login or Two-Factor, and never disables anything.', 'login-armor' ),
 				'confirmLabel' => __( 'Apply', 'login-armor' ),
 				'cancelLabel'  => __( 'Cancel', 'login-armor' ),
 				'applied'      => __( 'Safe baseline applied.', 'login-armor' ),
@@ -761,6 +822,12 @@ class Admin {
 		// post-activation redirect). Self-contained view; returns early.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing flag.
 		if ( isset( $_GET['la-onboarding'] ) ) {
+			// Read BEFORE the write below, which is the only thing that can
+			// still tell a first activation from the Settings-tab link back to
+			// this screen. The wizard greets the first and reports to the
+			// second: "Welcome to Login Armor" on a site that has been running
+			// for a year reads as a screen that knows nothing about it.
+			$first_run = ! get_option( 'login_armor_onboarded', false );
 			// Mark the wizard as seen so it never auto-appears again, even if the
 			// admin navigates away without picking a choice.
 			update_option( 'login_armor_onboarded', true );
@@ -809,9 +876,14 @@ class Admin {
 			// also silently removed the plugin's own conflict / incompatibility
 			// / htaccess-write notices, i.e. the ones that specifically belong
 			// on this page. Re-register them after the purge.
+			add_action( 'admin_notices', [ $this, 'safe_mode_notice' ] );
+			add_action( 'admin_notices', [ $this, 'safe_mode_unblocked_notice' ] );
 			add_action( 'admin_notices', [ $this, 'maybe_render_conflict_notice' ] );
 			add_action( 'admin_notices', [ $this, 'htaccess_write_failed_notice' ] );
+			add_action( 'admin_notices', [ $this, 'htaccess_ambiguous_notice' ] );
 			add_action( 'admin_notices', [ $this, 'ip_identity_notice' ] );
+			add_action( 'admin_notices', [ $this, 'https_terminator_notice' ] );
+			add_action( 'admin_notices', [ $this, 'notif_suppressed_notice' ] );
 		}
 	}
 
@@ -890,7 +962,7 @@ class Admin {
 			return;
 		}
 		printf(
-			'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+			'<div class="notice la-notice notice-warning is-dismissible"><p>%s</p></div>',
 			sprintf(
 				/* translators: %s: conflicting plugin name */
 				esc_html__( 'Login Armor Hide Login may conflict with %s. Please deactivate one of them to avoid unexpected behavior.', 'login-armor' ),
@@ -916,13 +988,266 @@ class Admin {
 			return;
 		}
 		delete_transient( 'login_armor_htaccess_write_failed' );
+
+		// 2.7.1: the reason comes from the durable record, which the same
+		// writer stamped at the same instant. The transient only says "recent
+		// enough to still be worth mentioning"; it never carried the reason,
+		// which is why this notice sent everybody to look at permissions,
+		// including the people whose permissions were correct and whose only
+		// problem was a concurrent save.
+		$failure = get_option( Hardening::OPTION_HTACCESS_LAST_FAILURE, array() );
+		$reason  = is_array( $failure ) ? (string) ( $failure['kind'] ?? 'write' ) : 'write';
+
+		// A cause that repairs itself is stated calmly and is not an error:
+		// nothing is broken, and the next save applies the rule. Dressing that
+		// up in red teaches administrators to ignore the red ones that matter.
+		$transient = Hardening::htaccess_failure_is_transient( $reason );
+
 		printf(
-			'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+			'<div class="notice la-notice %s is-dismissible"><p>%s</p></div>',
+			$transient ? 'notice-info' : 'notice-error',
+			esc_html( Hardening::htaccess_failure_message( $reason, (string) $path ) )
+		);
+	}
+
+	/**
+	 * Show a notice when an .htaccess block could not be delimited.
+	 *
+	 * The hardening module refuses to touch a file whose LoginArmor block
+	 * carries a BEGIN without its END, an END without its BEGIN, or two
+	 * BEGINs: nothing in such a file says where the administrator's own
+	 * rules resume, and guessing is how the rules got lost in the first
+	 * place. Until a human repairs the markers, the toggle and the file
+	 * legitimately disagree, and only this notice says so.
+	 *
+	 * @since 2.6.1
+	 */
+	public function htaccess_ambiguous_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$path = get_transient( 'login_armor_htaccess_ambiguous' );
+		if ( false === $path || '' === $path ) {
+			return;
+		}
+		delete_transient( 'login_armor_htaccess_ambiguous' );
+		printf(
+			'<div class="notice la-notice notice-warning is-dismissible"><p>%s</p></div>',
 			sprintf(
-				/* translators: %s: full path of the .htaccess file we tried to write. */
-				esc_html__( 'Login Armor could not write to %s. Verify the file permissions, then re-toggle the affected hardening rule.', 'login-armor' ),
+				/* translators: %s: full path of the .htaccess file that was left untouched. */
+				esc_html__( 'Login Armor left %s untouched: it contains Login Armor markers that do not form exactly one complete block. Nothing says where your own rules resume, so the file was not rewritten. Repair the markers by hand, then re-toggle the affected hardening rule. Until then the toggle and the file may disagree.', 'login-armor' ),
 				'<code>' . esc_html( (string) $path ) . '</code>'
 			)
+		);
+	}
+
+	/**
+	 * Say, on every admin page, that the site is running with its guard down.
+	 *
+	 * Not dismissible on purpose. Safe mode is meant to last minutes, the time
+	 * to get back in; the failure mode is a constant added during an incident
+	 * and never removed, and a notice that can be clicked away is exactly how
+	 * that happens. It disappears when the wp-config.php line does.
+	 *
+	 * Brute-force lockouts deliberately stay active in safe mode, so the notice
+	 * carries the one action an administrator locked out on their own address
+	 * still needs: clearing that address.
+	 *
+	 * @since 2.7.0
+	 */
+	public function safe_mode_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! LoginArmor::is_safe_mode() ) {
+			return;
+		}
+
+		$ip        = LoginArmor::get_client_ip();
+		$unblock   = wp_nonce_url(
+			admin_url( 'admin-post.php?action=login_armor_safe_mode_unblock' ),
+			'login_armor_safe_mode_unblock'
+		);
+		$locked    = LimitLogin::is_ip_locked( $ip );
+		$body      = self::safe_mode_body( ! empty( Hardening::get_settings()['force_https'] ) );
+		$next_step = __( 'Remove that line from wp-config.php as soon as you are back in, to restore protection.', 'login-armor' );
+		$lockouts  = __( 'Brute-force lockouts are still active: safe mode never lifts one by itself.', 'login-armor' );
+
+		printf(
+			'<div class="notice la-notice notice-error"><p><strong>%s</strong></p><p>%s</p><p>%s %s</p><p><a class="button" href="%s">%s</a></p></div>',
+			esc_html__( 'Login Armor: safe mode is active.', 'login-armor' ),
+			esc_html( $body ),
+			esc_html( $lockouts ),
+			esc_html( $next_step ),
+			esc_url( $unblock ),
+			$locked
+				/* translators: %s: the administrator's own IP address. */
+				? esc_html( sprintf( __( 'Unblock my IP (%s), currently locked', 'login-armor' ), $ip ) )
+				/* translators: %s: the administrator's own IP address. */
+				: esc_html( sprintf( __( 'Unblock my IP (%s)', 'login-armor' ), $ip ) )
+		);
+	}
+
+	/**
+	 * What safe mode has stood down, in one sentence.
+	 *
+	 * Two complete alternatives rather than a clause glued on: a translator
+	 * needs the whole enumeration to get the agreement and the ordering right
+	 * in their language, and the one the site actually reads has to be a
+	 * sentence, not a list that grows a line every release.
+	 *
+	 * Keyed on the STORED toggle, and only on it. A site that never switched
+	 * Force HTTPS on must not be told about a protection it does not use, and
+	 * Hardening::force_https_effective() is false for EVERY site in safe mode,
+	 * so it could never tell the two apart.
+	 *
+	 * Pure and static, which is what lets the offline suite drive both
+	 * branches without a WordPress admin screen.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param bool $force_https_on Whether the Force HTTPS toggle is stored on.
+	 */
+	public static function safe_mode_body( bool $force_https_on ): string {
+		if ( $force_https_on ) {
+			return __( 'Login Armor is running in safe mode because LOGIN_ARMOR_SAFE_MODE is defined in wp-config.php. wp-login.php is served, two-factor authentication is not required, the request firewall and the bot challenge only log, single-session enforcement is paused, and the Force HTTPS hardening toggle enforces nothing. Your settings are untouched.', 'login-armor' );
+		}
+
+		return __( 'Login Armor is running in safe mode because LOGIN_ARMOR_SAFE_MODE is defined in wp-config.php. wp-login.php is served, two-factor authentication is not required, the request firewall and the bot challenge only log, and single-session enforcement is paused. Your settings are untouched.', 'login-armor' );
+	}
+
+	/**
+	 * Clear the brute-force lockout on the address the administrator is using.
+	 *
+	 * The deliberate counterpart of safe mode leaving lockouts alone: the
+	 * constant does not lift them, this button does, for one address, on an
+	 * explicit click, behind a nonce and a capability.
+	 *
+	 * @since 2.7.0
+	 */
+	public function handle_safe_mode_unblock(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'login-armor' ), 403 );
+		}
+
+		check_admin_referer( 'login_armor_safe_mode_unblock' );
+
+		$ip      = LoginArmor::get_client_ip();
+		$deleted = LimitLogin::unblock_ip( $ip );
+
+		$redirect = add_query_arg(
+			[ 'login_armor_unblocked' => (int) $deleted ],
+			wp_get_referer() ? wp_get_referer() : admin_url()
+		);
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Say whether the unblock button actually cleared anything.
+	 *
+	 * The handler already redirects with the row count; without this it went
+	 * nowhere, so the administrator clicked a button and the page came back
+	 * looking identical whether their address had been banned or not. Both
+	 * answers are useful: "nothing to clear" means the lockout is not what is
+	 * keeping them out, and sends them to the next item of `wp login-armor
+	 * rescue` instead of clicking again.
+	 *
+	 * @since 2.7.0
+	 */
+	public function safe_mode_unblocked_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag; the state change already happened behind a nonce in handle_safe_mode_unblock().
+		if ( ! isset( $_GET['login_armor_unblocked'] ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag, see above.
+		$removed = absint( wp_unslash( $_GET['login_armor_unblocked'] ) );
+
+		if ( $removed < 1 ) {
+			printf(
+				'<div class="notice la-notice notice-info is-dismissible"><p>%s</p></div>',
+				esc_html__( 'Login Armor: your IP address was not blocked, so there was nothing to clear. If you still cannot get in, the lockout is not the cause.', 'login-armor' )
+			);
+			return;
+		}
+
+		printf(
+			'<div class="notice la-notice notice-success is-dismissible"><p>%s</p></div>',
+			esc_html(
+				sprintf(
+					/* translators: %d: number of database records removed. */
+					_n(
+						'Login Armor: your IP address has been unblocked (%d record removed).',
+						'Login Armor: your IP address has been unblocked (%d records removed).',
+						$removed,
+						'login-armor'
+					),
+					$removed
+				)
+			)
+		);
+	}
+
+	/**
+	 * Show while Force HTTPS is on but has switched itself off (2.7.0).
+	 *
+	 * Something upstream reports that visitors arrive over HTTPS, from an
+	 * address this site does not declare as a proxy. In that state none of
+	 * the option's effects can be applied without locking the administrator
+	 * out, so the module registers nothing and leaves this marker instead.
+	 *
+	 * THE ADDRESSES ARE AN OBSERVATION, NOT AN INSTRUCTION. Anyone on the
+	 * internet can cause this notice by sending a forwarded-protocol header,
+	 * and an address on the trusted-proxy list is believed when it declares
+	 * a visitor's IP, which is the identity every lockout and quota in this
+	 * plugin rests on. A notice that said "add this address" would therefore
+	 * be a way for an attacker to have the plugin ask its own administrator
+	 * to trust the attacker. So it reports what was seen, says who can cause
+	 * it, and names the only safe next step: ask the host or the CDN what
+	 * their terminator actually is. When more than one address has been
+	 * seen, it says that too, because that shape is not a terminator.
+	 *
+	 * NOT dismissible, and the marker is NOT cleared here: the situation
+	 * lasts until the proxy is declared, and the module removes the marker
+	 * itself on the first request after that. A notice that could be
+	 * dismissed would hide a site that believes it enforces HTTPS and does
+	 * not.
+	 *
+	 * @since 2.7.0
+	 */
+	public function https_terminator_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$state = \LoginArmor\Hardening::undeclared_terminator();
+		if ( null === $state ) {
+			return;
+		}
+
+		$addresses = array();
+		foreach ( $state['peers'] as $peer ) {
+			$addresses[] = '<code>' . esc_html( (string) $peer ) . '</code>';
+		}
+		$several = $state['distinct'] > 1 || $state['more'];
+
+		$lines = array(
+			esc_html__( 'Force HTTPS is switched on but is enforcing nothing at the moment. Something in front of this site reports that your visitors arrive over HTTPS, from an address that is not listed in Trusted proxy IPs. Login Armor has no way to verify that claim, and applying the option on an unverified claim would send visitors into a redirect loop and stop anyone signing in, so the whole option stands down until the proxy is declared.', 'login-armor' ),
+			sprintf(
+				/* translators: %s: one or more IP addresses, already wrapped in <code> tags. */
+				esc_html__( 'Observed so far: %s.', 'login-armor' ),
+				implode( ', ', $addresses )
+			),
+		);
+
+		if ( $several ) {
+			$lines[] = esc_html__( 'Several different addresses have sent that header. A real terminator is one address, or a small stable set, so this pattern is what forgery looks like rather than a proxy you forgot to declare. Treat it as forgery unless your host tells you otherwise.', 'login-armor' );
+		}
+
+		$lines[] = esc_html__( 'Do not add an address to Trusted proxy IPs because it appears here. Any visitor can make this notice appear by sending one request, and an address on that list is believed when it tells Login Armor who your visitors are, which is what every lockout and ban depends on. Ask your host or your CDN which address their terminator uses, and add only that one.', 'login-armor' );
+
+		printf(
+			'<div class="notice la-notice notice-warning"><p>%s</p></div>',
+			wp_kses( implode( ' ', $lines ), array( 'code' => array() ) )
 		);
 	}
 
@@ -933,9 +1258,71 @@ class Admin {
 		}
 		delete_transient( 'login_armor_ip_method_misconfigured' );
 		printf(
-			'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+			'<div class="notice la-notice notice-warning is-dismissible"><p>%s</p></div>',
 			esc_html__( 'Login Armor could not determine a reliable visitor IP. Per-client lockouts and security quotas are paused to avoid blocking every visitor. Verify the IP detection method and trusted proxy list in Login Armor settings.', 'login-armor' )
 		);
+	}
+
+	/**
+	 * Show a notice while the hourly notification cap is swallowing alerts.
+	 *
+	 * The cap exists so a flood cannot turn the site into a mail or webhook
+	 * relay, but a cap that drops alerts without saying so is indistinguishable
+	 * from a quiet hour. This notice, the counter in the Notifications section
+	 * and the line appended to the next successful alert are the three places
+	 * that say it out loud.
+	 *
+	 * Shown until the backlog is announced: it is cleared by a successful
+	 * send carrying the count, not by the turn of the hour, so an operator
+	 * who opens the admin at 14:05 still learns about a 13:20 flood.
+	 *
+	 * @since 2.6.1
+	 */
+	public function notif_suppressed_notice(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( ! class_exists( '\\LoginArmor\\Notifications\\Dispatcher' ) ) {
+			return;
+		}
+		// Cheap autoloaded gate first: the counter lives in a row that has to
+		// be read uncached, and there is nothing to read when the module is off.
+		if ( 'disabled' === (string) get_option( 'login_armor_notif_channel', 'disabled' ) ) {
+			return;
+		}
+
+		$suppressed = \LoginArmor\Notifications\Dispatcher::get_suppressed();
+		if ( $suppressed['count'] < 1 ) {
+			return;
+		}
+
+		$since = \LoginArmor\Notifications\Dispatcher::suppressed_since_label( $suppressed['hour'] ) . ' UTC';
+
+		// Which cap refused decides what to advise. A critical alert draws on
+		// its reserve first and only falls back to the ordinary bucket, so a
+		// refused critical means both were full, and saying so is the
+		// difference between an actionable notice and a puzzling one.
+		//
+		// The two branches are assembled with plain __() and escaped once, at
+		// the point of output. Escaping inside the branches and printing the
+		// variable is what a static analyser cannot follow, and it would also
+		// double-escape: a French translation carrying an apostrophe would
+		// reach the screen as &amp;#039;.
+		$message = \LoginArmor\Notifications\Dispatcher::CRITICAL_SEVERITY <= (int) $suppressed['max_severity']
+			? sprintf(
+				/* translators: 1: number of alerts not sent, 2: start of the hour in UTC, e.g. 13:00 UTC. */
+				__( 'Login Armor did not send %1$d alerts since %2$s, critical ones included: the hourly notification cap was reached, and so were the slots held in reserve for critical alerts. Raise the limit in the Notifications settings if you need every alert.', 'login-armor' ),
+				(int) $suppressed['count'],
+				$since
+			)
+			: sprintf(
+				/* translators: 1: number of alerts not sent, 2: start of the hour in UTC, e.g. 13:00 UTC. */
+				__( 'Login Armor did not send %1$d alerts since %2$s: the hourly notification cap was reached. Critical alerts keep a reserve of their own and were not affected. Raise the limit in the Notifications settings if you need every alert.', 'login-armor' ),
+				(int) $suppressed['count'],
+				$since
+			);
+
+		printf( '<div class="notice la-notice notice-warning is-dismissible"><p>%s</p></div>', esc_html( $message ) );
 	}
 
 	/**
@@ -965,7 +1352,10 @@ class Admin {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$key     = isset( $_POST['key'] ) ? sanitize_key( wp_unslash( $_POST['key'] ) ) : '';
-		$allowed = array( '2fa', 'hide-login', 'breach-check', 'notifications' );
+		// Keep in sync with the candidate keys of Overview::get_next_advice():
+		// an advice whose key is missing here cannot be dismissed and comes
+		// back on every single page load.
+		$allowed = array( '2fa', 'hide-login', 'breach-check', 'notifications', 'firewall-enforce', 'pow-enforce' );
 		if ( ! in_array( $key, $allowed, true ) ) {
 			wp_send_json_error( array( 'message' => 'invalid key' ), 400 );
 		}
@@ -1019,11 +1409,23 @@ class Admin {
 			wp_send_json_error( array( 'message' => __( 'Incident not found.', 'login-armor' ) ), 404 );
 		}
 
-		$result = \LoginArmor\AI\IncidentExplainer::explain( $incident, $force );
+		// `$persisted` false means the reading exists but the row would not
+		// take it, so it is gone on the next page load. Saying so is the whole
+		// point: silence here is what makes an administrator generate, and pay
+		// for, the same analysis over and over (2.7.2).
+		$persisted = null;
+		$result    = \LoginArmor\AI\IncidentExplainer::explain( $incident, $force, $persisted );
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
 		}
-		wp_send_json_success( array( 'html' => $result ) );
+		wp_send_json_success(
+			array(
+				'html'    => $result,
+				'warning' => false === $persisted
+					? __( 'This analysis could not be saved, so it will be gone when you leave this page. Tools > Site Health says why.', 'login-armor' )
+					: '',
+			)
+		);
 	}
 
 	/**
@@ -1120,10 +1522,20 @@ class Admin {
 	}
 
 	/**
-	 * AJAX: bulk-resolve or bulk-ignore a set of incidents in one round-trip.
+	 * AJAX: bulk-resolve or bulk-ignore incidents in one round-trip.
 	 *
-	 * Expects POST `ids` (array of ints or comma-separated string) and
-	 * `op` ('resolve'|'ignore'). Only active incidents are affected.
+	 * Two scopes. `page` is the historical one: POST `ids`, a comma-separated
+	 * list of exactly what the administrator ticked. `filtered` (2.7.1) applies
+	 * the operation to EVERY incident matching the filters the list is showing,
+	 * which is what the header checkbox could never do: it ticks the 25 rows
+	 * the page rendered, so clearing 235 open incidents meant repeating the
+	 * whole operation ten times.
+	 *
+	 * The filtered scope sends filters, never 235 ids in a POST body: the
+	 * filter is what the screen promised, so the filter is what the UPDATE
+	 * uses, through the same Incident::sanitize_filters() the list itself goes
+	 * through. The response carries what actually changed and what is left, so
+	 * a run that hits the per-request ceiling says so instead of looking done.
 	 */
 	public function ajax_incidents_bulk(): void {
 		$this->guard_admin_action();
@@ -1132,6 +1544,72 @@ class Admin {
 		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		if ( ! in_array( $op, array( 'resolve', 'ignore' ), true ) ) {
 			wp_send_json_error( array( 'message' => 'invalid_op' ), 400 );
+		}
+		$status = 'resolve' === $op
+			? \LoginArmor\Detection\Incident::STATUS_RESOLVED
+			: \LoginArmor\Detection\Incident::STATUS_IGNORED;
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$scope = isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( $_POST['scope'] ) ) : 'page';
+
+		if ( 'filtered' === $scope ) {
+			// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+			$raw = array(
+				'status'       => isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : '',
+				'pattern'      => isset( $_POST['pattern'] ) ? sanitize_key( wp_unslash( $_POST['pattern'] ) ) : '',
+				'severity'     => isset( $_POST['severity'] ) ? (int) $_POST['severity'] : 0,
+				'min_severity' => isset( $_POST['min_severity'] ) ? (int) $_POST['min_severity'] : 0,
+				'period'       => isset( $_POST['period'] ) ? sanitize_key( wp_unslash( $_POST['period'] ) ) : '',
+			);
+			// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+			// Which filters the caller actually sent. The bar posts all five
+			// keys and leaves the unused ones neutral, so a neutral value is
+			// not a filter; anything else is, and a value that does not
+			// survive sanitize_filters() is one this endpoint cannot honour.
+			//
+			// Dropping it and carrying on is the dangerous reading, because
+			// the filter that disappears is the one that was NARROWING the
+			// operation: `pattern=firewal_block` misspelt by one letter turns
+			// "resolve the firewall observations" into "resolve everything".
+			// The command line has refused this since 2.7.1; a POST body is no
+			// more trustworthy than a typed argument, and this is the only
+			// operation in the plugin that writes rows the caller never named.
+			//
+			// No filter at all stays legal, unlike on the command line: here
+			// the screen has already shown the set and named its size in the
+			// confirmation, which is the check `--all` has to ask for in words.
+			$given = 0;
+			foreach ( $raw as $value ) {
+				if ( '' !== (string) $value && '0' !== (string) $value ) {
+					++$given;
+				}
+			}
+
+			$filters = \LoginArmor\Detection\Incident::sanitize_filters( $raw );
+			if ( count( $filters ) !== $given ) {
+				wp_send_json_error( array( 'message' => 'invalid_filter' ), 400 );
+			}
+
+			$pending = \LoginArmor\Detection\Incident::pending( $filters, $status );
+			$matched = \LoginArmor\Detection\Incident::count_filtered( $pending );
+			$updated = \LoginArmor\Detection\Incident::bulk_set_status_filtered( $filters, $status );
+
+			wp_send_json_success(
+				array(
+					'op'        => $op,
+					'scope'     => 'filtered',
+					'updated'   => $updated,
+					'matched'   => $matched,
+					// Rows the operation would still change, counted with the
+					// predicate it actually used. Non-zero means the ceiling
+					// was reached and another click is due; counting the plain
+					// filter here would report the rows just resolved as work
+					// remaining, on a run that finished.
+					'remaining' => \LoginArmor\Detection\Incident::count_filtered( $pending ),
+					'status'    => $status,
+				)
+			);
 		}
 
 		// IDs arrive as a comma-separated string (the admin JS sends ids.join(',')).
@@ -1150,8 +1628,9 @@ class Admin {
 		wp_send_json_success(
 			array(
 				'op'      => $op,
+				'scope'   => 'page',
 				'updated' => $updated,
-				'status'  => 'resolve' === $op ? 'resolved' : 'ignored',
+				'status'  => $status,
 			)
 		);
 	}
@@ -1209,7 +1688,7 @@ class Admin {
 
 	/**
 	 * AJAX: unblock an IP (remove lockout rows and any subnet containing it).
-	 * v2 version — kept separate from the v1 `ajax_unblock_ip` to avoid mixing
+	 * v2 version: kept separate from the v1 `ajax_unblock_ip` to avoid mixing
 	 * nonce schemes during the v1→v2 migration.
 	 */
 	public function ajax_ip_unblock_v2(): void {
@@ -1293,7 +1772,7 @@ class Admin {
 	 * AJAX: regenerate the Hide Login slug.
 	 *
 	 * Nonce and capability are verified by guard_admin_action(). The new slug
-	 * goes through validate_slug() — on the extremely unlikely case of a
+	 * goes through validate_slug(): on the extremely unlikely case of a
 	 * collision (random 8-char slug matching an existing page), we retry up
 	 * to 5 times before surrendering with a 500.
 	 */
@@ -1317,7 +1796,7 @@ class Admin {
 		update_option( HideLogin::OPTION_SLUG, $new_slug );
 		// NOTE: Email delivery is intentionally NOT triggered here. Users
 		// may regenerate the slug several times (e.g. in the pre-activation
-		// modal) before settling on one — auto-emailing every attempt would
+		// modal) before settling on one: auto-emailing every attempt would
 		// spam the admin inbox. Email is now sent only when the user
 		// explicitly opts in via the Settings page "Email me this URL"
 		// button or via the pre-activation modal's opt-in checkbox.
@@ -1431,7 +1910,7 @@ class Admin {
 			}
 			$slug = $requested_slug;
 		} else {
-			// No slug posted — fall back to the stored one, or generate a
+			// No slug posted: fall back to the stored one, or generate a
 			// fresh random one on very first activation (legacy callers).
 			$slug = trim( (string) get_option( HideLogin::OPTION_SLUG, '' ) );
 			if ( '' === $slug ) {
@@ -1490,10 +1969,52 @@ class Admin {
 			$settings[ $key ] = true;
 		}
 
-		Hardening::save_settings( $settings );
-		Hardening::sync_htaccess();
+		// 2.7.0: Force HTTPS is the one toggle that can make this very admin
+		// unreachable. Switching it on from a request that is not demonstrably
+		// HTTPS is refused, and the WHOLE save is refused with it: a partial
+		// save would leave the screen disagreeing with the database.
+		if (
+			! empty( $settings['force_https'] )
+			&& ! Hardening::can_enable_force_https(
+				! empty( Hardening::get_settings()['force_https'] ),
+				\LoginArmor\LoginArmor::request_is_https()
+			)
+		) {
+			wp_send_json_error(
+				array(
+					'code'    => 'force_https_insecure',
+					'message' => __( 'Force HTTPS can only be enabled from an HTTPS connection (or behind a proxy listed in Trusted proxies that sends X-Forwarded-Proto). Nothing was saved.', 'login-armor' ),
+				),
+				409
+			);
+		}
 
-		wp_send_json_success( array( 'saved' => true ) );
+		Hardening::save_settings( $settings );
+
+		// 2.7.1: the answer tells the truth about the FILE, not just about the
+		// option. The settings row is written either way, so a refused
+		// .htaccess write used to leave the screen showing a rule as ON while
+		// the file did not carry it. The toast now says the rule is saved but
+		// not applied, and the notice that follows says why.
+		if ( ! Hardening::sync_htaccess() ) {
+			$failure = get_option( Hardening::OPTION_HTACCESS_LAST_FAILURE, array() );
+			$reason  = is_array( $failure ) ? (string) ( $failure['kind'] ?? 'write' ) : 'write';
+
+			wp_send_json_success(
+				array(
+					'saved'      => true,
+					'applied'    => false,
+					'reason'     => $reason,
+					'transient'  => Hardening::htaccess_failure_is_transient( $reason ),
+					'message'    => Hardening::htaccess_failure_message(
+						$reason,
+						is_array( $failure ) ? (string) ( $failure['path'] ?? '' ) : ''
+					),
+				)
+			);
+		}
+
+		wp_send_json_success( array( 'saved' => true, 'applied' => true ) );
 	}
 
 	/**
@@ -1560,7 +2081,7 @@ class Admin {
 		$notify_email     = isset( $_POST['notify_email'] ) ? sanitize_email( wp_unslash( $_POST['notify_email'] ) ) : '';
 		$whitelist_ips    = isset( $_POST['whitelist_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['whitelist_ips'] ) ) : '';
 		$trusted_proxies  = isset( $_POST['trusted_proxies'] ) ? sanitize_textarea_field( wp_unslash( $_POST['trusted_proxies'] ) ) : '';
-		// sanitize_key() would lowercase the value and break the allowlist match below — compare uppercased raw input against the allowlist instead.
+		// sanitize_key() would lowercase the value and break the allowlist match below: compare uppercased raw input against the allowlist instead.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$ip_method        = isset( $_POST['ip_method'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ip_method'] ) ) ) : 'REMOTE_ADDR';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
@@ -1809,7 +2330,7 @@ class Admin {
 			$deleted = (int) $wpdb->query( "DELETE FROM {$wpdb->prefix}login_armor_activity" );
 		}
 
-		// Note: do NOT fire `login_armor_data_reset` here — the Activity Log
+		// Note: do NOT fire `login_armor_data_reset` here, the Activity Log
 		// is the audit channel itself, and the row written by the subscriber
 		// would just re-populate the table we just emptied. The destructive
 		// action remains visible: it is the admin's last login that no longer
@@ -1818,7 +2339,7 @@ class Admin {
 		wp_send_json_success( [ 'deleted' => $deleted ] );
 	}
 
-	// ── Lot 10 — Two-Factor Authentication AJAX handlers ────────
+	// ── Lot 10: Two-Factor Authentication AJAX handlers ────────
 
 	/**
 	 * AJAX: Enable 2FA module globally.
@@ -1856,7 +2377,7 @@ class Admin {
 			$methods[] = 'backup';
 		}
 		if ( empty( $methods ) ) {
-			// V2.4.2 — explicit rejection instead of the previous silent
+			// V2.4.2: explicit rejection instead of the previous silent
 			// all-three fallback: unchecking every method looked accepted in
 			// the UI while the server re-enabled everything, and with roles
 			// enforced a truly empty selection would leave those users unable
@@ -1973,7 +2494,7 @@ class Admin {
 	 * AJAX: Send a one-shot test email to confirm wp_mail() reaches
 	 * the user before they commit to Email-based 2FA.
 	 *
-	 * No transient, no OTP code, no user_meta write — pure delivery
+	 * No transient, no OTP code, no user_meta write: pure delivery
 	 * probe. Used by the pre-activation modal on the profile page to
 	 * gate the "Set up Email" button until a real email succeeds.
 	 */
@@ -1991,7 +2512,7 @@ class Admin {
 		$site_name = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
 		$subject   = sprintf(
 			/* translators: %s: site name */
-			__( '[%s] Login Armor — Email delivery test', 'login-armor' ),
+			__( '[%s] Login Armor: Email delivery test', 'login-armor' ),
 			$site_name
 		);
 		$message = sprintf(
@@ -2148,7 +2669,7 @@ class Admin {
 	/**
 	 * Add a "Restart 2FA grace" row action on the Users list.
 	 *
-	 * Only shown for users whose role mandates 2FA but who have not enrolled —
+	 * Only shown for users whose role mandates 2FA but who have not enrolled:
 	 * i.e. those at risk of (or already) being hard-blocked at login once their
 	 * grace window expires. Clicking it re-opens a fresh grace window so the user
 	 * can sign in again and complete setup. Requires `edit_users`.
@@ -2203,7 +2724,7 @@ class Admin {
 	 *
 	 * Re-opens the 2FA setup window for a target user so an admin can un-block
 	 * someone locked out by mandatory-2FA enforcement, without WP-CLI. This does
-	 * NOT enrol or disable 2FA for the user — it only resets the deadline clock.
+	 * NOT enrol or disable 2FA for the user: it only resets the deadline clock.
 	 */
 	public function handle_restart_2fa_grace(): void {
 		$user_id = isset( $_GET['user'] ) ? absint( $_GET['user'] ) : 0;
@@ -2242,7 +2763,7 @@ class Admin {
 			return;
 		}
 		printf(
-			'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+			'<div class="notice la-notice notice-success is-dismissible"><p>%s</p></div>',
 			esc_html__( 'Login Armor: the two-factor setup window has been reopened for this user.', 'login-armor' )
 		);
 	}
@@ -2439,6 +2960,7 @@ class Admin {
 		$webhook_url  = isset( $_POST['notif_webhook_url'] ) ? esc_url_raw( wp_unslash( $_POST['notif_webhook_url'] ) ) : '';
 		$min_severity = isset( $_POST['notif_min_severity'] ) ? absint( wp_unslash( $_POST['notif_min_severity'] ) ) : 2;
 		$rate_limit   = isset( $_POST['notif_rate_limit'] ) ? absint( wp_unslash( $_POST['notif_rate_limit'] ) ) : 10;
+		$digest       = isset( $_POST['notif_digest'] ) ? sanitize_key( wp_unslash( $_POST['notif_digest'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		// Validate channel.
@@ -2453,7 +2975,7 @@ class Admin {
 			$webhook_url = $raw_email; // Empty = admin_email fallback.
 		}
 
-		// Validate URL (must be https, must not resolve to a private/internal IP — SSRF prevention).
+		// Validate URL (must be https, must not resolve to a private/internal IP: SSRF prevention).
 		if ( ! in_array( $channel, [ 'disabled', 'email' ], true ) ) {
 			if ( '' === $webhook_url || ! str_starts_with( $webhook_url, 'https://' ) ) {
 				wp_send_json_error( [ 'message' => __( 'Webhook URL must start with https://.', 'login-armor' ) ] );
@@ -2467,16 +2989,52 @@ class Admin {
 			}
 		}
 
+		// 2.7.0, the scheduled digest. An ABSENT field is silence: an older
+		// cached view posts nothing, and must not be read as "switch the
+		// digest off". A field that is present but carries a value outside the
+		// list is a client defect, and answering "saved" to it would hide the
+		// defect behind a green toast. Checked before anything is written, so
+		// a refusal leaves the whole form untouched.
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Digest.php';
+		$digest_class = '\\LoginArmor\\Notifications\\Digest';
+		if ( '' !== $digest && ! in_array( $digest, $digest_class::MODES, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Unknown digest period.', 'login-armor' ) ), 400 );
+		}
+
 		// Validate severity (1-4).
 		$min_severity = max( 1, min( 4, $min_severity ) );
 
 		// Validate rate limit (0-100).
 		$rate_limit = max( 0, min( 100, $rate_limit ) );
 
+		// 2.7.0: a successful test proves the destination it was sent to, and
+		// nothing else. Called BEFORE the writes below, because it compares
+		// what is stored with what is about to be. Re-saving the same
+		// destination, which is what happens when only the severity or the
+		// cap changes, keeps the proof: nothing has moved.
+		\LoginArmor\LoginArmor::forget_notification_test_if_moved( $channel, $webhook_url );
+
 		update_option( 'login_armor_notif_channel', $channel );
 		update_option( 'login_armor_notif_webhook_url', $webhook_url );
 		update_option( 'login_armor_notif_min_severity', $min_severity );
 		update_option( 'login_armor_notif_rate_limit', $rate_limit );
+
+		// The value was validated above, so reaching here with a non-empty
+		// $digest means it is one of Digest::MODES.
+		if ( '' !== $digest ) {
+			$previous_mode = $digest_class::get_mode();
+			update_option( $digest_class::OPTION_MODE, $digest );
+
+			// Switching the digest on starts its clock NOW. Without this, a
+			// site whose option row still carried a stamp from a previous
+			// subscription would send a digest on the very next daily tick,
+			// covering a period nobody asked about; and a site that never had
+			// one would wait for the first tick to notice. Either way the
+			// first digest must cover a full period of real data.
+			if ( 'off' === $previous_mode && 'off' !== $digest ) {
+				update_option( $digest_class::OPTION_LAST, time(), false );
+			}
+		}
 
 		wp_send_json_success( array( 'saved' => true ) );
 	}
@@ -2489,6 +3047,10 @@ class Admin {
 	 */
 	public function ajax_enable_notifications(): void {
 		$this->guard_admin_action();
+		// 2.7.0: this button repoints the alerts just as surely as the form
+		// does. The webhook field is preserved, so it is passed unchanged and
+		// only the channel can have moved.
+		\LoginArmor\LoginArmor::forget_notification_test_if_moved( 'email', (string) get_option( 'login_armor_notif_webhook_url', '' ) );
 		update_option( 'login_armor_notif_channel', 'email' );
 		wp_send_json_success( [ 'channel' => 'email' ] );
 	}
@@ -2501,6 +3063,10 @@ class Admin {
 	 */
 	public function ajax_disable_notifications(): void {
 		$this->guard_admin_action();
+		// 2.7.0: switching the alerts off and back on later is a round trip
+		// through two channels. The proof must not survive it, or a site that
+		// was disabled for a month would claim its alerts are known to work.
+		\LoginArmor\LoginArmor::forget_notification_test_if_moved( 'disabled', (string) get_option( 'login_armor_notif_webhook_url', '' ) );
 		update_option( 'login_armor_notif_channel', 'disabled' );
 		wp_send_json_success( [ 'channel' => 'disabled' ] );
 	}
@@ -2517,13 +3083,19 @@ class Admin {
 		$result = \LoginArmor\Notifications\Dispatcher::send_test();
 
 		if ( $result['success'] ) {
+			// 2.7.0: a test that worked is the only proof this site has that
+			// its alerts actually arrive, and the button that produced it
+			// leaves nothing behind. An unreachable webhook is otherwise
+			// indistinguishable from a quiet week. Read by the Site Health
+			// test, and forgotten as soon as the channel changes.
+			update_option( 'login_armor_notif_last_test_ok', time(), false );
 			wp_send_json_success( [ 'message' => $result['message'] ] );
 		} else {
 			wp_send_json_error( [ 'message' => $result['message'] ] );
 		}
 	}
 
-	// ── Lot 13 — Login Page Security Headers AJAX handlers ────────
+	// ── Lot 13: Login Page Security Headers AJAX handlers ────────
 
 	/**
 	 * AJAX: enable the login-page security headers module.
@@ -2546,7 +3118,7 @@ class Admin {
 	/**
 	 * AJAX: save the login-headers profile and optional report URI.
 	 *
-	 * The report URI is rejected unless it starts with https:// — a plain
+	 * The report URI is rejected unless it starts with https://, a plain
 	 * http:// endpoint would leak its contents over the wire, defeating the
 	 * purpose of CSP reporting.
 	 */
@@ -2592,7 +3164,7 @@ class Admin {
 		);
 	}
 
-	// ── Lot 21 — Breach Check AJAX handlers ────────
+	// ── Lot 21: Breach Check AJAX handlers ────────
 
 	/**
 	 * AJAX: enable the Breach Check module.
@@ -2602,7 +3174,7 @@ class Admin {
 	 * email addresses so the flagged count reflects reality without
 	 * waiting for a full cycle of user logins. Password scan is
 	 * technically impossible (WP stores bcrypt/phpass hashes, not
-	 * plaintext) so we defer those to each user's next login — the
+	 * plaintext) so we defer those to each user's next login: the
 	 * admin-side copy makes that clear.
 	 */
 	public function ajax_enable_breach_check(): void {
@@ -2647,8 +3219,8 @@ class Admin {
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		// Detect the off→on transition on email check so we can trigger
-		// an initial admin-email scan. We don't run it on every save —
-		// that would hammer the API — only on the transition.
+		// an initial admin-email scan. We don't run it on every save:
+		// that would hammer the API. Only on the transition.
 		$was_checking_emails = (bool) get_option( BreachCheck::OPTION_CHECK_EMAILS, false );
 
 		update_option( BreachCheck::OPTION_CHECK_PASSWORDS, $check_passwords );
@@ -2771,10 +3343,15 @@ class Admin {
 
 	/**
 	 * AJAX: enable the GeoIP module.
+	 *
+	 * Geolocation resolves in the background from 2.6.1 on, so switching it on
+	 * has to schedule the prefetch event: without it the module is enabled and
+	 * nothing ever fills a badge.
 	 */
 	public function ajax_enable_geoip(): void {
 		$this->guard_admin_action();
 		update_option( \LoginArmor\GeoIP::OPTION_ENABLED, true );
+		\LoginArmor\GeoIP::sync_prefetch_schedule();
 		wp_send_json_success( [ 'enabled' => true ] );
 	}
 
@@ -2784,6 +3361,7 @@ class Admin {
 	public function ajax_disable_geoip(): void {
 		$this->guard_admin_action();
 		update_option( \LoginArmor\GeoIP::OPTION_ENABLED, false );
+		\LoginArmor\GeoIP::sync_prefetch_schedule();
 		wp_send_json_success( [ 'enabled' => false ] );
 	}
 
@@ -2791,12 +3369,21 @@ class Admin {
 
 	/**
 	 * AJAX: enable the Request Firewall. Always starts in monitor (log-only)
-	 * mode — the firewall never begins blocking traffic the instant it is
+	 * mode: the firewall never begins blocking traffic the instant it is
 	 * switched on; the admin must consciously flip it to enforce.
 	 */
 	public function ajax_enable_firewall(): void {
 		$this->guard_admin_action();
-		\LoginArmor\Firewall\Firewall::set_enabled( true );
+		// set_enabled( true ) always resets the mode to log_only, so calling
+		// it on a module that is already on demotes an enforcing firewall to
+		// monitoring. Enabling something already enabled is a no-op by
+		// definition; make it one. Since 2.7.0 the cost of not doing it is
+		// worse than a silent demotion: the monitoring stamp survives the
+		// save, so the banner would immediately offer a monitoring period
+		// that was really spent enforcing.
+		if ( ! \LoginArmor\Firewall\Firewall::is_enabled() ) {
+			\LoginArmor\Firewall\Firewall::set_enabled( true );
+		}
 		wp_send_json_success(
 			[
 				'enabled' => true,
@@ -2855,7 +3442,11 @@ class Admin {
 	 */
 	public function ajax_enable_pow(): void {
 		$this->guard_admin_action();
-		\LoginArmor\PowChallenge::set_enabled( true );
+		// Same invariant as ajax_enable_firewall(): set_enabled( true ) resets
+		// the mode, so it must never run against a module that is already on.
+		if ( ! \LoginArmor\PowChallenge::is_enabled() ) {
+			\LoginArmor\PowChallenge::set_enabled( true );
+		}
 		wp_send_json_success(
 			[
 				'enabled' => true,
@@ -2927,6 +3518,17 @@ class Admin {
 	 * AJAX: record the onboarding choice. In "simple" mode the safe baseline is
 	 * applied; in "advanced" mode nothing is changed. Either way the install is
 	 * marked onboarded so the wizard never auto-appears again.
+	 *
+	 * The answer carries SafeBaseline::apply()'s report, whose `items` say, for
+	 * each protection, what it was before and what it is now. Since 2.7.1 the
+	 * wizard renders that list instead of redirecting on trust, and treats an
+	 * answer without it as a failure: the whole point is that nothing is
+	 * claimed that cannot be checked on the screen that claims it.
+	 *
+	 * The "advanced" branch is kept although the wizard no longer posts it. It
+	 * was always a no-op (render_page() marks the install onboarded as soon as
+	 * the wizard is displayed), and dropping it would make an "advanced" POST
+	 * from a page left open in another tab fall through to the baseline.
 	 */
 	public function ajax_onboard(): void {
 		$this->guard_admin_action();
@@ -2970,7 +3572,7 @@ class Admin {
 	 * Show an informational notice on Login Armor screens when another
 	 * security plugin that overlaps the login/hardening surface is active,
 	 * so admins know to avoid double-configuring the same protections
-	 * (a frequent cause of lockouts and support tickets). Read-only — we
+	 * (a frequent cause of lockouts and support tickets). Read-only: we
 	 * never deactivate anything.
 	 */
 	public function maybe_render_conflict_notice(): void {
@@ -2983,6 +3585,10 @@ class Admin {
 			return;
 		}
 
+		// The two shared maps below load this themselves; the front-end login
+		// loop at the end of this method calls is_plugin_active() directly
+		// and still needs it, because admin_notices fires on screens where
+		// wp-admin/includes/plugin.php has not been pulled in.
 		if ( ! function_exists( 'is_plugin_active' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
@@ -2998,74 +3604,93 @@ class Admin {
 			'limit'     => __( 'login rate-limiting', 'login-armor' ),
 		];
 
-		// Each competitor mapped to the Login Armor surfaces it duplicates.
-		$known = [
-			'wordfence/wordfence.php'                          => [ 'name' => 'Wordfence Security', 'overlaps' => [ 'brute', 'firewall', '2fa' ] ],
-			'better-wp-security/better-wp-security.php'        => [ 'name' => 'Solid Security (iThemes)', 'overlaps' => [ 'brute', 'hide', '2fa', 'hardening' ] ],
-			'ithemes-security-pro/ithemes-security-pro.php'    => [ 'name' => 'Solid Security Pro', 'overlaps' => [ 'brute', 'hide', '2fa', 'hardening' ] ],
-			'sucuri-scanner/sucuri.php'                        => [ 'name' => 'Sucuri Security', 'overlaps' => [ 'firewall', 'hardening' ] ],
-			'all-in-one-wp-security-and-firewall/wp-security.php' => [ 'name' => 'All-In-One Security (AIOS)', 'overlaps' => [ 'brute', 'firewall', 'hide', 'hardening' ] ],
-			'wps-hide-login/wps-hide-login.php'                => [ 'name' => 'WPS Hide Login', 'overlaps' => [ 'hide' ] ],
-			'wps-limit-login/wps-limit-login.php'              => [ 'name' => 'WPS Limit Login', 'overlaps' => [ 'brute', 'limit' ] ],
-			'secupress/secupress.php'                          => [ 'name' => 'SecuPress', 'overlaps' => [ 'brute', 'firewall', '2fa', 'hide', 'hardening' ] ],
-			'defender-security/wp-defender.php'                => [ 'name' => 'Defender Security', 'overlaps' => [ 'brute', 'firewall', '2fa', 'hide' ] ],
-			'wp-cerber/wp-cerber.php'                          => [ 'name' => 'WP Cerber', 'overlaps' => [ 'brute', 'hide', '2fa', 'limit' ] ],
-			'wp-simple-firewall/icwp-wpsf.php'                 => [ 'name' => 'Shield Security', 'overlaps' => [ 'brute', 'firewall', '2fa', 'hide' ] ],
-			'limit-login-attempts-reloaded/limit-login-attempts-reloaded.php' => [ 'name' => 'Limit Login Attempts Reloaded', 'overlaps' => [ 'brute', 'limit' ] ],
-			'malcare-security/malcare.php'                     => [ 'name' => 'MalCare Security', 'overlaps' => [ 'firewall', 'brute' ] ],
-		];
+		// Which competitor is running, and what it duplicates, are two
+		// different questions. Since 2.7.0 the first one is answered by
+		// \LoginArmor\Support\PluginDetection, which the Site Health test
+		// asks as well: two copies of a plugin list drift the first time a
+		// competitor renames its main file. The wording below stays here,
+		// because it belongs to this notice and to nothing else.
+		$known = \LoginArmor\Support\PluginDetection::security_plugin_map();
 
 		$lines = [];
-		foreach ( $known as $file => $info ) {
-			if ( ! is_plugin_active( $file ) ) {
-				continue;
-			}
+		foreach ( \LoginArmor\Support\PluginDetection::active_security_plugins() as $file => $name ) {
 			$labels = [];
-			foreach ( $info['overlaps'] as $key ) {
+			foreach ( $known[ $file ]['overlaps'] as $key ) {
 				if ( isset( $la_ov[ $key ] ) ) {
 					$labels[] = $la_ov[ $key ];
 				}
 			}
-			$lines[] = '<strong>' . esc_html( $info['name'] ) . '</strong> &mdash; ' . esc_html( implode( ', ', $labels ) );
+			$lines[] = '<strong>' . esc_html( $name ) . '</strong> &mdash; ' . esc_html( implode( ', ', $labels ) );
 		}
 
 		if ( ! empty( $lines ) ) {
 			printf(
-				'<div class="notice notice-warning"><p><strong>%s</strong></p><p>%s</p><p>%s</p></div>',
-				esc_html__( 'Login Armor — another security plugin overlaps with this one', 'login-armor' ),
+				'<div class="notice la-notice notice-warning"><p><strong>%s</strong></p><p>%s</p><p>%s</p></div>',
+				esc_html__( 'Login Armor: another security plugin overlaps with this one', 'login-armor' ),
 				wp_kses( implode( '<br>', $lines ), [ 'strong' => [], 'br' => [] ] ),
 				esc_html__( 'Running two plugins for the same protection causes double lockouts, hidden-login clashes and duplicated headers. Enable each protection in only one plugin to avoid locking yourself out.', 'login-armor' )
 			);
 		}
 
-		// Cache plugins are only a problem when Hide Login is active: the secret
-		// slug can be served from the page cache as a stale 404.
+		// Cache plugins are only a problem when Hide Login is active. Three
+		// URLs are at stake, not one: the secret slug can be served from the
+		// page cache as a stale 404, and `/wp-login.php` and `/wp-admin/` are
+		// decoys whose answer is a setting the administrator can change, which
+		// a stored copy freezes (see HideLogin::refuse_page_cache()).
+		//
+		// This notice asks for work that happens in ANOTHER plugin's settings,
+		// so it needs a way to be answered. Until 2.7.1 it had none: it carried
+		// no dismiss control and stored no state, so an administrator who had
+		// configured the exclusion exactly as asked was shown the same warning
+		// on every page load, for ever, with nothing to click.
+		//
+		// Deliberately NOT implemented: reading the cache plugin's own
+		// exclusion list. Five products, five private formats that each change
+		// between their own releases, and a wrong "all good" is far worse than
+		// a nag: it tells an administrator the login page is safe from the
+		// cache when it is not. The dismissal is therefore a statement by the
+		// administrator, and the notice says so in those words.
 		$la_hide_on = class_exists( '\LoginArmor\HideLogin' ) && \LoginArmor\HideLogin::is_enabled();
 		if ( $la_hide_on ) {
-			$cache_known = [
-				'wp-rocket/wp-rocket.php'             => 'WP Rocket',
-				'litespeed-cache/litespeed-cache.php' => 'LiteSpeed Cache',
-				'w3-total-cache/w3-total-cache.php'  => 'W3 Total Cache',
-				'wp-super-cache/wp-cache.php'        => 'WP Super Cache',
-				'wp-fastest-cache/wpFastestCache.php' => 'WP Fastest Cache',
-			];
-			$cache_found = [];
-			foreach ( $cache_known as $file => $name ) {
-				if ( is_plugin_active( $file ) ) {
-					$cache_found[] = $name;
+			$cache_found = array_values( \LoginArmor\Support\PluginDetection::active_cache_plugins() );
+			$cache_key   = \LoginArmor\Support\PluginDetection::cache_set_key();
+			if ( ! empty( $cache_found ) && ! self::cache_notice_dismissed( $cache_key ) ) {
+				// The two decoy endpoints, printed so they can be copied
+				// rather than guessed. Until 2.7.1 this notice named only the
+				// hidden URL, and an administrator who excluded exactly that
+				// still had a broken site: the decoys are what was cached.
+				//
+				// The hidden URL is NOT printed here, on purpose, and a test
+				// holds that line. An admin notice is the thing people
+				// screenshot into a support thread (a 2.5.3 defect was found
+				// in one), so this notice describes the hidden URL and lets
+				// the Hide Login section below be the one place that shows it.
+				//
+				// `wp-login.php` is NOT built with site_url( 'wp-login.php' ):
+				// HideLogin filters `site_url` and would hand back the secret
+				// slug, so the notice would print the hidden URL after all and
+				// never name the endpoint that is actually cached. admin_url()
+				// goes through the same filter but carries no wp-login.php, so
+				// it comes back untouched.
+				$cache_root = trailingslashit( site_url( '/' ) );
+				$cache_list = '';
+				foreach ( [ $cache_root . 'wp-login.php', admin_url() ] as $cache_url ) {
+					$cache_list .= '<li><code>' . esc_html( (string) $cache_url ) . '</code></li>';
 				}
-			}
-			if ( ! empty( $cache_found ) ) {
+
 				printf(
-					'<div class="notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
-					esc_html__( 'Login Armor — caching plugin detected with Hide Login active', 'login-armor' ),
+					'<div class="notice la-notice notice-warning is-dismissible" data-la-notice="cache-exclusion"><p><strong>%1$s</strong><br>%2$s</p><ul>%3$s</ul><p>%4$s</p><p>%5$s</p></div>',
+					esc_html__( 'Login Armor: caching plugin detected with Hide Login active', 'login-armor' ),
 					esc_html(
 						sprintf(
 							/* translators: %s: comma-separated list of cache plugin names. */
-							__( 'We detected: %s. Exclude your hidden login URL from the page cache, or visitors may get a cached 404 instead of the login form.', 'login-armor' ),
+							__( 'We detected: %s. Exclude your hidden login URL, shown in the Hide Login section further down this page, from the page cache. Exclude these two decoy endpoints as well:', 'login-armor' ),
 							implode( ', ', $cache_found )
 						)
-					)
+					),
+					wp_kses( $cache_list, [ 'li' => [], 'code' => [] ] ),
+					esc_html__( 'Those two are decoys, and their answer is recomputed on every request: a stored copy freezes it. This is not hypothetical. On a live site with /wp-login.php cached, changing Blocked Access Redirect from the 404 page to a custom URL had no visible effect at all, while /wp-admin/ obeyed the new setting straight away. Login Armor now asks every caching plugin to skip these responses, but a server-level or CDN cache configured outside WordPress never sees that, and a copy stored before this version stays until it is purged.', 'login-armor' ),
+					esc_html__( 'Dismiss this notice once the exclusion is in place: it records that you have configured it. Login Armor cannot read your caching plugin\'s exclusion list, so this is your confirmation and not a verified result. The notice returns if a different caching plugin is detected later.', 'login-armor' )
 				);
 			}
 		}
@@ -3094,7 +3719,7 @@ class Admin {
 		$la_2fa_on = (bool) get_option( 'login_armor_2fa_enabled', false );
 		if ( ! empty( $la_fl_found ) && ( $la_2fa_on || $la_hide_on ) ) {
 			printf(
-				'<div class="notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
+				'<div class="notice la-notice notice-warning"><p><strong>%s</strong><br>%s</p></div>',
 				esc_html(
 					sprintf(
 						/* translators: %s: comma-separated list of front-end login plugin names. */
@@ -3105,6 +3730,62 @@ class Admin {
 				esc_html__( "This plugin handles sign-in on your own pages, not wp-login.php. Login Armor's Two-Factor and Hide Login work on the WordPress login flow and are not compatible with it: a member could be locked out of the front-end login. Keep Two-Factor and Hide Login turned off while this plugin manages your logins. Brute-force protection, hardening, detection and the firewall are unaffected.", 'login-armor' )
 			);
 		}
+	}
+
+	/**
+	 * Has this exact set of caches already been confirmed as excluded?
+	 *
+	 * Compared WHOLE, against the stored set. A dismissal recorded for WP
+	 * Rocket alone must not silence the warning on a site that has since added
+	 * LiteSpeed Cache, whose exclusion nobody has written yet, and a
+	 * two-cache confirmation must not answer for one of the two on its own.
+	 * A substring or count comparison would pass one of those cases and fail
+	 * the other; both are covered by tests/cache-notice.php.
+	 *
+	 * A plain strict comparison, deliberately, and not hash_equals(): neither
+	 * side is a secret and nothing here is timing-sensitive, so the plugin's
+	 * hash_equals() rule (which is about secrets) does not apply, and reaching
+	 * for it anyway would suggest a threat that is not there.
+	 *
+	 * @since 2.7.1
+	 *
+	 * @param string $key Current set, from PluginDetection::cache_set_key().
+	 * @return bool
+	 */
+	private static function cache_notice_dismissed( string $key ): bool {
+		if ( '' === $key ) {
+			return false;
+		}
+
+		$stored = (string) get_option( self::OPTION_CACHE_NOTICE_DISMISSED, '' );
+
+		return '' !== $stored && $stored === $key;
+	}
+
+	/**
+	 * AJAX: record that the cache-exclusion notice has been answered.
+	 *
+	 * The set is recomputed here rather than taken from the request. What the
+	 * browser last rendered is not evidence of what is active now, and a key
+	 * posted by the client would let one request silence a cache plugin that
+	 * was never detected.
+	 *
+	 * @since 2.7.1
+	 */
+	public function ajax_dismiss_cache_notice(): void {
+		$this->guard_admin_action();
+
+		$key = \LoginArmor\Support\PluginDetection::cache_set_key();
+		if ( '' === $key ) {
+			// Nothing is running, so there is nothing to confirm. Writing an
+			// empty value here would store a row that can never match a real
+			// set, and would read as "dismissed" to anyone inspecting it.
+			wp_send_json_error( [ 'message' => __( 'No caching plugin is active.', 'login-armor' ) ], 400 );
+		}
+
+		update_option( self::OPTION_CACHE_NOTICE_DISMISSED, $key, false );
+
+		wp_send_json_success( [ 'dismissed' => $key ] );
 	}
 
 	/**
@@ -3279,7 +3960,7 @@ class Admin {
 	}
 
 	/**
-	 * V2.1.1 B10 — AJAX: verify the activity-log hash chain.
+	 * V2.1.1 B10, AJAX: verify the activity-log hash chain.
 	 *
 	 * Runs ActivityLog::verify_chain() and caches the result in a transient
 	 * (login_armor_chain_verify_last, 7 day TTL) so the Integrity panel can
@@ -3294,7 +3975,7 @@ class Admin {
 	}
 
 	/**
-	 * V2.1.1 B10 — AJAX: repair the activity-log hash chain.
+	 * V2.1.1 B10, AJAX: repair the activity-log hash chain.
 	 *
 	 * Re-walks rows missing prev_hash/row_hash and links them to the latest
 	 * sealed row. Returns the number of repaired rows.
@@ -3307,7 +3988,7 @@ class Admin {
 	}
 
 	/**
-	 * V2.1.20 — AJAX: re-baseline the activity-log hash chain.
+	 * V2.1.20, AJAX: re-baseline the activity-log hash chain.
 	 *
 	 * Remedy offered when verify reports `salt_changed` (a benign security-key
 	 * rotation from a migration / restored backup left pre-change rows
@@ -3326,7 +4007,7 @@ class Admin {
 	}
 
 	/**
-	 * V2.1.1 B10 — AJAX: send a synthetic test event to the configured webhook.
+	 * V2.1.1 B10, AJAX: send a synthetic test event to the configured webhook.
 	 *
 	 * Builds a fake row (genesis hashes, action=webhook_test, no DB write),
 	 * signs it via WebhookDispatcher::sign(), and POSTs the payload to the
@@ -3396,7 +4077,7 @@ class Admin {
 	}
 
 	/**
-	 * V2.1.1 B10 — AJAX: rotate the webhook signing secret.
+	 * V2.1.1 B10, AJAX: rotate the webhook signing secret.
 	 *
 	 * Returns the freshly minted secret so the admin UI can show it once
 	 * (the same value is also persisted in OPTION_SECRET).
@@ -3408,7 +4089,7 @@ class Admin {
 	}
 
 	/**
-	 * V2.1.1 B10 — AJAX: persist webhook URL + enabled toggle.
+	 * V2.1.1 B10, AJAX: persist webhook URL + enabled toggle.
 	 *
 	 * Validates HTTPS scheme strictly (`stripos === 0`) so http:// (even with
 	 * mixed-case shenanigans) is rejected when the webhook is enabled. Empty

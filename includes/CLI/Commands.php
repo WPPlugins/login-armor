@@ -40,6 +40,15 @@ class Commands extends \WP_CLI_Command {
 	 * @param array<string,string> $assoc_args Named arguments (unused).
 	 */
 	public function status( array $args, array $assoc_args ): void {
+		// 2.7.0 - safe mode first, because nothing printed after it means what
+		// it says while the constant is defined.
+		if ( LoginArmor::is_safe_mode() ) {
+			\WP_CLI::line( \WP_CLI::colorize( '%RSAFE MODE: ACTIVE%n (LOGIN_ARMOR_SAFE_MODE is defined in wp-config.php)' ) );
+			\WP_CLI::line( '                Hide Login, two-factor, the request firewall, the bot challenge and single-session are stood down.' );
+			\WP_CLI::line( '                Brute-force lockouts are still enforced. Remove the constant to restore protection.' );
+			\WP_CLI::line( '' );
+		}
+
 		// Hide Login.
 		$hide_enabled = HideLogin::is_enabled();
 		$hide_slug    = (string) get_option( HideLogin::OPTION_SLUG, '' );
@@ -171,6 +180,95 @@ class Commands extends \WP_CLI_Command {
 	}
 
 	/**
+	 * Show, or carry out, the ways back into a site this plugin has shut you out of.
+	 *
+	 * Without --yes this prints and changes nothing: the wp-config.php line that
+	 * arms safe mode, and the existing commands that undo each lockout cause.
+	 * With --yes it runs the ones the flags name, by delegating to the very
+	 * subcommands printed above, so there is one implementation of each.
+	 *
+	 * Safe mode itself is never armed from here: writing to wp-config.php is a
+	 * decision for a human with file access, and it is the one step that proves
+	 * the person asking is not merely holding a stolen WP-CLI session.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--user=<login>]
+	 * : Reset two-factor enrolment for this account (lost device, unreachable inbox).
+	 *
+	 * [--ip=<ip>]
+	 * : Clear the brute-force lockout on this address.
+	 *
+	 * [--yes]
+	 * : Actually carry out the actions the flags name, instead of printing them.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp login-armor rescue
+	 *     wp login-armor rescue --ip=203.0.113.7 --yes
+	 *     wp login-armor rescue --user=admin --yes
+	 *
+	 * @since 2.7.0
+	 * @param array<int,string>    $args       Positional arguments (unused).
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	public function rescue( array $args, array $assoc_args ): void {
+		unset( $args );
+
+		$user_login = isset( $assoc_args['user'] ) ? (string) $assoc_args['user'] : '';
+		$ip         = isset( $assoc_args['ip'] ) ? (string) $assoc_args['ip'] : '';
+		$apply      = ! empty( $assoc_args['yes'] );
+
+		if ( ! $apply ) {
+			\WP_CLI::line( 'Ways back in, in the order you should try them. Nothing below has been done.' );
+			\WP_CLI::line( '' );
+			\WP_CLI::line( '1. Forgotten login URL:' );
+			\WP_CLI::line( '     wp login-armor reset-slug' );
+			\WP_CLI::line( '2. Lost two-factor device, or verification codes that never arrive:' );
+			\WP_CLI::line( '     wp login-armor 2fa reset <user> --yes' );
+			\WP_CLI::line( '3. Your own address locked out by the brute-force counter:' );
+			\WP_CLI::line( '     wp login-armor unblock <ip>' );
+			\WP_CLI::line( '4. HTTPS enforcement on a site that is not reachable over HTTPS yet:' );
+			\WP_CLI::line( '     wp option patch update login_armor_hardening force_https false' );
+			// The constant is NOT repeated here. This list is a ladder from the
+			// narrowest fix to the widest, and step 5 already IS the constant:
+			// printing it twice would read as two equal choices when the
+			// targeted one is strictly better, because it leaves the rest of
+			// the protection standing. What step 4 owed the reader is that
+			// step 5 covers this toggle too, which is one line and no second
+			// define to mistype at 2am.
+			\WP_CLI::line( '   (step 5 stands this toggle down too, without changing the setting.)' );
+			\WP_CLI::line( '5. Everything at once, without deciding what broke: add this line to wp-config.php,' );
+			\WP_CLI::line( '   then delete it once you are back in. Your settings are untouched.' );
+			\WP_CLI::line( "     define( 'LOGIN_ARMOR_SAFE_MODE', true );" );
+			\WP_CLI::line( '' );
+			if ( LoginArmor::is_safe_mode() ) {
+				\WP_CLI::warning( 'Safe mode is currently ACTIVE. Remove the constant from wp-config.php once you are back in.' );
+			}
+			\WP_CLI::line( 'Re-run with --user=<login> and/or --ip=<ip> plus --yes to carry out steps 2 and 3.' );
+			return;
+		}
+
+		if ( '' === $user_login && '' === $ip ) {
+			\WP_CLI::error( '--yes needs something to do: pass --user=<login>, --ip=<ip>, or both.' );
+		}
+
+		// Delegation, not a second copy. Each subcommand already validates its
+		// own argument and prints its own result, and this command printed its
+		// name a moment ago: a reimplementation here would be a second thing
+		// to keep in step with the first, inside the one command that has to
+		// be right on the worst day. $assoc_args carries --yes through, which
+		// is what makes WP_CLI::confirm() inside do_2fa_reset() pass.
+		if ( '' !== $user_login ) {
+			$this->do_2fa_reset( $user_login, $assoc_args );
+		}
+
+		if ( '' !== $ip ) {
+			$this->unblock( array( $ip ), $assoc_args );
+		}
+	}
+
+	/**
 	 * Unblock a locked-out IP address.
 	 *
 	 * ## OPTIONS
@@ -257,10 +355,25 @@ class Commands extends \WP_CLI_Command {
 	 * : Comma-separated incident IDs (for bulk-resolve / bulk-ignore).
 	 *
 	 * [--status=<status>]
-	 * : Filter by status (for list). Default: all.
+	 * : Filter by status (list, and bulk-resolve / bulk-ignore with --all).
 	 *
 	 * [--pattern=<pattern>]
-	 * : Filter by pattern (for list).
+	 * : Filter by pattern (list, and bulk-resolve / bulk-ignore with --all).
+	 *
+	 * [--severity=<severity>]
+	 * : Filter by exact severity 1-4 (bulk-resolve / bulk-ignore with --all).
+	 *
+	 * [--min-severity=<severity>]
+	 * : Filter by minimum severity 2-4 (bulk-resolve / bulk-ignore with --all).
+	 *
+	 * [--period=<period>]
+	 * : Filter by recency: 24h, 7d or 30d (bulk-resolve / bulk-ignore with --all).
+	 *
+	 * [--all]
+	 * : Apply the bulk operation to every incident matching the filters above, instead of an explicit --ids list. Refused when no filter is given.
+	 *
+	 * [--dry-run]
+	 * : With --all, report how many incidents would change and touch nothing.
 	 *
 	 * [--format=<format>]
 	 * : Output format for list. Default: table.
@@ -283,6 +396,8 @@ class Commands extends \WP_CLI_Command {
 	 *     wp login-armor incidents resolve 42
 	 *     wp login-armor incidents bulk-resolve --ids=12,13,14
 	 *     wp login-armor incidents bulk-ignore --ids=20,21
+	 *     wp login-armor incidents bulk-resolve --all --status=active --severity=1
+	 *     wp login-armor incidents bulk-ignore --all --pattern=firewall_block --dry-run
 	 *
 	 * @param array<int,string>    $args       Positional arguments.
 	 * @param array<string,string> $assoc_args Named arguments.
@@ -484,7 +599,7 @@ class Commands extends \WP_CLI_Command {
 	 * Exit codes:
 	 * - 0: chain intact
 	 * - 1: chain broken (one or more rows fail HMAC check) or invalid input
-	 * - 2: error (DB unreachable, secret missing, etc. — surfaces as PHP fatal)
+	 * - 2: error (DB unreachable, secret missing, etc.; surfaces as PHP fatal)
 	 *
 	 * @param array<string,string> $assoc_args Named arguments.
 	 */
@@ -1006,18 +1121,103 @@ class Commands extends \WP_CLI_Command {
 	 * @param array<string,string>  $assoc_args Named arguments (expects --ids).
 	 */
 	private function do_incidents_bulk( string $op, array $assoc_args ): void {
+		$status = 'resolve' === $op
+			? \LoginArmor\Detection\Incident::STATUS_RESOLVED
+			: \LoginArmor\Detection\Incident::STATUS_IGNORED;
+
+		if ( ! empty( $assoc_args['all'] ) ) {
+			$this->do_incidents_bulk_filtered( $op, $status, $assoc_args );
+			return;
+		}
+
 		$ids_raw = isset( $assoc_args['ids'] ) ? (string) $assoc_args['ids'] : '';
 		$ids     = array_values( array_filter( array_map( 'intval', explode( ',', $ids_raw ) ), static fn( $id ) => $id > 0 ) );
 
 		if ( empty( $ids ) ) {
-			\WP_CLI::error( 'Please provide incident IDs via --ids=1,2,3.' );
+			\WP_CLI::error( 'Please provide incident IDs via --ids=1,2,3, or a filter plus --all.' );
 		}
 
 		$updated = 'resolve' === $op
 			? \LoginArmor\Detection\Incident::bulk_resolve( $ids )
 			: \LoginArmor\Detection\Incident::bulk_ignore( $ids );
 
-		\WP_CLI::success( sprintf( '%d incident(s) marked as %s.', $updated, 'resolve' === $op ? 'resolved' : 'ignored' ) );
+		\WP_CLI::success( sprintf( '%d incident(s) marked as %s.', $updated, $status ) );
+	}
+
+	/**
+	 * Apply a bulk operation to every incident matching the given filters.
+	 *
+	 * Two guards, and both matter. `--all` must be present, so that a filter
+	 * typed by hand can never run wider than intended by being forgotten; and
+	 * at least one filter must survive validation, so `--all` on its own, or
+	 * with a misspelt value, is refused instead of resolving the entire table.
+	 * A misspelt `--status=activ` is the dangerous case: Incident::
+	 * sanitize_filters() drops what it does not recognise, so without this
+	 * check the typo would silently widen the command to everything.
+	 *
+	 * The filters go through the SAME sanitize_filters() the Incidents tab and
+	 * the AJAX endpoint use, so a command and a click on the same filter touch
+	 * the same rows.
+	 *
+	 * @param string               $op         'resolve' or 'ignore'.
+	 * @param string               $status     Target status.
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	private function do_incidents_bulk_filtered( string $op, string $status, array $assoc_args ): void {
+		unset( $op );
+
+		$raw = array(
+			'status'       => isset( $assoc_args['status'] ) ? (string) $assoc_args['status'] : '',
+			'pattern'      => isset( $assoc_args['pattern'] ) ? (string) $assoc_args['pattern'] : '',
+			'severity'     => isset( $assoc_args['severity'] ) ? (int) $assoc_args['severity'] : 0,
+			'min_severity' => isset( $assoc_args['min-severity'] ) ? (int) $assoc_args['min-severity'] : 0,
+			'period'       => isset( $assoc_args['period'] ) ? (string) $assoc_args['period'] : '',
+		);
+
+		// Which options the caller actually typed, before validation: a value
+		// that was given but did not survive is a typo, and a typo on a
+		// destructive command must stop it, never widen it.
+		$given = array();
+		foreach ( array( 'status', 'pattern', 'severity', 'min-severity', 'period' ) as $option ) {
+			if ( isset( $assoc_args[ $option ] ) && '' !== (string) $assoc_args[ $option ] ) {
+				$given[] = $option;
+			}
+		}
+
+		$filters = \LoginArmor\Detection\Incident::sanitize_filters( $raw );
+
+		if ( empty( $given ) ) {
+			\WP_CLI::error( '--all needs at least one filter: --status, --pattern, --severity, --min-severity or --period. Refusing to act on every incident.' );
+		}
+		if ( count( $filters ) !== count( $given ) ) {
+			\WP_CLI::error(
+				sprintf(
+					'One of the filters was not understood (%s). Refusing to run, because an unrecognised filter would widen the operation instead of narrowing it.',
+					implode( ', ', $given )
+				)
+			);
+		}
+
+		// Counted with the predicate the UPDATE uses: rows this operation would
+		// actually change, not rows that merely match the filter.
+		$pending = \LoginArmor\Detection\Incident::pending( $filters, $status );
+		$matched = \LoginArmor\Detection\Incident::count_filtered( $pending );
+
+		if ( ! empty( $assoc_args['dry-run'] ) ) {
+			\WP_CLI::log( sprintf( '%d incident(s) would be marked as %s. Nothing was changed (--dry-run).', $matched, $status ) );
+			return;
+		}
+
+		$updated   = \LoginArmor\Detection\Incident::bulk_set_status_filtered( $filters, $status );
+		$remaining = \LoginArmor\Detection\Incident::count_filtered( $pending );
+
+		\WP_CLI::success( sprintf( '%d of %d matching incident(s) marked as %s.', $updated, $matched, $status ) );
+
+		// A filtered run stops at a per-request ceiling. Saying so is the
+		// difference between "finished" and "looks finished".
+		if ( $remaining > 0 ) {
+			\WP_CLI::warning( sprintf( '%d incident(s) still match: the per-run ceiling (%d) was reached. Run the command again to continue.', $remaining, \LoginArmor\Detection\Incident::bulk_max() ) );
+		}
 	}
 
 	/**
@@ -1040,6 +1240,15 @@ class Commands extends \WP_CLI_Command {
 	 *     wp login-armor hardening blacklist add admin
 	 *     wp login-armor hardening blacklist remove demo
 	 *     wp login-armor hardening honeypot status
+	 *
+	 * ## SWITCHING A TOGGLE FROM THE COMMAND LINE
+	 *
+	 * Toggles themselves live in one option array and are set with
+	 * `wp option patch update login_armor_hardening <key> <value>`. WordPress
+	 * reads that value back with its own rule: only `false` and `0` mean OFF.
+	 * `off`, `no` and `disabled` are all stored as text and read as ON.
+	 *
+	 *     wp option patch update login_armor_hardening force_https false
 	 *
 	 * @param array<int,string>    $args       Positional arguments.
 	 * @param array<string,string> $assoc_args Named arguments (unused).
@@ -1191,6 +1400,98 @@ class Commands extends \WP_CLI_Command {
 			'import' => $this->do_settings_import( $args[1] ?? '', $assoc_args ),
 			default  => \WP_CLI::error( "Unknown settings action '{$action}'. Use 'export' or 'import'." ),
 		};
+	}
+
+	/**
+	 * Inspect or run the scheduled security digest.
+	 *
+	 * With no flag, prints the current state: period, last send, next due
+	 * date. --preview renders the digest that would go out right now and
+	 * prints it, sending nothing and touching no option: it is the way to see
+	 * what a channel will receive before committing to a weekly e-mail.
+	 * --send delivers one immediately through the configured channel,
+	 * whatever the period says, and stamps the clock on success.
+	 *
+	 * The digest carries no IP address, in any channel, by design.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--preview]
+	 * : render the digest and print it. Sends nothing, changes nothing.
+	 *
+	 * [--send]
+	 * : deliver one digest now, ignoring the period.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # What would this week's digest say?
+	 *     wp login-armor digest --preview
+	 *
+	 *     # Send one now, to check the channel really receives it
+	 *     wp login-armor digest --send
+	 *
+	 * Exit codes: 0 done; 1 no channel is configured, or the send failed;
+	 * 2 another run holds the send lock, so nothing was attempted. Two is a
+	 * distinct code on purpose: a script that retries on contention must not
+	 * retry on a destination that is refusing the message.
+	 *
+	 * @param array<int,string>    $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Named arguments.
+	 */
+	public function digest( array $args, array $assoc_args ): void {
+		unset( $args );
+
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/ChannelInterface.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Dispatcher.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Digest.php';
+
+		$class   = '\LoginArmor\Notifications\Digest';
+		$mode    = $class::get_mode();
+		$last    = (int) get_option( $class::OPTION_LAST, 0 );
+		$channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
+
+		if ( ! empty( $assoc_args['preview'] ) ) {
+			$data     = $class::collect();
+			$rendered = $class::render( $data );
+			\WP_CLI::line( (string) $rendered['subject'] );
+			\WP_CLI::line( '' );
+			\WP_CLI::line( (string) $rendered['body'] );
+			return;
+		}
+
+		if ( ! empty( $assoc_args['send'] ) ) {
+			if ( 'disabled' === $channel ) {
+				\WP_CLI::error( 'No notification channel is configured: there is nowhere to send a digest.' );
+			}
+			// Through send_now(), which takes the same lock the daily tick
+			// takes: this command can legitimately be run beside a tick, and
+			// two runs reading the same clock would send the same digest
+			// twice. null means the lock was held, which is not a failure and
+			// must not read like one.
+			$sent = $class::send_now();
+			if ( null === $sent ) {
+				\WP_CLI::error( 'Another digest run holds the send lock; try again in a moment.', 2 );
+			}
+			if ( false === $sent ) {
+				\WP_CLI::error( sprintf( 'The digest could not be delivered through the %s channel.', $channel ) );
+			}
+			\WP_CLI::success( sprintf( 'Digest sent through the %s channel.', $channel ) );
+			return;
+		}
+
+		\WP_CLI::line( 'Period: ' . $mode );
+		\WP_CLI::line( 'Channel: ' . $channel );
+		\WP_CLI::line( 'Last sent: ' . ( $last > 0 ? gmdate( 'Y-m-d H:i:s', $last ) . ' UTC' : 'never' ) );
+
+		if ( 'off' === $mode ) {
+			\WP_CLI::line( 'Next: never, the digest is off.' );
+			return;
+		}
+		if ( $last <= 0 ) {
+			\WP_CLI::line( 'Next: the first daily tick starts the clock; the first digest follows one full period later.' );
+			return;
+		}
+		\WP_CLI::line( 'Next: ' . gmdate( 'Y-m-d H:i:s', $last + $class::period_seconds() ) . ' UTC or later, on the next daily tick.' );
 	}
 
 	/**
