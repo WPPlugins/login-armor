@@ -479,6 +479,11 @@ class Hardening {
 	 */
 	private function register_disable_file_editor(): void {
 		if ( ! defined( 'DISALLOW_FILE_EDIT' ) ) {
+			// Plugin Check only reports this line on a site where the toggle is
+			// off: the sniff skips any constant that already exists when it runs,
+			// so every site that had been checked so far, with the toggle on, was
+			// clean, and a fresh install was not.
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- A WordPress core constant: defining it is what this toggle does.
 			define( 'DISALLOW_FILE_EDIT', true );
 		}
 		add_filter( 'map_meta_cap', [ $this, 'deny_file_editor_caps' ], 10, 2 );

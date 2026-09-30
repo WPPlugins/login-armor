@@ -1767,7 +1767,7 @@ msgstr ""
 #: admin/views/tabs/activity.php:33
 #: admin/views/tabs/activity.php:243
 #: admin/views/tabs/activity.php:245
-#: admin/views/tabs/overview.php:428
+#: admin/views/tabs/overview.php:429
 msgid "Activity"
 msgstr ""
 
@@ -5241,7 +5241,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: admin/views/tabs/incidents.php:1118
-#: admin/views/tabs/overview.php:435
+#: admin/views/tabs/overview.php:436
 msgid "IP"
 msgid_plural "IPs"
 msgstr[0] ""
@@ -5443,31 +5443,31 @@ msgstr ""
 msgid "Country shown on IPs"
 msgstr ""
 
-#: admin/views/tabs/overview.php:395
+#: admin/views/tabs/overview.php:396
 #: admin/views/tabs/settings.php:160
 msgid "Protection modules"
 msgstr ""
 
 #. translators: 1: active module count, 2: total module count.
-#: admin/views/tabs/overview.php:400
+#: admin/views/tabs/overview.php:401
 msgid "%1$d of %2$d modules active"
 msgstr ""
 
-#: admin/views/tabs/overview.php:407
+#: admin/views/tabs/overview.php:408
 msgid "Manage all →"
 msgstr ""
 
-#: admin/views/tabs/overview.php:429
+#: admin/views/tabs/overview.php:430
 msgid "24 H"
 msgstr ""
 
-#: admin/views/tabs/overview.php:433
+#: admin/views/tabs/overview.php:434
 msgid "event"
 msgid_plural "events"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/views/tabs/overview.php:455
+#: admin/views/tabs/overview.php:456
 msgid "24-hour activity chart"
 msgstr ""
 
@@ -6990,79 +6990,79 @@ msgstr ""
 msgid "Safe mode stands all four effects down too, without changing this setting, and enforcement comes back the moment you delete the line:"
 msgstr ""
 
-#: includes/class-hardening.php:582
+#: includes/class-hardening.php:587
 msgid "The login information is incorrect."
 msgstr ""
 
-#: includes/class-hardening.php:815
+#: includes/class-hardening.php:820
 msgid "the .htaccess file"
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:821
+#: includes/class-hardening.php:826
 msgid "Another save was writing %s at that moment, so this one stood aside rather than risk a half-written file. Nothing is wrong with the file: save the Hardening tab again and the rule is applied."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:828
+#: includes/class-hardening.php:833
 msgid "Login Armor could not create its lock file next to %s, so it changed nothing. The directory itself has to be writable, not only the file."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:835
+#: includes/class-hardening.php:840
 msgid "Login Armor could not copy %s aside, so it changed nothing: it never edits that file without a backup, because that is how hand-written rules get lost. Check that the directory is writable and that the volume is not full."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:842
+#: includes/class-hardening.php:847
 msgid "Login Armor could not read %s, so it did not try to change it and a rule you switched on is saved but not applied. Check the file permissions."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:849
+#: includes/class-hardening.php:854
 msgid "The new %s came back short and was discarded, so the original is untouched and a rule you switched on is saved but not applied. That usually means the volume is full."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:856
+#: includes/class-hardening.php:861
 msgid "Login Armor prepared the new %s but could not put it in place, so the original is untouched and a rule you switched on is saved but not applied. Check that the directory is writable."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:863
+#: includes/class-hardening.php:868
 msgid "The rule was removed from %s, but the now empty file could not be deleted. Nothing is broken: the file is simply still there."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:870
+#: includes/class-hardening.php:875
 msgid "The Login Armor markers in %s do not form exactly one complete block, so nothing says where your own rules resume and Login Armor refuses to touch it. Repair the marker lines by hand, then save the Hardening tab again."
 msgstr ""
 
 #. translators: %s: full path of the .htaccess file.
-#: includes/class-hardening.php:877
+#: includes/class-hardening.php:882
 msgid "Login Armor could not write to %s, so a rule you switched on is saved but not applied. Check the file permissions and the free space on the volume."
 msgstr ""
 
-#: includes/class-hardening.php:1789
+#: includes/class-hardening.php:1794
 msgid "REST API access restricted to authenticated users."
 msgstr ""
 
 #. translators: %s: site name.
-#: includes/class-hardening.php:2098
+#: includes/class-hardening.php:2103
 msgid "[%s] New administrator account detected"
 msgstr ""
 
 #. translators: 1: user login, 2: user email.
-#: includes/class-hardening.php:2105
+#: includes/class-hardening.php:2110
 msgid "The account \"%1$s\" (%2$s) was just promoted to the administrator role."
 msgstr ""
 
 #. translators: 1: user login, 2: user email.
-#: includes/class-hardening.php:2112
+#: includes/class-hardening.php:2117
 msgid "A new account \"%1$s\" (%2$s) was just created with the administrator role."
 msgstr ""
 
-#: includes/class-hardening.php:2118
+#: includes/class-hardening.php:2123
 msgid "If this was expected, no action is needed. If not, review the account immediately: unexpected administrator accounts are a common sign of compromise."
 msgstr ""
 
@@ -7196,14 +7196,14 @@ msgstr ""
 msgid "LoginArmor hourly"
 msgstr ""
 
-#: includes/class-login-armor.php:1763
+#: includes/class-login-armor.php:1785
 #: includes/AI/PostureAdvisor.php:215
 #: admin/views/page.php:31
 msgid "Settings"
 msgstr ""
 
 #. translators: %s: IP method name
-#: includes/class-login-armor.php:2261
+#: includes/class-login-armor.php:2283
 msgid "%s is read from a proxy header but no trusted proxies are listed: lockouts stay paused until you add your proxy addresses"
 msgstr ""
 

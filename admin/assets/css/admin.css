@@ -45,6 +45,34 @@ body.login-armor-page .la-root * { box-sizing: border-box; }
 		flex-wrap: wrap;
 	}
 }
+/* At 600px and under WordPress stops fixing its toolbar: it scrolls away with
+   the page. Sticking 46px down for a toolbar that is gone left a band above
+   this bar where the page showed through. */
+@media screen and (max-width: 600px) {
+	#la-root .la-topbar { top: 0; }
+}
+
+/* A control that takes focus is scrolled to the nearest edge of the window.
+   On the way back up that edge is under this bar: 13 controls out of 80 ended
+   up behind it on a Shift+Tab walk, and a deep link to a module put its row
+   there too. The clearance is where the bar ends in each of the three layouts
+   above (105px, 155px, then up to 140px once it wraps on a phone), plus a
+   little air.
+   scroll-padding on the page, not scroll-margin on the controls: a text field
+   is scrolled to its caret, which ignores the margins of its own box, and a
+   scrolling block takes focus without being in anybody's list of controls.
+   The numbers live on :root because that is where the scrolling happens; this
+   file is also loaded on the dashboard for the widget, hence the :has(). */
+:root { --la-topbar-clear: 120px; }
+@media screen and (max-width: 782px) {
+	:root { --la-topbar-clear: 170px; }
+}
+@media screen and (max-width: 600px) {
+	:root { --la-topbar-clear: 156px; }
+}
+html:has(body.login-armor-page) {
+	scroll-padding-top: var(--la-topbar-clear);
+}
 
 /* Brand: navigates back to Overview (V10.15). Pure click area, no
    underline / no text color change on hover: user explicitly doesn't
@@ -2659,13 +2687,24 @@ body.login-armor-page #la-root {
 }
 
 /* --- Sticky save bar (Settings tab) --- */
+/* The bar is position: fixed, so it takes no room in the flow: what it covers
+   at the bottom of the window has to be given back to the page as padding.
+   Both read the same number. From 2.0.0 to 2.7.5 they were two literals, 72px
+   here and 60px on .la-content, and the last 12px of the Settings tab stayed
+   under the bar at maximum scroll for as long as it was up.
+   Declared on :root, not on #la-root: the toast zone is appended to the body
+   by the script, and the page itself scrolls from the root element. */
+:root {
+    --la-sticky-bar-h: 72px;
+}
+
 #la-root .la-sticky-bar {
     position: fixed;
     bottom: 0;
     right: 0;
     left: 160px;
     z-index: 9999;
-    height: 72px;
+    height: var(--la-sticky-bar-h);
     background: rgba(255, 255, 255, 0.85);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
@@ -2687,9 +2726,39 @@ body.login-armor-page #la-root {
     pointer-events: auto;
 }
 
-/* WP admin collapsed sidebar */
+/* Only while the bar is up: with the bar down the page keeps the 60px it
+   always ended on. WordPress's own 65px under #wpbody-content is zeroed on
+   this screen, so this is the only clearance there is. A browser without
+   :has() keeps the old end of page rather than a broken one. */
+#la-root:has(.la-sticky-bar--visible) .la-content {
+    padding-bottom: calc(var(--la-sticky-bar-h) + 24px);
+}
+
+/* Same bar, same reason, two more things it used to sit on. A control that
+   takes focus is scrolled to the nearest edge of the window, which is where
+   the bar is: 15 controls out of 80 ended up under it on a Tab walk, some of
+   them whole. And a toast raised while the bar is up ("Recommended values
+   applied") landed on the Save button it was asking the visitor to press. */
+html:has(body.login-armor-page .la-sticky-bar--visible) {
+    scroll-padding-bottom: calc(var(--la-sticky-bar-h) + 16px);
+}
+
+body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
+    bottom: calc(var(--la-sticky-bar-h) + 16px);
+}
+
+/* The bar starts where the WordPress menu ends. Being fixed, it cannot follow
+   #wpcontent by itself: each rule below mirrors one of core's own, in core's
+   own order. Until 2.7.5 only the first one existed, so from 960px down the
+   bar kept a 160px offset for a menu that was 36px wide, then not there. */
 .folded #la-root .la-sticky-bar {
     left: 36px;
+}
+
+@media only screen and (max-width: 960px) {
+    .auto-fold #la-root .la-sticky-bar {
+        left: 36px;
+    }
 }
 
 .la-sticky-bar__hint {
@@ -2726,6 +2795,53 @@ body.login-armor-page #la-root {
 #la-root .la-sticky-bar .la-btn--primary:hover {
     background: #F5C800;
     box-shadow: 0 6px 20px rgba(255, 214, 0, 0.4);
+}
+
+/* 782px and under: the menu has left the flow, the bar takes the whole width.
+   The labels are allowed to wrap rather than push a button out of the bar:
+   "Enregistrer toutes les modifications" alone is wider than a phone leaves. */
+@media screen and (max-width: 782px) {
+    #la-root .la-sticky-bar,
+    .folded #la-root .la-sticky-bar,
+    .auto-fold #la-root .la-sticky-bar {
+        left: 0;
+        padding: 0 16px;
+    }
+
+    /* The toolbar button opens the menu over the page, 190px wide. */
+    .wp-responsive-open #la-root .la-sticky-bar {
+        left: 190px;
+        right: -190px;
+    }
+
+    /* The sentence and the long label may shrink and wrap. "Abandonner" is one
+       word: allowed to shrink, it has nowhere to wrap to and Firefox cuts it. */
+    #la-root .la-sticky-bar .la-sticky-bar__hint,
+    #la-root .la-sticky-bar .la-btn--primary {
+        min-width: 0;
+        line-height: 1.2;
+    }
+
+    #la-root .la-sticky-bar .la-btn--ghost {
+        flex: none;
+    }
+
+    #la-root .la-sticky-bar .la-btn {
+        justify-content: center;
+        text-align: center;
+    }
+
+    #la-root .la-sticky-bar .la-btn--primary {
+        padding: 10px 16px;
+    }
+}
+
+/* 600px and under there is room for the two buttons or for the sentence, not
+   for both. The bar being there already says what the sentence says. */
+@media screen and (max-width: 600px) {
+    #la-root .la-sticky-bar .la-sticky-bar__hint {
+        display: none;
+    }
 }
 
 /* --- WP Admin reset for Settings tab --- */
@@ -4311,8 +4427,11 @@ body.login-armor-page #la-root {
 	gap: 20px;
 	align-items: start;
 }
+/* minmax(0, 1fr), not 1fr: a bare 1fr is minmax(auto, 1fr), and "auto" lets the
+   one column grow to the widest thing inside it. On a phone that was a 630px
+   column in a 390px window, and the whole page scrolled sideways. */
 @media (max-width: 1100px) {
-	.la-page-grid { grid-template-columns: 1fr; }
+	.la-page-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Filter bar (shared across Incidents/Events/Activity) */
@@ -5695,6 +5814,16 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 #la-root .la-events-card .la-evt-head,
 #la-root .la-events-card .la-live-events__row {
 	grid-template-columns: 80px 60px 190px 1fr 90px;
+}
+/* The rule above carries #la-root and no media query, so it also beat the
+   four-column layout the stylesheet already had for 720px and under, the one
+   that hides the address column. The address went, its 190px track stayed,
+   and every cell after it sat one column to the left of its heading. */
+@media (max-width: 720px) {
+	#la-root .la-events-card .la-evt-head,
+	#la-root .la-events-card .la-live-events__row {
+		grid-template-columns: 60px 50px minmax(0, 1fr) 80px;
+	}
 }
 
 /* --- O5: fail avatar initial readable weight --- */
@@ -7698,4 +7827,108 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	color: var(--la-slate-700, #3c434a);
 	font-size: 13px;
 	line-height: 1.5;
+}
+
+/* ============================================================================ */
+/* === PHONE WIDTHS: THE LAST THINGS WIDER THAN THE WINDOW (2.7.6) =========== */
+/* ============================================================================ */
+/* Measured with every panel open, at 360px and 390px: once the single grid
+   column was allowed to shrink (see .la-page-grid), four components were still
+   wider than the window and made the whole page scroll sideways. Everything
+   here is inside the media query: nothing changes above 600px. */
+@media (max-width: 600px) {
+	/* Settings > Brute force: two number fields side by side need 390px. */
+	#la-root .la-numbers-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* A column that may shrink stops pushing the page sideways, and hands the
+	   problem to whatever inside it cannot shrink or, worse, can: the address
+	   field of Hide Login went to zero pixels wide. These are the rows that
+	   were holding the column at 630px, each given a way to fold instead. */
+
+	/* Settings > Hide Login: icon, address and two buttons on one line. The
+	   address keeps the first line, the buttons take the next. */
+	#la-root .la-lab {
+		flex-wrap: wrap;
+	}
+	#la-root .la-lab__input {
+		flex: 1 1 0;
+		min-width: 8em;
+	}
+	#la-root .la-lab__actions {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+
+	/* Settings > Brute force: a number that shrinks is a number nobody can
+	   read, so the box keeps its width and the words beside it give way. */
+	#la-root .la-number-field__input {
+		flex: none;
+	}
+	#la-root .la-number-field__meta {
+		min-width: 0;
+	}
+	#la-root .la-inline-fields {
+		flex-wrap: wrap;
+	}
+	#la-root .la-inline-field--grow {
+		flex: 1 1 100%;
+		min-width: 0;
+	}
+
+	/* Settings > option cards (404 or custom address, monitor or enforce): two
+	   to a row leaves each one 130px, and the "Recommended" tag lands on the
+	   title it qualifies. */
+	#la-root .la-radio-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* Settings > "Keep logs for [90] days": three cells that refuse to wrap.
+	   The number keeps its width, the words around it may take two lines. */
+	#la-root .la-bf-field__label,
+	#la-root .la-bf-field__suffix {
+		white-space: normal;
+	}
+
+	/* Incidents: the bulk bar is a single row of five things. */
+	#la-root .la-bulk-bar {
+		flex-wrap: wrap;
+	}
+
+	/* Activity: a title, a sentence that refuses to wrap and a button that
+	   refuses to shrink, all on one row. */
+	#la-root .la-integrity-bar {
+		flex-wrap: wrap;
+	}
+	#la-root .la-integrity-bar__meta {
+		flex: 1 1 100%;
+		margin-left: 0;
+		white-space: normal;
+	}
+
+	/* Overview > Live events: at this width the four columns leave the account
+	   60px. Each event becomes two lines instead: time, status and age, then
+	   the account on a line of its own. The headings name columns that are no
+	   longer there. */
+	#la-root .la-events-card .la-card__head {
+		flex-wrap: wrap;
+	}
+	#la-root .la-events-card .la-evt-head {
+		display: none;
+	}
+	#la-root .la-events-card .la-live-events__row {
+		grid-template-columns: auto auto minmax(0, 1fr);
+		row-gap: 4px;
+	}
+	#la-root .la-events-card .la-live-events__ago {
+		grid-column: 3;
+		grid-row: 1;
+	}
+	#la-root .la-events-card .la-live-events__user {
+		grid-column: 1 / -1;
+		max-width: 100%;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
 }

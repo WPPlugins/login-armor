@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 2.7.5
+Stable tag: 2.7.6
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -245,6 +245,15 @@ IP Geolocation sends public IP addresses recorded in the login log or in an inci
 
 The three most recent releases are summarised here, because wordpress.org shows at most 5000 characters and silently truncates the rest. The complete history, with the reasoning behind each fix, is in CHANGELOG.md in the plugin's repository.
 
+= 2.7.6 =
+A user reported that the Settings tab could not be scrolled to its end. Measuring that report in a real browser found the same family of defect in several other places: something fixed to the window sitting on the page. Stylesheet only, nothing else changes.
+
+* Fixed - The end of the Settings tab no longer stays under the "Unsaved changes" bar. The bar is fixed to the bottom of the window and 72 pixels high; the page only left it 60. With the bar up, the last 12 pixels could never be scrolled into view, and because the bar is translucent it looked as if the page went on. It only showed with panels open: folded, the page fits the window.
+* Fixed - That bar now starts where the WordPress menu ends, at every width. It only knew the menu folded by hand. Under 960 pixels, where WordPress folds the menu itself, it kept a 160-pixel offset, and on a phone its label and buttons spilled out of it.
+* Fixed - A notification raised while the bar is up no longer lands on it.
+* Fixed - Keyboard: a field reached with Tab is no longer scrolled under the save bar (15 controls out of 80 were), nor under the top bar with Shift+Tab (13 out of 80). A link to a module no longer leaves its row hidden behind the top bar.
+* Fixed - On a phone, none of the five tabs scrolls sideways any more: one grid column could not shrink below its content, which made the Settings column 630 pixels wide in a 390-pixel window. Under 720 pixels the live events of the Overview sat one column to the left of their headings. At 600 pixels and under, the top bar no longer hangs 46 pixels below the top of the window.
+
 = 2.7.5 =
 Removes the dashed segment 2.7.3 added to the activity chart, along with the mistaken reasoning behind it.
 
@@ -257,13 +266,10 @@ Two defects. The first was reported by the plugin's own author from a screenshot
 
 * Fixed - The Activity Log's nightly purge never came back if it went missing. WordPress rewrites the whole cron option from an array read earlier in the request, with no compare-and-swap, so two concurrent requests drop each other's events; 2.6.1 added a daily repair for exactly that reason, but the repair only knows the events declared in one function, and this one was created when the module was switched on and nowhere else. A site that lost it kept recording rows and stopped deleting them, silently and for good, unless an administrator happened to re-save those settings. Found by walking the real 2.6.0 to 2.7.4 upgrade path on a live site, which had not been done before.
 
-= 2.7.3 =
-Two defects found by the plugin's own author while using it, one of them the worst thing a security plugin can do: accuse its owner of something that never happened.
-
-* Fixed - Activity Log Integrity reported TAMPERED on a site where nothing had been tampered with. The nightly retention purge deletes rows older than your retention period, which is what it is for, but verification still started from the first row ever written and met a row whose predecessor had been deleted months earlier. Every site that keeps this module on for longer than its retention window reached that state. Verification now starts from the oldest row that still exists, and says so. A real edit to any surviving row is still detected.
-* Fixed - The activity chart was stretched to whatever height its card happened to have, so every slope was exaggerated by that much: measured at 1.63 times too tall. It now keeps its own proportions. The three unlabelled gridlines, which implied a scale that was never shown, are replaced by one line drawn at the busiest hour with that hour's count beside it. The hour in progress is dashed, because it holds minutes rather than an hour and a solid line down to it read as a collapse in activity that had not happened.
-
 == Upgrade Notice ==
+
+= 2.7.6 =
+Fixes the end of the Settings tab staying hidden under the "Unsaved changes" bar, that bar's placement on narrow windows, keyboard focus landing under the bars, and sideways scrolling on phones. Stylesheet only.
 
 = 2.7.5 =
 Removes the dashed break near the right-hand edge of the activity chart. It was added in 2.7.3 to flag a partial final hour that does not in fact exist, and it read as a gap in the data. The curve is one continuous line again.
