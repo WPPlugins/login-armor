@@ -51,7 +51,12 @@
     align-items: stretch;
 }
 .la-hl-preactivate__input {
-    flex: 1;
+    /* min-width: 0. A text field has a width of its own, some twenty
+       characters, below which a flex row will not take it: on a 360px
+       telephone the field and the button were 51px wider than the dialog,
+       and the dialog scrolled sideways under its own title (2.7.7). */
+    flex: 1 1 0;
+    min-width: 0;
     padding: 8px 10px;
     font-family: var(--la-font-mono, ui-monospace, monospace);
     font-size: 14px;

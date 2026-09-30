@@ -4,7 +4,7 @@ Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 2.7.6
+Stable tag: 2.7.7
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -245,6 +245,17 @@ IP Geolocation sends public IP addresses recorded in the login log or in an inci
 
 The three most recent releases are summarised here, because wordpress.org shows at most 5000 characters and silently truncates the rest. The complete history, with the reasoning behind each fix, is in CHANGELOG.md in the plugin's repository.
 
+= 2.7.7 =
+After 2.7.6, every screen was measured again, down to each line of text: a box that clips what is too wide for it hides the defect from a test that only asks whether the page scrolls sideways. Stylesheets only, no setting and no behaviour changes.
+
+* Fixed - Events and Activity: the two log tables now follow their own width instead of the window's. On a phone the Events table cut off everything after the address, the account included. From 1101 to 1220 pixels of window the account, the browser and the age were printed over one another and the headings stood over the wrong columns. The Activity table lost its address column on most widths between 783 and 1220 pixels. Both now go down to fewer columns, then to one block per entry, and hide nothing a wide screen shows. The timeline of an incident gets the same treatment.
+* Fixed - A long account name (an e-mail address), file name or IPv6 address now wraps inside its cell instead of running over the next one. In the Activity table that happened at every window width.
+* Fixed - Incidents, Events, Activity: the guide panel no longer stays behind while the sponsored block slides over it; it scrolls with the page. The sponsored "Crash-Test" card no longer cuts its own text.
+* Fixed - Firewall: the "Recent blocks" list printed stray indentation and blank lines between its entries, at every width.
+* Fixed - Activity: the sentence of the log integrity bar now wraps; between 601 and 783 pixels its ellipsis hid when the log was last verified.
+* Fixed - Keyboard: a switch reached with Tab is now brought fully clear of the save bar.
+* Fixed - On a phone: the Overview status card, the facts panel, the Settings score card and the breach list no longer cut their text; a module's name in Settings is no longer squeezed beside its button (48 pixels wide at 320); the incident detail, the import preview, the Hide Login activation dialog and the guided start no longer scroll sideways; the dashboard box no longer truncates "Last event".
+
 = 2.7.6 =
 A user reported that the Settings tab could not be scrolled to its end. Measuring that report in a real browser found the same family of defect in several other places: something fixed to the window sitting on the page. Stylesheet only, nothing else changes.
 
@@ -259,14 +270,10 @@ Removes the dashed segment 2.7.3 added to the activity chart, along with the mis
 
 * Fixed - The activity chart no longer breaks off near its right-hand edge. 2.7.3 drew the final segment dashed and detached, on the belief that the last bucket was the clock hour in progress and therefore incomplete. That belief was wrong: the chart groups events into rolling sixty-minute windows counted back from the present moment, so every bucket is a whole hour, the last one included. There was nothing to mark, and marking it produced a gap and a floating stub with no legend anywhere to explain either. Readers took it for missing data, which is exactly what it looked like. The curve is now one continuous line across all twenty-four points, and the shaded area is derived from that same line so the two can never disagree again.
 
-= 2.7.4 =
-Two defects. The first was reported by the plugin's own author from a screenshot of his dashboard; the second was found by walking the real 2.6.0 to 2.7.4 upgrade path on a live site.
-
-* Fixed - For the first second and a half after the Overview loaded, the activity chart contradicted itself. The line was drawn in progressively, which is the effect it has always had, but the shaded area beneath it and the dashed segment for the hour in progress were both painted whole on the very first frame. So until the line caught up there was a filled hump with no curve on it, and a dashed stub attached to nothing: read as data, that is a hole in the series, and it is what the screenshot showed. The area and the dashed segment now follow the line instead of preceding it, which is what the dashboard widget's own sparkline already did. Nothing about the finished chart changes.
-
-* Fixed - The Activity Log's nightly purge never came back if it went missing. WordPress rewrites the whole cron option from an array read earlier in the request, with no compare-and-swap, so two concurrent requests drop each other's events; 2.6.1 added a daily repair for exactly that reason, but the repair only knows the events declared in one function, and this one was created when the module was switched on and nowhere else. A site that lost it kept recording rows and stopped deleting them, silently and for good, unless an administrator happened to re-save those settings. Found by walking the real 2.6.0 to 2.7.4 upgrade path on a live site, which had not been done before.
-
 == Upgrade Notice ==
+
+= 2.7.7 =
+Fixes text cut off or printed over its neighbour in the Events and Activity tables (on phones and in windows around 1100 to 1220 pixels), the guide panel hidden behind the sponsored block, and several cards cut on phones. Stylesheets only.
 
 = 2.7.6 =
 Fixes the end of the Settings tab staying hidden under the "Unsaved changes" bar, that bar's placement on narrow windows, keyboard focus landing under the bars, and sideways scrolling on phones. Stylesheet only.

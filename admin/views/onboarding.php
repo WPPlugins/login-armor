@@ -95,7 +95,9 @@ $la_ob_chip = static function ( string $state ): array {
 		   while staying perfectly visible. Seen in a screenshot, not in a check. */
 		#la-root .la-onboarding__cards[hidden],
 		#la-root .la-onboarding__report[hidden]{display:none;}
-		@media(max-width:960px){#la-root .la-onboarding__cards{grid-template-columns:1fr;}}
+		/* minmax(0,1fr), not 1fr: a bare 1fr cannot go under the widest line of
+		   a card, and at 320px the two cards were 13px wider than the window. */
+		@media(max-width:960px){#la-root .la-onboarding__cards{grid-template-columns:minmax(0,1fr);}}
 		#la-root .la-onboarding__card{border:1px solid #e2e8f0;border-radius:14px;background:#fff;padding:28px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(15,23,42,.04);}
 		#la-root .la-onboarding__card--reco{border-color:#fcd34d;box-shadow:0 6px 18px -8px rgba(245,158,11,.4);}
 		#la-root .la-onboarding__card--aside{background:#f8fafc;}
@@ -134,6 +136,7 @@ $la_ob_chip = static function ( string $state ): array {
 		#la-root .la-onboarding__report h2{font-size:18px;margin:0 0 8px;color:#0f172a;}
 		#la-root .la-onboarding__report>p{color:#475569;font-size:13.5px;line-height:1.5;margin:0 0 14px;}
 		#la-root .la-onboarding__report .la-onboarding__btn{margin-top:18px;}
+		@media(max-width:480px){#la-root .la-onboarding__card,#la-root .la-onboarding__report{padding:20px;}}
 	</style>
 
 	<main class="la-content la-onboarding">

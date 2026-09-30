@@ -1608,7 +1608,7 @@ msgid "(empty)"
 msgstr ""
 
 #: admin/views/onboarding.php:66
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Already on"
 msgstr ""
 
@@ -1620,71 +1620,71 @@ msgstr ""
 msgid "Will be turned on"
 msgstr ""
 
-#: admin/views/onboarding.php:145
+#: admin/views/onboarding.php:148
 msgid "Welcome to Login Armor"
 msgstr ""
 
-#: admin/views/onboarding.php:146
+#: admin/views/onboarding.php:149
 msgid "Where this site stands"
 msgstr ""
 
-#: admin/views/onboarding.php:154
+#: admin/views/onboarding.php:157
 msgid "Choose how you want to start. You can change every setting afterwards, nothing here is permanent."
 msgstr ""
 
-#: admin/views/onboarding.php:155
+#: admin/views/onboarding.php:158
 msgid "Every line below is read from this site as it is right now. Nothing on this page changes anything until you ask for it."
 msgstr ""
 
-#: admin/views/onboarding.php:164
+#: admin/views/onboarding.php:167
 msgid "Simple setup"
 msgstr ""
 
-#: admin/views/onboarding.php:166
+#: admin/views/onboarding.php:169
 #: admin/views/sections/hardening.php:131
 msgid "RECOMMENDED"
 msgstr ""
 
-#: admin/views/onboarding.php:168
+#: admin/views/onboarding.php:171
 msgid "ALREADY IN PLACE"
 msgstr ""
 
-#: admin/views/onboarding.php:175
+#: admin/views/onboarding.php:178
 msgid "The safe essentials: they protect your site with no risk of locking you out or breaking your theme. Here is what is already on, and what this would add."
 msgstr ""
 
-#: admin/views/onboarding.php:176
+#: admin/views/onboarding.php:179
 msgid "The safe essentials: they protect your site with no risk of locking you out or breaking your theme."
 msgstr ""
 
-#: admin/views/onboarding.php:182
+#: admin/views/onboarding.php:185
 msgid "The safe baseline could not be read on this install, so this screen cannot say what is on. Open the Settings tab: each module states its own state there."
 msgstr ""
 
-#: admin/views/onboarding.php:201
+#: admin/views/onboarding.php:204
 msgid "The request firewall and the bot challenge start in monitor mode: they watch and record, they block nothing. After a week of monitoring, Login Armor tells you whether they can safely start blocking."
 msgstr ""
 
 #. translators: %d: number of protections the simple setup would turn on.
-#: admin/views/onboarding.php:210
+#: admin/views/onboarding.php:213
 msgid "Turn on the %d missing protection"
 msgid_plural "Turn on the %d missing protections"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/views/onboarding.php:217
+#: admin/views/onboarding.php:220
 msgid "Everything the Simple setup turns on is already on. There is nothing to apply."
 msgstr ""
 
-#: admin/views/onboarding.php:222
+#: admin/views/onboarding.php:225
 msgid "What only you can decide"
 msgstr ""
 
-#: admin/views/onboarding.php:223
+#: admin/views/onboarding.php:226
 msgid "The Simple setup never touches these five: each one can lock someone out or change what your visitors see, so none of them is switched on for you. Their state on this site:"
 msgstr ""
 
-#: admin/views/onboarding.php:229
+#: admin/views/onboarding.php:232
 #: admin/views/widget-dashboard.php:157
 #: admin/views/profile/two-factor.php:40
 #: admin/views/tabs/overview.php:233
@@ -1711,43 +1711,43 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: admin/views/onboarding.php:234
+#: admin/views/onboarding.php:237
 msgid "Each name above opens its own settings, where the module explains what it changes before you switch it on."
 msgstr ""
 
-#: admin/views/onboarding.php:241
+#: admin/views/onboarding.php:244
 msgid "Go to the settings and configure it myself"
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Applying…"
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Continue to the settings"
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Here is the state of every protection now, read back from the site. Each name opens the setting it belongs to."
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Not enabled"
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Nothing was applied: the request failed. Your settings are unchanged."
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Partly on"
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Simple setup applied"
 msgstr ""
 
-#: admin/views/onboarding.php:248
+#: admin/views/onboarding.php:251
 msgid "Turned on now"
 msgstr ""
 
@@ -7821,7 +7821,7 @@ msgstr ""
 #: includes/class-site-health.php:612
 #: includes/class-site-health.php:658
 #: includes/class-site-health.php:771
-#: admin/views/onboarding.php:229
+#: admin/views/onboarding.php:232
 #: admin/views/tabs/settings.php:302
 #: admin/views/tabs/settings.php:329
 #: admin/views/tabs/settings.php:342

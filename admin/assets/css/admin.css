@@ -1311,7 +1311,7 @@ details.la-sidebar__section[open] {
 
 .la-live-events__header {
     display: grid;
-    grid-template-columns: 70px 55px 140px 1fr 70px;
+    grid-template-columns: 70px 55px 140px minmax(0, 1fr) 70px;
     gap: var(--la-space-3);
     padding: 7px 16px;
     font-size: 10px;
@@ -1326,7 +1326,7 @@ details.la-sidebar__section[open] {
 
 .la-live-events__row {
     display: grid;
-    grid-template-columns: 70px 55px 140px 1fr 70px;
+    grid-template-columns: 70px 55px 140px minmax(0, 1fr) 70px;
     gap: var(--la-space-3);
     padding: 8px 16px;
     border-bottom: 1px solid #F1F5F9;
@@ -2092,11 +2092,18 @@ body.login-armor-page #la-root {
     gap: 12px;
 }
 
+/* The radio covers the card it is drawn as, for the reason given at .la-toggle:
+   a box of no size is what a browser scrolls clear of a bar on focus, and the
+   card, 87px tall, was left up to 19px under the save bar. The card is the
+   positioned ancestor (position: relative, further down). pointer-events stays none: the label takes the click,
+   and the address field some cards hold must stay reachable. */
 .la-radio-opt input[type="radio"] {
     position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
     opacity: 0;
-    width: 0;
-    height: 0;
     pointer-events: none;
 }
 
@@ -2550,11 +2557,18 @@ body.login-armor-page #la-root {
     align-self: center;
 }
 
+/* The checkbox covers the switch it is drawn as. It used to be a box of no
+   size at the top of the label: a browser that scrolls a focused control into
+   view brought that point clear of the save bar and left the switch, which
+   hangs 24px under it, partly beneath the bar. */
 .la-toggle input {
     position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
     opacity: 0;
-    width: 0;
-    height: 0;
+    cursor: pointer;
 }
 
 .la-toggle__track {
@@ -3328,6 +3342,21 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
     overflow: auto;
 }
 
+/* A row of the box, where the box lists things (the recent blocks of the
+   firewall) instead of quoting text. pre-wrap is for the headers preview,
+   whose markup is written flush left; a row written like the rest of the
+   template had its indentation and line breaks printed: the address in the
+   middle of the box, its reason further right, the count on a line of its
+   own, and two blank lines between entries. */
+.la-code-preview > div {
+    white-space: normal;
+}
+/* And the box itself, when rows are what it holds: the line breaks between
+   two rows were printed too, as a blank line each. */
+.la-code-preview:has(> div) {
+    white-space: normal;
+}
+
 .la-code-preview__header {
     color: #8B5A00;
     font-weight: 600;
@@ -3831,15 +3860,31 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 }
 @media (max-width: 720px) {
 	.la-hero {
-		grid-template-columns: 1fr;
+		/* minmax(0, 1fr), not 1fr: the card clips (overflow: hidden, for its
+		   rounded corners), so a column held wider than the card by one line
+		   that cannot wrap does not make the page scroll, it cuts the card's
+		   own text off at the right. On a telephone that was the end of the
+		   sentence under the title and half of the four figures. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 16px;
 		padding: 28px 24px;
 	}
 	.la-hero__num { font-size: 80px; }
 	.la-hero__title { font-size: 26px; }
+	.la-hero__kicker { flex-wrap: wrap; }
 	.la-hero__metrics { grid-template-columns: repeat(2, max-content); column-gap: 20px; row-gap: 14px; }
 	.la-hero__m { padding-left: 18px; }
 	.la-hero__m:nth-child(2n+1) { border-left: none; padding-left: 0; }
+}
+/* Two columns as wide as their longest label ("TENTATIVES DE CONNEXION") need
+   some 330px: on a telephone they share the width instead, and a label may
+   take two lines. */
+@media (max-width: 480px) {
+	.la-hero__num { flex-wrap: wrap; }
+	.la-hero__metrics {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		justify-content: stretch;
+	}
 }
 
 /* ============================================================================ */
@@ -4154,7 +4199,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	display: grid;
 	/* IP column widened 150→190 + word-break on .la-live-events__ip
 	 * so long IPv6 fit without bleeding into the user column. */
-	grid-template-columns: 70px 60px 190px 1fr 90px;
+	grid-template-columns: 70px 60px 190px minmax(0, 1fr) 90px;
 	gap: 14px;
 	align-items: center;
 	padding: 12px 8px;
@@ -4231,12 +4276,16 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-weight: 600;
 	color: var(--la-slate-900);
 	font-size: 13px;
+	/* An e-mail address used as account name is one word: it breaks inside
+	   the cell instead of running over the "when" column. */
+	overflow-wrap: anywhere;
 }
 .la-live-events__detail small {
 	display: block;
 	font-size: 11px;
 	color: var(--la-slate-500);
 	margin-top: 1px;
+	overflow-wrap: anywhere;
 }
 .la-live-events__detail small.is-bad { color: var(--la-red); }
 .la-live-events__sep {
@@ -4370,8 +4419,11 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 
 @media (max-width: 720px) {
 	.la-evt-head,
-	.la-live-events__row { grid-template-columns: 60px 50px 1fr 80px; }
-	.la-evt-head span:nth-child(3),
+	.la-live-events__row { grid-template-columns: 60px 50px minmax(0, 1fr) 80px; }
+	/* .la-events-card: the Events tab has a .la-evt-head of its own, six
+	   headings for six cells. Unscoped, this rule removed its third heading
+	   and left its third cell, and "User · action" stood over the address. */
+	.la-events-card .la-evt-head span:nth-child(3),
 	.la-live-events__row .la-live-events__ip { display: none; }
 	.la-action-banner { flex-direction: column; align-items: stretch; text-align: left; }
 }
@@ -4565,14 +4617,22 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-danger-btn:hover { background: #b91c1c; transform: translateY(-1px); color: #fff; text-decoration: none; }
 
-/* Guide side-panel (sticky, used inside .la-page-grid's second column) */
+/* Guide side-panel, in .la-page-grid's second column. It scrolls with the page.
+   Until 2.7.6 it was position: sticky at 120px, and that never did what it
+   was written for. The column is as tall as what it holds (the grid aligns
+   its items to the start), so the panel could only stay put for as long as
+   the next thing in the column took to go by: on Incidents, Events and
+   Activity that is the sponsored block, which slid over the panel and hid its
+   sections one after the other. With a section or two open the panel was also
+   taller than the room left under the top bar, its end out of the window, and
+   a section title focused from the keyboard could not be brought into view at
+   all: a sticky box does not scroll to what it holds. On Settings nothing
+   follows the panel, and it never stuck. */
 .la-guide {
 	background: #fff;
 	border: 1px solid var(--la-slate-200);
 	border-radius: var(--la-r-card);
 	padding: 20px 22px;
-	position: sticky;
-	top: 120px;
 }
 .la-guide h3,
 .la-guide .la-sidebar__title {
@@ -4813,7 +4873,10 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	border-bottom: 1px solid var(--la-slate-100);
 	margin-bottom: 12px;
 }
-.la-incident__details > div { display: flex; flex-direction: column; gap: 2px; }
+/* min-width: 0 and the wrap on the span below: a full IPv6 address or an
+   e-mail address used as account name is wider than the 160px a cell is
+   given, and ran over the next cell. */
+.la-incident__details > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .la-incident__details label {
 	font-size: 10px;
 	letter-spacing: 1.2px;
@@ -4824,6 +4887,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 .la-incident__details span {
 	font-size: 12px;
 	color: var(--la-slate-800);
+	overflow-wrap: anywhere;
 }
 .la-incident__actions {
 	display: flex;
@@ -4910,6 +4974,9 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	max-height: 720px;
 	overflow-y: auto;
 	overflow-x: hidden;
+	/* The table lays itself out from its own width, not from the window's:
+	   see "TABLES THAT FOLLOW THEIR OWN WIDTH" at the end of this file. */
+	container: la-events / inline-size;
 }
 .la-events-wrap .la-evt-head,
 .la-events-wrap .la-evt-row {
@@ -4918,8 +4985,13 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	 * 12.5px mono to fit on a single line. Widen the IP column and allow
 	 * break-all fallback on .la-evt-ip so very long IPv6 wrap inside the
 	 * cell instead of overflowing into "User · action" (reported by beta
-	 * tester 2026-04-19 on cours-ndrc.fr). */
-	grid-template-columns: 90px 70px 200px 1.3fr 1fr 100px;
+	 * tester 2026-04-19 on cours-ndrc.fr).
+	 * minmax(0, ...) on the two flexible tracks: the heading and every row
+	 * are grids of their own, and a bare fr is minmax(auto, fr), sized from
+	 * what each one holds. A row with a long account name got wider tracks
+	 * than its heading, and wider than the table, which cut the last column
+	 * off. From zero, all of them resolve to the same widths. */
+	grid-template-columns: 90px 70px 200px minmax(0, 1.3fr) minmax(0, 1fr) 100px;
 	gap: 14px;
 	align-items: center;
 	padding: 10px 18px;
@@ -4987,8 +5059,10 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 .la-evt-user.is-fail .la-evt-avatar { background: var(--la-red-light); color: var(--la-red); }
 .la-evt-detail { min-width: 0; line-height: 1.3; }
-.la-evt-detail b { display: block; font-weight: 600; font-size: 13px; color: var(--la-slate-900); }
-.la-evt-detail small { display: block; font-size: 11px; color: var(--la-slate-500); }
+/* An account name is often an e-mail address, one word of forty characters:
+   it breaks inside its cell instead of running over the next one. */
+.la-evt-detail b { display: block; font-weight: 600; font-size: 13px; color: var(--la-slate-900); overflow-wrap: anywhere; }
+.la-evt-detail small { display: block; font-size: 11px; color: var(--la-slate-500); overflow-wrap: anywhere; }
 .la-evt-detail small.is-bad { color: var(--la-red); }
 
 .la-evt-ua {
@@ -4997,6 +5071,8 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	gap: 6px;
 	font-size: 12px;
 	color: var(--la-slate-600);
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 .la-evt-ua svg { color: var(--la-slate-400); flex-shrink: 0; }
 
@@ -5042,10 +5118,12 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	border-color: var(--la-slate-900);
 }
 
+/* What a browser without container queries still gets under 700px. The others
+   take the layouts at the end of this file, which come later and win. */
 @media (max-width: 700px) {
 	.la-events-wrap .la-evt-head,
 	.la-events-wrap .la-evt-row {
-		grid-template-columns: 80px 60px 120px 1fr 80px;
+		grid-template-columns: 80px 60px 120px minmax(0, 1fr) 80px;
 		gap: 10px;
 	}
 	.la-events-wrap .la-evt-head span:nth-child(5),
@@ -5061,11 +5139,17 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	border: 1px solid var(--la-slate-200);
 	border-radius: var(--la-r-card);
 	overflow: hidden;
+	/* Same as .la-events-wrap: laid out from its own width. */
+	container: la-activity / inline-size;
 }
 .la-act-head,
 .la-act-row {
 	display: grid;
-	grid-template-columns: 120px 200px 110px 1.4fr 130px;
+	/* minmax(0, ...): see .la-events-wrap. Here the box clips, so a row wider
+	   than the table lost its last column without a trace: the address.
+	   The account column was 200px whatever the table's width, which leaves
+	   a name 162px beside its avatar: it takes a share of the room instead. */
+	grid-template-columns: 120px minmax(0, 1.1fr) 110px minmax(0, 1.3fr) 130px;
 	gap: 14px;
 	align-items: center;
 	padding: 10px 18px;
@@ -5099,9 +5183,13 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 .la-act-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .la-act-user-text { min-width: 0; line-height: 1.3; }
-.la-act-user-text b { display: block; font-weight: 600; font-size: 13px; color: var(--la-slate-900); }
-.la-act-user-text small { display: block; font-size: 11px; color: var(--la-slate-500); }
-.la-act-obj { font-size: 12px; color: var(--la-slate-700); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* The account, the object and the address are each one long word more often
+   than not (an e-mail address, a file name, an IPv6 address): they break
+   inside their cell. Without it the account ran under the action pill, in a
+   200px column, at every window width. */
+.la-act-user-text b { display: block; font-weight: 600; font-size: 13px; color: var(--la-slate-900); overflow-wrap: anywhere; }
+.la-act-user-text small { display: block; font-size: 11px; color: var(--la-slate-500); overflow-wrap: anywhere; }
+.la-act-obj { font-size: 12px; color: var(--la-slate-700); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .la-act-kind { font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--la-slate-500); }
 .la-act-code {
 	font-family: var(--la-font-mono);
@@ -5110,16 +5198,22 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	padding: 2px 6px;
 	border-radius: 4px;
 	color: var(--la-slate-800);
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 .la-act-ip {
 	font-size: 12px;
 	color: var(--la-slate-600);
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
+/* What a browser without container queries still gets under 700px. The others
+   take the layouts at the end of this file, which come later and win. */
 @media (max-width: 700px) {
 	.la-act-head,
 	.la-act-row {
-		grid-template-columns: 90px 140px 90px 1fr;
+		grid-template-columns: 90px 140px 90px minmax(0, 1fr);
 		gap: 10px;
 	}
 	.la-act-head span:nth-child(5),
@@ -5136,7 +5230,10 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	border-radius: var(--la-r-hero);
 	padding: 22px;
 	display: grid;
-	grid-template-columns: auto 1fr auto;
+	/* minmax(0, 1fr): the card clips, and a text column that cannot go under
+	   its longest word ("l'authentification") was cut at the right edge of a
+	   320px telephone. */
+	grid-template-columns: auto minmax(0, 1fr) auto;
 	gap: 24px;
 	align-items: center;
 	margin-bottom: 20px;
@@ -5153,7 +5250,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 @media (max-width: 700px) {
 	.la-score-card {
-		grid-template-columns: auto 1fr;
+		grid-template-columns: auto minmax(0, 1fr);
 		gap: 16px;
 	}
 	.la-score-cta { grid-column: 1 / -1; justify-self: start; }
@@ -5813,7 +5910,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 /* --- O4: Overview live-events Time column wider (70 → 80) + IP 150 → 190 for IPv6 --- */
 #la-root .la-events-card .la-evt-head,
 #la-root .la-events-card .la-live-events__row {
-	grid-template-columns: 80px 60px 190px 1fr 90px;
+	grid-template-columns: 80px 60px 190px minmax(0, 1fr) 90px;
 }
 /* The rule above carries #la-root and no media query, so it also beat the
    four-column layout the stylesheet already had for 720px and under, the one
@@ -6163,6 +6260,9 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	border-radius: var(--la-r-card);
 	padding: 8px 0;
 	position: relative;
+	/* Laid out from its own width, like the two log tables: see "TABLES THAT
+	   FOLLOW THEIR OWN WIDTH" at the end of this file. */
+	container: la-timeline / inline-size;
 }
 #la-root .la-inc-timeline-card::before {
 	content: '';
@@ -6175,7 +6275,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-inc-timeline__row {
 	display: grid;
-	grid-template-columns: 160px 70px auto 1fr auto;
+	grid-template-columns: 160px 70px auto minmax(0, 1fr) auto;
 	gap: 16px;
 	align-items: center;
 	padding: 12px 22px;
@@ -6189,7 +6289,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
    we render a 6th column with a small MATCH / RELATED pill. Rows flagged
    "related" get dimmed so the pattern events stand out visually. */
 #la-root .la-inc-timeline-card--with-match .la-inc-timeline__row {
-	grid-template-columns: 160px 70px 78px auto 1fr auto;
+	grid-template-columns: 160px 70px 78px auto minmax(0, 1fr) auto;
 }
 #la-root .la-inc-timeline__row--related {
 	opacity: 0.62;
@@ -6288,12 +6388,16 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	font-weight: 600;
 	color: var(--la-slate-900);
 	font-size: 13px;
+	/* The account, one word when it is an e-mail address: it breaks inside
+	   its cell. */
+	overflow-wrap: anywhere;
 }
 #la-root .la-inc-timeline__detail small {
 	display: block;
 	font-size: 11px;
 	color: var(--la-slate-500);
 	margin-top: 1px;
+	overflow-wrap: anywhere;
 }
 
 #la-root .la-inc-timeline__meta {
@@ -6302,14 +6406,27 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	text-align: right;
 }
 
+/* What a browser without container queries still gets under 900px. The others
+   take the layout at the end of this file, which comes later and wins, and
+   which hides neither the address nor the attempt number.
+   The second selector is there for weight: the six-column rule of a card with
+   MATCH / RELATED pills carries two classes, and beat this one. */
 @media (max-width: 900px) {
 	#la-root .la-inc-timeline-card::before { display: none; }
-	#la-root .la-inc-timeline__row {
-		grid-template-columns: 1fr 70px;
+	#la-root .la-inc-timeline__row,
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row {
+		grid-template-columns: minmax(0, 1fr) 70px;
 	}
 	#la-root .la-inc-timeline__row::after { display: none; }
 	#la-root .la-inc-timeline__ip,
 	#la-root .la-inc-timeline__meta { display: none; }
+}
+/* The vertical line and its dots belong to the table layout. 1064px of window
+   is where the card goes under 860px with the WordPress menu open: above it
+   the card is a table whatever the menu does. */
+@media (max-width: 1064px) {
+	#la-root .la-inc-timeline-card::before { display: none; }
+	#la-root .la-inc-timeline__row::after { display: none; }
 }
 
 /* User agents */
@@ -6321,7 +6438,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-inc-ua-card__row {
 	display: grid;
-	grid-template-columns: 24px 1fr auto;
+	grid-template-columns: 24px minmax(0, 1fr) auto;
 	align-items: center;
 	gap: 12px;
 	padding: 10px 0;
@@ -6359,7 +6476,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-inc-action-row {
 	display: grid;
-	grid-template-columns: 36px 1fr auto;
+	grid-template-columns: 36px minmax(0, 1fr) auto;
 	gap: 14px;
 	align-items: center;
 	padding: 14px 0;
@@ -6483,8 +6600,11 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 10px;
-	flex-wrap: nowrap;
+	gap: 6px 10px;
+	/* wrap, not nowrap: with two badges on the line, "Last event 6d ago" was
+	   left some 80px and an ellipsis that ate the only figure in it. It takes
+	   the next line when it does not fit on this one. */
+	flex-wrap: wrap;
 	margin-bottom: 12px;
 }
 .la-widget__pill {
@@ -7245,9 +7365,14 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 
 /* ---- Crash-Test custom hero (navy gradient + amber hazard stripe) ---- */
+/* No aspect-ratio here (it was 772 / 290 until 2.7.6). A ratio gives the box
+   the height of a banner, and this one is not a picture: it holds a badge
+   108px tall and three blocks of text. In the 280px side column the ratio made
+   it 105px high and overflow: hidden cut the rest off, the last lines of the
+   text and the top of the tagline, in English as in French. The box is as
+   tall as what it holds. */
 #la-root .wpf-crash-hero {
 	position: relative;
-	aspect-ratio: 772 / 290;
 	background: radial-gradient(ellipse 140% 100% at 50% 110%, #1a2847 0%, #0b1220 60%);
 	overflow: hidden;
 	padding: 18px 18px 16px;
@@ -7293,6 +7418,9 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	flex: 1;
 	min-width: 0;
 	color: #fff;
+	/* Room for the stamp, which is positioned over the bottom right corner:
+	   in a narrow column the text runs down to it. */
+	padding-bottom: 18px;
 }
 #la-root .wpf-crash-hero__tagline {
 	display: inline-flex;
@@ -7663,13 +7791,16 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	color: var(--la-text, #1F2937);
 	white-space: nowrap;
 }
+/* The sentence wraps inside the width it is left. Until 2.7.6 it was one line
+   with an ellipsis, between a title and a button that do not shrink: the
+   state of the log, which is what this bar is for, was the first thing to
+   go. Between 601px and 783px of window it stopped after "143 rows signed"
+   and when the log was last verified was cut off. */
 #la-root .la-integrity-bar__meta {
 	color: var(--la-text-dim, #64748B);
 	font-size: 13px;
 	margin-left: auto;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	text-align: right;
 	min-width: 0;
 }
 #la-root .la-integrity-bar__sep { margin: 0 6px; color: #CBD5E1; }
@@ -7736,7 +7867,11 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
    baseline strip; the diff table scrolls inside its own wrapper. */
 #la-root .la-transfer {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	/* minmax(0, 1fr): a preview holds a table, and a table is as wide as its
+	   longest value (a webhook address, a list of addresses). From a bare 1fr
+	   the card grew with it and took the page along, 182px past a 390px
+	   window, although the table sits in a box that scrolls. */
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	gap: 14px;
 	/* 2.7.1: stretch, not start. The two cards never hold the same amount of
 	   prose (the export card carries the webhook opt-in, the import card a
@@ -7752,6 +7887,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 #la-root .la-transfer__card {
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	gap: 10px;
 	padding: 14px 18px;
 	border: 1px solid var(--la-border, #dcdcde);
@@ -7780,7 +7916,8 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-transfer__optin { display: flex; align-items: flex-start; gap: 8px; }
 #la-root .la-transfer__optin input { margin: 2px 0 0; }
-#la-root .la-transfer__file { font-size: 12.5px; }
+/* max-width: a file field is as wide as the browser draws it, 250px and more. */
+#la-root .la-transfer__file { font-size: 12.5px; max-width: 100%; }
 #la-root .la-transfer__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 #la-root .la-transfer__result {
 	padding: 12px 14px;
@@ -7811,7 +7948,14 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
    Apply button shows before any preview and stays after a refused file. */
 #la-root .la-transfer [hidden] { display: none !important; }
 @media (max-width: 900px) {
-	#la-root .la-transfer { grid-template-columns: 1fr; }
+	#la-root .la-transfer { grid-template-columns: minmax(0, 1fr); }
+}
+/* The lines of a preview that quote a value: a host name, the login address
+   the site will have. One word each, they break where they must. */
+#la-root .la-transfer__source,
+#la-root .la-transfer__url,
+#la-root .la-transfer__list li {
+	overflow-wrap: anywhere;
 }
 
 /* 2.7.0 - "you have monitored long enough" banner, on the Request Firewall and
@@ -7896,17 +8040,6 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 		flex-wrap: wrap;
 	}
 
-	/* Activity: a title, a sentence that refuses to wrap and a button that
-	   refuses to shrink, all on one row. */
-	#la-root .la-integrity-bar {
-		flex-wrap: wrap;
-	}
-	#la-root .la-integrity-bar__meta {
-		flex: 1 1 100%;
-		margin-left: 0;
-		white-space: normal;
-	}
-
 	/* Overview > Live events: at this width the four columns leave the account
 	   60px. Each event becomes two lines instead: time, status and age, then
 	   the account on a line of its own. The headings name columns that are no
@@ -7930,5 +8063,311 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 		max-width: 100%;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+}
+
+/* ============================================================================ */
+/* === TABLES THAT FOLLOW THEIR OWN WIDTH (2.7.7) ============================ */
+/* ============================================================================ */
+/* The room a table has is not the width of the window. It is the window less
+   the WordPress menu (160px, 36px folded, none under 782px), less the side
+   column (300px above 1100px), less the padding. It is smallest on a
+   telephone and, less expected, right above 1100px, where the side column
+   appears: 597px of table in a 1101px window. No media query can know that.
+   A container query asks the table itself (.la-events-wrap and .la-act-wrap
+   are declared containers where they are defined).
+   Measured on 2.7.6. Events: the last column cut off on telephones and again
+   from 1101px to 1140px, the account, the browser and the age printed over
+   one another there, and the headings over the wrong columns under 1240px.
+   Activity: the address column gone from 783px to 1220px, and everything
+   after the account on telephones.
+   A browser without container queries (before Chrome 105, Safari 16, Firefox
+   110) keeps the rules written for the window, whose tracks can now shrink:
+   what it shows is tight, no longer cut. */
+
+/* --- Events: under 840px of table there is no room for a browser column.
+       The browser goes under the account it signed in with, and its heading
+       goes with its column. Nothing a wide screen shows is hidden. --------- */
+@container la-events (max-width: 840px) {
+	.la-events-wrap .la-evt-head,
+	.la-events-wrap .la-evt-row {
+		grid-template-columns: 84px 64px 150px minmax(0, 1fr) 84px;
+		gap: 4px 12px;
+	}
+	.la-events-wrap .la-evt-head span:nth-child(5) {
+		display: none;
+	}
+	.la-events-wrap .la-evt-row .la-evt-ua {
+		display: flex;
+		grid-column: 4;
+		grid-row: 2;
+	}
+	.la-events-wrap .la-evt-row .la-evt-when {
+		grid-column: 5;
+		grid-row: 1;
+	}
+	/* No browser recorded: the cell holds a lone dot, not worth a line. */
+	.la-events-wrap .la-evt-row .la-evt-ua:not(:has(svg)) {
+		display: none;
+	}
+}
+/* Under 600px there is no table left to draw: five columns leave the account
+   a few dozen pixels. Each event becomes a block of its own, time, status and
+   age on the first line, then the account, the address and the browser, each
+   on a line of its own. */
+@container la-events (max-width: 600px) {
+	.la-events-wrap .la-evt-head {
+		display: none;
+	}
+	.la-events-wrap .la-evt-row {
+		grid-template-columns: auto auto minmax(0, 1fr);
+		gap: 6px 10px;
+	}
+	.la-events-wrap .la-evt-row .la-evt-t {
+		flex-direction: row;
+		align-items: baseline;
+		gap: 6px;
+	}
+	.la-events-wrap .la-evt-row .la-evt-when {
+		grid-column: 3;
+		grid-row: 1;
+	}
+	.la-events-wrap .la-evt-row .la-evt-user {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	.la-events-wrap .la-evt-row .la-evt-ip {
+		grid-column: 1 / -1;
+		grid-row: 3;
+	}
+	.la-events-wrap .la-evt-row .la-evt-ua {
+		grid-column: 1 / -1;
+		grid-row: 4;
+	}
+	.la-events-wrap .la-evt-foot {
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+	.la-events-wrap .la-pager {
+		flex-wrap: wrap;
+	}
+}
+
+/* --- Activity: under 860px of table, the address goes under the object it
+       was recorded for, and its heading goes with its column. ------------- */
+@container la-activity (max-width: 860px) {
+	.la-act-head,
+	.la-act-row {
+		grid-template-columns: 100px minmax(0, 1fr) 100px minmax(0, 1.2fr);
+		gap: 4px 12px;
+	}
+	.la-act-head span:nth-child(5) {
+		display: none;
+	}
+	.la-act-row .la-act-ip {
+		display: block;
+		grid-column: 4;
+		grid-row: 2;
+	}
+}
+/* Under 600px, the same block as an event: time and action, then the account,
+   the object and the address, each on a line of its own. */
+@container la-activity (max-width: 600px) {
+	.la-act-head {
+		display: none;
+	}
+	.la-act-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 10px;
+	}
+	.la-act-row .la-act-t {
+		flex-direction: row;
+		align-items: baseline;
+		gap: 6px;
+		grid-column: 1;
+		grid-row: 1;
+	}
+	.la-act-row > span:nth-child(3) {
+		grid-column: 2;
+		grid-row: 1;
+		justify-self: end;
+	}
+	.la-act-row .la-act-user {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	.la-act-row .la-act-obj {
+		grid-column: 1 / -1;
+		grid-row: 3;
+	}
+	.la-act-row .la-act-ip {
+		grid-column: 1 / -1;
+		grid-row: 4;
+	}
+}
+
+/* --- Incident detail, the timeline: under 860px of card, one block per
+       event. Time, status and the MATCH pill on the first line, then the
+       account and what happened, then the address and the attempt number,
+       which the window rule above used to hide. -------------------------- */
+@container la-timeline (max-width: 860px) {
+	#la-root .la-inc-timeline__row,
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: 6px 12px;
+	}
+	#la-root .la-inc-timeline__row .la-inc-timeline__detail {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	#la-root .la-inc-timeline__row .la-inc-timeline__ip {
+		display: inline-flex;
+		grid-column: 1;
+		grid-row: 3;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	#la-root .la-inc-timeline__row .la-inc-timeline__meta {
+		display: block;
+		grid-column: 2 / -1;
+		grid-row: 3;
+	}
+}
+
+/* ============================================================================ */
+/* === NARROW WINDOWS, SECOND PASS (2.7.7) =================================== */
+/* ============================================================================ */
+/* 2.7.6 measured whether a page scrolled sideways and whether a control was
+   cut. It did not look at text: a box that clips (overflow: hidden, there for
+   rounded corners) hides what is too wide for it without making anything
+   scroll. This pass measured every text node. */
+
+/* Activity: under 782px the sentence of the integrity bar takes a line of its
+   own, under the title and the button (2.7.6 did that under 600px only). */
+@media (max-width: 782px) {
+	#la-root .la-integrity-bar {
+		flex-wrap: wrap;
+	}
+	#la-root .la-integrity-bar__meta {
+		flex: 1 1 100%;
+		margin-left: 0;
+		text-align: left;
+	}
+}
+
+@media (max-width: 480px) {
+	/* Settings: the row of a module is icon, text, button, chevron. On a
+	   telephone the text was left 48px at 320px of window and 118px at 390px
+	   (measured in French), one word a line, and a word longer than that
+	   ("Authentification") ran under the status pill. The
+	   button goes under the text, and the pill under the name when the two do
+	   not fit on one line. */
+	#la-root .la-setting-row {
+		grid-template-columns: 44px minmax(0, 1fr) auto;
+		padding: 16px 14px;
+	}
+	#la-root .la-setting-row__text b {
+		flex-wrap: wrap;
+		row-gap: 4px;
+	}
+	#la-root .la-setting-row__disable {
+		grid-column: 2;
+		grid-row: 2;
+		justify-self: start;
+	}
+	#la-root .la-setting-row .la-setting-row__chevron {
+		grid-column: 3;
+		grid-row: 1;
+	}
+
+	/* Settings: rows of buttons that did not wrap, and buttons that did not
+	   let their label wrap. */
+	#la-root .la-actions-row,
+	#la-root .la-hide-disabled__actions {
+		flex-wrap: wrap;
+	}
+	#la-root .la-actions-row .la-btn,
+	#la-root .la-hide-disabled__actions .la-btn,
+	#la-root .la-baseline__btn {
+		min-width: 0;
+		white-space: normal;
+	}
+
+	/* Settings > Breach Check: a name, a login and the list of breaches on one
+	   line. The list does not shrink, so the name was the ellipsis: "Ducarm…".
+	   The account keeps the first line, the breaches take the next. */
+	#la-root .la-breach-list__item {
+		flex-wrap: wrap;
+	}
+	#la-root .la-breach-list__link {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+	#la-root .la-breach-list__display {
+		overflow: visible;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	#la-root .la-breach-list__when,
+	#la-root .la-breach-list__breaches {
+		white-space: normal;
+		flex-shrink: 1;
+	}
+
+	/* Incident detail > suggested actions: icon, text, button. The button
+	   ("Reset the password") took what it needed and the text was left the
+	   rest, until the row was wider than the window (49px at 360px). The
+	   button goes under the text. */
+	#la-root .la-inc-action-row {
+		grid-template-columns: 36px minmax(0, 1fr);
+	}
+	#la-root .la-inc-action-row > a,
+	#la-root .la-inc-action-row > button,
+	#la-root .la-inc-action-row > .la-pill {
+		grid-column: 2;
+		justify-self: start;
+	}
+}
+
+@media (max-width: 400px) {
+	/* Settings > the "Enable" button of a module that is off. With 28px of
+	   padding each side of the row and 28px each side of the label, the
+	   longest word of a French label no longer fitted its button. */
+	#la-root .la-hide-disabled__actions {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+	#la-root .la-hide-disabled__actions .la-btn {
+		padding-left: 14px;
+		padding-right: 14px;
+	}
+
+	/* Settings > the score card: a ring 88px wide beside a title set in 22px.
+	   The column left to the title is narrower than its longest word, and the
+	   card clips. The ring goes above the text. */
+	#la-root .la-score-card {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* Settings > "Lock out after [5] failed attempts": three cells in a box
+	   that clips. The words may wrap since 2.7.6, their longest word still
+	   cannot: the label takes a line of its own above the number. */
+	#la-root .la-bf-field {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	#la-root .la-bf-field__label {
+		grid-column: 1 / -1;
+		border-right: none;
+		border-bottom: 1px solid var(--la-slate-200);
+	}
+
+	/* Overview > the module cards: icon, name, state. "BLOCKING ON" takes what
+	   it needs and the name was left 38px. The state goes under the name. */
+	#la-root .la-mod {
+		grid-template-columns: 32px minmax(0, 1fr);
+	}
+	#la-root .la-mod__state {
+		grid-column: 2;
+		justify-self: start;
 	}
 }

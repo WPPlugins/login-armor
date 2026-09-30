@@ -245,6 +245,9 @@
 }
 #la-root .la-ai-fact__v {
 	flex: 1 1 auto;
+	/* Without it the cell is as wide as its longest chip, and the panel
+	   clips: on a telephone "6 plugins to update" lost its end. */
+	min-width: 0;
 	color: #1f2937;
 }
 #la-root .la-ai-fact--ok   { border-left-color: #22c55e; }
@@ -280,8 +283,11 @@
 }
 
 /* Environment / update status chips inside the facts panel.
-   Scoped under .la-ai-fact__v so green-bold OK beats .la-ai-fact--warn .__v. */
-#la-root .la-ai-chip { display: inline-block; white-space: nowrap; }
+   Scoped under .la-ai-fact__v so green-bold OK beats .la-ai-fact--warn .__v.
+   An inline-block already goes to the next line whole when it does not fit on
+   this one. It had white-space: nowrap on top until 2.7.6, which only changed
+   one case: a chip wider than the cell could not wrap and was cut (2.7.7). */
+#la-root .la-ai-chip { display: inline-block; max-width: 100%; }
 #la-root .la-ai-fact__v .la-ai-chip--ok { color: #15803d; font-weight: 700; }
 #la-root .la-ai-fact__v .la-ai-chip--warn { color: #b45309; font-weight: 600; }
 #la-root .la-ai-fact__v a.la-ai-chip--link { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
