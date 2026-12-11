@@ -50,6 +50,9 @@ final class Digest {
 	/** Option holding the period: 'off' | 'weekly' | 'monthly'. */
 	public const OPTION_MODE = 'login_armor_notif_digest';
 
+	/** 2.10.0: the digest's own recipient. Empty: the incident channel decides, as before. */
+	public const OPTION_TO = 'login_armor_notif_digest_to';
+
 	/** Option holding the Unix time of the last digest that actually went out. */
 	public const OPTION_LAST = 'login_armor_notif_digest_last';
 
@@ -188,6 +191,30 @@ final class Digest {
 	}
 
 	/**
+	 * The digest's own recipient, when one is set and valid (2.10.0).
+	 *
+	 * Lets a site receive the digest and no incident mail: the incident
+	 * channel can stay "disabled", or point elsewhere.
+	 */
+	public static function own_recipient(): string {
+		$to = trim( (string) get_option( self::OPTION_TO, '' ) );
+		return ( '' !== $to && is_email( $to ) ) ? $to : '';
+	}
+
+	/**
+	 * The channel the digest leaves by (2.10.0).
+	 *
+	 * Its own recipient makes it e-mail, whatever the incident channel says;
+	 * otherwise the incident channel, as before 2.10.0.
+	 */
+	public static function channel(): string {
+		if ( '' !== self::own_recipient() ) {
+			return 'email';
+		}
+		return (string) get_option( 'login_armor_notif_channel', 'disabled' );
+	}
+
+	/**
 	 * The daily tick. Sends at most one digest, and only when one is due.
 	 *
 	 * The first run after the feature is switched on sends NOTHING: it stamps
@@ -219,7 +246,7 @@ final class Digest {
 			return false;
 		}
 
-		$channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
+		$channel = self::channel();
 		if ( 'disabled' === $channel ) {
 			return false;
 		}
@@ -256,7 +283,7 @@ final class Digest {
 	 * @return bool|null True sent, false the send failed, null another run holds the lock.
 	 */
 	public static function send_now(): ?bool {
-		$channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
+		$channel = self::channel();
 		if ( 'disabled' === $channel ) {
 			return false;
 		}
@@ -913,13 +940,16 @@ final class Digest {
 	 * @param array<string,mixed> $rendered From render().
 	 */
 	public static function deliver( array $data, array $rendered ): bool {
-		$channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
+		$channel = self::channel();
 		$target  = (string) get_option( 'login_armor_notif_webhook_url', '' );
 		$subject = (string) ( $rendered['subject'] ?? '' );
 		$body    = (string) ( $rendered['body'] ?? '' );
 
 		if ( 'email' === $channel ) {
-			$to = is_email( $target ) ? $target : (string) get_option( 'admin_email', '' );
+			$to = self::own_recipient();
+			if ( '' === $to ) {
+				$to = is_email( $target ) ? $target : (string) get_option( 'admin_email', '' );
+			}
 			if ( '' === $to ) {
 				return false;
 			}
@@ -937,10 +967,13 @@ final class Digest {
 
 		switch ( $channel ) {
 			case 'slack':
-				$payload = array( 'text' => $text );
+				$payload = array( 'text' => Dispatcher::escape_slack_text( $text ) );
 				break;
 			case 'discord':
-				$payload = array( 'content' => self::truncate_utf16( $text, self::DISCORD_MAX_UNITS ) );
+				$payload = array(
+					'content'          => self::truncate_utf16( Dispatcher::escape_discord_markdown( $text ), self::DISCORD_MAX_UNITS ),
+					'allowed_mentions' => array( 'parse' => array() ),
+				);
 				break;
 			case 'generic':
 				$payload = array(

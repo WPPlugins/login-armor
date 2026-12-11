@@ -15,6 +15,7 @@
  * @var int    $la_notif_rate_limit   Max notifications per hour.
  * @var string $la_notif_digest       Scheduled digest period (off, weekly, monthly).
  * @var int    $la_notif_digest_last  Unix time of the last digest sent, 0 when none.
+ * @var string $la_notif_digest_to    The digest's own recipient, '' when none (2.10.0).
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
@@ -34,7 +35,7 @@ $la_has_error  = is_array( $la_last_error )
 	&& isset( $la_last_error['timestamp'] )
 	&& ( time() - (int) $la_last_error['timestamp'] ) < DAY_IN_SECONDS;
 ?>
-<section class="la-card la-card--section" id="notifications" data-la-section="notifications">
+<section class="la-card la-card--section" id="la-section-notifications" data-la-section="notifications">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -111,9 +112,10 @@ $la_has_error  = is_array( $la_last_error )
 
 				<!-- Field 1: Notification Channel -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Notification Channel', 'login-armor' ); ?></h4>
+					<?php // 2.8.0: the controls below are named by their heading (aria-labelledby): none had an accessible name. ?>
+					<h4 class="la-field__label" id="la-lbl-notif-channel"><?php esc_html_e( 'Notification Channel', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Where incident alerts should be delivered.', 'login-armor' ); ?></p>
-					<select class="la-select" name="notif_channel" data-la-notif-channel-select>
+					<select class="la-select" name="notif_channel" data-la-notif-channel-select aria-labelledby="la-lbl-notif-channel">
 						<option value="email" <?php selected( $la_notif_channel, 'email' ); ?>><?php esc_html_e( 'Email', 'login-armor' ); ?></option>
 						<option value="slack" <?php selected( $la_notif_channel, 'slack' ); ?>>Slack</option>
 						<option value="discord" <?php selected( $la_notif_channel, 'discord' ); ?>>Discord</option>
@@ -125,7 +127,7 @@ $la_has_error  = is_array( $la_last_error )
 
 				<!-- Field 2a: Email address (visible when channel = email) -->
 				<div class="la-field" data-la-notif-field data-la-notif-email-field>
-					<h4 class="la-field__label"><?php esc_html_e( 'Recipient Email', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-notif-email-to"><?php esc_html_e( 'Recipient Email', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php
 						printf(
@@ -135,16 +137,16 @@ $la_has_error  = is_array( $la_last_error )
 						);
 						?>
 					</p>
-					<input type="email" class="la-input la-input--wide" name="notif_email_to"
+					<input type="email" class="la-input la-input--wide" name="notif_email_to" aria-labelledby="la-lbl-notif-email-to"
 						value="<?php echo esc_attr( 'email' === $la_notif_channel ? $la_notif_webhook_url : '' ); ?>"
 						placeholder="<?php echo esc_attr( get_option( 'admin_email', '' ) ); ?>">
 				</div>
 
 				<!-- Field 2b: Webhook URL (visible when channel = slack/discord/generic) -->
 				<div class="la-field" data-la-notif-field data-la-notif-webhook-field>
-					<h4 class="la-field__label"><?php esc_html_e( 'Webhook URL', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-notif-webhook-url"><?php esc_html_e( 'Webhook URL', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Paste your Slack, Discord, or custom webhook URL.', 'login-armor' ); ?></p>
-					<input type="url" class="la-input la-input--wide" name="notif_webhook_url"
+					<input type="url" class="la-input la-input--wide" name="notif_webhook_url" aria-labelledby="la-lbl-notif-webhook-url"
 						value="<?php echo esc_attr( 'email' !== $la_notif_channel ? $la_notif_webhook_url : '' ); ?>"
 						placeholder="https://">
 				</div>
@@ -153,9 +155,9 @@ $la_has_error  = is_array( $la_last_error )
 
 				<!-- Field 3: Minimum Severity -->
 				<div class="la-field" data-la-notif-field>
-					<h4 class="la-field__label"><?php esc_html_e( 'Minimum Severity', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-notif-min-severity"><?php esc_html_e( 'Minimum Severity', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Only incidents at this severity or higher will trigger a notification.', 'login-armor' ); ?></p>
-					<select class="la-select" name="notif_min_severity">
+					<select class="la-select" name="notif_min_severity" aria-labelledby="la-lbl-notif-min-severity">
 						<option value="1" <?php selected( $la_notif_min_severity, 1 ); ?>><?php esc_html_e( 'Low', 'login-armor' ); ?></option>
 						<option value="2" <?php selected( $la_notif_min_severity, 2 ); ?>><?php esc_html_e( 'Medium', 'login-armor' ); ?></option>
 						<option value="3" <?php selected( $la_notif_min_severity, 3 ); ?>><?php esc_html_e( 'High', 'login-armor' ); ?></option>
@@ -167,13 +169,13 @@ $la_has_error  = is_array( $la_last_error )
 
 				<!-- Field 4: Rate Limit -->
 				<div class="la-field" data-la-notif-field>
-					<h4 class="la-field__label"><?php esc_html_e( 'Rate Limit', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-notif-rate-limit"><?php esc_html_e( 'Rate Limit', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Maximum notifications per hour. Set to 0 for unlimited.', 'login-armor' ); ?></p>
 					<div class="la-bf-field">
-						<input type="number" class="la-bf-field__input" name="notif_rate_limit"
+						<input type="number" class="la-bf-field__input" name="notif_rate_limit" aria-labelledby="la-lbl-notif-rate-limit la-lbl-notif-rate-limit-unit"
 							value="<?php echo esc_attr( $la_notif_rate_limit ); ?>"
 							min="0" max="100">
-						<span class="la-bf-field__suffix"><?php esc_html_e( 'per hour', 'login-armor' ); ?></span>
+						<span class="la-bf-field__suffix" id="la-lbl-notif-rate-limit-unit"><?php esc_html_e( 'per hour', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -181,11 +183,11 @@ $la_has_error  = is_array( $la_last_error )
 
 				<!-- Field 5: Scheduled digest (2.7.0) -->
 				<div class="la-field" data-la-notif-field>
-					<h4 class="la-field__label"><?php esc_html_e( 'Scheduled digest', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-notif-digest"><?php esc_html_e( 'Scheduled digest', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'A summary of the period through the channel above, whether or not anything happened. Alerts are silent on a quiet site, which is exactly the site nobody checks. It carries no IP address.', 'login-armor' ); ?>
 					</p>
-					<select class="la-select" name="notif_digest">
+					<select class="la-select" name="notif_digest" aria-labelledby="la-lbl-notif-digest">
 						<option value="off" <?php selected( $la_notif_digest, 'off' ); ?>><?php esc_html_e( 'Off', 'login-armor' ); ?></option>
 						<option value="weekly" <?php selected( $la_notif_digest, 'weekly' ); ?>><?php esc_html_e( 'Weekly', 'login-armor' ); ?></option>
 						<option value="monthly" <?php selected( $la_notif_digest, 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'login-armor' ); ?></option>
@@ -201,6 +203,15 @@ $la_has_error  = is_array( $la_last_error )
 							?>
 						</p>
 					<?php endif; ?>
+				</div>
+
+				<!-- Field 6: Digest recipient (2.10.0) -->
+				<div class="la-field" data-la-notif-field>
+					<h4 class="la-field__label"><label for="la-notif-digest-to"><?php esc_html_e( 'Send the digest to', 'login-armor' ); ?></label></h4>
+					<p class="la-field__desc">
+						<?php esc_html_e( 'Optional. An e-mail address that receives the digest whatever the alert channel above, even when alerts are off: the digest alone, no incident mail. Empty, the digest goes through the alert channel.', 'login-armor' ); ?>
+					</p>
+					<input type="email" class="la-input" id="la-notif-digest-to" name="notif_digest_to" value="<?php echo esc_attr( $la_notif_digest_to ); ?>" placeholder="security@example.com" autocomplete="off" />
 				</div>
 
 				<div class="la-inner-sep"></div>

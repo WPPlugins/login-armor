@@ -103,7 +103,7 @@ dialog.la-2fa-preactivate::backdrop {
 .la-2fa-preactivate__email {
     color: var(--la-text, #1D2327);
     font-weight: 600;
-    word-break: break-all;
+    overflow-wrap: anywhere;
 }
 
 .la-2fa-preactivate__test-result {
@@ -177,9 +177,11 @@ dialog.la-2fa-preactivate::backdrop {
     cursor: not-allowed;
 }
 
+/* 2.8.0: the accent read 3.9:1 as text on white and under white text,
+   its hover shade 5.1:1. */
 .la-2fa-preactivate__btn--secondary {
-    border-color: var(--la-accent, #E84A2E);
-    color: var(--la-accent, #E84A2E);
+    border-color: var(--la-accent-hover, #C73D24);
+    color: var(--la-accent-hover, #C73D24);
     font-weight: 600;
 }
 
@@ -189,13 +191,13 @@ dialog.la-2fa-preactivate::backdrop {
 
 .la-2fa-preactivate__btn--primary {
     color: #FFFFFF;
-    background: var(--la-accent, #E84A2E);
-    border-color: var(--la-accent, #E84A2E);
+    background: var(--la-accent-hover, #C73D24);
+    border-color: var(--la-accent-hover, #C73D24);
 }
 
 .la-2fa-preactivate__btn--primary:hover:not(:disabled) {
-    background: var(--la-accent-hover, #C73D24);
-    border-color: var(--la-accent-hover, #C73D24);
+    background: #A8331F;
+    border-color: #A8331F;
 }
 
 @media (prefers-reduced-motion: no-preference) {

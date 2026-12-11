@@ -130,7 +130,7 @@ $la_ob_chip = static function ( string $state ): array {
 		#la-root .la-onboarding__done{margin:6px 0 0;padding:12px 14px;border-radius:10px;background:#d1fae5;color:#065f46;font-size:13px;line-height:1.45;font-weight:600;}
 		#la-root .la-onboarding__error{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13px;line-height:1.45;}
 		#la-root .la-onboarding__skip{margin-top:24px;}
-		#la-root .la-onboarding__skip a{color:#64748b;font-size:13px;}
+		#la-root .la-onboarding__skip a{color:#475569;font-size:13px;}
 		#la-root .la-onboarding__report{border:1px solid #a7f3d0;border-radius:14px;background:#fff;padding:28px;max-width:720px;box-shadow:0 6px 18px -8px rgba(5,150,105,.35);}
 		#la-root .la-onboarding__report:focus{outline:2px solid #f59e0b;outline-offset:3px;}
 		#la-root .la-onboarding__report h2{font-size:18px;margin:0 0 8px;color:#0f172a;}

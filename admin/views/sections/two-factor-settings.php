@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $la_all_roles    = wp_roles()->role_names;
 $la_2fa_stats    = $la_2fa_enabled ? \LoginArmor\TwoFactor\TwoFactor::get_enrollment_stats() : [];
 ?>
-<section class="la-card la-card--section" id="two-factor" data-la-section="two-factor">
+<section class="la-card la-card--section" id="la-section-two-factor" data-la-section="two-factor">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -137,12 +137,13 @@ $la_2fa_stats    = $la_2fa_enabled ? \LoginArmor\TwoFactor\TwoFactor::get_enroll
 
 				<!-- Field 3: Grace Period -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Grace Period', 'login-armor' ); ?></h4>
+					<?php // 2.8.0: named by its heading (aria-labelledby): it had no accessible name. ?>
+					<h4 class="la-field__label" id="la-lbl-grace-days"><?php esc_html_e( 'Grace Period', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'How long users in enforced roles have to set up 2FA after it becomes required.', 'login-armor' ); ?></p>
 
 					<div class="la-inline-fields">
 						<div class="la-inline-field">
-							<select class="la-select" name="grace_days">
+							<select class="la-select" name="grace_days" aria-labelledby="la-lbl-grace-days">
 								<?php
 								$la_grace_options = [ 1, 3, 7, 14 ];
 								foreach ( $la_grace_options as $la_days ) :

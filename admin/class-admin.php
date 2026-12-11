@@ -45,6 +45,10 @@ class Admin {
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 		add_action( 'admin_init', [ $this, 'handle_form_submission' ] );
 		add_action( 'admin_init', [ $this, 'maybe_onboarding_redirect' ] );
+		// 2.11.0: WP-CLI has no SERVER_SOFTWARE; the score it prints reads this.
+		add_action( 'admin_init', [ '\LoginArmor\Support\ServerSoftware', 'remember' ] );
+		// 2.11.0: an administrator arriving from this server's own address.
+		add_action( 'admin_init', [ self::class, 'observe_admin_peer' ] );
 		add_action( 'admin_notices', [ $this, 'maybe_render_conflict_notice' ] );
 
 		// AJAX endpoints.
@@ -118,6 +122,13 @@ class Admin {
 		add_action( 'show_user_profile', [ $this, 'render_2fa_profile_section' ] );
 		add_action( 'edit_user_profile', [ $this, 'render_2fa_profile_section' ] );
 
+		// 2.9.0: networks seen per application password, after the 2FA section.
+		add_action( 'show_user_profile', [ $this, 'render_app_password_networks' ], 20 );
+		add_action( 'edit_user_profile', [ $this, 'render_app_password_networks' ], 20 );
+		add_action( 'admin_post_login_armor_approve_network', [ $this, 'handle_approve_network' ] );
+		add_action( 'admin_notices', [ $this, 'maybe_network_approved_notice' ] );
+		add_filter( 'removable_query_args', [ $this, 'removable_query_args' ] );
+
 		// 2.4.3, Admin recovery for users hard-blocked by mandatory 2FA:
 		// a "restart 2FA grace" row action on the Users list + its handler, so an
 		// admin can re-open the setup window without needing WP-CLI.
@@ -155,6 +166,10 @@ class Admin {
 		// GeoIP AJAX endpoints.
 		add_action( 'wp_ajax_login_armor_enable_geoip', [ $this, 'ajax_enable_geoip' ] );
 		add_action( 'wp_ajax_login_armor_disable_geoip', [ $this, 'ajax_disable_geoip' ] );
+		// 2.9.0: headless mode and application-password monitoring.
+		add_action( 'wp_ajax_login_armor_enable_headless', [ $this, 'ajax_enable_headless' ] );
+		add_action( 'wp_ajax_login_armor_disable_headless', [ $this, 'ajax_disable_headless' ] );
+		add_action( 'wp_ajax_login_armor_set_app_password_watch', [ $this, 'ajax_set_app_password_watch' ] );
 
 		// Request Firewall (8G-inspired PHP filter).
 		add_action( 'wp_ajax_login_armor_enable_firewall', [ $this, 'ajax_enable_firewall' ] );
@@ -395,6 +410,7 @@ class Admin {
 					'Detection & logs enabled.'               => __( 'Detection & logs enabled.', 'login-armor' ),
 					'Detection & logs disabled.'              => __( 'Detection & logs disabled.', 'login-armor' ),
 					'Hardening settings saved.'               => __( 'Hardening settings saved.', 'login-armor' ),
+					'Hardening settings saved, but not applied.' => __( 'Hardening settings saved, but not applied.', 'login-armor' ),
 					'Hide Login enabled.'                     => __( 'Hide Login enabled.', 'login-armor' ),
 					'Hide Login disabled.'                    => __( 'Hide Login disabled.', 'login-armor' ),
 					'Hide Login settings saved.'              => __( 'Hide Login settings saved.', 'login-armor' ),
@@ -416,7 +432,9 @@ class Admin {
 					'Email failed.'                           => __( 'Email failed.', 'login-armor' ),
 					'Purge failed.'                           => __( 'Purge failed.', 'login-armor' ),
 					'Regenerate failed.'                      => __( 'Regenerate failed.', 'login-armor' ),
-					'Regenerated. New URL emailed to admin.'  => __( 'Regenerated. New URL emailed to admin.', 'login-armor' ),
+					// 2.8.0: the old message said the new URL had been emailed;
+					// ajax_regenerate_slug() deliberately sends nothing.
+					'Regenerated. This new URL was not emailed: bookmark it now, or use “Email me this URL”.' => __( 'Regenerated. This new URL was not emailed: bookmark it now, or use “Email me this URL”.', 'login-armor' ),
 					'Reset failed.'                           => __( 'Reset failed.', 'login-armor' ),
 					'Reset to defaults. New URL emailed to admin.' => __( 'Reset to defaults. New URL emailed to admin.', 'login-armor' ),
 					'Recommended values applied.'             => __( 'Recommended values applied.', 'login-armor' ),
@@ -732,6 +750,23 @@ class Admin {
 				'enableFailed'  => __( 'Could not enable IP geolocation.', 'login-armor' ),
 				'disableFailed' => __( 'Could not disable IP geolocation.', 'login-armor' ),
 			],
+			'headless'          => [
+				'enabled'       => __( 'Headless mode enabled.', 'login-armor' ),
+				/* translators: %s: comma-separated list of hardening toggle names. */
+				'turnedOff'     => __( 'Headless mode enabled. Turned off: %s.', 'login-armor' ),
+				'disabled'      => __( 'Headless mode disabled. Nothing was turned back on.', 'login-armor' ),
+				'enableFailed'  => __( 'Could not enable headless mode.', 'login-armor' ),
+				'disableFailed' => __( 'Could not disable headless mode.', 'login-armor' ),
+				'watchOn'       => __( 'Application-password monitoring enabled.', 'login-armor' ),
+				'watchOff'      => __( 'Application-password monitoring disabled.', 'login-armor' ),
+				'watchFailed'   => __( 'Could not change application-password monitoring.', 'login-armor' ),
+			],
+			'headlessOff'       => [
+				'title'        => __( 'Disable headless mode?', 'login-armor' ),
+				'body'         => __( 'Restrict REST API and Disable application passwords can be switched on again. On a headless back end, either one breaks the front end.', 'login-armor' ),
+				'confirmLabel' => __( 'Disable', 'login-armor' ),
+				'cancelLabel'  => __( 'Keep enabled', 'login-armor' ),
+			],
 			'firewallOff'       => [
 				'title'        => __( 'Disable the request firewall?', 'login-armor' ),
 				'body'         => __( 'Malicious requests will no longer be inspected or blocked. Your rule selection and allowlists are preserved and restored when you re-enable.', 'login-armor' ),
@@ -884,7 +919,24 @@ class Admin {
 			add_action( 'admin_notices', [ $this, 'ip_identity_notice' ] );
 			add_action( 'admin_notices', [ $this, 'https_terminator_notice' ] );
 			add_action( 'admin_notices', [ $this, 'notif_suppressed_notice' ] );
+			add_action( 'admin_notices', [ $this, 'safelist_error_notice' ] );
 		}
+	}
+
+	/**
+	 * Explain a refused non-AJAX save on the Login Armor settings screen.
+	 *
+	 * @since 2.11.0
+	 */
+	public function safelist_error_notice(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag after the verified form posts.
+		if ( empty( $_GET['login_armor_safelist_invalid'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		printf(
+			'<div class="notice la-notice notice-error is-dismissible"><p>%s</p></div>',
+			esc_html__( 'No settings were saved. Enter one IP address or range per line in the IP safelist. Use /16 or narrower for IPv4 ranges and /48 or narrower for IPv6 ranges.', 'login-armor' )
+		);
 	}
 
 	/**
@@ -1129,11 +1181,16 @@ class Admin {
 
 		check_admin_referer( 'login_armor_safe_mode_unblock' );
 
-		$ip      = LoginArmor::get_client_ip();
-		$deleted = LimitLogin::unblock_ip( $ip );
+		$ip       = LoginArmor::get_client_ip();
+		$released = LimitLogin::release_ip( $ip );
 
+		// 2.8.0: a removed network block counts as something cleared, so the
+		// notice says "unblocked" rather than "was not blocked".
 		$redirect = add_query_arg(
-			[ 'login_armor_unblocked' => (int) $deleted ],
+			[
+				'login_armor_unblocked' => (int) $released['rows'],
+				'login_armor_subnet'    => '' !== $released['subnet'] ? 1 : 0,
+			],
 			wp_get_referer() ? wp_get_referer() : admin_url()
 		);
 		wp_safe_redirect( $redirect );
@@ -1162,6 +1219,16 @@ class Admin {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag, see above.
 		$removed = absint( wp_unslash( $_GET['login_armor_unblocked'] ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag, see above.
+		$subnet = ! empty( $_GET['login_armor_subnet'] );
+
+		if ( $subnet ) {
+			printf(
+				'<div class="notice la-notice notice-success is-dismissible"><p>%s</p></div>',
+				esc_html__( 'Login Armor: your IP address has been unblocked. The blocked network that contained it was removed from the blocklist.', 'login-armor' )
+			);
+			return;
+		}
 
 		if ( $removed < 1 ) {
 			printf(
@@ -1251,15 +1318,52 @@ class Admin {
 		);
 	}
 
+	/**
+	 * admin_init: an administrator whose own request comes from this
+	 * server's address (2.11.0).
+	 *
+	 * A failed login from 127.0.0.1 without a forwarding header no longer
+	 * raises the identity warning: it is usually a test run on the server. A
+	 * local proxy that adds no forwarding header looks exactly the same, and
+	 * then every visitor is 127.0.0.1 and no lockout can tell them apart. The
+	 * administrator's own request crosses that proxy too, so it is the
+	 * witness. At most once a day: a development site served from this very
+	 * machine sees the notice, and it says it can be ignored there.
+	 */
+	public static function observe_admin_peer(): void {
+		if ( ! current_user_can( 'manage_options' ) || false !== get_transient( 'login_armor_local_peer_seen' ) ) {
+			return;
+		}
+		$reason = LoginArmor::local_peer_reason( LoginArmor::get_client_ip() );
+		if ( '' === $reason ) {
+			return;
+		}
+		set_transient( 'login_armor_local_peer_seen', 1, DAY_IN_SECONDS );
+		LoginArmor::flag_ip_identity( 'self' === $reason ? 'local_peer' : $reason );
+	}
+
 	/** Show when proxy settings prevent a safe per-client identity. */
 	public function ip_identity_notice(): void {
-		if ( ! current_user_can( 'manage_options' ) || false === get_transient( 'login_armor_ip_method_misconfigured' ) ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$reason = LoginArmor::ip_identity_reason();
+		if ( '' === $reason ) {
 			return;
 		}
 		delete_transient( 'login_armor_ip_method_misconfigured' );
+		// 2.11.0: say which case it was. A loopback peer carrying a forwarding
+		// header is a proxy on this server nobody declared; the declared-proxy
+		// case keeps its text.
+		$texts = array(
+			'local_peer' => __( 'Your own visit to the administration reached WordPress from this server\'s own address (127.0.0.1 or ::1), with no forwarding header. If a proxy on this server relays your visitors, they all share that address and per-client lockouts cannot tell them apart: make the proxy send X-Forwarded-For, add its address to Trusted proxy IPs and choose that header. On a development site served from this machine, you can ignore this.', 'login-armor' ),
+		);
+		$text = $texts[ $reason ] ?? ( 'local_proxy' === $reason
+			? __( 'Login Armor received a login attempt from this server\'s own address (127.0.0.1 or ::1) carrying a forwarding header: a reverse proxy runs on this server and is not declared. Until it is, every visitor shares that local address and per-client lockouts cannot tell them apart. Add 127.0.0.1 and ::1 to Trusted proxy IPs in Login Armor settings, and choose the header your proxy sends.', 'login-armor' )
+			: __( 'Login Armor could not determine a reliable visitor IP. Per-client lockouts and security quotas are paused to avoid blocking every visitor. Verify the IP detection method and trusted proxy list in Login Armor settings.', 'login-armor' ) );
 		printf(
 			'<div class="notice la-notice notice-warning is-dismissible"><p>%s</p></div>',
-			esc_html__( 'Login Armor could not determine a reliable visitor IP. Per-client lockouts and security quotas are paused to avoid blocking every visitor. Verify the IP detection method and trusted proxy list in Login Armor settings.', 'login-armor' )
+			esc_html( $text )
 		);
 	}
 
@@ -1649,17 +1753,28 @@ class Admin {
 		if ( '' === $subnet ) {
 			wp_send_json_error( array( 'message' => 'invalid_ip' ), 400 );
 		}
+		// 2.8.0: never the administrator's own network. Same rule as the
+		// settings import, which has refused this since 2.6.0.
+		if ( LimitLogin::would_lock_out_current_user( $ip ) ) {
+			wp_send_json_error(
+				array(
+					'message' => 'own_subnet',
+					'notice'  => __( 'This network contains your own address: blocking it would lock you out. Add your address to the IP safelist first if you really want to block it.', 'login-armor' ),
+				),
+				409
+			);
+		}
 		LimitLogin::add_blocked_subnet( $subnet );
 		wp_send_json_success( array( 'subnet' => $subnet ) );
 	}
 
 	/**
-	 * AJAX: remove a manually-blocked /24 subnet derived from an IP.
+	 * AJAX: remove the blocked networks that hold an IP.
 	 *
-	 * The UI passes the IP; the server resolves it to the /24 subnet the
-	 * IP belongs to, then calls LimitLogin::remove_blocked_subnet. This
-	 * mirrors the convention of ajax_subnet_block (which also takes an
-	 * IP and derives the /24 server-side).
+	 * The UI passes the IP; the server removes every blocked entry that
+	 * contains it (the /24 of the "Block subnet" button, or an imported
+	 * network of any prefix). Like ajax_subnet_block, the server works from
+	 * the IP, never from a network string sent by the browser.
 	 */
 	public function ajax_subnet_unblock(): void {
 		$this->guard_admin_action();
@@ -1674,14 +1789,16 @@ class Admin {
 			wp_send_json_error( array( 'message' => __( 'Invalid IP.', 'login-armor' ) ), 400 );
 		}
 
-		$subnet  = LimitLogin::subnet_of( $ip );
-		$removed = LimitLogin::remove_blocked_subnet( $subnet );
+		// Audit of 2026-11-16: every entry that holds the address, whatever its
+		// prefix. The /24 derived from the IP missed an imported /16, which the
+		// Incidents screen now shows as the block in place.
+		$removed = LimitLogin::remove_blocked_entries_containing( $ip );
 
 		wp_send_json_success(
 			array(
 				'ip'      => $ip,
-				'subnet'  => $subnet,
-				'removed' => (bool) $removed,
+				'subnet'  => array() !== $removed ? implode( ', ', $removed ) : LimitLogin::subnet_of( $ip ),
+				'removed' => array() !== $removed,
 			)
 		);
 	}
@@ -1698,16 +1815,12 @@ class Admin {
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
 			wp_send_json_error( array( 'message' => 'invalid_ip' ), 400 );
 		}
-		$deleted = LimitLogin::unblock_ip( $ip );
-		$subnet  = LimitLogin::subnet_of( $ip );
-		if ( '' !== $subnet ) {
-			LimitLogin::remove_blocked_subnet( $subnet );
-		}
+		$released = LimitLogin::release_ip( $ip );
 		wp_send_json_success(
 			array(
 				'ip'      => $ip,
-				'deleted' => $deleted,
-				'subnet'  => $subnet,
+				'deleted' => $released['rows'],
+				'subnet'  => LimitLogin::subnet_of( $ip ),
 			)
 		);
 	}
@@ -1724,6 +1837,7 @@ class Admin {
 			'ip'       => isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '',
 			'username' => isset( $_POST['username'] ) ? sanitize_text_field( wp_unslash( $_POST['username'] ) ) : '',
 			'period'   => isset( $_POST['period'] ) ? sanitize_key( wp_unslash( $_POST['period'] ) ) : '',
+			'source'   => isset( $_POST['source'] ) ? sanitize_key( wp_unslash( $_POST['source'] ) ) : '',
 		);
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -1888,6 +2002,23 @@ class Admin {
 	public function ajax_enable_hide(): void {
 		$this->guard_admin_action();
 
+		// 2.10.0: never two hidden login addresses. A plugin whose only job is
+		// hiding the login page owns wp-login.php while it is active.
+		$exclusive = HideLogin::get_exclusive_conflict();
+		if ( false !== $exclusive ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'hide_login_exclusive_conflict',
+					'message' => sprintf(
+						/* translators: %s: plugin name, e.g. WPS Hide Login. */
+						__( '%s already hides the login page. Deactivate it first, then switch on Login Armor\'s hidden login address. Nothing was saved.', 'login-armor' ),
+						$exclusive
+					),
+				),
+				409
+			);
+		}
+
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$requested_slug = isset( $_POST['slug'] )
 			? sanitize_text_field( wp_unslash( (string) $_POST['slug'] ) )
@@ -1967,6 +2098,25 @@ class Admin {
 		$settings = array();
 		foreach ( $input as $key ) {
 			$settings[ $key ] = true;
+		}
+
+		// 2.9.0: headless mode keeps two toggles off. A save that switches one
+		// on is refused WHOLE, like Force HTTPS below: the screen greys them
+		// out, so this is a stale page or a crafted request.
+		$headless_conflicts = Headless::is_enabled() ? Headless::conflicts( $settings ) : array();
+		if ( array() !== $headless_conflicts ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'headless_conflict',
+					'keys'    => $headless_conflicts,
+					'message' => sprintf(
+						/* translators: %s: comma-separated list of hardening toggle names. */
+						__( 'Headless mode keeps these settings off: %s. Turn headless mode off first. Nothing was saved.', 'login-armor' ),
+						implode( ', ', Headless::labels( $headless_conflicts ) )
+					),
+				),
+				409
+			);
 		}
 
 		// 2.7.0: Force HTTPS is the one toggle that can make this very admin
@@ -2066,6 +2216,21 @@ class Admin {
 	}
 
 	/**
+	 * Validate the entire list before either settings form writes any options.
+	 *
+	 * @since 2.11.0
+	 * @return string[]|\WP_Error
+	 */
+	private static function parse_posted_safelist( string $field ): array|\WP_Error {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Both callers verify their nonce. The parser validates every line before storage.
+		$raw = wp_unslash( $_POST[ $field ] ?? '' );
+		if ( ! is_string( $raw ) ) {
+			return new \WP_Error( 'login_armor_safelist_invalid', __( 'Enter one IP address or range per line in the IP safelist.', 'login-armor' ) );
+		}
+		return LimitLogin::parse_safelist( $raw );
+	}
+
+	/**
 	 * AJAX: save Limit Login settings.
 	 */
 	public function ajax_save_limit_settings(): void {
@@ -2079,7 +2244,8 @@ class Admin {
 		$valid_duration   = isset( $_POST['valid_duration'] ) ? absint( wp_unslash( $_POST['valid_duration'] ) ) : 24;
 		$notify_threshold = isset( $_POST['notify_threshold'] ) ? absint( wp_unslash( $_POST['notify_threshold'] ) ) : 5;
 		$notify_email     = isset( $_POST['notify_email'] ) ? sanitize_email( wp_unslash( $_POST['notify_email'] ) ) : '';
-		$whitelist_ips    = isset( $_POST['whitelist_ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['whitelist_ips'] ) ) : '';
+		// 2.10.0: syslog lines for fail2ban. Absent (an older view) is silence.
+		$syslog           = isset( $_POST['syslog'] ) ? ( '1' === sanitize_key( wp_unslash( $_POST['syslog'] ) ) ? 1 : 0 ) : null;
 		$trusted_proxies  = isset( $_POST['trusted_proxies'] ) ? sanitize_textarea_field( wp_unslash( $_POST['trusted_proxies'] ) ) : '';
 		// sanitize_key() would lowercase the value and break the allowlist match below: compare uppercased raw input against the allowlist instead.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
@@ -2091,6 +2257,15 @@ class Admin {
 			$ip_method = 'REMOTE_ADDR';
 		}
 		$trusted_proxies = LoginArmor::normalize_trusted_proxies( $trusted_proxies );
+
+		// 2.11.0: addresses or ranges. A line that is neither, or a range too
+		// wide, refuses the save before anything is written. The text used
+		// to be stored as typed, so a range never matched anything.
+		$whitelist = self::parse_posted_safelist( 'whitelist_ips' );
+		if ( is_wp_error( $whitelist ) ) {
+			wp_send_json_error( array( 'message' => $whitelist->get_error_message() ), 400 );
+		}
+		$whitelist_ips = implode( "\n", $whitelist );
 
 		// Clamp values.
 		$allowed_retries  = max( 1, min( 20, $allowed_retries ) );
@@ -2106,6 +2281,9 @@ class Admin {
 		update_option( 'login_armor_valid_duration', $valid_duration );
 		update_option( 'login_armor_notify_threshold', $notify_threshold );
 		update_option( 'login_armor_notify_email', $notify_email );
+		if ( null !== $syslog ) {
+			update_option( 'login_armor_syslog', $syslog );
+		}
 		update_option( 'login_armor_whitelist_ips', $whitelist_ips );
 		update_option( 'login_armor_ip_method', $ip_method );
 		update_option( 'login_armor_trusted_proxies', $trusted_proxies, false );
@@ -2234,11 +2412,25 @@ class Admin {
 		 * Subscribers (Activity Log, SIEM forwarders, audit) can record the
 		 * destructive action and surface it to the admin view.
 		 *
-		 * @param string $scope     Which dataset was reset (here: 'detection').
-		 * @param int    $row_count Total number of rows deleted across tables.
-		 * @param int    $user_id   ID of the admin who triggered the reset.
+		 * Since 2.7.9 the Activity Log records it (SettingsLogger), which this
+		 * docblock had promised since 2.0.1 with nothing subscribed.
+		 *
+		 * @param string            $scope     Which dataset was reset (here: 'detection').
+		 * @param int               $row_count Total number of rows deleted across tables.
+		 * @param int               $user_id   ID of the admin who triggered the reset.
+		 * @param array<string,int> $deleted   Rows per table: events, attempts, incidents (2.7.9).
 		 */
-		do_action( 'login_armor_data_reset', 'detection', $total, get_current_user_id() );
+		do_action(
+			'login_armor_data_reset',
+			'detection',
+			$total,
+			get_current_user_id(),
+			array(
+				'events'    => $logs,
+				'attempts'  => $attempts,
+				'incidents' => $incidents,
+			)
+		);
 
 		wp_send_json_success( [
 			'deleted' => [
@@ -2335,6 +2527,12 @@ class Admin {
 		// would just re-populate the table we just emptied. The destructive
 		// action remains visible: it is the admin's last login that no longer
 		// has a corresponding "user logged in" row.
+
+		// The Integrity panel shows the last verification, kept seven days:
+		// left alone it went on reading "INTACT, 143 rows signed" over the
+		// table just emptied (2.7.9).
+		require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+		\LoginArmor\ActivityLog\ActivityLog::refresh_verification();
 
 		wp_send_json_success( [ 'deleted' => $deleted ] );
 	}
@@ -2623,6 +2821,43 @@ class Admin {
 		wp_send_json_success();
 	}
 
+	/** @var int Wrong passwords accepted per account before re-authentication pauses (2.8.0). */
+	private const REAUTH_MAX_FAILURES = 5;
+
+	/** @var int How long re-authentication pauses after too many wrong passwords (2.8.0). */
+	private const REAUTH_WINDOW = 15 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Ask for the account password before a change that weakens the account (2.8.0).
+	 *
+	 * Disabling two-factor and regenerating the backup codes used to need the
+	 * session alone: a stolen session cookie was enough to switch the second
+	 * factor off, or to mint eight fresh codes that outlive the session. The
+	 * password is what a stolen cookie does not carry. Wrong passwords are
+	 * counted per account, so the check cannot be used to guess it.
+	 *
+	 * Ends the request with an error when the password is missing or wrong.
+	 */
+	private function require_current_password(): void {
+		$user = wp_get_current_user();
+
+		// Every attempt is counted before the password is compared, in one
+		// atomic step: parallel requests cannot all read the same count.
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		$attempts = TwoFactor\TwoFactor::count_reauth_attempt( (int) $user->ID, self::REAUTH_MAX_FAILURES, self::REAUTH_WINDOW );
+		if ( $attempts > self::REAUTH_MAX_FAILURES ) {
+			wp_send_json_error( [ 'code' => 'reauth_locked', 'message' => __( 'Too many incorrect passwords. Try again in 15 minutes.', 'login-armor' ) ], 429 );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checked by the caller; a password is compared, never stored or printed, and sanitizing would change it.
+		$password = isset( $_POST['current_password'] ) && is_string( $_POST['current_password'] ) ? (string) wp_unslash( $_POST['current_password'] ) : '';
+		if ( '' === $password || ! wp_check_password( $password, (string) $user->user_pass, (int) $user->ID ) ) {
+			wp_send_json_error( [ 'code' => 'reauth', 'message' => __( 'The password is not correct.', 'login-armor' ) ], 403 );
+		}
+
+		TwoFactor\TwoFactor::clear_reauth_attempts( (int) $user->ID );
+	}
+
 	/**
 	 * AJAX: Disable 2FA for the current user.
 	 */
@@ -2632,9 +2867,17 @@ class Admin {
 		$user_id = get_current_user_id();
 
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		// 2.8.0: nothing to disable on an account that never enrolled. Until
+		// then this still ran the reset, closed the other sessions and logged
+		// "2FA disabled" for a subscriber who had never switched it on: a
+		// journal entry describing an event that did not happen.
+		if ( ! TwoFactor\TwoFactor::is_user_enabled( $user_id ) ) {
+			wp_send_json_success( [ 'unchanged' => true ] );
+		}
 		if ( TwoFactor\TwoFactor::is_required_for_user( $user_id ) ) {
 			wp_send_json_error( [ 'message' => __( 'Two-factor authentication is required for your role and can only be reset by an administrator.', 'login-armor' ) ], 403 );
 		}
+		$this->require_current_password();
 		// Keep the current session alive (user is mid-action), but invalidate every other session.
 		TwoFactor\TwoFactor::reset_user( $user_id, false, 'user' );
 		wp_destroy_other_sessions();
@@ -2811,6 +3054,15 @@ class Admin {
 
 		$user_id = get_current_user_id();
 
+		// 2.8.0: backup codes only exist for an enrolled account. Generating
+		// them for one without two-factor stored codes that no screen shows
+		// and no login ever asks for.
+		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
+		if ( ! TwoFactor\TwoFactor::is_user_enabled( $user_id ) ) {
+			wp_send_json_error( [ 'message' => __( 'Two-factor authentication is not enabled on your account, so it has no backup codes.', 'login-armor' ) ], 409 );
+		}
+		$this->require_current_password();
+
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/BackupCodes.php';
 		$codes = TwoFactor\BackupCodes::generate( $user_id );
 
@@ -2915,9 +3167,10 @@ class Admin {
 		] );
 		wp_localize_script( 'login-armor-confirm-modal', 'loginArmor', [
 			'confirmI18n' => [
-				'cancel'  => __( 'Cancel', 'login-armor' ),
-				'confirm' => __( 'Confirm', 'login-armor' ),
-				'ack'     => __( 'I understand', 'login-armor' ),
+				'cancel'   => __( 'Cancel', 'login-armor' ),
+				'confirm'  => __( 'Confirm', 'login-armor' ),
+				'ack'      => __( 'I understand', 'login-armor' ),
+				'password' => __( 'Your password', 'login-armor' ),
 			],
 		] );
 		wp_localize_script( 'login-armor-2fa', 'la2faData', [
@@ -2940,6 +3193,17 @@ class Admin {
 			'completeFailed'    => __( 'Setup completion failed. Please reload the page and try again.', 'login-armor' ),
 			'confirmDisable'    => __( 'Are you sure you want to disable two-factor authentication?', 'login-armor' ),
 			'confirmRegenerate' => __( 'This will invalidate your current backup codes. Continue?', 'login-armor' ),
+			// 2.8.0: the two confirmations that ask for the password, and the
+			// titles and buttons that were written in English in two-factor.js.
+			'disableTitle'      => __( 'Disable 2FA for your account?', 'login-armor' ),
+			'disableBody'       => __( 'Enter your password to confirm. Two-factor authentication will be removed from your account and your other sessions will be closed.', 'login-armor' ),
+			'disableConfirm'    => __( 'Disable 2FA', 'login-armor' ),
+			'regenTitle'        => __( 'Generate new backup codes?', 'login-armor' ),
+			'regenBody'         => __( 'Enter your password to confirm. Your previous 8 backup codes will be invalidated immediately. Only the new ones will work.', 'login-armor' ),
+			'regenConfirm'      => __( 'Regenerate', 'login-armor' ),
+			'cancel'            => __( 'Cancel', 'login-armor' ),
+			'passwordLabel'     => __( 'Your password', 'login-armor' ),
+			'actionFailed'      => __( 'The change could not be made.', 'login-armor' ),
 		] );
 
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TwoFactor.php';
@@ -2947,6 +3211,98 @@ class Admin {
 
 		$la_2fa_profile_user = $user;
 		include LOGIN_ARMOR_DIR . 'admin/views/profile/two-factor.php';
+	}
+
+	/**
+	 * Profile section: networks seen per application password (2.9.0).
+	 *
+	 * Untyped with a guard, like the 2FA section: profile plugins re-fire
+	 * these hooks with a user ID or nothing.
+	 *
+	 * @param mixed $user The user being viewed/edited (expected WP_User).
+	 */
+	public function render_app_password_networks( $user = null ): void {
+		if ( ! $user instanceof \WP_User ) {
+			return;
+		}
+		$la_watching = AppPasswords\Usage::is_watching();
+		$rows        = AppPasswords\Usage::rows_for_user( (int) $user->ID );
+		if ( array() === $rows && ! $la_watching ) {
+			return;
+		}
+		$la_user        = $user;
+		$la_networks    = AppPasswords\Usage::group_by_password( $rows );
+		$la_can_approve = current_user_can( 'manage_options' );
+		include LOGIN_ARMOR_DIR . 'admin/views/profile/app-password-networks.php';
+	}
+
+	/**
+	 * admin-post: approve a flagged network of an application password (2.9.0).
+	 */
+	public function handle_approve_network(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- check_admin_referer() below, after the arguments it binds are read.
+		$user_id = isset( $_GET['user'] ) ? absint( $_GET['user'] ) : 0;
+		$uuid    = isset( $_GET['uuid'] ) ? AppPasswords\Usage::clean_uuid( sanitize_key( wp_unslash( $_GET['uuid'] ) ) ) : '';
+		// Not sanitize_text_field(): only the characters of dns:, as: and net:
+		// identities are kept, IPv6 ranges included.
+		$network = isset( $_GET['network'] ) ? substr( (string) preg_replace( '#[^a-z0-9:./\-]#i', '', (string) wp_unslash( $_GET['network'] ) ), 0, 80 ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Filtered by the character whitelist (not sanitize_text_field(), which would delete percent sequences).
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'login-armor' ), 403 );
+		}
+		check_admin_referer( 'login_armor_approve_network_' . $user_id . '_' . $uuid );
+
+		$changed = ( $user_id > 0 && '' !== $uuid && '' !== $network ) ? AppPasswords\Usage::approve( $user_id, $uuid, $network ) : 0;
+		if ( $changed > 0 ) {
+			/**
+			 * Fires after an administrator approved a flagged network.
+			 *
+			 * @since 2.9.0
+			 *
+			 * @param int    $user_id  Owner of the password.
+			 * @param string $uuid     Password identifier.
+			 * @param string $network  Network approved.
+			 * @param int    $approver Administrator who approved it.
+			 */
+			do_action( 'login_armor_app_password_network_approved', $user_id, $uuid, $network, get_current_user_id() );
+		}
+
+		$back = wp_get_referer() ? wp_get_referer() : add_query_arg( 'user_id', $user_id, admin_url( 'user-edit.php' ) );
+		wp_safe_redirect( add_query_arg( 'login_armor_network_approved', $changed > 0 ? 1 : 0, $back ) . '#login-armor-app-password-networks' );
+		exit;
+	}
+
+	/**
+	 * Let WordPress drop the approval flag from the address once the notice is
+	 * shown, so that a reload does not show it again (2.9.0).
+	 *
+	 * @param mixed $args Query arguments core removes (expected array).
+	 * @return mixed
+	 */
+	public function removable_query_args( $args = array() ) {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+		$args[] = 'login_armor_network_approved';
+		return $args;
+	}
+
+	/**
+	 * Notice after an approval (2.9.0).
+	 */
+	public function maybe_network_approved_notice(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag; the change happened behind a nonce.
+		if ( ! isset( $_GET['login_armor_network_approved'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag.
+		$ok = '1' === sanitize_key( wp_unslash( $_GET['login_armor_network_approved'] ) );
+		printf(
+			'<div class="notice la-notice %1$s is-dismissible"><p>%2$s</p></div>',
+			esc_attr( $ok ? 'notice-success' : 'notice-warning' ),
+			esc_html( $ok ? __( 'Login Armor: the network is approved for this application password.', 'login-armor' ) : __( 'Login Armor: nothing to approve, the network was already approved or is no longer reported.', 'login-armor' ) )
+		);
 	}
 
 	/**
@@ -2961,7 +3317,13 @@ class Admin {
 		$min_severity = isset( $_POST['notif_min_severity'] ) ? absint( wp_unslash( $_POST['notif_min_severity'] ) ) : 2;
 		$rate_limit   = isset( $_POST['notif_rate_limit'] ) ? absint( wp_unslash( $_POST['notif_rate_limit'] ) ) : 10;
 		$digest       = isset( $_POST['notif_digest'] ) ? sanitize_key( wp_unslash( $_POST['notif_digest'] ) ) : '';
+		// 2.10.0: the digest's own recipient. Absent is silence (an older view).
+		$digest_to_raw = isset( $_POST['notif_digest_to'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['notif_digest_to'] ) ) ) : null;
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$digest_to = null === $digest_to_raw ? null : sanitize_email( $digest_to_raw );
+		if ( null !== $digest_to && '' !== $digest_to_raw && ( '' === $digest_to || ! is_email( $digest_to ) ) ) {
+			wp_send_json_error( array( 'message' => __( 'The digest recipient is not a valid e-mail address. Nothing was saved.', 'login-armor' ) ), 400 );
+		}
 
 		// Validate channel.
 		$allowed_channels = [ 'disabled', 'email', 'slack', 'discord', 'generic' ];
@@ -3018,6 +3380,9 @@ class Admin {
 		update_option( 'login_armor_notif_webhook_url', $webhook_url );
 		update_option( 'login_armor_notif_min_severity', $min_severity );
 		update_option( 'login_armor_notif_rate_limit', $rate_limit );
+		if ( null !== $digest_to ) {
+			update_option( 'login_armor_notif_digest_to', $digest_to, false );
+		}
 
 		// The value was validated above, so reaching here with a non-empty
 		// $digest means it is one of Digest::MODES.
@@ -3365,6 +3730,44 @@ class Admin {
 		wp_send_json_success( [ 'enabled' => false ] );
 	}
 
+	/**
+	 * AJAX: switch headless mode on (2.9.0).
+	 *
+	 * Answers with the toggles it turned off, by key and by label, so the
+	 * screen can say exactly what changed. Empty when nothing changed.
+	 */
+	public function ajax_enable_headless(): void {
+		$this->guard_admin_action();
+		$turned_off = Headless::enable( get_current_user_id() );
+		wp_send_json_success(
+			[
+				'enabled'    => true,
+				'turned_off' => $turned_off,
+				'labels'     => Headless::labels( $turned_off ),
+			]
+		);
+	}
+
+	/**
+	 * AJAX: switch headless mode off (2.9.0). Nothing is turned back on.
+	 */
+	public function ajax_disable_headless(): void {
+		$this->guard_admin_action();
+		Headless::disable( get_current_user_id() );
+		wp_send_json_success( [ 'enabled' => false ] );
+	}
+
+	/**
+	 * AJAX: switch application-password monitoring on or off (2.9.0).
+	 */
+	public function ajax_set_app_password_watch(): void {
+		$this->guard_admin_action();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
+		$enabled = isset( $_POST['enabled'] ) && LoginArmor::to_bool( sanitize_key( wp_unslash( $_POST['enabled'] ) ) );
+		\LoginArmor\AppPasswords\Usage::set_watching( $enabled );
+		wp_send_json_success( [ 'enabled' => $enabled ] );
+	}
+
 	// ── Request Firewall AJAX handlers ────────
 
 	/**
@@ -3495,8 +3898,16 @@ class Admin {
 	 * One-shot redirect to the onboarding wizard right after a fresh, single-
 	 * site, interactive activation. Guards against bulk activation, the network
 	 * admin, and AJAX so it never hijacks anything else.
+	 *
+	 * 2.11.0: WP-CLI 3 fires admin_init as an administrator for commands such
+	 * as `wp plugin get`, and a redirect there ended the first command after
+	 * activation without a word. The transient is left for the next visit in
+	 * a browser.
 	 */
 	public function maybe_onboarding_redirect(): void {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return;
+		}
 		if ( ! get_transient( 'login_armor_activation_redirect' ) ) {
 			return;
 		}
@@ -3808,9 +4219,17 @@ class Admin {
 			? sanitize_key( $_POST['login_armor_tab'] )
 			: 'hide';
 
+		$query_args = [
+			'page'             => 'login-armor',
+			'tab'              => $tab,
+			'settings-updated' => 'true',
+		];
 		switch ( $tab ) {
 			case 'limit':
-				$this->save_limit_settings();
+				if ( ! $this->save_limit_settings() ) {
+					// Keep the rejected entry (which can be a private address) out of the URL.
+					$query_args = [ 'page' => 'login-armor', 'tab' => 'settings', 'login_armor_safelist_invalid' => '1' ];
+				}
 				break;
 
 			case 'logs':
@@ -3818,16 +4237,7 @@ class Admin {
 				break;
 		}
 
-		wp_safe_redirect(
-			add_query_arg(
-				[
-					'page'             => 'login-armor',
-					'tab'              => $tab,
-					'settings-updated' => 'true',
-				],
-				admin_url( 'admin.php' )
-			)
-		);
+		wp_safe_redirect( add_query_arg( $query_args, admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
@@ -3836,8 +4246,12 @@ class Admin {
 	 *
 	 * Nonce and capability have already been verified in handle_form_submission().
 	 */
-	private function save_limit_settings(): void {
+	private function save_limit_settings(): bool {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce verified upstream in handle_form_submission().
+		$whitelist = self::parse_posted_safelist( 'login_armor_whitelist_ips' );
+		if ( is_wp_error( $whitelist ) ) {
+			return false;
+		}
 		$fields = [
 			'login_armor_allowed_retries'  => [ 'min' => 1, 'max' => 100 ],
 			'login_armor_lockout_duration' => [ 'min' => 1, 'max' => 1440 ],
@@ -3854,19 +4268,7 @@ class Admin {
 			}
 		}
 
-		// Whitelist IPs: one per line, validate each.
-		$whitelist_raw = isset( $_POST['login_armor_whitelist_ips'] )
-			? sanitize_textarea_field( wp_unslash( $_POST['login_armor_whitelist_ips'] ) )
-			: '';
-
-		$lines     = array_filter( array_map( 'trim', explode( "\n", $whitelist_raw ) ) );
-		$valid_ips = [];
-		foreach ( $lines as $line ) {
-			if ( filter_var( $line, FILTER_VALIDATE_IP ) ) {
-				$valid_ips[] = $line;
-			}
-		}
-		update_option( 'login_armor_whitelist_ips', implode( "\n", $valid_ips ) );
+		update_option( 'login_armor_whitelist_ips', implode( "\n", $whitelist ) );
 
 		// Notification email.
 		$notify_email = isset( $_POST['login_armor_notify_email'] )
@@ -3874,6 +4276,7 @@ class Admin {
 			: '';
 		update_option( 'login_armor_notify_email', $notify_email );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		return true;
 	}
 
 	/**
@@ -4016,6 +4419,7 @@ class Admin {
 	 */
 	public function ajax_webhook_test(): void {
 		$this->guard_admin_action();
+		self::load_webhook_dispatcher();
 
 		$url = (string) get_option( \LoginArmor\ActivityLog\WebhookDispatcher::OPTION_URL, '' );
 		if ( ! \LoginArmor\ActivityLog\WebhookDispatcher::is_safe_url( $url ) ) {
@@ -4084,8 +4488,26 @@ class Admin {
 	 */
 	public function ajax_webhook_regenerate_secret(): void {
 		$this->guard_admin_action();
+		self::load_webhook_dispatcher();
 		$new_secret = \LoginArmor\ActivityLog\WebhookDispatcher::regenerate_secret();
 		wp_send_json_success( [ 'secret' => $new_secret ] );
+	}
+
+	/**
+	 * Load WebhookDispatcher, which lives with the Activity Log module.
+	 *
+	 * 2.11.0: the module is off by default, and then nothing has loaded the
+	 * class in an AJAX request. "Save all changes" on the Settings tab ended
+	 * in a fatal error (HTTP 500, "Network error." on screen) on every site
+	 * that had not switched the Activity Log on. The Settings view has
+	 * required the file since 2.1.2; its AJAX handlers did not.
+	 *
+	 * @since 2.11.0
+	 */
+	private static function load_webhook_dispatcher(): void {
+		if ( ! class_exists( \LoginArmor\ActivityLog\WebhookDispatcher::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/WebhookDispatcher.php';
+		}
 	}
 
 	/**
@@ -4097,6 +4519,7 @@ class Admin {
 	 */
 	public function ajax_webhook_save(): void {
 		$this->guard_admin_action();
+		self::load_webhook_dispatcher();
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in guard_admin_action().
 		$enabled = ! empty( $_POST['webhook_enabled'] ) ? 1 : 0;

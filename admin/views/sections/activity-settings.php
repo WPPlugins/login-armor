@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="activity-log" data-la-section="activity-log">
+<section class="la-card la-card--section" id="la-section-activity-log" data-la-section="activity-log">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -96,16 +96,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<p class="la-field__desc"><?php esc_html_e( 'How long to keep activity log records before automatic cleanup.', 'login-armor' ); ?></p>
 
 					<div class="la-bf-field">
-						<span class="la-bf-field__label"><?php esc_html_e( 'Keep logs for', 'login-armor' ); ?></span>
+						<?php // 2.8.0: named by the words on both sides of the number, as read on screen. ?>
+						<span class="la-bf-field__label" id="la-lbl-activity-retention"><?php esc_html_e( 'Keep logs for', 'login-armor' ); ?></span>
 						<input
 							type="number"
 							class="la-bf-field__input"
 							name="activity_retention"
+							aria-labelledby="la-lbl-activity-retention la-lbl-activity-retention-unit"
 							value="<?php echo esc_attr( (string) $la_activity_retention ); ?>"
 							min="1"
 							max="3650"
 						/>
-						<span class="la-bf-field__suffix"><?php esc_html_e( 'days', 'login-armor' ); ?></span>
+						<span class="la-bf-field__suffix" id="la-lbl-activity-retention-unit"><?php esc_html_e( 'days', 'login-armor' ); ?></span>
 					</div>
 				</div>
 

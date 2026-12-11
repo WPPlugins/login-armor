@@ -3,8 +3,8 @@ Contributors: wpformation
 Donate link: https://wpformation.com
 Tags: login security, hide login, brute force, limit login, activity log
 Requires at least: 6.8
-Tested up to: 7.1
-Stable tag: 2.7.7
+Tested up to: 7.2
+Stable tag: 2.11.4
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,6 +16,8 @@ Thirteen security modules + AI briefing: hide login, request firewall, brute for
 🇫🇷 **Fully translated into French. Interface et documentation intégralement disponibles en français.**
 
 **Thirteen security modules. One lightweight plugin. No premium tier.**
+
+https://www.youtube.com/watch?v=sSNeqpQxtf8
 
 Login Armor protects WordPress login, accounts and administration with thirteen independent modules. It is built for agencies, freelancers and site owners who want practical security, clear evidence and safe defaults without a remote dashboard, bundled telemetry or upsells.
 
@@ -44,13 +46,15 @@ Login Armor protects WordPress login, accounts and administration with thirteen 
 
 = Additional tools =
 
-Login Armor also includes guided onboarding, a 0-100 security score, conflict detection, email/Slack/Discord/webhook notifications, an optional weekly or monthly security digest, eight Tools > Site Health tests with a support panel, a dashboard widget and a complete WP-CLI suite. A safe mode constant in wp-config.php stands down every protection that could lock an administrator out, without changing a single setting.
+Login Armor also includes guided onboarding, a 0-100 security score, conflict detection, email/Slack/Discord/webhook notifications, an optional weekly or monthly security digest, nine Tools > Site Health tests with a support panel, a dashboard widget and a complete WP-CLI suite. A safe mode constant in wp-config.php stands down every protection that could lock an administrator out, without changing a single setting.
 
 The guided safe baseline turns on brute-force protection, attack detection, login-page security headers, the activity log, the seven safest hardening toggles, and the request firewall and bot challenge in monitor mode, where they record without blocking anything. Hide Login and two-factor stay off so you enable them deliberately. After seven days of monitoring, Login Armor reads your own traffic and tells you whether the firewall and the bot challenge can safely start blocking.
 
 The optional AI Security Briefing uses your own WordPress AI connector to explain a thirty-day security snapshot or a single incident. It always starts with deterministic facts, works without AI and sends nothing until an administrator explicitly requests an analysis.
 
 GPL forever. PHP 8.1+. WordPress 6.8+. Zero dependencies.
+
+Source code: [github.com/wpformation/login-armor-plugin](https://github.com/wpformation/login-armor-plugin), a read-only copy of each version published on WordPress.org.
 
 ---
 
@@ -69,7 +73,7 @@ Login Armor protège la connexion, les comptes et l'administration de WordPress 
 
 1. **Masquer la connexion :** remplace `wp-login.php` par un slug privé et renvoie une 404 ou redirige les visiteurs bloqués vers l'URL choisie.
 2. **Protection contre la force brute :** verrouillages progressifs, blocage de sous-réseaux, proxies de confiance et protection de la connexion, récupération, inscription, XML-RPC et REST users.
-3. **Renforcement :** quinze contrôles pour XML-RPC, les pingbacks, l'éditeur de fichiers, la version, les mots de passe applicatifs, l'énumération d'auteurs, les identifiants réservés, le pot de miel et les alertes nouvel administrateur.
+3. **Renforcement :** seize contrôles pour XML-RPC, les pingbacks, l'éditeur de fichiers, la version, les mots de passe applicatifs, l'énumération d'auteurs, les identifiants réservés, le pot de miel, les alertes nouvel administrateur et le passage forcé en HTTPS.
 4. **Authentification à deux facteurs :** TOTP, codes par e-mail, codes de secours, appareils de confiance, application par rôle, période de grâce et récupération.
 5. **Détection et incidents :** regroupe les événements en scénarios d'attaque avec sévérité, chronologie, IP sources, comptes ciblés et actions immédiates.
 6. **Journal d'activité :** piste d'audit admin infalsifiable avec filtres, export CSV, rétention et transfert SIEM signé optionnel.
@@ -99,6 +103,8 @@ Login Armor est conçu et maintenu par Fabrice Ducarme de [WPFormation](https://
 
 GPL pour toujours. PHP 8.1+. WordPress 6.8+. Zéro dépendance.
 
+Code source : [github.com/wpformation/login-armor-plugin](https://github.com/wpformation/login-armor-plugin), copie en lecture seule de chaque version publiée sur WordPress.org.
+
 == Installation ==
 
 1. Upload the `login-armor` directory to `/wp-content/plugins/`
@@ -118,9 +124,10 @@ For multisite: Network Activate the plugin to apply it across all sites.
 
 If you forget your custom login URL:
 
-* Use the recovery email feature (configurable in settings)
-* Connect to your database and delete the `login_armor_hide_slug` row from the `wp_options` table
-* Use WP-CLI: `wp option delete login_armor_hide_slug`
+* Use WP-CLI: `wp login-armor status` prints your login URL and changes nothing
+* Or read it in your database: the `login_armor_hide_slug` row of the `wp_options` table holds the slug, and your login URL is your site address followed by `/slug/` (or by `/?slug` when your permalinks are set to Plain)
+* Check your inbox: if you ticked the box when you switched Hide Login on, the URL was emailed to you
+* Turn Hide Login off: `wp option update login_armor_hide_enabled 0`. Deleting the `login_armor_hide_slug` row (or `wp option delete login_armor_hide_slug`), the method older versions gave, now has the same effect: `wp-login.php` answers again, and you choose a new URL from the settings once you are back in
 * Run `wp login-armor rescue` from your server shell: it lists every way back in, and changes nothing until you add `--yes`
 * Last resort, safe mode: add `define( 'LOGIN_ARMOR_SAFE_MODE', true );` to `wp-config.php`. `wp-login.php` is served again, two-factor is not required, the request firewall and the bot challenge only log, single-session enforcement pauses, and Force HTTPS enforces nothing. Your settings are untouched, brute-force lockouts stay active, and everything comes back the moment you delete the line.
 
@@ -145,11 +152,25 @@ Two things it cannot take back, because they were never a setting of this plugin
 
 = Will it lock me out of my own site? =
 
-Hide Login cannot: it always sends a one-time recovery URL to the admin email, so if you lose the slug, check your inbox. The plugin also honors `wp-cli` so you can reset any of it from SSH, and `wp login-armor rescue` prints every way back in without changing anything.
+Hide Login should not: when you switch it on, it offers to email the new URL to the site address, and `wp login-armor status` prints it at any time from SSH. Deleting the slug from the database turns Hide Login off and gives you `wp-login.php` back, and `wp login-armor rescue` prints every way back in without changing anything.
 
 One option can, and it says so on its own row: Force HTTPS. It is off by default, it is never switched on by the safe baseline, and the plugin refuses to switch it on from a connection that is not already HTTPS. It also stands down by itself, and tells you so in the admin, if the proxy in front of your site starts reporting HTTPS from an address you have not listed in Trusted proxy IPs, which is what happens when a CDN or a load balancer changes address. If you still end up locked out, one command puts it back: `wp option patch update login_armor_hardening force_https false`.
 
-If you cannot reach a shell either, there is a break-glass switch: add `define( 'LOGIN_ARMOR_SAFE_MODE', true );` to `wp-config.php`. `wp-login.php` answers again, the second factor is not demanded, the request firewall and the bot challenge drop back to logging only, and Force HTTPS stops enforcing all four of its effects, without any setting being rewritten. It is a constant and not an option, so it cannot be flipped from the database, and it is read once, while the plugin file loads: only code that runs before that can arm it, which means `wp-config.php`, a must-use plugin, or a plugin that loads earlier. A theme, or anything running on a WordPress hook, cannot, because by then the answer is already fixed. Brute-force lockouts are deliberately left running: clear your own address from the admin notice, or with `wp login-armor rescue --ip=<your ip> --yes`. Delete the line to restore full protection.
+If you cannot reach a shell either, there is a break-glass switch: add `define( 'LOGIN_ARMOR_SAFE_MODE', true );` to `wp-config.php`. `wp-login.php` answers again, the second factor is not demanded, the request firewall and the bot challenge drop back to logging only, and Force HTTPS stops enforcing all four of its effects, without any setting being rewritten. It is a constant and not an option, so it cannot be flipped from the database, and it is read once, while the plugin file loads: only code that runs before that can arm it, which means `wp-config.php`, a must-use plugin, or a plugin that loads earlier. A theme, or anything running on a WordPress hook, cannot, because by then the answer is already fixed. Brute-force lockouts are deliberately left running: clear your own address from the admin notice, or with `wp login-armor rescue --ip=<your ip> --yes`, which also lifts a blocked network that contains it. Delete the line to restore full protection. The "Block subnet" button refuses the network your own address belongs to.
+
+To test the lockout, start from an address that is neither this server's own nor on the IP safelist: a failed login sent from the server itself (curl to 127.0.0.1) is never counted. Afterwards, `wp login-armor unblock <ip> --resolve-incidents` lifts the lock and closes the incidents the test opened. The IP safelist takes ranges too, for example `2001:db8:abcd::/48` for an IPv6 prefix whose addresses change every day; ranges wider than /16 (IPv4) or /48 (IPv6) are refused.
+
+= Can a visitor still find the hidden login address? =
+
+Not through a redirect. Since 2.11.2, when a plugin or a theme sends a visitor who is not signed in to the login page (members-only content, a "force login" plugin, an OAuth server), the visitor lands on `wp-login.php`, which answers 404. Only a visitor who is signed in, who came through the hidden address, or who has just proved a password or signed out, is sent to it.
+
+A login link printed in a page is another matter: anyone who reads the page sees the address, as with any plugin that hides the login page. Login Armor leaves these links alone, because a link that led to the 404 would leave your members with no way to sign in. WordPress prints one in three places:
+
+* the comment form, when "Users must be registered and logged in to comment" is ticked (Settings > Discussion): "You must be logged in to post a comment" and "Log in to Reply" link to the login page;
+* the Login/out block, the Meta widget and any theme that calls `wp_loginout()`: the link, and the form's `action` attribute when the block displays the form;
+* on a multisite network open to sign-ups, the registration pages and the message about an address that is already registered.
+
+To keep the address private, leave that comment setting off and remove these blocks. Otherwise, treat the address as public: brute-force lockouts and two-factor still protect the form. The emails WordPress sends (password reset, new account) carry the address too, on purpose, because their recipient needs it.
 
 = Does it slow my site down? =
 
@@ -163,13 +184,47 @@ Yes. Choose the proxy header in Settings and list the exact IP addresses or CIDR
 
 Yes, subdomain and subfolder. Each site has its own modules, logs, and thresholds.
 
+= Does it work on nginx? =
+
+Yes. Three hardening options act only through .htaccess files: PHP in uploads, directory listing and system files. nginx and IIS never read those files, so on these servers the Hardening screen marks the three "No effect on this server", leaves them out of the score (and out of `wp login-armor status`), and shows the equivalent nginx rule to add to your server configuration. nginx lists no directory unless `autoindex on` is set.
+
+= Will the security headers replace the ones my site already sends? =
+
+No. A header another plugin, or a must-use plugin, has already sent is kept as it is. On the login page only, the two weaker defaults WordPress sets itself (`X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'`) are replaced by stricter ones. A header added by the server configuration (nginx `add_header`, Apache `Header`) is invisible to WordPress: if your server already sends these headers, leave the site-wide headers option off.
+
+= Does it work with Roots Bedrock, or with WordPress in its own directory? =
+
+Yes. Since 2.8.3 the root .htaccess rules go where the server applies them: the directory the site is served from (`web/` under Bedrock), next to WordPress's own rewrite rules, rather than WordPress's directory (`web/wp/`). Under Bedrock, the safe-mode constant is set with `Config::define( 'LOGIN_ARMOR_SAFE_MODE', true );` in `config/application.php`.
+
+Login Armor does not rotate your security keys: under Bedrock they live in `.env` and belong to your deployment. Know before you rotate them that it signs everyone out, and that the authenticator-app secrets are encrypted with `AUTH_KEY`: after a new `AUTH_KEY`, users sign in with a backup code, or an administrator runs `wp login-armor 2fa reset <user> --yes` and they enrol again. The Activity Log notices the change of keys; `wp login-armor activity reset-chain` starts a new baseline.
+
+= Does it work with a headless WordPress (Next.js, Nuxt or Astro front end)? =
+
+Yes. It was checked on a clone of a real headless back end (Nginx, Redis object cache, a Next.js front end reading the REST API). The hidden login URL, two-factor and brute-force lockouts protect the back office, while the public REST API, application passwords (previews, publishing scripts, MCP connectors) and revalidation webhooks keep working, even from an address that is locked out of the login form.
+
+Turn on headless mode (Settings > Headless back end). It keeps "Restrict REST API" and "Disable application passwords" off, the two settings that close what your front end reads and refuse what your scripts write with, whether the change comes from the screen, an import or WP-CLI. The Request Firewall never inspects REST requests, so it leaves your API alone, even in blocking mode, and it does not protect it either. Only its "Bad user agents" family blocks pages outside the REST API (feeds, the sitemap) when curl or python request them.
+
+A request for `wp-login.php` or the dashboard by a visitor who is not signed in gets exactly the 404 a missing page gets, headless or not: a hidden address must not be told apart from a page that does not exist, so keep both identical. To replace your theme's 404 (a "Powered by" footer on a headless back end, for example), use WordPress's `template_include` filter for every 404: a must-use plugin returns its own template file when `is_404()` is true, and Login Armor serves that same file on the hidden addresses. The `login_armor_headless_neutral_404` filter (off by default) makes a headless back end answer a minimal page there instead, at the cost of telling those addresses apart from a missing page. "Obfuscate author slugs" changes author URLs in anonymous REST answers (`yoast_head_json`, `_embed=author`), so your front end's structured data changes at its next rebuild.
+
+Failed application passwords are logged and shown as their own incident, "Application password refused". Only unknown accounts count toward the lockout: an application password cannot be guessed, while a script holding a revoked one would otherwise lock your own address. Login Armor also records which networks each application password is used from, and alerts you the first time one is used from a hosting provider it has never been used from; you approve the network from the user's profile if it is one of your services. On a multisite network, a site administrator cannot approve the network of a password that belongs to another account, because WordPress requires the "manage_network_users" capability to edit another profile: a super administrator can, and everyone can on their own profile.
+
+If fail2ban watches the hidden login URL, count HTTP 429 too: it is what Login Armor answers once it locks an address. Do not add a fail2ban jail on the 401 answers of the REST API: it would ban the cloud addresses your front end reads from, for the whole site.
+
+= Can the logs be sent off the server? =
+
+Yes. The Activity Log can forward every entry to an HTTPS endpoint you own (Settings > Activity Log): signed JSON (HMAC-SHA256), queued and retried, with the integrity-chain hashes so that your collector can verify the journal even if the local database is wiped. Alerts (incidents, lockouts, administrator accounts) go by email, Slack, Discord or webhook. The Events and Activity lists export to CSV, and every login attempt fires the `login_armor_log_recorded` action, which a must-use plugin can send to syslog or a SIEM.
+
+= Can fail2ban ban the addresses LoginArmor counts? =
+
+Yes. Turn on "Write failures and lockouts to the system log" (Settings > Brute force). Each failed login that counts toward the lockout, and each lockout, then writes one line under the identity `login-armor`, facility auth: `auth_failure ip=<address> vector=<form|xmlrpc|rest|other> reason=<code>` and `lockout ip=<address> level=<1|2>`. Never the login typed. A wrong application password of an existing account is not counted, so fail2ban never bans your own scripts. Filter (`/etc/fail2ban/filter.d/login-armor.conf`): `[Definition]` then `failregex = login-armor\[\d+\]: (?:auth_failure|lockout) ip=<HOST>`. Jail, with the systemd journal: `[login-armor]`, `enabled = true`, `backend = systemd`, `journalmatch = SYSLOG_IDENTIFIER=login-armor`, `maxretry = 5`, `findtime = 600`, `bantime = 3600`; with a log file instead of the journal, `logpath = /var/log/auth.log`. Setting up fail2ban is done as root on the server, and LoginArmor's allow list does not stop fail2ban: add your own addresses to `ignoreip`. To check the filter against the journal: `fail2ban-regex -m "SYSLOG_IDENTIFIER=login-armor" systemd-journal /etc/fail2ban/filter.d/login-armor.conf` (the form that works with fail2ban 1.0.2, Ubuntu 24.04).
+
 = Can I use LoginArmor alongside Wordfence / iThemes Security / Solid Security? =
 
-Yes, but disable overlapping modules on one side to avoid double lockouts.
+Yes, but disable overlapping modules on one side to avoid double lockouts. With WPS Hide Login or Rename wp-login.php, whose only job is hiding the login page, LoginArmor refuses to switch its own hidden login address on, and stands down with a notice if both end up active: never two hidden addresses at once.
 
 = Where is the data stored? =
 
-Three custom tables in your own database: events, incidents, activity. Nothing leaves your server.
+Up to five custom tables in your own database: login events, brute-force attempts, incidents, and, when you switch the Activity Log on, its journal and its forwarding queue. Nothing leaves your server unless you enable a feature that says it does.
 
 = How do I copy my configuration to another site? =
 
@@ -177,7 +232,7 @@ Settings > Export downloads every setting as a JSON file (webhook URLs only if y
 
 = What are the .htaccess.login-armor.bak and .htaccess.login-armor.lock files? =
 
-They sit next to a `.htaccess` file that Login Armor writes into, in `wp-content/uploads` or at the root of the site. The `.bak` file is your restore point: a copy of the file as it was, taken once before the very first change and never overwritten afterwards. The `.lock` file is empty; it exists only to stop two requests writing the same file at the same moment. Both names start with `.ht`, so a web server configured for WordPress never serves them to a visitor. Both are deliberately left in place when you uninstall the plugin: a backup that disappears with the plugin is not a backup.
+They sit next to a `.htaccess` file that Login Armor writes into, in `wp-content/uploads` or at the root of the site. The `.bak` file is your restore point: a copy of the file as it was, taken once before the very first change and never overwritten afterwards. The `.lock` file is empty; it exists only to stop two requests writing the same file at the same moment. Both names start with `.ht`, so a web server configured for WordPress never serves them to a visitor. Both are deliberately left in place when you uninstall the plugin: a backup that disappears with the plugin is not a backup. The rules themselves are not: deactivating Login Armor takes its blocks out of the `.htaccess` files (and puts them back when you reactivate it), and deleting the plugin removes them for good. Your own rules around them are never touched.
 
 = Is there a pro version? =
 
@@ -189,7 +244,7 @@ Support forum: [wordpress.org/support/plugin/login-armor/](https://wordpress.org
 
 == Screenshots ==
 
-1. Quick tour of all eight modules - Hide Login, Hardening, 2FA setup with QR code, Incidents drill-down, Activity Log, Events, and Overview dashboard.
+1. Quick tour of the main modules - Hide Login, Hardening, 2FA setup with QR code, Incidents drill-down, Activity Log, Events, and Overview dashboard.
 2. Overview dashboard - health cards, security pulse, live event tail, threat banner that surfaces active attacks.
 3. Incidents - real-time pattern detection grouped by attack class with severity and one-click resolution.
 4. Incident drill-down - full timeline, user-agent fingerprint, suggested actions, escalation flag.
@@ -197,9 +252,10 @@ Support forum: [wordpress.org/support/plugin/login-armor/](https://wordpress.org
 6. Activity Log - admin action audit trail across seven domains, filterable and exportable.
 7. Settings - modular configuration with live security score and a sticky save bar.
 8. Hide Login pre-activation modal - pick or generate the secret URL and email it to yourself before flipping the switch.
-9. Hardening - thirteen one-click toggles grouped by surface reduction, credential hardening, and request filtering.
+9. Hardening - sixteen one-click toggles grouped by surface reduction, credential hardening, and request filtering.
 10. Two-factor authentication setup - QR code for any authenticator app, copy-paste fallback, and live verification.
 11. Breach Check - fully transparent k-anonymity lookups, separate password and email toggles, opt-in email check disabled by default.
+12. Product demo - a distributed brute-force attack detected, grouped into one incident and locked out, then the hidden login URL, two-factor authentication, the request firewall, the bot challenge, the one-click safe baseline and the signed activity log.
 
 == External Services ==
 
@@ -237,7 +293,7 @@ The separate Email check, disabled by default, sends the user's email address an
 
 = ipwho.is (optional) =
 
-IP Geolocation sends public IP addresses recorded in the login log or in an incident to ipwho.is, in a background task: at most 20 addresses every five minutes, and no request is made while an admin page is being rendered. There is no request at all for five minutes after an API failure, and the free tier of the API allows 1000 requests a day per site, after which it asks for a pause that the plugin honours. Results are cached for 30 days, and so is an answer that carries no country. Private and reserved ranges are never sent, and developers can replace the lookup through the `login_armor_geoip_lookup` filter. The compromise: the background task is a WordPress scheduled event, so on a site where WP-Cron is disabled and no system cron calls wp-cron.php, the country badges stay empty.
+IP Geolocation sends public IP addresses recorded in the login log or in an incident to ipwho.is, in a background task: at most 20 addresses every five minutes, and no request is made while an admin page is being rendered. There is no request at all for five minutes after an API failure, and the free tier of the API allows 1000 requests a day per site, after which it asks for a pause that the plugin honours. Results are cached for 30 days, and so is an answer that carries no country. The cache also keeps the AS number and the operator name, and the lookup identifies the network behind the use of an application password. Private and reserved ranges are never sent, and developers can replace the lookup through the `login_armor_geoip_lookup` filter. The compromise: the background task is a WordPress scheduled event, so on a site where WP-Cron is disabled and no system cron calls wp-cron.php, the country badges stay empty.
 
 * **ipwho.is:** [Service](https://ipwho.is/) | [Documentation](https://ipwhois.io/documentation)
 
@@ -245,32 +301,71 @@ IP Geolocation sends public IP addresses recorded in the login log or in an inci
 
 The three most recent releases are summarised here, because wordpress.org shows at most 5000 characters and silently truncates the rest. The complete history, with the reasoning behind each fix, is in CHANGELOG.md in the plugin's repository.
 
-= 2.7.7 =
-After 2.7.6, every screen was measured again, down to each line of text: a box that clips what is too wide for it hides the defect from a test that only asks whether the page scrolls sideways. Stylesheets only, no setting and no behaviour changes.
+= 2.11.4 =
+Fixes two-factor sign-in on sites with plain permalinks or installed in a subdirectory, and a false "missing .htaccess" warning after WP-CLI commands. Updating is recommended for every site that uses two-factor authentication with the hidden login address.
 
-* Fixed - Events and Activity: the two log tables now follow their own width instead of the window's. On a phone the Events table cut off everything after the address, the account included. From 1101 to 1220 pixels of window the account, the browser and the age were printed over one another and the headings stood over the wrong columns. The Activity table lost its address column on most widths between 783 and 1220 pixels. Both now go down to fewer columns, then to one block per entry, and hide nothing a wide screen shows. The timeline of an incident gets the same treatment.
-* Fixed - A long account name (an e-mail address), file name or IPv6 address now wraps inside its cell instead of running over the next one. In the Activity table that happened at every window width.
-* Fixed - Incidents, Events, Activity: the guide panel no longer stays behind while the sponsored block slides over it; it scrolls with the page. The sponsored "Crash-Test" card no longer cuts its own text.
-* Fixed - Firewall: the "Recent blocks" list printed stray indentation and blank lines between its entries, at every width.
-* Fixed - Activity: the sentence of the log integrity bar now wraps; between 601 and 783 pixels its ellipsis hid when the log was last verified.
-* Fixed - Keyboard: a switch reached with Tab is now brought fully clear of the save bar.
-* Fixed - On a phone: the Overview status card, the facts panel, the Settings score card and the breach list no longer cut their text; a module's name in Settings is no longer squeezed beside its button (48 pixels wide at 320); the incident detail, the import preview, the Hide Login activation dialog and the guided start no longer scroll sideways; the dashboard box no longer truncates "Last event".
+* Fixed - With the hidden login address on, an account with two-factor authentication could not sign in on a site that uses plain permalinks or is installed in a subdirectory: the code screen always sent it back to the login form as expired. The verification cookie now covers the address the code screen is served on.
+* Fixed - A WP-CLI command, which carries no web server name, could make Site Health report a missing root .htaccess, even on nginx, which never reads that file. Such a process now concludes nothing. On nginx and IIS, an admin page or a WP-CLI command clears the warning an earlier version left.
+* Changed - New FAQ entry, "Can a visitor still find the hidden login address?": which login links shown in a page reveal it, and how to turn them off.
 
-= 2.7.6 =
-A user reported that the Settings tab could not be scrolled to its end. Measuring that report in a real browser found the same family of defect in several other places: something fixed to the window sitting on the page. Stylesheet only, nothing else changes.
+= 2.11.3 =
+Fixes two regressions introduced in 2.11.0. Updating is recommended for every site that uses "Restrict REST API" with Elementor, or both author options together.
 
-* Fixed - The end of the Settings tab no longer stays under the "Unsaved changes" bar. The bar is fixed to the bottom of the window and 72 pixels high; the page only left it 60. With the bar up, the last 12 pixels could never be scrolled into view, and because the bar is translucent it looked as if the page went on. It only showed with panels open: folded, the page fits the window.
-* Fixed - That bar now starts where the WordPress menu ends, at every width. It only knew the menu folded by hand. Under 960 pixels, where WordPress folds the menu itself, it kept a 160-pixel offset, and on a phone its label and buttons spilled out of it.
-* Fixed - A notification raised while the bar is up no longer lands on it.
-* Fixed - Keyboard: a field reached with Tab is no longer scrolled under the save bar (15 controls out of 80 were), nor under the top bar with Shift+Tab (13 out of 80). A link to a module no longer leaves its row hidden behind the top bar.
-* Fixed - On a phone, none of the five tabs scrolls sideways any more: one grid column could not shrink below its content, which made the Settings column 630 pixels wide in a 390-pixel window. Under 720 pixels the live events of the Overview sat one column to the left of their headings. At 600 pixels and under, the top bar no longer hangs 46 pixels below the top of the window.
+* Fixed - "Restrict REST API" no longer blocks Elementor's own internal requests while a public page is rendered, so global colors and fonts are written into the page CSS again. A site that already stored the shortened CSS files regenerates them once on update. Reported by Romain Allard, thank you.
+* Fixed - With "Obfuscate author slugs" and "Prevent author enumeration" both on, an author archive answered 301 to the home page. It answers 200 again. Probes such as ?author=1 stay redirected.
 
-= 2.7.5 =
-Removes the dashed segment 2.7.3 added to the activity chart, along with the mistaken reasoning behind it.
+= 2.11.2 =
+Security release: a plugin that sends anonymous visitors to the login page revealed the hidden login address. Updating is recommended for every site that uses the hidden login address. No setting changes.
 
-* Fixed - The activity chart no longer breaks off near its right-hand edge. 2.7.3 drew the final segment dashed and detached, on the belief that the last bucket was the clock hour in progress and therefore incomplete. That belief was wrong: the chart groups events into rolling sixty-minute windows counted back from the present moment, so every bucket is a whole hour, the last one included. There was nothing to mark, and marking it produced a gap and a floating stub with no legend anywhere to explain either. Readers took it for missing data, which is exactly what it looked like. The curve is now one continuous line across all twenty-four points, and the shaded area is derived from that same line so the two can never disagree again.
+* Security - A plugin that redirects an anonymous visitor to wp_login_url() put the hidden address in the redirect: the MCP sign-in (OAuth) of WP Rocket and Imagify gave it away in one request. A redirect that names the hidden address is now withheld from any visitor who does not already hold it, whichever plugin builds it, and the visitor is sent to /wp-login.php, which answers 404. Reported by Romain Allard, thank you.
+* Changed - Visitors who came through the hidden address, signed-in users and visitors who have just entered their password on any login form still reach it. A site that must send every visitor to its login page, such as an intranet with a "force login" plugin, can turn this off with the login_armor_withhold_slug_in_redirect filter, which gives the address to anyone who asks.
 
 == Upgrade Notice ==
+
+= 2.11.4 =
+Fixes two-factor sign-in with plain permalinks or a site in a subdirectory, and a false "missing .htaccess" warning after WP-CLI commands.
+
+= 2.11.3 =
+Fixes the display of Elementor sites that use "Restrict REST API", and author archives when slug obfuscation and author enumeration are both on.
+
+= 2.11.2 =
+Security: a plugin that sends anonymous visitors to the login page, such as the MCP sign-in of WP Rocket and Imagify, revealed the hidden login address. Recommended for every site that uses the hidden login address.
+
+= 2.11.1 =
+Security: an anonymous visitor could obtain the hidden login address through a redirect (second hostname, comment form, safe mode, protected posts with two-factor). Recommended for every site that uses the hidden login address.
+
+= 2.11.0 =
+New: root .htaccess created on Apache and LiteSpeed, slow distributed attacks, unreadable authenticator secret. Security fixes from two audits. Blocked networks imported in CIDR become active on update. Fixes the Divi 5 editor with "Hide WordPress version".
+
+= 2.10.1 =
+Security release, recommended for every site: two-factor authentication on multisite networks, the hidden login URL, the brute-force counter, the honeypot, the request firewall and the bot challenge.
+
+= 2.10.0 =
+Fixes from an audit of 2.9.0: a form lockout is now logged and opens its incident, the REST gate of a locked address covers every route form, and "false" written by WP-CLI really switches a setting off. Optional fail2ban lines, a digest recipient of its own.
+
+= 2.9.0 =
+Headless mode, logged application-password failures that no longer lock their owner, and an alert when an application password is used from a new hosting provider.
+
+= 2.8.3 =
+On Roots Bedrock, or with WordPress in its own directory, the root .htaccess rules of the Hardening tab are now written where the server reads them. No change on a standard install.
+
+= 2.8.2 =
+The request firewall now inspects visitors that a proxy on the same server forwards, once that proxy is declared, and the Overview facts follow an attack as it happens. Recommended for sites behind a local proxy.
+
+= 2.8.1 =
+"Block PHP in uploads" now works on OpenLiteSpeed too, and Site Health says whether the firewall and the bot challenge block or only watch. Recommended for every site.
+
+= 2.8.0 =
+Two-factor recovery by the administrator now works, the login log can no longer go silent after a refused database upgrade, and deleting the hidden URL gives wp-login.php back. Recommended for every site.
+
+= 2.7.10 =
+The incident list opens on the open incidents; All, Resolved and Ignored stay in the status filter. Page links keep the observations toggle.
+
+= 2.7.9 =
+Filter bars on one height with their list arrows back, counts that agree with their numbers, and the two reset buttons: the integrity panel refreshed, the detection reset recorded in the activity log.
+
+= 2.7.8 =
+Fixes being signed out right after signing in when an idle timeout is set, the activity line that stopped before its end, IP addresses broken over two lines in the Events table, and import preview columns one letter wide.
 
 = 2.7.7 =
 Fixes text cut off or printed over its neighbour in the Events and Activity tables (on phones and in windows around 1100 to 1220 pixels), the guide panel hidden behind the sponsored block, and several cards cut on phones. Stylesheets only.

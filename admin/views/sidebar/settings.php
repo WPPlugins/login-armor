@@ -26,6 +26,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 </details>
 
 <details class="la-sidebar__section">
+	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Headless back end', 'login-armor' ); ?></summary>
+	<p class="la-sidebar__text"><?php esc_html_e( 'For a WordPress that serves its REST API to a separate front end. Headless mode keeps two toggles off, Restrict REST API and Disable application passwords, because either one breaks the front end or the scripts that write to it.', 'login-armor' ); ?></p>
+	<p class="la-sidebar__text"><?php esc_html_e( 'The request firewall does not inspect REST requests: brute-force protection, two-factor authentication and application-password monitoring cover the API instead.', 'login-armor' ); ?></p>
+</details>
+
+<details class="la-sidebar__section">
 	<summary class="la-sidebar__section-title"><?php esc_html_e( 'Brute Force', 'login-armor' ); ?></summary>
 	<ul class="la-sidebar__list">
 		<li><strong><?php esc_html_e( 'Lockout duration', 'login-armor' ); ?></strong>: <?php esc_html_e( 'how long an IP is locked. Default: 20 min.', 'login-armor' ); ?></li>

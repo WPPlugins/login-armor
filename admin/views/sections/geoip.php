@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="geoip" data-la-section="geoip">
+<section class="la-card la-card--section" id="la-section-geoip" data-la-section="geoip">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">

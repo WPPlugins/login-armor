@@ -243,7 +243,9 @@ final class PowChallenge {
 			$out['enabled_at'] = 0;
 		}
 
-		update_option( self::OPTION_KEY, $out, false );
+		// 2.8.0: autoloaded. This option is read on every front-end request, so
+		// leaving it out of the autoload set cost one query on each of them.
+		update_option( self::OPTION_KEY, $out, true );
 	}
 
 	/**
@@ -309,7 +311,9 @@ final class PowChallenge {
 		$difficulty        = isset( $input['difficulty'] ) ? (string) $input['difficulty'] : (string) $current['difficulty'];
 		$out['difficulty'] = array_key_exists( $difficulty, self::DIFFICULTY_BITS ) ? $difficulty : 'standard';
 
-		update_option( self::OPTION_KEY, $out, false );
+		// 2.8.0: autoloaded. This option is read on every front-end request, so
+		// leaving it out of the autoload set cost one query on each of them.
+		update_option( self::OPTION_KEY, $out, true );
 	}
 
 	// ------------------------------------------------------------------
@@ -598,8 +602,20 @@ final class PowChallenge {
 		return hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) );
 	}
 
-	/** Non-reversible option key for a reliable client IP issuance counter. */
+	/**
+	 * Non-reversible option key for a reliable client IP issuance counter.
+	 *
+	 * One counter per IPv6 /64, the block a single subscriber is given:
+	 * counted per exact address, rotating addresses inside it reset the
+	 * quota at every request. Not for an address whose first 64 bits are
+	 * zero (::ffff:a.b.c.d and the like): every IPv4 client mapped that way
+	 * would share one counter.
+	 */
 	private static function rate_key( string $ip ): string {
+		$packed = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A non-IP keeps its own counter, as before.
+		if ( false !== $packed && 16 === strlen( $packed ) && str_repeat( "\0", 8 ) !== substr( $packed, 0, 8 ) ) {
+			$ip = bin2hex( substr( $packed, 0, 8 ) ) . '::/64';
+		}
 		return self::RATE_PREFIX . substr( hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ), 0, 32 );
 	}
 

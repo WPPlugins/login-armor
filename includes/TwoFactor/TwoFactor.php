@@ -83,14 +83,23 @@ class TwoFactor {
 	private const SETUP_TTL = 900;
 
 	/**
+	 * Single event carrying a blocked account's ID.
+	 *
+	 * @since 2.11.0
+	 */
+	private const BLOCKED_MAIL_HOOK = 'login_armor_2fa_blocked_mail';
+
+	/**
 	 * Constructor. Bails early if disabled: zero overhead.
 	 */
 	public function __construct() {
-		if ( ! self::is_enabled() ) {
+		if ( self::is_enabled() ) {
+			$this->register_hooks();
 			return;
 		}
-
-		$this->register_hooks();
+		if ( self::guards_login() ) {
+			$this->register_login_hooks();
+		}
 	}
 
 	/**
@@ -98,6 +107,22 @@ class TwoFactor {
 	 */
 	public static function is_enabled(): bool {
 		return (bool) get_option( self::OPTION_ENABLED, false );
+	}
+
+	/**
+	 * Must this site challenge the accounts enrolled in 2FA?
+	 *
+	 * Wherever the module is on, and on every site of a multisite network
+	 * whatever its own switch says. Enrolment is user meta, shared by every
+	 * site, and so is the login cookie (ms_cookie_constants() scopes it to
+	 * the whole network). A site with the module off, the default for a new
+	 * site, used to open a session valid on every site, the network admin
+	 * included, with the password alone. There the second factor of the
+	 * accounts already enrolled is still asked for; that site's own policy
+	 * (enforced roles, grace periods) stays off.
+	 */
+	public static function guards_login(): bool {
+		return self::is_enabled() || is_multisite();
 	}
 
 	/**
@@ -147,13 +172,32 @@ class TwoFactor {
 				return self::is_method_enabled( 'totp' )
 					&& '' !== (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
 			case 'email':
-				return self::is_method_enabled( 'email' );
+				// Only to an account that chose e-mail codes, or whose TOTP can
+				// no longer be used here (method switched off, no secret, a
+				// secret the current AUTH_KEY cannot decrypt). Offered to every
+				// TOTP account, it made the mailbox, which already resets the
+				// password, enough to pass the second factor too.
+				return self::is_method_enabled( 'email' )
+					&& ( 'email' === self::get_user_method( $user_id ) || ! self::is_totp_usable( $user_id ) );
 			case 'backup':
 				require_once __DIR__ . '/BackupCodes.php';
 				return self::is_method_enabled( 'backup' ) && BackupCodes::remaining( $user_id ) > 0;
 			default:
 				return false;
 		}
+	}
+
+	/**
+	 * Can this account pass the second factor with its TOTP app here?
+	 *
+	 * @param int $user_id WordPress user ID.
+	 */
+	private static function is_totp_usable( int $user_id ): bool {
+		if ( ! self::is_method_available_for_user( $user_id, 'totp' ) ) {
+			return false;
+		}
+		require_once __DIR__ . '/TOTP.php';
+		return false !== TOTP::decrypt_secret( (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true ) );
 	}
 
 	/**
@@ -389,6 +433,8 @@ class TwoFactor {
 			}
 			update_user_meta( $user_id, 'login_armor_2fa_confirmed', true );
 			delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
+			delete_user_meta( $user_id, 'login_armor_2fa_block_mail_at' );
+			delete_user_meta( $user_id, 'login_armor_2fa_reminder_for' );
 			// Commit marker last. Any interruption before this write leaves the
 			// verified setup retryable instead of exposing a half-enabled account.
 			update_user_meta( $user_id, 'login_armor_2fa_enabled', true );
@@ -624,6 +670,33 @@ class TwoFactor {
 		wp_cache_delete( $key, 'options' );
 		update_user_meta( $user_id, 'login_armor_2fa_last_totp_step', $step );
 		return true;
+	}
+
+	/**
+	 * Count one password check of the re-authentication that guards the
+	 * profile's 2FA actions (2.8.0).
+	 *
+	 * Counted before the password is compared, and atomically, like the code
+	 * counters. A transient read, then written back plus one, let a burst of
+	 * parallel requests all read the same count: each burst added about one,
+	 * and far more than the limit fitted in a window.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @param int $limit   Attempts allowed in the window.
+	 * @param int $window  Window length, in seconds.
+	 * @return int Attempts in the current window, this one included, capped at $limit + 1.
+	 */
+	public static function count_reauth_attempt( int $user_id, int $limit, int $window ): int {
+		return self::increment_fixed_window_counter( 'login_armor_reauth_' . $user_id, $window, $limit + 1 );
+	}
+
+	/**
+	 * Forget the re-authentication attempts of an account once its password matched (2.8.0).
+	 *
+	 * @param int $user_id WordPress user ID.
+	 */
+	public static function clear_reauth_attempts( int $user_id ): void {
+		delete_option( 'login_armor_reauth_' . $user_id );
 	}
 
 	/** Read a plugin-owned fixed-window counter directly from the database. */
@@ -902,6 +975,8 @@ class TwoFactor {
 		delete_user_meta( $user_id, 'login_armor_2fa_secret' );
 		delete_user_meta( $user_id, 'login_armor_2fa_confirmed' );
 		delete_user_meta( $user_id, 'login_armor_2fa_grace_until' );
+		delete_user_meta( $user_id, 'login_armor_2fa_block_mail_at' );
+		delete_user_meta( $user_id, 'login_armor_2fa_reminder_for' );
 		delete_user_meta( $user_id, 'login_armor_2fa_last_totp_step' );
 		BackupCodes::delete( $user_id );
 		delete_transient( self::setup_key( $user_id ) );
@@ -922,6 +997,28 @@ class TwoFactor {
 	 * Register all WordPress hooks.
 	 */
 	private function register_hooks(): void {
+		$this->register_login_hooks();
+		add_action( 'login_armor_2fa_enforcement_blocked', [ $this, 'send_blocked_mail' ] );
+		add_action( self::BLOCKED_MAIL_HOOK, [ $this, 'deliver_blocked_mail' ] );
+		// The daily security-counter purge, not login_armor_purge_logs: that
+		// one is scheduled only while auto-purge is on, and a reminder must not
+		// depend on a log-retention preference. No new event, so nothing to
+		// schedule in an upgrade step, nor to add to CRON_HOOKS.
+		add_action( 'login_armor_security_counters_purge', [ $this, 'send_grace_reminders' ], 20 );
+
+		// Grace period banner in admin.
+		add_action( 'admin_notices', [ $this, 'grace_period_notice' ] );
+
+		// Set grace period for new users in enforced roles.
+		add_action( 'user_register', [ $this, 'maybe_set_grace_for_new_user' ] );
+		add_action( 'set_user_role', [ $this, 'maybe_set_grace_on_role_change' ], 10, 3 );
+	}
+
+	/**
+	 * The hooks that challenge an enrolled account at login: all a site with
+	 * the module off needs when guards_login() still holds (multisite).
+	 */
+	private function register_login_hooks(): void {
 		// Intercept login: after WP authenticates credentials, before setting cookies.
 		add_filter( 'authenticate', [ $this, 'intercept_login' ], 99, 3 );
 
@@ -935,13 +1032,6 @@ class TwoFactor {
 		// (lockout, or an expired/lost verification session) instead of dropping
 		// them on a bare login form with no explanation.
 		add_filter( 'login_message', [ $this, 'maybe_show_2fa_notice' ] );
-
-		// Grace period banner in admin.
-		add_action( 'admin_notices', [ $this, 'grace_period_notice' ] );
-
-		// Set grace period for new users in enforced roles.
-		add_action( 'user_register', [ $this, 'maybe_set_grace_for_new_user' ] );
-		add_action( 'set_user_role', [ $this, 'maybe_set_grace_on_role_change' ], 10, 3 );
 
 		require_once __DIR__ . '/Recovery.php';
 		Recovery::register();
@@ -980,7 +1070,9 @@ class TwoFactor {
 		// Skip if user has no 2FA configured.
 		if ( ! self::is_user_enabled( $user->ID ) ) {
 			// 2FA is required for this user's role but they have not enrolled.
-			if ( self::is_required_for_user( $user->ID ) ) {
+			// Only where the module is on: a multisite site guarding enrolled
+			// accounts with its switch off has no enforcement policy of its own.
+			if ( self::is_enabled() && self::is_required_for_user( $user->ID ) ) {
 				$grace_until = (int) get_user_meta( $user->ID, 'login_armor_2fa_grace_until', true );
 
 				// Grace never started (e.g. the admin just turned enforcement on for
@@ -1353,6 +1445,16 @@ class TwoFactor {
 			exit;
 		}
 
+		// 2.8.0: and from an ACCOUNT that is locked out. increment_failures()
+		// deletes the one token that reached the threshold and relies on this
+		// check for every other pending token of the same account, as its own
+		// comment says; until now nothing here asked, so each token issued
+		// before the lockout kept one more guess for its ten-minute life.
+		if ( self::is_locked_out( (int) $user_id ) ) {
+			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_lockout', \LoginArmor\HideLogin::get_login_url() ) );
+			exit;
+		}
+
 		// Handle resend request for email method.
 		if ( isset( $_POST['resend'] ) && 'email' === $method && $method_available ) {
 			require_once __DIR__ . '/EmailOTP.php';
@@ -1375,7 +1477,8 @@ class TwoFactor {
 		}
 
 		// Validate the code.
-		$valid = false;
+		$valid             = false;
+		$secret_unreadable = false;
 
 		if ( $method_available && 'backup' === $method ) {
 			require_once __DIR__ . '/BackupCodes.php';
@@ -1401,6 +1504,7 @@ class TwoFactor {
 			$encrypted_secret = (string) get_user_meta( $user_id, 'login_armor_2fa_secret', true );
 			$secret           = TOTP::decrypt_secret( $encrypted_secret );
 			if ( false === $secret ) {
+				$secret_unreadable = true;
 				/**
 				 * Fires when stored TOTP secret cannot be decrypted (e.g. AUTH_KEY rotated).
 				 *
@@ -1454,30 +1558,39 @@ class TwoFactor {
 			// complete_login calls exit.
 		}
 
-		// Invalid code.
-		self::record_ip_failure();
-		$failures = self::increment_failures( $token );
+		if ( $secret_unreadable ) {
+			// A lockout here would also reject the account's working recovery methods.
+			$failures = self::get_account_failure_count( (int) $user_id );
+			$error    = sprintf(
+				/* translators: %s: WP-CLI command an administrator can use to reset two-factor authentication. */
+				__( 'This site can no longer verify codes from your authenticator app because the site security keys have changed. Use a backup code, choose another method if one is available, or ask an administrator to reset two-factor authentication for your account using %s.', 'login-armor' ),
+				'wp login-armor 2fa reset <user> --yes'
+			);
+		} else {
+			self::record_ip_failure();
+			$failures = self::increment_failures( $token );
 
-		/**
-		 * Fires on failed 2FA verification.
-		 *
-		 * @param int    $user_id  WordPress user ID.
-		 * @param string $method   The method attempted.
-		 * @param int    $failures Number of consecutive failures.
-		 */
-		do_action( 'login_armor_2fa_failed', $user_id, $method, $failures );
+			/**
+			 * Fires on failed 2FA verification.
+			 *
+			 * @param int    $user_id  WordPress user ID.
+			 * @param string $method   The method attempted.
+			 * @param int    $failures Number of consecutive failures.
+			 */
+			do_action( 'login_armor_2fa_failed', $user_id, $method, $failures );
 
-		if ( $failures >= self::MAX_FAILURES ) {
-			// Token was deleted by increment_failures: drop the now-orphaned cookie too.
-			PendingCookie::clear();
-			wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_lockout', \LoginArmor\HideLogin::get_login_url() ) );
-			exit;
+			if ( $failures >= self::MAX_FAILURES ) {
+				// Token was deleted by increment_failures: drop the now-orphaned cookie too.
+				PendingCookie::clear();
+				wp_safe_redirect( add_query_arg( 'login_armor_error', '2fa_lockout', \LoginArmor\HideLogin::get_login_url() ) );
+				exit;
+			}
+			$error = __( 'Invalid verification code. Please try again.', 'login-armor' );
 		}
 
 		// Re-render verification screen with error.
 		$user = get_userdata( $user_id );
 
-		// Get a fresh token (failures were incremented, the token is updated).
 		// Keep the user on the method they just attempted (not the stored default),
 		// so a TOTP user who switched to e-mail and mistyped the code doesn't get
 		// silently snapped back to the authenticator screen.
@@ -1491,11 +1604,11 @@ class TwoFactor {
 		$la_2fa_token    = $token;
 		$la_2fa_user     = $user;
 		$la_2fa_method   = in_array( $method, $available_methods, true ) ? $method : $available_methods[0];
-		$la_2fa_error    = __( 'Invalid verification code. Please try again.', 'login-armor' );
+		$la_2fa_error    = $error;
 		$la_2fa_failures = $failures;
 		$la_2fa_resent   = false;
 
-		require_once LOGIN_ARMOR_DIR . 'admin/views/two-factor-verify.php';
+		require LOGIN_ARMOR_DIR . 'admin/views/two-factor-verify.php';
 		exit;
 	}
 
@@ -1550,6 +1663,196 @@ class TwoFactor {
 		}
 		if ( self::is_required_for_user( $user_id ) ) {
 			self::set_grace_period( $user_id );
+		}
+	}
+
+	/**
+	 * Notify the account holder after a correct password is refused at the 2FA gate.
+	 *
+	 * Untyped with a default, like every hook callback here: a third party can
+	 * fire this action too, and a strict hint would turn a stray call into a
+	 * fatal error on the login screen.
+	 *
+	 * @param mixed $user_id WordPress user ID that was blocked.
+	 */
+	public function send_blocked_mail( $user_id = 0 ): void {
+		if ( ! is_scalar( $user_id ) || (int) $user_id <= 0 ) {
+			return;
+		}
+		$this->reserve_grace_mail( (int) $user_id, 'blocked' );
+	}
+
+	/**
+	 * Deliver a reserved refusal notice if the account still needs it.
+	 *
+	 * @since 2.11.0
+	 * @param mixed $user_id WordPress user ID from the single event.
+	 */
+	public function deliver_blocked_mail( $user_id = 0 ): void {
+		if ( ! is_scalar( $user_id ) || (int) $user_id <= 0 || ! self::is_enabled() || \LoginArmor\LoginArmor::is_safe_mode() ) {
+			return;
+		}
+		$user_id    = (int) $user_id;
+		$blocked_at = (int) get_user_meta( $user_id, 'login_armor_2fa_block_mail_at', true );
+		$until      = (int) get_user_meta( $user_id, 'login_armor_2fa_grace_until', true );
+		if ( $until <= 0 || $until > $blocked_at || self::is_user_enabled( $user_id ) || ! self::is_required_for_user( $user_id ) ) {
+			return;
+		}
+		$user = get_userdata( $user_id );
+		if ( $user && is_email( $user->user_email ) && apply_filters( 'login_armor_2fa_user_mail', true, 'blocked', $user_id ) ) {
+			$this->deliver_grace_mail( $user, $until, $blocked_at );
+		}
+	}
+
+	/** Remind current site members whose setup deadline falls within the next two days. */
+	public function send_grace_reminders(): void {
+		if ( ! self::is_enabled() || \LoginArmor\LoginArmor::is_safe_mode() ) {
+			return;
+		}
+
+		$now  = time();
+		$page = 1;
+		do {
+			$ids = get_users(
+				[
+					'fields'     => 'ID',
+					'number'     => 200,
+					'paged'      => $page,
+					'orderby'    => 'ID',
+					'order'      => 'ASC',
+					'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Daily lookup of upcoming deadlines.
+						[
+							'key'     => 'login_armor_2fa_grace_until',
+							'value'   => [ $now + 1, $now + 2 * DAY_IN_SECONDS ],
+							'compare' => 'BETWEEN',
+							'type'    => 'NUMERIC',
+						],
+					],
+				]
+			);
+			foreach ( $ids as $id ) {
+				$this->reserve_grace_mail( (int) $id, 'reminder' );
+			}
+			$has_next_page = 200 === count( $ids );
+			++$page;
+		} while ( $has_next_page );
+	}
+
+	/**
+	 * Reserve under the user lock. Only the daily reminder is already in cron.
+	 *
+	 * @since 2.11.0
+	 */
+	private function reserve_grace_mail( int $user_id, string $kind ): void {
+		$user = get_userdata( $user_id );
+		if ( ! $user || ! is_email( $user->user_email ) || ! self::acquire_setup_lock( $user_id ) ) {
+			return;
+		}
+
+		try {
+			// Login can prime this request's cache before another request reserves the mail.
+			wp_cache_delete( (string) $user_id, 'user_meta' );
+			$now   = time();
+			$until = (int) get_user_meta( $user_id, 'login_armor_2fa_grace_until', true );
+			if ( ! $until || self::is_user_enabled( $user_id ) || ! self::is_required_for_user( $user_id ) ) {
+				return;
+			}
+			if ( 'blocked' === $kind ) {
+				$last = (int) get_user_meta( $user_id, 'login_armor_2fa_block_mail_at', true );
+				if ( $until > $now || $last > $now - DAY_IN_SECONDS ) {
+					return;
+				}
+			} else {
+				$previous = (int) get_user_meta( $user_id, 'login_armor_2fa_reminder_for', true );
+				if ( $until <= $now || $until > $now + 2 * DAY_IN_SECONDS || $previous === $until ) {
+					return;
+				}
+			}
+			/**
+			 * Filters whether the account holder receives a 2FA grace period email.
+			 *
+			 * @param bool   $send    Whether to send the email. Default true.
+			 * @param string $kind    Notification type, 'blocked' or 'reminder'.
+			 * @param int    $user_id WordPress user ID.
+			 */
+			if ( ! apply_filters( 'login_armor_2fa_user_mail', true, $kind, $user_id ) ) {
+				return;
+			}
+			$reserved = 'blocked' === $kind
+				? update_user_meta( $user_id, 'login_armor_2fa_block_mail_at', $now )
+				: update_user_meta( $user_id, 'login_armor_2fa_reminder_for', $until );
+			if ( ! $reserved ) {
+				return;
+			}
+			if ( 'blocked' === $kind ) {
+				$args = [ $user_id ];
+				// A pending event can also serve a refusal after a grace reset.
+				if ( ! wp_next_scheduled( self::BLOCKED_MAIL_HOOK, $args ) && ! wp_schedule_single_event( $now, self::BLOCKED_MAIL_HOOK, $args ) ) {
+					delete_user_meta( $user_id, 'login_armor_2fa_block_mail_at', $now );
+				}
+				return;
+			}
+		} finally {
+			self::release_setup_lock( $user_id );
+		}
+		$this->deliver_grace_mail( $user, $until );
+	}
+
+	/**
+	 * Send outside the lock. A blocked notice uses the time of the refusal.
+	 *
+	 * @since 2.11.0
+	 */
+	private function deliver_grace_mail( \WP_User $user, int $until, int $blocked_at = 0 ): void {
+		$site     = wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES );
+		$format   = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$deadline = wp_date( $format, $until );
+		if ( $blocked_at ) {
+			$subject = sprintf(
+				/* translators: %s: Site name. */
+				__( '[%s] Your login was refused: the two-factor setup deadline has passed', 'login-armor' ),
+				$site
+			);
+			$body = [
+				sprintf(
+					/* translators: 1: Site home URL, 2: Refused sign-in date and time, 3: Setup deadline. */
+					__( 'A sign-in to your account on %1$s with the correct password was refused on %2$s. Two-factor authentication is required for your account, and the setup deadline was %3$s.', 'login-armor' ),
+					home_url(),
+					wp_date( $format, $blocked_at ),
+					$deadline
+				),
+				__( 'The sign-in screen may show a generic error to avoid telling someone whether a password is correct.', 'login-armor' ),
+				sprintf(
+					/* translators: %s: WP-CLI command to reset two-factor authentication. */
+					__( 'Ask a site administrator to restart your setup period using “Restart 2FA grace” in the Users list or the command %s. Then sign in and set up two-factor authentication in your profile before the new deadline.', 'login-armor' ),
+					'wp login-armor 2fa reset <user-login>'
+				),
+				__( 'If you did not try to sign in, someone knows your password. Ask the administrator to change it as well.', 'login-armor' ),
+			];
+		} else {
+			$subject = sprintf(
+				/* translators: 1: Site name, 2: Setup deadline. */
+				__( '[%1$s] Set up two-factor authentication before %2$s', 'login-armor' ),
+				$site,
+				$deadline
+			);
+			$body = [
+				sprintf(
+					/* translators: 1: Site home URL, 2: Setup deadline. */
+					__( 'Two-factor authentication is required for your account on %1$s. Set it up before %2$s. After that deadline, sign-in will be refused until a site administrator restarts your setup period.', 'login-armor' ),
+					home_url(),
+					$deadline
+				),
+				__( 'Sign in, open your profile (Users > Profile), and follow the instructions in the two-factor authentication section. If you have already done this, you can ignore this message.', 'login-armor' ),
+			];
+		}
+		if ( ! wp_mail( $user->user_email, $subject, implode( "\n\n", $body ) ) ) {
+			// A slow transport must not clear a newer reservation.
+			if ( $blocked_at ) {
+				delete_user_meta( $user->ID, 'login_armor_2fa_block_mail_at', $blocked_at );
+			} else {
+				delete_user_meta( $user->ID, 'login_armor_2fa_reminder_for', $until );
+			}
 		}
 	}
 

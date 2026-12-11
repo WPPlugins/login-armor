@@ -19,7 +19,9 @@ use LoginArmor\ActivityLog\ActivityLog;
 use LoginArmor\ActivityLog\WebhookDispatcher;
 use LoginArmor\Firewall\Firewall;
 use LoginArmor\GeoIP;
+use LoginArmor\AppPasswords\Usage;
 use LoginArmor\Hardening;
+use LoginArmor\Headless;
 use LoginArmor\HideLogin;
 use LoginArmor\LoginArmor;
 use LoginArmor\PasswordPolicy;
@@ -40,7 +42,7 @@ final class Importer {
 	public const MAX_BYTES = 262144;
 
 	/** Groups written through a module, in the order they are applied (after plain options). */
-	private const GROUP_ORDER = array( 'password_policy', 'session', 'bot_challenge', 'firewall', 'activity_log', 'hardening', 'hide_login' );
+	private const GROUP_ORDER = array( 'password_policy', 'session', 'bot_challenge', 'firewall', 'activity_log', 'headless', 'hardening', 'hide_login' );
 
 	// ------------------------------------------------------------------
 	// Parse
@@ -192,6 +194,7 @@ final class Importer {
 		self::check_two_factor( $state );
 		self::check_brute_force( $state );
 		self::check_hardening( $state );
+		self::check_headless( $state );
 		self::check_monitor_modules( $state );
 
 		$counts = array( 'change' => 0, 'same' => 0 );
@@ -406,6 +409,31 @@ final class Importer {
 				}
 				break;
 
+			case 'headless':
+				$enabled = $value( 'login_armor_headless' );
+				if ( null !== $enabled ) {
+					if ( (bool) $enabled ) {
+						$turned_off = Headless::enable( (int) get_current_user_id() );
+						if ( array() !== $turned_off ) {
+							$warnings[] = self::issue(
+								'headless.enabled',
+								sprintf(
+									/* translators: %s: comma-separated list of hardening toggle names. */
+									__( 'headless mode turned off: %s', 'login-armor' ),
+									implode( ', ', Headless::labels( $turned_off ) )
+								)
+							);
+						}
+					} else {
+						Headless::disable( (int) get_current_user_id() );
+					}
+				}
+				$watch = $value( 'login_armor_app_password_watch' );
+				if ( null !== $watch ) {
+					Usage::set_watching( (bool) $watch );
+				}
+				break;
+
 			case 'hardening':
 				$registry = Registry::entries();
 				$toggles  = $value( Hardening::OPTION_KEY );
@@ -413,8 +441,11 @@ final class Importer {
 					$before = Hardening::get_settings();
 					Hardening::save_settings( (array) $toggles );
 					$after = Hardening::get_settings();
+					// 2.8.0: protect_system_files is the third toggle backed
+					// by an .htaccess block.
 					if ( ( $before['block_php_uploads'] ?? false ) !== ( $after['block_php_uploads'] ?? false )
-						|| ( $before['disable_directory_listing'] ?? false ) !== ( $after['disable_directory_listing'] ?? false ) ) {
+						|| ( $before['disable_directory_listing'] ?? false ) !== ( $after['disable_directory_listing'] ?? false )
+						|| ( $before['protect_system_files'] ?? false ) !== ( $after['protect_system_files'] ?? false ) ) {
 						// Both transients are cleared first, so what is read
 						// back can only have been set by this very sync.
 						delete_transient( 'login_armor_htaccess_write_failed' );
@@ -528,6 +559,10 @@ final class Importer {
 			$state['errors'][] = self::issue( 'activity_webhook.url', __( 'the activity webhook is enabled but has no URL (export with "include webhook URLs" or set it on this site first)', 'login-armor' ) );
 			return;
 		}
+		// 2.11.0: the class lives with the Activity Log module, off by default.
+		if ( $enabled && ! class_exists( WebhookDispatcher::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/WebhookDispatcher.php';
+		}
 		if ( $enabled && '' === (string) get_option( WebhookDispatcher::OPTION_SECRET, '' ) ) {
 			$state['warnings'][] = self::issue( 'activity_webhook', __( 'the signing secret is never transferred: this site will generate its own on first use; copy it to your SIEM from the Activity tab.', 'login-armor' ) );
 		}
@@ -553,6 +588,20 @@ final class Importer {
 		$slug    = (string) self::effective( $state, HideLogin::OPTION_SLUG );
 		if ( $enabled && '' === $slug ) {
 			$state['errors'][] = self::issue( 'hide_login.slug', __( 'Hide Login is enabled but no slug is set (neither in the file nor on this site)', 'login-armor' ) );
+		}
+		// 2.10.0: the screen refuses it, so does the import. Only a file that
+		// switches Hide Login ON is refused: one that keeps it on, or off,
+		// changes nothing about the conflict.
+		$exclusive = HideLogin::get_exclusive_conflict();
+		if ( $enabled && ! HideLogin::is_enabled() && false !== $exclusive ) {
+			$state['errors'][] = self::issue(
+				'hide_login.enabled',
+				sprintf(
+					/* translators: %s: plugin name, e.g. WPS Hide Login. */
+					__( '%s already hides the login page on this site: deactivate it before importing a file that switches Hide Login on', 'login-armor' ),
+					$exclusive
+				)
+			);
 		}
 		$type = (string) self::effective( $state, HideLogin::OPTION_REDIRECT_TYPE );
 		if ( HideLogin::REDIRECT_URL !== $type ) {
@@ -669,6 +718,62 @@ final class Importer {
 			'hardening.force_https',
 			__( 'Force HTTPS can only be enabled from an HTTPS request or on a site whose address is HTTPS: importing it here would make the admin unreachable', 'login-armor' )
 		);
+	}
+
+	/**
+	 * 2.9.0: headless mode keeps two hardening toggles off. A file that itself
+	 * asks for one of them on while the mode ends on is refused whole, like
+	 * every other error of the importer. A toggle that is on only because the
+	 * SITE has it on is not the file's doing: the preview says the mode will
+	 * turn it off, and the incoming value is set to off so that preview and
+	 * application agree.
+	 *
+	 * @param array<string,mixed> $state
+	 */
+	private static function check_headless( array &$state ): void {
+		if ( ! (bool) self::effective( $state, 'login_armor_headless' ) ) {
+			return;
+		}
+
+		$from_file = array();
+		if ( isset( $state['entries'][ Hardening::OPTION_KEY ] ) ) {
+			$raw_toggles = $state['raw'][ Hardening::OPTION_KEY ] ?? array();
+			$from_file   = Headless::conflicts( is_array( $raw_toggles ) ? $raw_toggles : array() );
+			foreach ( $from_file as $key ) {
+				$state['errors'][] = self::issue(
+					'hardening.toggles.' . $key,
+					__( 'cannot be on while headless mode is on: it breaks the front end of a headless site', 'login-armor' )
+				);
+			}
+			// What the site has on is switched off by the mode, not refused.
+			$incoming = (array) $state['entries'][ Hardening::OPTION_KEY ]['incoming'];
+			foreach ( Headless::conflicts( $incoming ) as $key ) {
+				if ( ! in_array( $key, $from_file, true ) ) {
+					$incoming[ $key ] = false;
+				}
+			}
+			self::set_incoming( $state, Hardening::OPTION_KEY, $incoming );
+		}
+
+		if ( Headless::is_enabled() ) {
+			return;
+		}
+
+		// The mode goes from off to on: Headless::enable() will turn off what
+		// the stored toggles have on, whatever the hardening group of the file
+		// says. Hardening::get_settings() reads the site unmasked while the
+		// mode is off.
+		$turned_off = Headless::conflicts( Hardening::get_settings() );
+		if ( array() !== $turned_off ) {
+			$state['warnings'][] = self::issue(
+				'headless.enabled',
+				sprintf(
+					/* translators: %s: comma-separated list of hardening toggle names. */
+					__( 'headless mode will turn off: %s', 'login-armor' ),
+					implode( ', ', Headless::labels( $turned_off ) )
+				)
+			);
+		}
 	}
 
 	/**

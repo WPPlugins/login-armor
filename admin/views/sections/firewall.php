@@ -44,7 +44,7 @@ $la_fw_server_note = array(
 	'unknown'   => __( 'This firewall runs in PHP, so it works regardless of your web server.', 'login-armor' ),
 );
 ?>
-<section class="la-card la-card--section" id="firewall" data-la-section="firewall">
+<section class="la-card la-card--section" id="la-section-firewall" data-la-section="firewall">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -226,10 +226,11 @@ $la_fw_server_note = array(
 						?>
 						<div class="la-toggle-row">
 							<label class="la-toggle">
-								<input type="checkbox" name="firewall_<?php echo esc_attr( $la_k ); ?>" value="1" <?php checked( ! empty( $la_fw[ $la_k ] ) ); ?> />
+								<input type="checkbox" name="firewall_<?php echo esc_attr( $la_k ); ?>" value="1" <?php checked( ! empty( $la_fw[ $la_k ] ) ); ?> aria-labelledby="la-lbl-firewall-<?php echo esc_attr( $la_k ); ?>" />
 								<span class="la-toggle__track"></span>
 							</label>
-							<span class="la-toggle-row__label">
+							<?php // 2.8.0: the switch is named by the sentence beside it: its <label> holds no text. ?>
+							<span class="la-toggle-row__label" id="la-lbl-firewall-<?php echo esc_attr( $la_k ); ?>">
 								<strong><?php echo esc_html( $la_fw_labels[ $la_k ] ); ?></strong>: <?php echo esc_html( $la_desc ); ?>
 							</span>
 						</div>
@@ -254,10 +255,11 @@ $la_fw_server_note = array(
 						?>
 						<div class="la-toggle-row">
 							<label class="la-toggle">
-								<input type="checkbox" name="firewall_<?php echo esc_attr( $la_k ); ?>" value="1" <?php checked( ! empty( $la_fw[ $la_k ] ) ); ?> />
+								<input type="checkbox" name="firewall_<?php echo esc_attr( $la_k ); ?>" value="1" <?php checked( ! empty( $la_fw[ $la_k ] ) ); ?> aria-labelledby="la-lbl-firewall-<?php echo esc_attr( $la_k ); ?>" />
 								<span class="la-toggle__track"></span>
 							</label>
-							<span class="la-toggle-row__label">
+							<?php // 2.8.0: the switch is named by the sentence beside it: its <label> holds no text. ?>
+							<span class="la-toggle-row__label" id="la-lbl-firewall-<?php echo esc_attr( $la_k ); ?>">
 								<strong><?php echo esc_html( $la_fw_labels[ $la_k ] ); ?></strong>: <?php echo esc_html( $la_desc ); ?>
 							</span>
 						</div>

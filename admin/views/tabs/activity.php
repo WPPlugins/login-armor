@@ -111,10 +111,11 @@ if ( ! function_exists( 'login_armor_activity_pill_class' ) ) {
 	function login_armor_activity_pill_class( string $verb ): string {
 		$v = strtolower( $verb );
 		if ( str_contains( $v, 'delete' ) || str_contains( $v, 'trash' ) )                { return 'fail'; }
-		if ( str_contains( $v, 'change' ) || str_contains( $v, 'deactivat' ) )            { return 'warn'; }
+		if ( str_contains( $v, 'change' ) || str_contains( $v, 'deactivat' )
+			|| str_contains( $v, 'detect' ) )                                             { return 'warn'; }
 		if ( str_contains( $v, 'enable' )  || str_contains( $v, 'activat' )
 			|| str_contains( $v, 'create' ) || str_contains( $v, 'restore' )
-			|| str_contains( $v, 'upload' ) )                                             { return 'ok'; }
+			|| str_contains( $v, 'upload' ) || str_contains( $v, 'approve' ) )            { return 'ok'; }
 		if ( str_contains( $v, 'rotat' )   || str_contains( $v, 'update' )
 			|| str_contains( $v, 'install' ) )                                            { return 'info'; }
 		return 'neutral';
@@ -204,6 +205,8 @@ if ( ! function_exists( 'login_armor_action_label' ) ) {
 			case 'LOCKED':      return __( 'LOCKED', 'login-armor' );
 			case 'UNLOCKED':    return __( 'UNLOCKED', 'login-armor' );
 			case 'PURGED':      return __( 'PURGED', 'login-armor' );
+			case 'DETECTED':    return __( 'DETECTED', 'login-armor' );
+			case 'APPROVED':    return __( 'APPROVED', 'login-armor' );
 			default:            return $verb_upper;
 		}
 	}
@@ -247,8 +250,10 @@ if ( ! function_exists( 'login_armor_object_label' ) ) {
 				<?php
 				echo wp_kses_post(
 					sprintf(
-						/* translators: %s: actions in last 7 days (wrapped in <b>). */
-						esc_html__( '%s actions in the last 7 days', 'login-armor' ),
+						esc_html(
+							/* translators: %s: actions in last 7 days (wrapped in <b>). */
+							_n( '%s action in the last 7 days', '%s actions in the last 7 days', $la_act_sum_7d, 'login-armor' )
+						),
 						'<b>' . esc_html( number_format_i18n( $la_act_sum_7d ) ) . '</b>'
 					)
 				);
@@ -516,9 +521,10 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 				</select>
 			</div>
 
-			<div class="la-fb-spacer"></div>
-			<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
-			<a class="la-ghost-btn" href="<?php echo esc_url( $la_act_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+			<div class="la-fb-actions">
+				<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
+				<a class="la-ghost-btn" href="<?php echo esc_url( $la_act_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+			</div>
 		</form>
 
 		<?php if ( empty( $la_act_rows ) ) : ?>
@@ -545,7 +551,8 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 					$la_ago        = login_armor_time_ago( (string) $la_row->log_time );
 
 					$la_action_parts = explode( '_', (string) $la_row->action );
-					$la_action_verb  = strtoupper( end( $la_action_parts ) );
+					// 2.9.0: the one action whose last word is not its verb.
+					$la_action_verb  = 'app_password_new_network' === (string) $la_row->action ? 'DETECTED' : strtoupper( end( $la_action_parts ) );
 					$la_action_text  = login_armor_action_label( $la_action_verb );
 					$la_pill_kind    = login_armor_activity_pill_class( $la_action_verb );
 
@@ -585,10 +592,15 @@ if ( $la_chain_stats['rows_pre_chain'] > 0 ) :
 							<?php if ( '' !== $la_obj_name ) : ?>
 								<code class="la-act-code"><?php echo esc_html( $la_obj_name ); ?></code>
 							<?php else : ?>
-								<span style="color:var(--la-slate-400);">·</span>
+								<span style="color:var(--la-slate-500);">·</span>
 							<?php endif; ?>
 						</span>
-						<span class="la-act-ip la-mono"><?php echo esc_html( (string) $la_row->ip ); ?></span>
+						<?php // 2.10.0: a system entry has no address; an empty cell collapsed and the row lost its fifth column. ?>
+						<?php if ( '' !== (string) $la_row->ip ) : ?>
+							<span class="la-act-ip la-mono"><?php echo esc_html( (string) $la_row->ip ); ?></span>
+						<?php else : ?>
+							<span class="la-act-ip la-mono" style="color:var(--la-slate-500);">·</span>
+						<?php endif; ?>
 					</div>
 				<?php endforeach; ?>
 			</div>

@@ -426,8 +426,9 @@ class TrustedDevices {
 		// required (see class-login-armor.php load_modules), so register() is
 		// reachable even when 2FA is disabled. Gate the actual hook wiring on
 		// the 2FA enable option to preserve the zero-overhead contract: no
-		// hooks attached, no cron scheduled, no work done when module is off.
-		if ( ! get_option( 'login_armor_2fa_enabled', false ) ) {
+		// hooks attached, no cron scheduled, no work done when module is off
+		// (on a single site; see TwoFactor::guards_login() for multisite).
+		if ( ! TwoFactor::guards_login() ) {
 			return;
 		}
 
@@ -445,6 +446,13 @@ class TrustedDevices {
 
 		// Auto-revoke on AUTH_KEY / AUTH_SALT rotation (via existing hook from Lot 10).
 		add_action( 'login_armor_2fa_totp_decrypt_failed', [ self::class, 'on_auth_key_rotation' ] );
+
+		// A multisite site that only guards enrolled accounts (module off)
+		// revokes like the others, a password changed there included, but
+		// schedules nothing: the cleanup runs where the module is on.
+		if ( ! TwoFactor::is_enabled() ) {
+			return;
+		}
 
 		// Weekly cleanup: lazy cleanup in list_for_user() covers hot paths but
 		// a safety-net cron trims abandoned accounts.

@@ -106,7 +106,12 @@ class Honeypot {
 		add_action( 'login_form', [ self::class, 'inject_field' ] );
 		add_action( 'register_form', [ self::class, 'inject_field' ] );
 		add_action( 'lostpassword_form', [ self::class, 'inject_field' ] );
-		add_filter( 'authenticate', [ self::class, 'maybe_block' ], 5, 3 );
+		// After the core credential handlers (20), like the anti-bot proof:
+		// wp_authenticate_username_password() re-checks non-empty credentials
+		// whatever it receives, so an error returned at 5 was replaced by the
+		// user when the password was right, and a bot that filled the trap
+		// with valid credentials was let in. Before the LimitLogin gate (30).
+		add_filter( 'authenticate', [ self::class, 'maybe_block' ], 25, 3 );
 		add_action( 'login_enqueue_scripts', [ self::class, 'inject_inline_css' ] );
 
 		// WooCommerce native forms.

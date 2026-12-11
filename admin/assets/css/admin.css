@@ -136,9 +136,11 @@ html:has(body.login-armor-page) {
 	color: var(--la-slate-900);
 }
 .la-brand__tag {
-	font-size: 9px;
+	/* 2.8.0: 11px, the floor for text across these screens (9px was hard to
+	   read). The tighter letter-spacing keeps the line about as wide. */
+	font-size: 11px;
 	color: var(--la-slate-500);
-	letter-spacing: 2.5px;
+	letter-spacing: 2px;
 	text-transform: uppercase;
 	font-weight: 600;
 	margin-top: 3px;
@@ -206,7 +208,12 @@ html:has(body.login-armor-page) {
     color-scheme: light only;
 }
 
-#la-root {
+/* 2.9.0: the toast zone is a child of <body>, outside #la-root (the save bar
+   rules raise it from there), so it takes the design tokens too, or every
+   toast is bare text with no background, padding or border. Tokens only:
+   the layout of #la-root stays in the rule after this one. */
+#la-root,
+.la-toast-zone {
     /* Common tokens */
     --la-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI',
                     'Helvetica Neue', Arial, sans-serif;
@@ -236,7 +243,11 @@ html:has(body.login-armor-page) {
 
     --la-text:          #1D2327;
     --la-text-muted:    #50575E;
-    --la-text-dim:      #8C8F94;
+    /* 2.8.0: was #8C8F94, 3.1:1 on white, under the 4.5:1 text needs.
+       #646970 (WordPress gray-50) reads 5.5:1 on white and 5.3:1 on the
+       amber and slate tints. The three uses that are not text (sparkline
+       bars, hardening card icon, integrity icon) keep #8C8F94. */
+    --la-text-dim:      #646970;
 
     --la-normal:        #2E7D32;
     --la-elevated:      #B26A00;
@@ -246,7 +257,9 @@ html:has(body.login-armor-page) {
 
     --la-accent:        #E84A2E;
     --la-accent-hover:  #C73D24;
+}
 
+#la-root {
     font-family: var(--la-font-sans);
     font-size: 13px;
     line-height: 1.5;
@@ -466,7 +479,8 @@ details.la-sidebar__section > summary::-webkit-details-marker {
 
 .la-sidebar__section-title:hover,
 details[open] > .la-sidebar__section-title {
-    color: var(--la-accent, #E84A2E);
+    /* 2.8.0: the accent read 3.9:1 as text, its hover shade 5.1:1. */
+    color: var(--la-accent-hover, #C73D24);
 }
 
 .la-sidebar__section-title:focus-visible {
@@ -577,7 +591,9 @@ details.la-sidebar__section[open] {
     align-items: center;
     gap: var(--la-space-1);
     padding: 6px 14px;
-    background: var(--la-accent);
+    /* 2.8.0: white read 3.9:1 on --la-accent, 5.1:1 on its hover shade. A
+       button with no variant (Copy, beside the webhook secret) is one. */
+    background: var(--la-accent-hover);
     color: #FFFFFF;
     border: 0;
     border-radius: var(--la-radius);
@@ -589,20 +605,20 @@ details.la-sidebar__section[open] {
 
 .la-btn:hover,
 #la-root a.la-btn:hover {
-    background: var(--la-accent-hover);
+    background: #A8331F;
     color: #FFFFFF;
     text-decoration: none;
 }
 
 .la-btn--primary {
-    background: var(--la-accent);
+    background: var(--la-accent-hover); /* 2.8.0: see .la-btn */
     color: #FFFFFF;
-    border: 1px solid var(--la-accent);
+    border: 1px solid var(--la-accent-hover);
 }
 
 .la-btn--primary:hover {
-    background: var(--la-accent-hover);
-    border-color: var(--la-accent-hover);
+    background: #A8331F;
+    border-color: #A8331F;
     color: #FFFFFF;
 }
 
@@ -797,7 +813,7 @@ details.la-sidebar__section[open] {
 }
 
 .la-bento-card__badge--on {
-    color: #059669;
+    color: #047857; /* 2.8.0: #059669 read 3.6:1 on #ECFDF5 */
     background: #ECFDF5;
 }
 
@@ -1265,7 +1281,7 @@ details.la-sidebar__section[open] {
 .la-sparkline__bar {
     flex: 1 1 0;
     min-height: 2px;
-    background: var(--la-text-dim);
+    background: #8C8F94; /* 2.8.0: not text, see --la-text-dim */
     border-radius: 2px 2px 0 0;
     transition: background 150ms;
 }
@@ -1523,9 +1539,10 @@ details.la-sidebar__section[open] {
 }
 
 .la-pagination__links .la-pagination__current {
-    background: var(--la-accent);
+    /* 2.8.0: white read 3.9:1 on --la-accent, 5.1:1 on its hover shade. */
+    background: var(--la-accent-hover);
     color: #fff;
-    border-color: var(--la-accent);
+    border-color: var(--la-accent-hover);
 }
 
 /* ---------- Incident drill-down ---------- */
@@ -1583,7 +1600,7 @@ details.la-sidebar__section[open] {
 .la-drill__ua-list li {
     padding: 4px 0;
     border-bottom: 1px dashed var(--la-border-subtle);
-    word-break: break-all;
+    overflow-wrap: anywhere;
 }
 
 .la-drill__ua-list li:last-child {
@@ -1687,8 +1704,10 @@ body.login-armor-page #la-root {
    Design: Apple Security / High-End Light Mode
    ======================================================================== */
 
-/* --- Design tokens (Lot 5bis: Apple Security light) --- */
-#la-root {
+/* --- Design tokens (Lot 5bis: Apple Security light) ---
+   2.9.0: given to the toast zone too, see the first token rule. */
+#la-root,
+.la-toast-zone {
     --la-amber: #FFD600;
     --la-amber-dark: #F5C800;
     --la-amber-bg: rgba(255,214,0,.08);
@@ -1823,7 +1842,7 @@ body.login-armor-page #la-root {
 
 .la-status-pill--on {
     background: var(--la-emerald-bg);
-    color: #059669;
+    color: #047857; /* 2.8.0: #059669 read 3.5:1 on this tint */
     border: 1.5px solid var(--la-emerald-border);
 }
 
@@ -1888,7 +1907,7 @@ body.login-armor-page #la-root {
 
 #la-root .la-btn--danger {
     padding: 6px 16px !important;
-    color: #DC2626 !important;
+    color: #B91C1C !important; /* 2.8.0: #DC2626 read 4.4:1 on #FEF2F2 */
     background: #FEF2F2 !important;
     border: 1px solid #FEE2E2 !important;
     border-radius: 8px !important;
@@ -2082,7 +2101,7 @@ body.login-armor-page #la-root {
 
 #la-root .la-slug-result__note {
     font-size: 11px;
-    color: #16A34A;
+    color: #15803D; /* 2.8.0: #16A34A read 3.1:1 on #F0FDF4 */
 }
 
 /* --- Radio cards --- */
@@ -2263,14 +2282,14 @@ body.login-armor-page #la-root {
     border: 1px solid var(--la-slate-200);
     border-radius: 5px;
     overflow-x: auto;
-    word-break: break-all;
+    overflow-wrap: anywhere;
 }
 
 .la-recovery__body code:not(.la-cli) {
     font-family: var(--la-font-mono);
     font-size: 11px;
     background: var(--la-bg-1);
-    color: var(--la-emerald);
+    color: #047857; /* 2.8.0: the emerald read 2.5:1 on white */
     padding: 3px 8px;
     border-radius: 4px;
     border: 1px solid var(--la-line);
@@ -2336,7 +2355,7 @@ body.login-armor-page #la-root {
 
 .la-hide-disabled__warning-text span {
     font-size: 13px;
-    color: #A16207;
+    color: #854D0E; /* 2.8.0: #A16207 read 4.4:1 on the amber panel */
     line-height: 1.5;
 }
 
@@ -2495,7 +2514,7 @@ body.login-armor-page #la-root {
 
 .la-hardening-defaults__hint {
     font-size: 12px;
-    color: #94A3B8;
+    color: #64748B; /* 2.8.0: #94A3B8 read 2.6:1 */
     font-style: italic;
 }
 
@@ -2514,7 +2533,7 @@ body.login-armor-page #la-root {
 .la-harden-card__icon svg {
     width: 20px;
     height: 20px;
-    stroke: var(--la-text-dim);
+    stroke: #8C8F94; /* 2.8.0: an icon, see --la-text-dim */
     fill: none;
     stroke-width: 1.5;
 }
@@ -2596,6 +2615,17 @@ body.login-armor-page #la-root {
 
 .la-toggle input:checked + .la-toggle__track {
     background: var(--la-emerald);
+}
+
+/* 2.9.0: a switch headless mode keeps off. The checkbox is invisible, so the
+   track carries the greyed look. */
+.la-toggle input:disabled {
+    cursor: not-allowed;
+}
+
+.la-toggle input:disabled + .la-toggle__track {
+    opacity: .45;
+    cursor: not-allowed;
 }
 
 .la-toggle input:checked + .la-toggle__track::after {
@@ -2942,7 +2972,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 
 .la-number-field__hint {
     font-size: 11px;
-    color: #94A3B8;
+    color: #64748B; /* 2.8.0: #94A3B8 read 2.5:1 on #F8FAFC */
 }
 
 .la-number-field--full {
@@ -3017,9 +3047,9 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 
 .la-inline-field__label {
     font-family: var(--la-font-mono);
-    font-size: 10px;
+    font-size: 11px; /* 2.8.0: was 10px */
     font-weight: 700;
-    color: #94A3B8;
+    color: #64748B; /* 2.8.0: #94A3B8 read 2.6:1 */
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -3055,7 +3085,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 
 .la-inline-field__suffix {
     font-size: 11px;
-    color: #94A3B8;
+    color: #64748B; /* 2.8.0: #94A3B8 read 2.6:1 */
     margin-top: 2px;
 }
 
@@ -3094,7 +3124,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
     border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
-    color: #059669;
+    color: #047857; /* 2.8.0: #059669 read 3.6:1 on #ECFDF5 */
     cursor: pointer;
     transition: all 150ms;
 }
@@ -3320,7 +3350,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 
 .la-badge--warn {
 	background: rgba(245, 158, 11, 0.1);
-	color: #d97706;
+	color: #92400e; /* 2.8.0: #d97706 read 3:1 on this tint */
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -3337,7 +3367,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
     line-height: 1.65;
     color: var(--la-text);
     white-space: pre-wrap;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     max-height: 320px;
     overflow: auto;
 }
@@ -3415,7 +3445,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 .la-kv-row__val {
     color: var(--la-text);
     flex: 1;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     min-width: 0;
 }
 
@@ -3719,7 +3749,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 
 .la-hero__mid { position: relative; z-index: 1; }
 .la-hero__kicker {
-	font-size: 10px;
+	font-size: 11px; /* 2.8.0: was 10px, raised with the live mark beside it */
 	font-weight: 700;
 	letter-spacing: 2.5px;
 	color: var(--la-slate-400);
@@ -3734,7 +3764,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	align-items: center;
 	gap: 5px;
 	color: var(--la-emerald);
-	font-size: 9px;
+	font-size: 11px; /* 2.8.0: was 9px */
 }
 .la-hero__live::before {
 	content: '';
@@ -3840,7 +3870,11 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-weight: 600;
 }
 
-@media (max-width: 1100px) {
+/* 2.8.1: 1140, not 1100. Just above 1100px of window, the middle column of
+   the three-column band was 4px narrower than "protégé.", the longest word of
+   "Votre site est bien protégé." (the band of a site with nothing open, seen
+   on cours-ndrc.fr), and the title ran out of its column. */
+@media (max-width: 1140px) {
 	.la-hero {
 		grid-template-columns: auto minmax(0, 1fr);
 		gap: 32px;
@@ -3853,7 +3887,12 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 		margin-top: 4px;
 		width: 100%;
 		justify-content: space-between;
-		grid-template-columns: repeat(4, max-content);
+		/* 2.8.0: auto, not max-content. The breakpoint follows the window,
+		   not the card: at 721px, menu folded, the four figures needed 638px
+		   in 603 and "Data leak" was cut at the card's edge. auto tracks keep
+		   their natural width when there is room and let a label take two
+		   lines when there is not. */
+		grid-template-columns: repeat(4, auto);
 	}
 	.la-hero__m:nth-child(2n+1) { border-left: 1px solid rgba(255,255,255,0.1); padding-left: 28px; }
 	.la-hero__m:first-child { border-left: none; padding-left: 0; }
@@ -3872,7 +3911,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	.la-hero__num { font-size: 80px; }
 	.la-hero__title { font-size: 26px; }
 	.la-hero__kicker { flex-wrap: wrap; }
-	.la-hero__metrics { grid-template-columns: repeat(2, max-content); column-gap: 20px; row-gap: 14px; }
+	.la-hero__metrics { grid-template-columns: repeat(2, auto); column-gap: 20px; row-gap: 14px; }
 	.la-hero__m { padding-left: 18px; }
 	.la-hero__m:nth-child(2n+1) { border-left: none; padding-left: 0; }
 }
@@ -3923,8 +3962,9 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	gap: 8px;
 }
 .la-card__title-tiny {
-	font-size: 10px;
-	color: var(--la-slate-400);
+	/* 2.8.0: 11px and slate-500 (4.8:1): 10px slate-400 read 2.6:1. */
+	font-size: 11px;
+	color: var(--la-slate-500);
 	letter-spacing: 1.5px;
 	text-transform: uppercase;
 	font-weight: 600;
@@ -3998,16 +4038,19 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	line-height: 1.3;
 }
 .la-mod__state {
-	font-size: 10px;
+	/* 2.8.0: 11px (was 10px), with the letter-spacing that keeps its width. */
+	font-size: 11px;
 	text-transform: uppercase;
-	letter-spacing: 1px;
+	letter-spacing: 0.6px;
 	font-weight: 600;
 	padding: 3px 8px;
 	border-radius: var(--la-r-pill-sm);
 	white-space: nowrap;
 }
-.la-mod--on .la-mod__state { background: var(--la-emerald-light); color: var(--la-emerald-dark); }
-.la-mod--off .la-mod__state { background: var(--la-red-light); color: var(--la-red); }
+/* 2.8.0: text darker than the icons of the same state, which stay as they
+   are: emerald-dark read 3.3:1 on its tint and the red 3.1:1 on its own. */
+.la-mod--on .la-mod__state { background: var(--la-emerald-light); color: #047857; }
+.la-mod--off .la-mod__state { background: var(--la-red-light); color: #b91c1c; }
 /* `warn` state: module is active but reports something needing admin
  * attention (e.g. Breach Check with flagged accounts). Amber icon
  * pad + amber pill, border amplified a bit so the card stands out
@@ -4083,7 +4126,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-size: 10px;
 	font-weight: 600;
 	line-height: 1;
-	color: var(--la-slate-400, #94a3b8);
+	color: var(--la-slate-500, #64748b); /* 2.8.0: slate-400 read 2.6:1 */
 	background: rgba(255, 255, 255, 0.85);
 	padding: 1px 3px;
 	border-radius: 3px;
@@ -4123,16 +4166,45 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 		50%      { transform: translate(-50%, -50%) scale(1.35); }
 	}
 }
+/* 2.7.8: the line is revealed from left to right instead of being walked in by
+   a dash. It used to ship with pathLength="1", stroke-dasharray="1" and an
+   offset taken from 1 to 0, a dash as long as the path. But non-scaling-stroke
+   above lays dashes out on the screen, not in the viewBox: the dash was as
+   long as the path in viewBox units, and the line stopped short wherever the
+   chart is drawn larger than 300 x 200 pixels, which is most screens. Measured
+   on the production site, in Chromium, Firefox and WebKit alike. A clip knows
+   nothing of dashes, and the path is drawn left to right, so uncovering it
+   from the left draws it. Neither animation keeps a fill after it ends:
+   nothing is clipped or hidden once they have run, and a browser that runs
+   neither, or a visitor who asked for less motion, gets the finished chart.
+   The insets reach 10 units past each edge, so the stroke and its round caps
+   are never trimmed on the way. The area still lands with the line. */
+@media (prefers-reduced-motion: no-preference) {
+	.la-chart__line {
+		animation: la-chart-draw 1.4s cubic-bezier(.2, .7, .2, 1);
+	}
+	.la-chart__area {
+		animation: la-chart-area .42s ease-out .98s backwards;
+	}
+	@keyframes la-chart-draw {
+		from { clip-path: inset(-10px calc(100% + 10px) -10px -10px); }
+		to   { clip-path: inset(-10px -10px -10px -10px); }
+	}
+	@keyframes la-chart-area {
+		from { opacity: 0; }
+		to   { opacity: 1; }
+	}
+}
 .la-chart__foot {
 	display: flex;
 	justify-content: space-between;
 	font-size: 11px;
-	color: var(--la-slate-400);
+	color: var(--la-slate-500); /* 2.8.0: slate-400 read 2.6:1 */
 	font-weight: 500;
 	/* See .la-chart above: the other half of the vertical centring. */
 	margin-bottom: auto;
 }
-.la-chart__highlight { color: var(--la-red); font-weight: 600; }
+.la-chart__highlight { color: #b91c1c; font-weight: 600; } /* 2.8.0: the red read 3.8:1 */
 
 /* ============================================================================ */
 /* === LOT 18 OVERVIEW EVENTS + ACTION BANNER ================================ */
@@ -4148,7 +4220,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-size: 10px;
 	font-weight: 600;
 	letter-spacing: 1.2px;
-	color: var(--la-emerald-dark);
+	color: #047857; /* 2.8.0: emerald-dark read 3.3:1 on its tint */
 	text-transform: uppercase;
 	background: var(--la-emerald-light);
 	padding: 3px 9px;
@@ -4197,7 +4269,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 .la-evt-head,
 .la-live-events__row {
 	display: grid;
-	/* IP column widened 150→190 + word-break on .la-live-events__ip
+	/* IP column widened 150→190 + a word break on .la-live-events__ip
 	 * so long IPv6 fit without bleeding into the user column. */
 	grid-template-columns: 70px 60px 190px minmax(0, 1fr) 90px;
 	gap: 14px;
@@ -4210,7 +4282,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-size: 10px;
 	letter-spacing: 1.5px;
 	text-transform: uppercase;
-	color: var(--la-slate-400);
+	color: var(--la-slate-500); /* 2.8.0: slate-400 read 2.6:1 */
 	font-weight: 600;
 	padding: 8px;
 	border-bottom: 1px solid var(--la-slate-200);
@@ -4225,16 +4297,19 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-size: 12px;
 }
 .la-badge {
-	font-size: 10px;
+	/* 2.8.0: 11px (was 10px); the letter-spacing gives back the width, the
+	   status column of the Events table is 64 to 70px wide. */
+	font-size: 11px;
 	font-weight: 700;
-	letter-spacing: 1px;
+	letter-spacing: 0.5px;
 	text-transform: uppercase;
 	padding: 3px 8px;
 	border-radius: var(--la-r-pill-sm);
 	text-align: center;
 }
-.la-badge--ok   { background: var(--la-emerald-light); color: var(--la-emerald-dark); }
-.la-badge--fail { background: var(--la-red-light); color: var(--la-red); }
+/* 2.8.0: emerald-dark read 3.3:1 on its tint, the red 3.1:1 on its own. */
+.la-badge--ok   { background: var(--la-emerald-light); color: #047857; }
+.la-badge--fail { background: var(--la-red-light); color: #b91c1c; }
 .la-badge--lock { background: var(--la-amber-light); color: #92400e; }
 
 .la-live-events__ip {
@@ -4245,8 +4320,8 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-size: 12px;
 	color: var(--la-slate-700);
 	min-width: 0;
+	/* 2.7.8: no word-break: break-all, see .la-evt-ip. */
 	overflow-wrap: anywhere;
-	word-break: break-all;
 	line-height: 1.3;
 }
 .la-live-events__globe { color: var(--la-slate-400); flex-shrink: 0; }
@@ -4268,7 +4343,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	font-size: 11px;
 	flex-shrink: 0;
 }
-.la-live-events__avatar--fail { background: var(--la-red-light); color: var(--la-red); }
+.la-live-events__avatar--fail { background: var(--la-red-light); color: #b91c1c; } /* 2.8.0: the initial read 3.1:1 */
 .la-live-events__avatar--lock { background: var(--la-amber-light); color: #92400e; }
 .la-live-events__detail { min-width: 0; line-height: 1.3; }
 .la-live-events__detail b {
@@ -4283,19 +4358,22 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 .la-live-events__detail small {
 	display: block;
 	font-size: 11px;
-	color: var(--la-slate-500);
+	color: var(--la-slate-600); /* 2.8.0: slate-500 read 4.3:1 on a highlighted row */
 	margin-top: 1px;
 	overflow-wrap: anywhere;
 }
-.la-live-events__detail small.is-bad { color: var(--la-red); }
+.la-live-events__detail small.is-bad { color: #b91c1c; } /* 2.8.0: the red read 3.8:1 */
+/* 2.7.8: spaces around the dot in the markup, where a line may break, and a
+   margin that keeps the gap it had: the dot was glued to the browser name,
+   and the action, the dot and the browser broke as one word. */
 .la-live-events__sep {
 	color: var(--la-slate-300);
-	margin: 0 5px;
+	margin: 0 2px;
 }
 
 .la-live-events__ago {
 	font-size: 11px;
-	color: var(--la-slate-400);
+	color: var(--la-slate-500); /* 2.8.0: slate-400 read 2.6:1 */
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
@@ -4449,10 +4527,12 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	color: var(--la-slate-900);
 }
 .la-page-header .la-kicker {
-	font-size: 10px;
+	/* 2.8.0: 11px and slate-600: the header sits on the page background
+	   (#F0F0F1), where slate-500 read 4.2:1. */
+	font-size: 11px;
 	font-weight: 700;
 	letter-spacing: 2.5px;
-	color: var(--la-slate-500);
+	color: var(--la-slate-600);
 	text-transform: uppercase;
 	margin-bottom: 6px;
 	display: block;
@@ -4466,7 +4546,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 }
 .la-page-header .la-count {
 	font-size: 15px;
-	color: var(--la-slate-500);
+	color: var(--la-slate-600); /* 2.8.0: see .la-kicker above */
 	font-weight: 500;
 	margin-left: 10px;
 }
@@ -4486,8 +4566,13 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	.la-page-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Filter bar (shared across Incidents/Events/Activity) */
+/* Filter bar (shared across Incidents/Events/Activity).
+   One height for every field and button of the bar (2.7.9). WordPress gives a
+   list a unitless line height meant for a list with no vertical padding, and
+   the bar added 7px above and below: a list stood at 51px (48.5 under 783px)
+   beside 40px text fields and 30px buttons, its label a line above theirs. */
 .la-filter-bar {
+	--la-fb-h: 40px;
 	display: flex;
 	gap: 12px;
 	align-items: flex-end;
@@ -4506,21 +4591,47 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	color: var(--la-slate-500);
 	text-transform: uppercase;
 }
+/* background-color, never the shorthand: the shorthand wiped the arrow
+   WordPress draws on every list, and the lists looked like the text fields. */
 .la-fb-field select,
 .la-fb-field input {
 	font-family: inherit;
 	font-size: 13px;
-	padding: 7px 10px;
 	border: 1px solid var(--la-slate-200);
 	border-radius: var(--la-r-btn);
-	background: #fff;
+	background-color: #fff;
 	color: var(--la-slate-900);
 	outline: none;
 	transition: border-color 0.15s;
 }
+.la-fb-field select,
+.la-fb-field input:not([type="checkbox"]) {
+	box-sizing: border-box;
+	height: var(--la-fb-h);
+	min-height: var(--la-fb-h);
+	padding: 0 10px;
+}
+/* Room for the arrow, drawn 8px from the right edge and 16px wide. */
+.la-fb-field select {
+	padding-right: 28px;
+	line-height: calc(var(--la-fb-h) - 2px);
+}
 .la-fb-field select:focus,
 .la-fb-field input:focus { border-color: var(--la-slate-500); }
-.la-fb-spacer { flex: 1; min-width: 10px; }
+/* Filter and Reset wrap together, kept to the right: alone, Reset went to a
+   line of its own whenever the fields filled the first one. */
+.la-fb-actions {
+	display: flex;
+	gap: 8px;
+	margin-left: auto;
+}
+#la-root .la-filter-bar .la-ghost-btn {
+	box-sizing: border-box;
+	height: var(--la-fb-h);
+	padding-top: 0;
+	padding-bottom: 0;
+	justify-content: center;
+}
 /* A filter that is a toggle, not a select: the label sits beside its box and
    keeps its normal case, because "Include observations" is a sentence, not a
    column heading. */
@@ -4529,7 +4640,7 @@ body.login-armor-page:has(.la-sticky-bar--visible) .la-toast-zone {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding-bottom: 7px;
+	min-height: var(--la-fb-h);
 	font-size: 12px;
 	letter-spacing: 0;
 	text-transform: none;
@@ -4600,7 +4711,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-primary-btn:hover { background: #000; transform: translateY(-1px); color: #fff; }
 #la-root .la-danger-btn {
-	background: var(--la-red);
+	background: #b91c1c; /* 2.8.0: white read 3.8:1 on the red, 6.5:1 here */
 	color: #fff;
 	border: none;
 	padding: 8px 14px;
@@ -4615,7 +4726,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	transition: background-color 0.15s, transform 0.15s;
 	text-decoration: none;
 }
-#la-root .la-danger-btn:hover { background: #b91c1c; transform: translateY(-1px); color: #fff; text-decoration: none; }
+#la-root .la-danger-btn:hover { background: #991b1b; transform: translateY(-1px); color: #fff; text-decoration: none; }
 
 /* Guide side-panel, in .la-page-grid's second column. It scrolls with the page.
    Until 2.7.6 it was position: sticky at 120px, and that never did what it
@@ -4741,25 +4852,28 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	font-size: 10px;
+	/* 2.8.0: 11px (was 10px), with the letter-spacing that keeps its width. */
+	font-size: 11px;
 	font-weight: 700;
-	letter-spacing: 1px;
+	letter-spacing: 0.6px;
 	text-transform: uppercase;
 	padding: 3px 8px;
 	border-radius: var(--la-r-pill-sm);
 	white-space: nowrap;
 }
-.la-pill--high { background: #fef2f2; color: var(--la-red); border: 1px solid #fecaca; }
+/* 2.8.0: red and emerald text read under 4.5:1 on their tints (3.4, 3.1,
+   3.3) and on white (3.8). */
+.la-pill--high { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .la-pill--med  { background: var(--la-amber-light); color: #92400e; border: 1px solid #fde68a; }
 .la-pill--low  { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
 .la-pill--info { background: #dbeafe; color: #1e40af; }
 .la-pill--warn { background: var(--la-amber-light); color: #92400e; }
-.la-pill--ok   { background: var(--la-emerald-light); color: var(--la-emerald-dark); }
-.la-pill--fail { background: var(--la-red-light); color: var(--la-red); }
+.la-pill--ok   { background: var(--la-emerald-light); color: #047857; }
+.la-pill--fail { background: var(--la-red-light); color: #b91c1c; }
 .la-pill--neutral { background: var(--la-slate-100); color: var(--la-slate-600); }
 .la-pill--resolved {
 	background: transparent;
-	color: var(--la-emerald-dark);
+	color: #047857;
 	padding: 3px 0;
 }
 .la-pill--resolved::before {
@@ -4889,6 +5003,15 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	color: var(--la-slate-800);
 	overflow-wrap: anywhere;
 }
+/* 2.8.0: shown instead of "Block subnet" when the network holds the
+   administrator's own address, which the server refuses to block. */
+.la-own-network {
+	align-self: center;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--la-slate-600);
+}
+
 .la-incident__actions {
 	display: flex;
 	gap: 8px;
@@ -4978,12 +5101,20 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	   see "TABLES THAT FOLLOW THEIR OWN WIDTH" at the end of this file. */
 	container: la-events / inline-size;
 }
+/* 2.8.0: the two boxes that scroll take the keyboard focus, to be scrolled
+   without a mouse (this table and the headers preview of the Settings tab):
+   they show it. */
+#la-root .la-events-wrap:focus-visible,
+#la-root .la-code-preview[data-la-headers-preview]:focus-visible {
+	outline: 2px solid var(--la-slate-500, #64748b);
+	outline-offset: 2px;
+}
 .la-events-wrap .la-evt-head,
 .la-events-wrap .la-evt-row {
 	display: grid;
 	/* IPv6 addresses (e.g. 2001:67c:289c:4::131) need more than 150px at
 	 * 12.5px mono to fit on a single line. Widen the IP column and allow
-	 * break-all fallback on .la-evt-ip so very long IPv6 wrap inside the
+	 * a word break on .la-evt-ip so very long IPv6 wrap inside the
 	 * cell instead of overflowing into "User · action" (reported by beta
 	 * tester 2026-04-19 on cours-ndrc.fr).
 	 * minmax(0, ...) on the two flexible tracks: the heading and every row
@@ -5024,8 +5155,8 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	flex-direction: column;
 }
 .la-events-wrap .la-evt-t small {
-	font-size: 10px;
-	color: var(--la-slate-400);
+	font-size: 11px; /* 2.8.0: 11px and slate-500, 10px slate-400 read 2.6:1 */
+	color: var(--la-slate-500);
 	font-weight: 400;
 	margin-top: 1px;
 }
@@ -5036,12 +5167,11 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	font-size: 12.5px;
 	color: var(--la-slate-700);
 	/* Allow long IPv6 to wrap inside the cell rather than bleed right.
-	 * overflow-wrap: anywhere targets the colon-separated hextets
-	 * specifically; word-break: break-all is the universal fallback for
-	 * browsers that do not yet support `anywhere`. */
+	 * 2.7.8: overflow-wrap only. word-break: break-all, kept as a fallback
+	 * for browsers older than WordPress supports, also breaks a word that
+	 * would fit on the next line: it cut IPv4 addresses after any digit. */
 	min-width: 0;
 	overflow-wrap: anywhere;
-	word-break: break-all;
 	line-height: 1.3;
 }
 .la-events-wrap .la-evt-ip svg { color: var(--la-slate-400); flex-shrink: 0; }
@@ -5057,13 +5187,13 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	font-size: 11px;
 	flex-shrink: 0;
 }
-.la-evt-user.is-fail .la-evt-avatar { background: var(--la-red-light); color: var(--la-red); }
+.la-evt-user.is-fail .la-evt-avatar { background: var(--la-red-light); color: #b91c1c; } /* 2.8.0: the initial read 3.1:1 */
 .la-evt-detail { min-width: 0; line-height: 1.3; }
 /* An account name is often an e-mail address, one word of forty characters:
    it breaks inside its cell instead of running over the next one. */
 .la-evt-detail b { display: block; font-weight: 600; font-size: 13px; color: var(--la-slate-900); overflow-wrap: anywhere; }
 .la-evt-detail small { display: block; font-size: 11px; color: var(--la-slate-500); overflow-wrap: anywhere; }
-.la-evt-detail small.is-bad { color: var(--la-red); }
+.la-evt-detail small.is-bad { color: #b91c1c; } /* 2.8.0: the red read 3.8:1 */
 
 .la-evt-ua {
 	display: inline-flex;
@@ -5176,8 +5306,8 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	flex-direction: column;
 }
 .la-act-t small {
-	font-size: 10px;
-	color: var(--la-slate-400);
+	font-size: 11px; /* 2.8.0: 11px and slate-500, 10px slate-400 read 2.6:1 */
+	color: var(--la-slate-500);
 	font-weight: 400;
 	margin-top: 1px;
 }
@@ -5494,7 +5624,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	flex: none;
 	font-size: 11.5px;
 	font-weight: 600;
-	color: var(--la-slate-400, #94a3b8);
+	color: var(--la-slate-500, #64748b); /* 2.8.0: slate-400 read 2.6:1 */
 	background: #fff;
 	border: 1px solid #e2e8f0;
 	border-radius: 999px;
@@ -5763,12 +5893,101 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	outline: none;
 }
 
+/* 2.8.0: the Disable button of a module is no longer inside its <summary>
+   (axe nested-interactive: the summary is the control that opens the
+   module, and a button inside it is not announced as a control of its own).
+   The row keeps a hidden copy of the button, the slot, which holds the place
+   and the width the button had, in every language and at every width (the
+   480px block further down still moves it under the text). The button
+   follows the <details>, in .la-setting-item, and is drawn over the slot. */
+#la-root .la-setting-item {
+	position: relative;
+}
+#la-root .la-setting-row__disable--slot {
+	visibility: hidden;
+}
+#la-root .la-setting-item > .la-setting-row__disable {
+	position: absolute;
+	z-index: 1;
+}
+/* Anchor positioning puts it exactly on the slot, open or closed, whatever
+   the height of the row. */
+@supports (anchor-name: --la-probe) {
+	#la-root .la-setting-item {
+		anchor-scope: --la-disable-slot;
+	}
+	#la-root .la-setting-row__disable--slot {
+		anchor-name: --la-disable-slot;
+	}
+	#la-root .la-setting-item > .la-setting-row__disable {
+		position-anchor: --la-disable-slot;
+		/* The slot is visibility: hidden, which the default anchors-visible
+		   reads as an anchor out of sight: the button went with it. */
+		position-visibility: always;
+		top: anchor(top);
+		left: anchor(left);
+	}
+}
+/* Without it, the same place from the measures of the row: 1px of border,
+   18px and 20px of padding, a 44px icon, a 14px chevron and 12px gaps. A
+   closed module is its row alone, so the middle of the item is the middle of
+   the row; an open one is centred on the icon, as the row is whenever its
+   text holds in the height of the icon. */
+@supports not (anchor-name: --la-probe) {
+	#la-root .la-setting-item > .la-setting-row__disable {
+		top: 41px;
+		right: 47px;
+		transform: translateY(-50%);
+	}
+	#la-root .la-setting-item:has(> .la-setting-wrapper:not([open])) > .la-setting-row__disable {
+		top: 50%;
+	}
+	@media (max-width: 480px) {
+		/* Under the text, on the second line of the row: from the bottom of
+		   a closed module (1px of border, 16px of padding; 14px, the icon
+		   and a gap from the left), after the body of an open one. */
+		#la-root .la-setting-item > .la-setting-row__disable {
+			top: auto;
+			right: auto;
+			bottom: 17px;
+			left: 71px;
+			transform: none;
+		}
+		#la-root .la-setting-item:has(> .la-setting-wrapper:not([open])) > .la-setting-row__disable {
+			top: auto;
+		}
+		#la-root .la-setting-item:has(> .la-setting-wrapper[open]) > .la-setting-row__disable {
+			position: static;
+			margin: 8px 0 0 71px;
+		}
+	}
+}
+/* It belonged to the row: pointing at it lights the row, and the row lifts it
+   along when it lifts. */
+#la-root .la-setting-item:has(> .la-setting-row__disable:hover) > .la-setting-wrapper > .la-setting-row {
+	border-color: var(--la-slate-300);
+	background: var(--la-slate-50);
+	transform: translateY(-1px);
+}
+#la-root .la-setting-item:has(> .la-setting-wrapper > .la-setting-row:hover) > .la-setting-row__disable,
+#la-root .la-setting-item:has(> .la-setting-row__disable:hover) > .la-setting-row__disable {
+	translate: 0 -1px;
+}
+/* The settings search hides a module with [hidden] on its <details>: the
+   button goes with it, and so does the item where :has() is known. */
+#la-root .la-setting-wrapper[hidden] + .la-setting-row__disable {
+	display: none;
+}
+#la-root .la-setting-item:has(> .la-setting-wrapper[hidden]) {
+	display: none;
+}
+
 /* Pills on the summary row use the handoff pill tokens (ok/warn/neutral). */
 .la-setting-row .la-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 9.5px;
+	font-size: 11px; /* 2.8.0: was 9.5px */
 	font-weight: 700;
 	letter-spacing: 0.6px;
 	text-transform: uppercase;
@@ -5903,9 +6122,10 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 
 /* --- O3: chart footer dynamic variants --- */
-#la-root .la-chart__highlight--fail  { color: var(--la-red); font-weight: 600; }
-#la-root .la-chart__highlight--ok    { color: var(--la-emerald-dark); font-weight: 600; }
-#la-root .la-chart__highlight--muted { color: var(--la-slate-400); font-weight: 500; }
+/* 2.8.0: the three read under 4.5:1 on white (3.8, 3.8 and 2.6). */
+#la-root .la-chart__highlight--fail  { color: #b91c1c; font-weight: 600; }
+#la-root .la-chart__highlight--ok    { color: #047857; font-weight: 600; }
+#la-root .la-chart__highlight--muted { color: var(--la-slate-500); font-weight: 500; }
 
 /* --- O4: Overview live-events Time column wider (70 → 80) + IP 150 → 190 for IPv6 --- */
 #la-root .la-events-card .la-evt-head,
@@ -5923,10 +6143,28 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	}
 }
 
+/* 2.8.0: the four-column layout above follows the CARD, not the window. The
+   720px media query only met it on a phone; at 721px, with the admin menu
+   folded, the card is 667px and the account column was left 75px: an address
+   such as jean@client.fr broke in the middle. */
+#la-root .la-events-card {
+	container: la-live / inline-size;
+}
+@container la-live (max-width: 700px) {
+	#la-root .la-events-card .la-evt-head,
+	#la-root .la-events-card .la-live-events__row {
+		grid-template-columns: 60px 50px minmax(0, 1fr) 80px;
+	}
+	#la-root .la-events-card .la-evt-head span:nth-child(3),
+	#la-root .la-events-card .la-live-events__row .la-live-events__ip {
+		display: none;
+	}
+}
+
 /* --- O5: fail avatar initial readable weight --- */
 #la-root .la-live-events__avatar--fail {
 	background: var(--la-red-light);
-	color: var(--la-red);
+	color: #b91c1c; /* 2.8.0: see .la-live-events__avatar--fail above */
 	font-weight: 700;
 }
 
@@ -6053,9 +6291,9 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	position: absolute;
 	top: 8px;
 	right: 8px;
-	font-size: 9px;
+	font-size: 11px; /* 2.8.0: was 9px, letter-spacing was 1px */
 	font-weight: 700;
-	letter-spacing: 1px;
+	letter-spacing: 0.5px;
 	text-transform: uppercase;
 	background: var(--la-gold);
 	color: var(--la-navy);
@@ -6088,8 +6326,20 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	font-size: 12px;
 	margin-top: 8px;
 }
-#la-root .la-danger-note svg { color: #f59e0b; }
+#la-root .la-danger-note svg { color: #f59e0b; flex-shrink: 0; }
 #la-root .la-danger-note strong { color: #92400e; }
+/* 2.11.0: the nginx rule shown under a toggle that does nothing on nginx. */
+#la-root .la-inert-rule { margin-top: 6px; font-size: 12px; }
+#la-root .la-inert-rule summary { cursor: pointer; }
+#la-root .la-inert-rule pre {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	background: #f6f7f7;
+	border-radius: 4px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+#la-root .la-inert-rule pre code { background: none; padding: 0; }
 
 /* --- I2: resolved card left-border full opacity --- */
 #la-root .la-incident--resolved {
@@ -6179,7 +6429,12 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	font-size: 13px;
 	color: var(--la-slate-800);
 	margin: 0;
-	word-break: break-all;
+	/* 2.7.8: overflow-wrap, not word-break: break-all. break-all breaks at
+	   the end of the line whatever stands there, so on a telephone the date
+	   of first and last sight came out "2026-09-23 14:1" over "4:34". The
+	   space before the time is where it breaks now, and only an address
+	   longer than the cell is cut inside. */
+	overflow-wrap: anywhere;
 }
 
 #la-root .la-inc-hero__actions {
@@ -6195,6 +6450,12 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	#la-root .la-inc-hero__metrics,
 	#la-root .la-inc-hero__tech { grid-template-columns: repeat(2, 1fr); }
 	#la-root .la-inc-hero__export { margin-left: 0; }
+}
+/* 2.7.8: on a telephone, one fact a line. Two columns left an address 92px
+   at 320px of window and 113px at 360, and 169.150.196.134 broke in its
+   middle there (seen on the production site); it fits from 128px. */
+@media (max-width: 480px) {
+	#la-root .la-inc-hero__tech { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Explainer */
@@ -6238,6 +6499,12 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 /* Section head (reused) */
 #la-root .la-inc-section-head {
 	display: flex;
+	/* 2.8.1: the note below the timeline title ("matched" and "related"
+	   events) was squeezed next to it and ran 18px out of a 390px screen,
+	   on an incident of cours-ndrc.fr whose events carry both badges. It
+	   goes to its own line when the two do not fit side by side. */
+	flex-wrap: wrap;
+	gap: 0 12px;
 	justify-content: space-between;
 	align-items: baseline;
 	margin: 22px 2px 12px;
@@ -6301,7 +6568,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 9.5px;
+	font-size: 11px; /* 2.8.0: was 9.5px */
 	font-weight: 700;
 	letter-spacing: 0.6px;
 	padding: 3px 7px;
@@ -6312,16 +6579,18 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-inc-timeline__match--yes {
 	background: rgba(16,185,129,0.12);
-	color: var(--la-emerald-dark, #065f46);
+	color: #047857; /* 2.8.0: emerald-dark read 3.4:1 on this tint */
 	border: 1px solid rgba(16,185,129,0.3);
 }
 #la-root .la-inc-timeline__match--no {
 	background: var(--la-slate-100, #f1f5f9);
-	color: var(--la-slate-500, #64748b);
+	color: var(--la-slate-600, #475569); /* 2.8.0: slate-500 read 4.3:1 here */
 	border: 1px solid var(--la-slate-200, #e2e8f0);
 }
 
 #la-root .la-inc-section-subhint {
+	max-width: 100%;
+	min-width: 0;
 	margin: 4px 0 14px;
 	padding: 8px 14px;
 	background: var(--la-slate-50, #f8fafc);
@@ -6363,7 +6632,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 }
 #la-root .la-inc-timeline__time small {
 	font-size: 10px;
-	color: var(--la-slate-400);
+	color: var(--la-slate-500); /* 2.8.0: slate-400 read 2.6:1 */
 	font-weight: 400;
 }
 
@@ -6454,7 +6723,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	font-family: var(--la-font-mono);
 	font-size: 12.5px;
 	color: var(--la-slate-800);
-	word-break: break-all;
+	overflow-wrap: anywhere;
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -6465,6 +6734,19 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	color: var(--la-slate-500);
 	text-align: right;
 	white-space: nowrap;
+}
+/* 2.7.8: on a telephone the count goes under the user agent. Beside it, it
+   left the string 101px at 320px of window, narrower than its longest word
+   ("AppleWebKit/537.36"). */
+@media (max-width: 480px) {
+	#la-root .la-inc-ua-card__row {
+		grid-template-columns: 24px minmax(0, 1fr);
+		row-gap: 4px;
+	}
+	#la-root .la-inc-ua-card__count {
+		grid-column: 2;
+		text-align: left;
+	}
 }
 
 /* Suggested actions */
@@ -6733,9 +7015,9 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	width: 100%;
 	height: 48px;
 }
+/* No dash here either since 2.7.8: a 300px dash on a line that is drawn 600px
+   long once on the screen stopped half way (see .la-chart__line). */
 .la-widget__spark-line {
-	stroke-dasharray: 300;
-	stroke-dashoffset: 300;
 	/* Same anisotropy, applied to the line width: 1.75 units read 2.8px across
 	   a vertical segment and 1.75px along a horizontal one. */
 	vector-effect: non-scaling-stroke;
@@ -6781,7 +7063,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	position: relative;
 	display: flex;
 	justify-content: space-between;
-	font-size: 9.5px;
+	font-size: 11px; /* 2.8.0: was 9.5px */
 	color: #64748b;
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.3px;
@@ -6828,18 +7110,18 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 .la-widget__mod-icon-svg { width: 20px; height: 20px; }
 
 .la-widget__mod b {
-	font-size: 10.5px;
+	font-size: 12px; /* 2.8.0: was 10.5px, kept above the state line under it */
 	font-weight: 600;
 	color: var(--la-slate-700, #334155);
 	letter-spacing: -0.005em;
 	line-height: 1.3;
 }
 .la-widget__mod-state {
-	font-size: 9px;
+	font-size: 11px; /* 2.8.0: was 9px, letter-spacing was 0.8px */
 	font-weight: 700;
-	letter-spacing: 0.8px;
+	letter-spacing: 0.4px;
 	text-transform: uppercase;
-	color: var(--la-slate-400, #94a3b8);
+	color: var(--la-slate-500, #64748b); /* 2.8.0: slate-400 read 2.6:1 */
 	line-height: 1.2;
 }
 
@@ -6854,6 +7136,14 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 .la-widget__mod--off .la-widget__mod-icon,
 .la-widget__mod--off .la-widget__mod-state {
 	color: var(--la-slate-400, #94a3b8);
+}
+/* 2.8.0: the state is text and read under 4.5:1 in the colours its icon
+   keeps (emerald-dark 3.8:1, slate-400 2.6:1 on white). */
+.la-widget__mod--on .la-widget__mod-state {
+	color: #047857;
+}
+.la-widget__mod--off .la-widget__mod-state {
+	color: var(--la-slate-500, #64748b);
 }
 
 /* --- CTA BANNER -------------------------------------------------------- */
@@ -6978,10 +7268,11 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 		100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
 	}
 	.la-widget__spark-line {
-		animation: la-widget-line 1.4s ease-out 0s forwards;
+		animation: la-widget-line 1.4s ease-out;
 	}
 	@keyframes la-widget-line {
-		to { stroke-dashoffset: 0; }
+		from { clip-path: inset(-10px calc(100% + 10px) -10px -10px); }
+		to   { clip-path: inset(-10px -10px -10px -10px); }
 	}
 	.la-widget__spark-area {
 		animation: la-widget-area 0.8s ease-out 1.2s forwards;
@@ -7008,7 +7299,6 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 
 /* Reduced-motion fallback: show everything static, no pulse, no draw. */
 @media (prefers-reduced-motion: reduce) {
-	.la-widget__spark-line { stroke-dashoffset: 0; }
 	.la-widget__spark-area { opacity: 1; }
 	.la-widget__spark-peak { opacity: 1; }
 }
@@ -7086,6 +7376,10 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	border-radius: 999px;
 	letter-spacing: 0.5px;
 	font-family: var(--la-font-mono);
+	/* 2.7.8: a count is one piece. Beside a group name that takes two lines
+	   on a telephone, "5 / 6" was set on two lines, the 6 under the 5. */
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 .la-harden-group__hint {
 	margin: 0;
@@ -7200,7 +7494,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 .la-pill--recommended {
 	background: #fef3c7;
 	color: #92400e;
-	font-size: 9px;
+	font-size: 11px; /* 2.8.0: was 9px */
 	font-weight: 700;
 	letter-spacing: 0.5px;
 	padding: 2px 7px;
@@ -7235,18 +7529,18 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	font-size: 10px;
+	font-size: 11px; /* 2.8.0: was 10px */
 	font-weight: 700;
-	letter-spacing: 1.5px;
+	letter-spacing: 1.2px;
 	text-transform: uppercase;
-	color: var(--la-slate-500, #64748b);
+	color: var(--la-slate-600, #475569); /* 2.8.0: slate-500 read 4.2:1 on the page background */
 	padding: 0 2px 2px;
 }
 #la-root .wpf-ads__ad-tag {
-	font-size: 9px;
+	font-size: 11px; /* 2.8.0: was 9px */
 	font-weight: 600;
 	letter-spacing: 1.2px;
-	color: var(--la-slate-400, #94a3b8);
+	color: var(--la-slate-600, #475569); /* 2.8.0: slate-400 read 2.3:1 on slate-100 */
 	background: var(--la-slate-100, #f1f5f9);
 	padding: 2px 7px;
 	border-radius: 3px;
@@ -7297,11 +7591,11 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	align-items: center;
 	gap: 5px;
 	margin-bottom: 6px;
-	font-size: 9.5px;
+	font-size: 11px; /* 2.8.0: was 9.5px */
 	font-weight: 700;
 	letter-spacing: 1.4px;
 	text-transform: uppercase;
-	color: var(--la-emerald-dark, #059669);
+	color: #047857; /* 2.8.0: emerald-dark read 3.8:1 */
 }
 #la-root .wpf-card__eyebrow::before {
 	content: '';
@@ -7427,7 +7721,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 	align-items: center;
 	gap: 5px;
 	margin-bottom: 8px;
-	font-size: 9.5px;
+	font-size: 11px; /* 2.8.0: was 9.5px */
 	font-weight: 700;
 	letter-spacing: 1.8px;
 	text-transform: uppercase;
@@ -7780,7 +8074,7 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 #la-root .la-integrity-bar__icon {
 	width: 18px;
 	height: 18px;
-	color: var(--la-text-dim, #64748B);
+	color: #8C8F94; /* 2.8.0: an icon, see --la-text-dim */
 	flex-shrink: 0;
 }
 #la-root .la-integrity--intact .la-integrity-bar__icon { color: var(--la-emerald, #059669); }
@@ -7937,9 +8231,22 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 #la-root .la-transfer__diff th,
 #la-root .la-transfer__diff td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--la-border, #dcdcde); vertical-align: top; }
 #la-root .la-transfer__diff th { font-weight: 600; color: var(--la-slate-500, #475569); }
-#la-root .la-transfer__setting { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-#la-root .la-transfer__current { color: var(--la-slate-500, #475569); }
-#la-root .la-transfer__incoming { color: var(--la-slate-900, #0f172a); font-weight: 600; word-break: break-word; }
+/* 2.7.8: every column has a floor (min-width). A value may break anywhere, so
+   its column had almost no minimum, and the setting names, which did not
+   break at all, took the width of the card: in a card under 480px (a phone,
+   or the two-card row from 901px to 1101px of window) the two value columns
+   came out 34px and 65px wide, one letter a line. Each column now keeps room
+   to be read, a setting name (up to 40 characters, two_factor.trusted_...)
+   breaks like a value once it is wider than its column, and when the card
+   is narrower than the floors together the table scrolls in its box. */
+#la-root .la-transfer__setting { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; min-width: 9em; }
+#la-root .la-transfer__current { color: var(--la-slate-500, #475569); min-width: 7em; }
+#la-root .la-transfer__incoming { color: var(--la-slate-900, #0f172a); font-weight: 600; min-width: 10em; }
+#la-root .la-transfer__setting,
+#la-root .la-transfer__current,
+#la-root .la-transfer__incoming {
+	overflow-wrap: anywhere;
+}
 #la-root .la-transfer__url { font-weight: 600; color: var(--la-slate-900, #0f172a); }
 #la-root .la-transfer__url--final { font-size: 14px; margin-top: 8px; }
 #la-root .la-transfer__url--final a { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -8085,13 +8392,19 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
    110) keeps the rules written for the window, whose tracks can now shrink:
    what it shows is tight, no longer cut. */
 
-/* --- Events: under 840px of table there is no room for a browser column.
+/* --- Events: under 900px of table there is no room for a browser column.
        The browser goes under the account it signed in with, and its heading
-       goes with its column. Nothing a wide screen shows is hidden. --------- */
-@container la-events (max-width: 840px) {
+       goes with its column. Nothing a wide screen shows is hidden.
+       2.7.8: the address column is 176px, not 150. It holds a globe, the
+       address and the country code, 166px for the widest IPv4 address
+       (measured in Chromium). At 150 the address was the one of the three
+       that could give way, and it did, after any digit. And the threshold is
+       900px, not 840: at 860px of table (a 1366px window) six columns left
+       the account 128px of text, and an 18-character login broke. --- */
+@container la-events (max-width: 900px) {
 	.la-events-wrap .la-evt-head,
 	.la-events-wrap .la-evt-row {
-		grid-template-columns: 84px 64px 150px minmax(0, 1fr) 84px;
+		grid-template-columns: 84px 64px 176px minmax(0, 1fr) 84px;
 		gap: 4px 12px;
 	}
 	.la-events-wrap .la-evt-head span:nth-child(5) {
@@ -8111,11 +8424,12 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 		display: none;
 	}
 }
-/* Under 600px there is no table left to draw: five columns leave the account
+/* Under 680px there is no table left to draw: five columns leave the account
    a few dozen pixels. Each event becomes a block of its own, time, status and
    age on the first line, then the account, the address and the browser, each
-   on a line of its own. */
-@container la-events (max-width: 600px) {
+   on a line of its own. (600px until 2.7.8: with the address column at its
+   new width, a table of 601px left the account 108px.) */
+@container la-events (max-width: 680px) {
 	.la-events-wrap .la-evt-head {
 		display: none;
 	}
@@ -8232,6 +8546,56 @@ a.la-sum-box--quiet:focus-visible { outline: 2px solid var(--la-slate-500); outl
 		grid-column: 2 / -1;
 		grid-row: 3;
 	}
+}
+/* 2.7.8: on a telephone the address takes its line, the attempt number the
+   next. Beside it, the address was left 106px at 320px of window, and
+   169.150.196.134 broke in its middle (seen on the production site). */
+@container la-timeline (max-width: 400px) {
+	#la-root .la-inc-timeline__row .la-inc-timeline__ip {
+		grid-column: 1 / -1;
+	}
+	#la-root .la-inc-timeline__row .la-inc-timeline__meta {
+		grid-column: 1 / -1;
+		grid-row: 4;
+	}
+}
+/* 2.8.1: a card with MATCH / RELATED pills has a sixth column, 78px and its
+   gap, so its row needs 94px more than 860 to hold a full IPv6 address next
+   to the account and what happened. Between 860 and 960px of card the detail
+   column fell under the width of one word, and "Connexion" or "Mozilla/5.0"
+   broke in their middle (measured on cours-ndrc.fr, in the three engines).
+   Up to 860 the rules above already lay every card out in blocks; this range
+   is written apart so its heavier selectors cannot reach the phone rule. */
+@container la-timeline (min-width: 860.01px) and (max-width: 960px) {
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: 6px 12px;
+	}
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row .la-inc-timeline__detail {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row .la-inc-timeline__ip {
+		display: inline-flex;
+		grid-column: 1;
+		grid-row: 3;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row .la-inc-timeline__meta {
+		display: block;
+		grid-column: 2 / -1;
+		grid-row: 3;
+	}
+	#la-root .la-inc-timeline-card--with-match .la-inc-timeline__row::after {
+		display: none;
+	}
+}
+/* Its vertical line belongs to the table layout, and a card cannot hide its
+   own ::before from a query on its own width: by window, as the 1064px rule
+   does for the other cards. 960px of card is 1164px of window, menu open. */
+@media (max-width: 1164px) {
+	#la-root .la-inc-timeline-card--with-match::before { display: none; }
 }
 
 /* ============================================================================ */

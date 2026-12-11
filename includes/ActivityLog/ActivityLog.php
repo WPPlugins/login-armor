@@ -5,8 +5,9 @@
  * Checks if the module is enabled, creates the DB table on first enable,
  * instantiates the 7 hook-driven loggers (User, Post, Media, Plugin, Theme,
  * Option, TwoFactor), and manages the daily purge cron. An 8th logger,
- * SettingsLogger, is not instantiated here: the settings importer calls it
- * directly instead of going through a hook.
+ * SettingsLogger, records a settings import when the importer calls it
+ * directly, and since 2.7.9 a reset of the detection data, through the
+ * login_armor_data_reset action it is subscribed to here.
  *
  * @package LoginArmor\ActivityLog
  * @since   2.1.0
@@ -114,12 +115,23 @@ class ActivityLog {
 	 * Called on first enable (not on plugin activation).
 	 */
 	public static function create_table(): void {
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta( self::table_statement() );
+	}
+
+	/**
+	 * The CREATE TABLE statement of the activity table.
+	 *
+	 * Split out of create_table() in 2.8.0 so the schema check
+	 * (LoginArmor::missing_schema_columns()) reads the same columns.
+	 */
+	public static function table_statement(): string {
 		global $wpdb;
 
 		$charset_collate = $wpdb->get_charset_collate();
 		$table           = $wpdb->prefix . 'login_armor_activity';
 
-		$sql = "CREATE TABLE {$table} (
+		return "CREATE TABLE {$table} (
 			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
 			user_id bigint(20) UNSIGNED NOT NULL,
 			user_login varchar(60) NOT NULL,
@@ -139,9 +151,6 @@ class ActivityLog {
 			KEY object_type_time (object_type, log_time),
 			KEY row_hash (row_hash)
 		) $charset_collate;";
-
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-		dbDelta( $sql );
 	}
 
 	/**
@@ -1028,6 +1037,22 @@ class ActivityLog {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Verify the chain now and keep the result for the Integrity panel (2.7.9).
+	 *
+	 * The panel shows the last verification, kept seven days. Whatever empties
+	 * the table has to refresh it: after "Reset all activity entries" the
+	 * panel went on reading "INTACT, 143 rows signed" over an empty log. An
+	 * empty table verifies in one query.
+	 *
+	 * @return array<string,mixed> The verify_chain() result that was stored.
+	 */
+	public static function refresh_verification(): array {
+		$result = self::verify_chain();
+		set_transient( 'login_armor_chain_verify_last', $result, 7 * DAY_IN_SECONDS );
+		return $result;
+	}
+
 	public static function cron_auto_verify(): void {
 		if ( ! self::is_enabled() ) {
 			return;
@@ -1070,6 +1095,20 @@ class ActivityLog {
 		foreach ( $loggers as $logger ) {
 			$logger->register();
 		}
+
+		// 2.7.9: "Reset all events & incidents" has announced itself on
+		// login_armor_data_reset since 2.0.1, "so the wipe is auditable", and
+		// nothing listened: the one action that erases a security log left no
+		// trace of itself.
+		require_once $dir . 'SettingsLogger.php';
+		$settings_logger = new Loggers\SettingsLogger();
+		add_action( 'login_armor_data_reset', [ $settings_logger, 'on_data_reset' ], 10, 4 );
+		// 2.9.0: the headless mode and the application-password network events.
+		add_action( 'login_armor_headless_changed', [ $settings_logger, 'on_headless_changed' ], 10, 3 );
+		add_action( 'login_armor_app_password_new_network', [ $settings_logger, 'on_app_password_new_network' ], 10, 3 );
+		add_action( 'login_armor_app_password_network_approved', [ $settings_logger, 'on_app_password_network_approved' ], 10, 4 );
+		// 2.10.0: boolean options rewritten by the upgrade.
+		add_action( 'login_armor_boolean_options_migrated', [ $settings_logger, 'on_boolean_options_migrated' ], 10, 1 );
 
 		// V2.1.1, Webhook dispatcher: subscribes to login_armor_activity_logged
 		// when admin has configured a webhook URL. Constructor self-gates on

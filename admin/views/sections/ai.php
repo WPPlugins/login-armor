@@ -25,7 +25,7 @@ $la_ai_usage       = \LoginArmor\AI\Client::get_usage();
 $la_ai_connectors  = \LoginArmor\AI\Client::connectors_url();
 $la_ai_ready       = ( $la_ai_native && $la_ai_has_cred );
 ?>
-<section class="la-card la-card--section" id="ai-assistant" data-la-section="ai-assistant">
+<section class="la-card la-card--section" id="la-section-ai-assistant" data-la-section="ai-assistant">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">

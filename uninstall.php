@@ -38,6 +38,8 @@ function login_armor_uninstall_cron_hooks(): array {
 		'login_armor_cleanup_rate_key',
 		'login_armor_geoip_prefetch',
 		'login_armor_notif_digest',
+		'login_armor_2fa_blocked_mail',
+		'login_armor_app_password_review',
 	);
 }
 
@@ -71,10 +73,30 @@ function login_armor_uninstall_site_ids( int $offset, int $number = 100 ): array
 }
 
 /**
+ * Load the class that owns the .htaccess blocks (2.8.0).
+ *
+ * uninstall.php runs with the plugin unloaded. The class file only declares
+ * the class, and its block removers need nothing else from the plugin.
+ */
+function login_armor_uninstall_load_hardening(): void {
+	if ( ! class_exists( 'LoginArmor\Hardening', false ) ) {
+		require_once __DIR__ . '/includes/class-hardening.php';
+	}
+}
+
+/**
  * Remove all plugin data for a single site.
  */
 function login_armor_uninstall_site(): void {
 	global $wpdb;
+
+	// 2.8.0: the uploads .htaccess block of this site goes with the plugin.
+	// Until 2.7.10 it outlived the uninstall, a server rule nobody could trace
+	// back any more. Only the marked block is removed: the administrator's own
+	// rules and the .bak restore point stay (see the readme FAQ). Done first,
+	// while the options a failure record would be written to still exist.
+	login_armor_uninstall_load_hardening();
+	\LoginArmor\Hardening::remove_htaccess_blocks( false );
 
 	// Drop custom tables.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup of plugin-owned tables.
@@ -88,6 +110,9 @@ function login_armor_uninstall_site(): void {
 	// V2.1.1: drop webhook queue table (added in V2.1.5 cleanup).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup of plugin-owned tables.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}login_armor_webhook_queue" );
+	// 2.9.0: application-password usage journal.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup of plugin-owned tables.
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}login_armor_app_password_usage" );
 
 	// Delete all plugin options.
 	$options = [
@@ -131,6 +156,17 @@ function login_armor_uninstall_site(): void {
 		'login_armor_ip_method',
 		'login_armor_trusted_proxies',
 		'login_armor_hardening',
+		'login_armor_headless',
+		// 2.9.0: application-password monitoring.
+		'login_armor_app_password_watch',
+		'login_armor_app_password_watch_since',
+		'login_armor_app_password_days',
+		// 2.10.0: digest recipient, syslog lines for fail2ban.
+		'login_armor_notif_digest_to',
+		'login_armor_syslog',
+		'login_armor_server_family',
+		// 2.11.3: one-shot Elementor CSS repair. Autoloaded while it waits for wp_loaded.
+		'login_armor_heal_elementor_css',
 		// 2.7.0 : the last .htaccess file this site could not write, or whose
 		// markers it refused to touch. Read by the Site Health test, which
 		// runs long after the five-minute transients have gone.
@@ -298,6 +334,8 @@ function login_armor_uninstall_site(): void {
 		'login_armor_2fa_confirmed',
 		'login_armor_2fa_backup_codes',
 		'login_armor_2fa_grace_until',
+		'login_armor_2fa_block_mail_at',
+		'login_armor_2fa_reminder_for',
 		'login_armor_2fa_last_totp_step',
 	];
 	foreach ( $la_2fa_meta_keys as $la_2fa_key ) {
@@ -346,10 +384,28 @@ function login_armor_uninstall_site(): void {
 	// the options above. Until 2.6.0 they were cleared once, after the loop,
 	// which on multisite meant the current site only: every other site of the
 	// network kept firing five events at a plugin that no longer existed.
+	// 2.8.0: wp_unschedule_hook() removes the events of a hook whatever
+	// their arguments; wp_clear_scheduled_hook() without arguments left the
+	// login_armor_cleanup_rate_key events, which carry one, behind.
 	foreach ( login_armor_uninstall_cron_hooks() as $la_cron_hook ) {
-		wp_clear_scheduled_hook( $la_cron_hook );
+		wp_unschedule_hook( $la_cron_hook );
 	}
 }
+
+// 2.8.0: the root .htaccess blocks (directory listing, system files) are
+// shared by the whole network, so they are removed once, before the sites
+// are walked: a failure record it leaves is then deleted with the options.
+login_armor_uninstall_load_hardening();
+\LoginArmor\Hardening::remove_htaccess_blocks( true );
+
+// TOTP alert reservations are shared by all sites that share the user accounts.
+global $wpdb;
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
+$wpdb->query( $wpdb->prepare(
+	'DELETE FROM %i WHERE option_name LIKE %s',
+	$wpdb->base_prefix . 'options',
+	$wpdb->esc_like( 'login_armor_totp_alert_' ) . '%'
+) );
 
 // Handle multisite uninstall, one page of sites at a time.
 if ( is_multisite() ) {
@@ -377,5 +433,5 @@ if ( is_multisite() ) {
 // other one; this repeats the gesture for the site the uninstall runs on, so a
 // network that fails halfway through still leaves nothing scheduled here.
 foreach ( login_armor_uninstall_cron_hooks() as $login_armor_cron_hook ) {
-	wp_clear_scheduled_hook( $login_armor_cron_hook );
+	wp_unschedule_hook( $login_armor_cron_hook );
 }

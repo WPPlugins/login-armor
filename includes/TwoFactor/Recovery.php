@@ -36,8 +36,27 @@ class Recovery {
 	/** @var string URL verb on wp-login.php / Hide Login slug for the request form. */
 	public const PARAM_REQUEST = 'recovery';
 
-	/** @var string URL verb for the admin confirmation step. */
+	/**
+	 * Former URL verb of the admin confirmation step, on the login screen.
+	 *
+	 * Kept as a constant for code that may reference it. Since 2.8.0 the
+	 * confirmation is served by admin-post.php (see ADMIN_ACTION), and the
+	 * login screen no longer answers this verb.
+	 */
 	public const PARAM_CONFIRM = 'recovery-confirm';
+
+	/**
+	 * admin-post.php action of the admin confirmation step (2.8.0).
+	 *
+	 * Until 2.7.10 the e-mailed link opened the login screen, and it never
+	 * worked, from 2.0.0 on: it was built with `recovery-confirm=go`, which the
+	 * router does not read, and with Hide Login on, the slug sends a signed-in
+	 * administrator to the dashboard before the router ever runs. The step
+	 * belongs to a signed-in administrator anyway, so it now lives on the
+	 * administration side, where neither the login screen nor Hide Login (nor
+	 * another plugin that redirects wp-login.php) stands in the way.
+	 */
+	public const ADMIN_ACTION = 'login_armor_2fa_recovery_confirm';
 
 	/** @var int Rate-limit window in seconds. */
 	private const RATE_WINDOW = DAY_IN_SECONDS;
@@ -173,26 +192,33 @@ class Recovery {
 
 	/**
 	 * Return the site admin who receives recovery emails.
-	 * First admin by ID ASC; falls back to the first super-admin on multisite.
+	 *
+	 * First admin by ID ASC; on multisite, the first super-admin: only an
+	 * account that manages the network's users may confirm the reset
+	 * (handle_confirm()), so a site administrator would get a link they
+	 * cannot use. Never the account being recovered: it cannot confirm its
+	 * own reset, nor sign in to do it.
+	 *
+	 * @param int $exclude_user_id The account the reset is for.
 	 */
-	public static function get_recipient_admin(): ?\WP_User {
+	public static function get_recipient_admin( int $exclude_user_id = 0 ): ?\WP_User {
+		if ( is_multisite() ) {
+			foreach ( get_super_admins() as $login ) {
+				$user = get_user_by( 'login', $login );
+				if ( $user instanceof \WP_User && $user->ID !== $exclude_user_id ) {
+					return $user;
+				}
+			}
+			return null;
+		}
 		$admins = get_users( [
 			'role'    => 'administrator',
 			'orderby' => 'ID',
 			'order'   => 'ASC',
 			'number'  => 1,
+			'exclude' => $exclude_user_id > 0 ? [ $exclude_user_id ] : [],
 		] );
-		if ( ! empty( $admins ) ) {
-			return $admins[0];
-		}
-		if ( is_multisite() ) {
-			$supers = get_super_admins();
-			if ( ! empty( $supers ) ) {
-				$user = get_user_by( 'login', $supers[0] );
-				return $user instanceof \WP_User ? $user : null;
-			}
-		}
-		return null;
+		return ! empty( $admins ) && $admins[0] instanceof \WP_User ? $admins[0] : null;
 	}
 
 	/**
@@ -223,14 +249,22 @@ class Recovery {
 			self::TOKEN_TTL
 		);
 		$value = $user_id . '.' . $nonce . '.' . $expires_at . '.' . $signature;
-		$url   = add_query_arg(
+		return [ 'nonce' => $nonce, 'value' => $value, 'url' => self::confirm_url( $value ) ];
+	}
+
+	/**
+	 * The URL the administrator opens to review and authorize a reset (2.8.0).
+	 *
+	 * @param string $token Signed token minted by mint_token().
+	 */
+	public static function confirm_url( string $token ): string {
+		return add_query_arg(
 			[
-				self::PARAM_CONFIRM => 'go',
-				'token'             => rawurlencode( $value ),
+				'action' => self::ADMIN_ACTION,
+				'token'  => rawurlencode( $token ),
 			],
-			\LoginArmor\HideLogin::get_login_url()
+			admin_url( 'admin-post.php' )
 		);
-		return [ 'nonce' => $nonce, 'value' => $value, 'url' => $url ];
 	}
 
 	/**
@@ -316,7 +350,7 @@ class Recovery {
 			return;
 		}
 
-		$admin = self::get_recipient_admin();
+		$admin = self::get_recipient_admin( $user->ID );
 		if ( ! $admin instanceof \WP_User ) {
 			self::render_sent_screen();
 			return;
@@ -341,7 +375,7 @@ class Recovery {
 		);
 		$body = sprintf(
 			/* translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5: confirmation URL */
-			__( "A two-factor reset was requested for user %1\$s (%2\$s).\n\nIP: %3\$s\nUser-Agent: %4\$s\n\nIf you authorize this reset, click the link below. It expires in 1 hour and can only be used once.\n\n%5\$s\n\nIf you did not expect this request, ignore this email - no action will be taken.", 'login-armor' ),
+			__( "A two-factor reset was requested for user %1\$s (%2\$s).\n\nIP: %3\$s\nUser-Agent: %4\$s\n\nIf you authorize this reset, sign in to your site as an administrator, then open the link below. It shows the request again and asks you to confirm. It expires in 1 hour and can only be used once.\n\n%5\$s\n\nIf you did not expect this request, ignore this email: no action will be taken.", 'login-armor' ),
 			$user->user_login,
 			$user->user_email,
 			\LoginArmor\LoginArmor::get_client_ip(),
@@ -415,6 +449,32 @@ class Recovery {
 	}
 
 	/**
+	 * admin-post.php entry point for a signed-in visitor (2.8.0).
+	 *
+	 * The token travels in the URL on GET and in a hidden field on POST, so
+	 * it is read from either; admin-post.php has already routed on `action`.
+	 */
+	public static function handle_admin_post(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Lookup key only: verify_token() authenticates it (HMAC + live transient), and the POST branch of handle_confirm() checks a nonce before any change.
+		$token = isset( $_REQUEST['token'] ) && is_string( $_REQUEST['token'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['token'] ) ) : '';
+		self::handle_confirm( $token );
+	}
+
+	/**
+	 * admin-post.php entry point for a visitor who is not signed in (2.8.0).
+	 *
+	 * Says what to do and links nowhere: printing the login URL here would
+	 * hand the Hide Login slug to anyone who requests this address.
+	 */
+	public static function handle_admin_post_nopriv(): void {
+		wp_die(
+			esc_html__( 'Sign in to your site as an administrator first, then open the link from the e-mail again. It stays valid for one hour after the request.', 'login-armor' ),
+			esc_html__( 'Authorize 2FA reset', 'login-armor' ),
+			array( 'response' => 403 )
+		);
+	}
+
+	/**
 	 * Handle the admin clicking the email confirmation link.
 	 *
 	 * On GET: render the confirmation view (asks the admin to explicitly click
@@ -436,6 +496,15 @@ class Recovery {
 		$target = get_userdata( $payload['user_id'] );
 		if ( ! $target instanceof \WP_User ) {
 			wp_die( esc_html__( 'Target user no longer exists.', 'login-armor' ), 404 );
+		}
+		// The same gate as the reset from the user screen: the right to edit
+		// THAT account, and never one's own. manage_options alone let the
+		// administrator of any site of a network clear the second factor of a
+		// super administrator, which is valid on every site: in multisite,
+		// core grants edit_user on another account only to whoever manages
+		// the network's users.
+		if ( get_current_user_id() === (int) $payload['user_id'] || ! current_user_can( 'edit_user', (int) $payload['user_id'] ) ) {
+			wp_die( esc_html__( 'You are not allowed to reset two-factor authentication for this user.', 'login-armor' ), 403 );
 		}
 
 		// POST: perform the reset. GET: render the confirmation view.
@@ -496,14 +565,14 @@ class Recovery {
 			exit;
 		}
 
-		if ( self::PARAM_CONFIRM === $verb ) {
-			$token = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
-			self::handle_confirm( $token );
-			return;
-		}
+		// 2.8.0: the confirmation verb is no longer served here. The step
+		// moved to admin-post.php (ADMIN_ACTION), and a reset must not be
+		// reachable through two doors.
 	}
 
 	public static function register(): void {
 		add_action( 'login_init', [ self::class, 'maybe_render' ] );
+		add_action( 'admin_post_' . self::ADMIN_ACTION, [ self::class, 'handle_admin_post' ] );
+		add_action( 'admin_post_nopriv_' . self::ADMIN_ACTION, [ self::class, 'handle_admin_post_nopriv' ] );
 	}
 }

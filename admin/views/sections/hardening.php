@@ -92,7 +92,12 @@ foreach ( \LoginArmor\Hardening::DEFAULT_REST_NAMESPACES as $la_ns ) {
 $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 
 ?>
-<section class="la-card la-card--section" id="hardening" data-la-section="hardening">
+<?php
+// 2.11.0: toggles that only write .htaccess do nothing on nginx or IIS.
+$la_hard_inert  = class_exists( '\LoginArmor\Support\ServerSoftware' ) ? \LoginArmor\Support\ServerSoftware::inert_toggles() : array();
+$la_hard_server = class_exists( '\LoginArmor\Support\ServerSoftware' ) ? \LoginArmor\Support\ServerSoftware::family() : 'unknown';
+?>
+<section class="la-card la-card--section" id="la-section-hardening" data-la-section="hardening">
 	<div class="la-card-body la-harden-body">
 
 		<div data-la-hardening-form>
@@ -101,6 +106,16 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 				$la_g_total  = count( $la_group['keys'] );
 				$la_g_active = 0;
 				foreach ( $la_group['keys'] as $la_k ) {
+					// 2.9.0: a toggle headless mode keeps off is not a choice, so it leaves the count.
+					if ( class_exists( '\LoginArmor\Headless' ) && \LoginArmor\Headless::is_enabled() && in_array( $la_k, \LoginArmor\Headless::GUARDED_TOGGLES, true ) ) {
+						--$la_g_total;
+						continue;
+					}
+					// 2.11.0: and a toggle that does nothing on this server.
+					if ( in_array( $la_k, $la_hard_inert, true ) ) {
+						--$la_g_total;
+						continue;
+					}
 					if ( ! empty( $la_hardening[ $la_k ] ) ) { ++$la_g_active; }
 				}
 			?>
@@ -122,16 +137,22 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 							$la_is_on  = ! empty( $la_hardening[ $la_key ] );
 							$la_is_rec = in_array( $la_key, $la_hard_recommended, true );
 							$la_row_state = $la_is_on ? 'la-harden-row--on' : 'la-harden-row--off';
+							// 2.9.0: kept off by headless mode, shown greyed with the reason.
+							$la_is_headless_locked = class_exists( '\LoginArmor\Headless' )
+								&& \LoginArmor\Headless::is_enabled()
+								&& in_array( $la_key, \LoginArmor\Headless::GUARDED_TOGGLES, true );
+							$la_is_inert = in_array( $la_key, $la_hard_inert, true );
 						?>
-							<div class="la-harden-row <?php echo esc_attr( $la_row_state ); ?>" data-la-toggle data-la-harden-key="<?php echo esc_attr( $la_key ); ?>">
+							<div class="la-harden-row <?php echo esc_attr( $la_row_state ); ?>" data-la-toggle data-la-harden-key="<?php echo esc_attr( $la_key ); ?>"<?php echo $la_is_headless_locked ? ' data-la-headless-locked' : ''; ?><?php echo $la_is_inert ? ' data-la-inert' : ''; ?>>
 								<div class="la-harden-row__text">
-									<b>
+									<?php // 2.8.0: the switch of the row is named by this title and described by the line under it: its <label> holds no text. ?>
+									<b id="la-lbl-harden-<?php echo esc_attr( $la_key ); ?>">
 										<?php echo esc_html( $la_toggle['label'] ); ?>
 										<?php if ( $la_is_rec ) : ?>
 											<span class="la-pill la-pill--recommended"><?php esc_html_e( 'RECOMMENDED', 'login-armor' ); ?></span>
 										<?php endif; ?>
 									</b>
-									<small><?php echo wp_kses( $la_toggle['description'], [ 'code' => [], 'strong' => [], 'em' => [] ] ); ?></small>
+									<small id="la-desc-harden-<?php echo esc_attr( $la_key ); ?>"><?php echo wp_kses( $la_toggle['description'], [ 'code' => [], 'strong' => [], 'em' => [] ] ); ?></small>
 									<?php
 									/*
 									 * 2.7.0: the one toggle safe mode stands down, said on its own
@@ -154,9 +175,42 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 											</span>
 										</div>
 									<?php endif; ?>
+									<?php if ( $la_is_inert ) : ?>
+										<div class="la-danger-note" data-la-inert-note>
+											<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
+											<span>
+												<strong><?php esc_html_e( 'No effect on this server.', 'login-armor' ); ?></strong>
+												<?php
+												printf(
+													/* translators: %s: web server name, for example nginx. */
+													esc_html__( 'This protection is written to .htaccess, which %s does not read, so it is left out of the score. Add the rule below to your server configuration instead.', 'login-armor' ),
+													esc_html( $la_hard_server )
+												);
+												?>
+												<?php if ( 'disable_directory_listing' === $la_key ) : ?>
+													<?php esc_html_e( 'nginx lists no directory unless autoindex is on: there is usually nothing to add.', 'login-armor' ); ?>
+												<?php endif; ?>
+											</span>
+										</div>
+										<?php if ( 'nginx' === $la_hard_server ) : ?>
+											<details class="la-inert-rule">
+												<summary><?php esc_html_e( 'Equivalent nginx rule', 'login-armor' ); ?></summary>
+												<?php if ( 'block_php_uploads' === $la_key ) : ?>
+													<p><?php echo esc_html__( 'Place this rule in the server block before the location that forwards PHP requests to PHP-FPM. After reloading nginx, request an empty .php file you placed in the uploads directory. It should return HTTP 403. Then remove the test file.', 'login-armor' ); ?></p>
+												<?php endif; ?>
+												<pre><code><?php echo esc_html( \LoginArmor\Support\ServerSoftware::nginx_rule( $la_key ) ); ?></code></pre>
+											</details>
+										<?php endif; ?>
+									<?php endif; ?>
+									<?php if ( $la_is_headless_locked ) : ?>
+										<div class="la-danger-note" id="la-lock-harden-<?php echo esc_attr( $la_key ); ?>">
+											<?php \LoginArmor\Icons::render( 'alert-triangle', '', 14 ); ?>
+											<span><?php esc_html_e( 'Turned off by headless mode. Disable headless mode first to change it.', 'login-armor' ); ?></span>
+										</div>
+									<?php endif; ?>
 								</div>
 								<label class="la-toggle">
-									<input type="checkbox" name="<?php echo esc_attr( $la_key ); ?>" value="1" <?php checked( $la_is_on ); ?> />
+									<input type="checkbox" name="<?php echo esc_attr( $la_key ); ?>" value="1" <?php checked( $la_is_on ); ?><?php disabled( $la_is_headless_locked ); ?> aria-labelledby="la-lbl-harden-<?php echo esc_attr( $la_key ); ?>" aria-describedby="la-desc-harden-<?php echo esc_attr( $la_key ); ?><?php echo $la_is_headless_locked ? ' la-lock-harden-' . esc_attr( $la_key ) : ''; ?>" />
 									<span class="la-toggle__track"></span>
 								</label>
 							</div>
@@ -165,7 +219,7 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 					<?php if ( in_array( 'restrict_rest_api', $la_group['keys'], true ) ) : ?>
 						<div class="la-sub-panel" data-la-restns-panel<?php echo $la_rest_ns_visible ? '' : ' hidden'; ?>>
 							<div class="la-sub-panel__head">
-								<h3 class="la-sub-panel__title"><?php esc_html_e( 'REST API exceptions', 'login-armor' ); ?></h3>
+								<h3 class="la-sub-panel__title" id="la-lbl-rest-namespaces"><?php esc_html_e( 'REST API exceptions', 'login-armor' ); ?></h3>
 								<p class="la-sub-panel__desc">
 									<?php esc_html_e( 'Some plugins need part of the REST API to stay public. List one namespace per line, exactly as it appears after /wp-json/, for example seopress/v1. Changes auto-save.', 'login-armor' ); ?>
 								</p>
@@ -176,6 +230,7 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 									cols="40"
 									class="la-input la-input--mono"
 									name="rest_public_namespaces"
+									aria-labelledby="la-lbl-rest-namespaces"
 									placeholder="seopress/v1"
 									data-la-restns-input
 								><?php echo esc_textarea( $la_rest_ns_text ); ?></textarea>
@@ -199,7 +254,7 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 					<?php if ( in_array( 'block_reserved_usernames', $la_group['keys'], true ) ) : ?>
 						<div class="la-sub-panel" data-la-blacklist-panel<?php echo $la_blacklist_visible ? '' : ' hidden'; ?>>
 							<div class="la-sub-panel__head">
-								<h3 class="la-sub-panel__title"><?php esc_html_e( 'Reserved usernames', 'login-armor' ); ?></h3>
+								<h3 class="la-sub-panel__title" id="la-lbl-username-blacklist"><?php esc_html_e( 'Reserved usernames', 'login-armor' ); ?></h3>
 								<p class="la-sub-panel__desc"><?php esc_html_e( 'One username per line. Case-insensitive. Changes auto-save.', 'login-armor' ); ?></p>
 							</div>
 							<label class="la-field">
@@ -208,6 +263,7 @@ $la_rest_ns_default = implode( ', ', $la_rest_ns_default );
 									cols="40"
 									class="la-input la-input--mono"
 									name="username_blacklist"
+									aria-labelledby="la-lbl-username-blacklist"
 									data-la-blacklist-input
 								><?php echo esc_textarea( $la_blacklist_textarea ); ?></textarea>
 							</label>

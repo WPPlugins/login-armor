@@ -64,6 +64,18 @@ class LimitLogin {
 	];
 
 	/**
+	 * 2.9.0: the application-password failures that count toward the lockout.
+	 *
+	 * Only an unknown account: a probe or an enumeration. A wrong password on
+	 * an existing account is logged and seen by detection, never counted
+	 * (spec, decision 2): nothing can be guessed there, and a script holding a
+	 * revoked password locked its owner's address in seconds.
+	 *
+	 * @var string[]
+	 */
+	public const APP_PASSWORD_LOCKOUT_CODES = [ 'invalid_username', 'invalid_email' ];
+
+	/**
 	 * Whether an authentication error should count toward the brute-force
 	 * threshold.
 	 *
@@ -121,6 +133,10 @@ class LimitLogin {
 		// Two args: WP 5.4+ passes the WP_Error, which tells us whether the
 		// failure is a real credential guess or one of our own gates firing.
 		add_action( 'wp_login_failed', [ $this, 'record_failed_attempt' ], 10, 2 );
+		// 2.9.0: core authenticates application passwords on
+		// determine_current_user, outside the `authenticate` filters and
+		// without wp_login_failed. Its own failure action is the only signal.
+		add_action( 'application_password_failed_authentication', [ $this, 'record_app_password_failure' ], 10, 1 );
 		add_action( 'wp_login', [ $this, 'reset_on_success' ], 10, 2 );
 		add_filter( 'login_errors', [ $this, 'filter_login_errors' ] );
 
@@ -131,7 +147,12 @@ class LimitLogin {
 		add_filter( 'retrieve_password_notification_email', [ $this, 'gate_retrieve_password_email' ], 5, 4 );
 		add_filter( 'registration_errors', [ $this, 'gate_registration_errors' ], 5, 3 );
 		add_filter( 'xmlrpc_enabled', [ $this, 'gate_xmlrpc_enabled' ], 5 );
-		add_filter( 'rest_authentication_errors', [ $this, 'gate_rest_authentication' ], 5 );
+		// 2.10.0 (C01): per dispatch, with the route core resolved. Far ahead
+		// of other rest_pre_dispatch filters: a response cache answering at an
+		// earlier priority would otherwise serve /wp/v2/users past the gate,
+		// which the rest_authentication_errors gate (run before any dispatch)
+		// never allowed.
+		add_filter( 'rest_pre_dispatch', [ $this, 'gate_rest_dispatch' ], -1000, 3 );
 	}
 
 	/**
@@ -243,8 +264,14 @@ class LimitLogin {
 		// valid client, but an unusable forwarding header from a declared shared
 		// proxy must not group every visitor under one address. Raise a transient
 		// so an administrator can inspect the network and proxy configuration.
+		// 2.11.0: not for this server talking to itself (a test, a curl):
+		// is_whitelisted() trusts that peer anyway, and the notice claimed
+		// every lockout was paused when only this attempt had been ignored.
 		if ( ! LoginArmor::is_reliable_client_ip( $ip ) ) {
-			set_transient( 'login_armor_ip_method_misconfigured', time(), DAY_IN_SECONDS );
+			$local = LoginArmor::local_peer_reason( $ip );
+			if ( 'self' !== $local ) {
+				LoginArmor::flag_ip_identity( '' === $local ? 'declared_proxy' : $local );
+			}
 			return;
 		}
 
@@ -269,6 +296,9 @@ class LimitLogin {
 			[ '%s', '%s', '%s', '%s' ]
 		);
 
+		// 2.10.0: one stable line for fail2ban, when the administrator asked.
+		Support\Syslog::failure( $ip, $error );
+
 		// Check if this failure triggers a lockout.
 		$allowed_retries = (int) get_option( 'login_armor_allowed_retries', 3 );
 		$recent_failures = self::count_recent_failures( $ip );
@@ -279,7 +309,45 @@ class LimitLogin {
 	}
 
 	/**
-	 * Reset attempts for an IP after a successful login.
+	 * Count an application-password failure, when it is an unknown account.
+	 *
+	 * Untyped with a default: anyone can fire a core action, with anything.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param mixed $error The authentication error (expected WP_Error).
+	 */
+	public function record_app_password_failure( $error = null ): void {
+		if ( ! $error instanceof \WP_Error ) {
+			return;
+		}
+		// Core also hooks wp_authenticate_application_password on `authenticate`
+		// (XML-RPC, anything calling wp_authenticate()): there the same failure
+		// reaches wp_login_failed, already counted by record_failed_attempt().
+		// The REST Basic Auth path is not in that filter: core runs
+		// wp_validate_application_password() from determine_current_user.
+		if ( doing_filter( 'authenticate' ) ) {
+			return;
+		}
+		if ( ! in_array( $error->get_error_code(), self::APP_PASSWORD_LOCKOUT_CODES, true ) ) {
+			return;
+		}
+		$this->record_failed_attempt( self::app_password_username(), $error );
+	}
+
+	/**
+	 * The login core read from Basic Auth for this request.
+	 *
+	 * @since 2.9.0
+	 */
+	public static function app_password_username(): string {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_user() below; a login, not free text.
+		$raw = isset( $_SERVER['PHP_AUTH_USER'] ) ? (string) wp_unslash( $_SERVER['PHP_AUTH_USER'] ) : '';
+		return mb_substr( sanitize_user( $raw ), 0, 200 );
+	}
+
+	/**
+	 * Reset this account's failed attempts from the IP after a successful login.
 	 *
 	 * Parameters untyped with defaults: many plugins re-fire `wp_login` with
 	 * a single argument (the pre-WP-4.5 signature). When $user is missing we
@@ -303,9 +371,18 @@ class LimitLogin {
 			return;
 		}
 
-		// Clear failed attempts for this IP.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time write, no cache layer.
-		$deleted = (int) $wpdb->delete( $wpdb->prefix . 'login_armor_attempts', [ 'ip' => $ip, 'status' => 'failed' ], [ '%s', '%s' ] );
+		// Clear the failures of THIS account from this IP, under either name it
+		// can be typed with (record_failed_attempt() stores what was typed).
+		// Clearing every failure of the IP let anyone with an account of their
+		// own (open registration, a shop customer) guess another account's
+		// password forever: two guesses, one login to their own account, and
+		// the counter was back to zero.
+		$deleted = 0;
+		$names   = array_unique( array_filter( [ sanitize_user( (string) $user->user_login ), sanitize_user( (string) $user->user_email ) ] ) );
+		foreach ( $names as $name ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time write, no cache layer.
+			$deleted += (int) $wpdb->delete( $wpdb->prefix . 'login_armor_attempts', [ 'ip' => $ip, 'status' => 'failed', 'username' => $name ], [ '%s', '%s', '%s' ] );
+		}
 
 		/**
 		 * Fires after failed login attempts have been cleared following a successful login.
@@ -426,6 +503,7 @@ class LimitLogin {
 		 *
 		 * @param string $ip The IP address that was just locked out.
 		 */
+		Support\Syslog::lockout( $ip, self::get_lockout_level( $ip ) );
 		do_action( 'login_armor_lockout_triggered', $ip );
 
 		$this->maybe_notify_admin( $ip );
@@ -806,13 +884,77 @@ class LimitLogin {
 			return true;
 		}
 
+		return self::is_on_safelist( $ip );
+	}
+
+	/**
+	 * Whether the administrator put this address on the IP safelist (2.8.0).
+	 *
+	 * is_whitelisted() also trusts a direct loopback connection, which nobody
+	 * chose. Detection uses this narrower test to tone down an alarm only for
+	 * an address an administrator vouched for by name.
+	 *
+	 * @param string $ip IP address to check.
+	 */
+	public static function is_on_safelist( string $ip ): bool {
 		$whitelist = trim( (string) get_option( 'login_armor_whitelist_ips', '' ) );
 		if ( $whitelist === '' ) {
 			return false;
 		}
 
-		$ips = array_map( 'trim', explode( "\n", $whitelist ) );
-		return in_array( $ip, $ips, true );
+		// 2.11.0: an entry may be a range. Each one is validated again here,
+		// so a range too wide written into the option by hand is ignored
+		// rather than obeyed.
+		foreach ( explode( "\n", $whitelist ) as $line ) {
+			$entry = Support\IpRange::parse( $line, self::SAFELIST_MIN_V4, self::SAFELIST_MIN_V6 );
+			if ( is_string( $entry ) && Support\IpRange::matches( $ip, $entry ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Shortest prefixes the safelist accepts. A wider range would turn
+	 * brute-force protection off for a whole provider's network.
+	 *
+	 * @since 2.11.0
+	 */
+	public const SAFELIST_MIN_V4 = 16;
+	public const SAFELIST_MIN_V6 = 48;
+
+	/**
+	 * Validate a safelist typed one entry per line: addresses or ranges.
+	 *
+	 * Empty lines and duplicates are dropped. The first line that is not an
+	 * address or a range, or a range wider than /16 (IPv4) or /48 (IPv6),
+	 * refuses the whole list with a message that names it.
+	 *
+	 * @since 2.11.0
+	 *
+	 * @param string $raw One entry per line.
+	 * @return string[]|\WP_Error
+	 */
+	public static function parse_safelist( string $raw ) {
+		$out = array();
+		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) ?: array() as $line ) {
+			if ( '' === trim( $line ) ) {
+				continue;
+			}
+			$entry = Support\IpRange::parse( $line, self::SAFELIST_MIN_V4, self::SAFELIST_MIN_V6 );
+			if ( is_wp_error( $entry ) ) {
+				$message = 'too_wide' === $entry->get_error_code()
+					/* translators: %s: the range as typed. */
+					? __( '%s is too wide for the IP safelist: use a range of /16 or narrower for IPv4, /48 or narrower for IPv6.', 'login-armor' )
+					/* translators: %s: the line as typed. */
+					: __( '%s is not an IP address or a range.', 'login-armor' );
+				return new \WP_Error( 'login_armor_safelist_invalid', sprintf( $message, trim( $line ) ) );
+			}
+			if ( ! in_array( $entry, $out, true ) ) {
+				$out[] = $entry;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -923,14 +1065,114 @@ class LimitLogin {
 	 * Check whether a given IP falls inside any currently blocked subnet.
 	 */
 	public static function is_ip_in_blocked_subnet( string $ip ): bool {
+		return array() !== self::blocked_entries_containing( $ip );
+	}
+
+	/**
+	 * The blocked-network entries that contain an address.
+	 *
+	 * Audit of 2026-11-16. The check compared the stored string with the /24
+	 * or /64 that subnet_of() derives from the address, so only entries
+	 * written by the "Block subnet" button ever matched. The settings import
+	 * accepts any IP or CIDR (the trusted-proxies grammar) and announces
+	 * "these subnets will be blocked": a /23, a /16, a /24 written with host
+	 * bits, a single address or a compressed IPv6 /64 was stored and never
+	 * blocked anyone. Every entry is now read as what it says, with the same
+	 * helper as the trusted proxies and as the import preview, so the
+	 * preview and the gate can no longer disagree. Entries written by the
+	 * button are valid CIDR and still match.
+	 *
+	 * @param string $ip Address to test.
+	 * @return string[] Matching entries, as stored.
+	 */
+	public static function blocked_entries_containing( string $ip ): array {
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			return array();
+		}
+		$hits = array();
+		foreach ( self::get_blocked_subnets() as $entry ) {
+			if ( LoginArmor::ip_matches_proxy_entry( $ip, $entry ) ) {
+				$hits[] = $entry;
+			}
+		}
+		return $hits;
+	}
+
+	/**
+	 * Remove every blocked-network entry that contains an address, in one write.
+	 *
+	 * @param string $ip Address to release.
+	 * @return string[] Entries removed.
+	 */
+	public static function remove_blocked_entries_containing( string $ip ): array {
+		$hits = self::blocked_entries_containing( $ip );
+		if ( array() === $hits ) {
+			return array();
+		}
+		$kept = array_values( array_diff( self::get_blocked_subnets(), $hits ) );
+		update_option( 'login_armor_blocked_subnets', $kept, false );
+		return $hits;
+	}
+
+	/**
+	 * Whether blocking the network of $ip would shut out the current visitor (2.8.0).
+	 *
+	 * The settings import has refused this case since 2.6.0. The "Block
+	 * subnet" button writes the same option and did not ask, so an
+	 * administrator sharing a /24 with an attacker (same provider, same office
+	 * NAT) locked themselves out with one click. An address on the safelist is
+	 * checked before any block and is therefore never at risk, and an address
+	 * this site cannot trust tells nothing about who is asking.
+	 *
+	 * Audit of 2026-11-16: the entry about to be blocked is matched as CIDR,
+	 * like every stored entry now is. For the button, which only ever adds
+	 * subnet_of( $ip ), the answer is the same as before; a caller that
+	 * blocks another entry passes it as $entry.
+	 *
+	 * @param string $ip    Any address of the network about to be blocked.
+	 * @param string $entry The entry about to be stored; subnet_of( $ip ) when empty.
+	 */
+	public static function would_lock_out_current_user( string $ip, string $entry = '' ): bool {
+		if ( '' === $entry ) {
+			$entry = self::subnet_of( $ip );
+		}
+		if ( '' === $entry ) {
 			return false;
 		}
-		$subnet = self::subnet_of( $ip );
-		if ( '' === $subnet ) {
+
+		$own = LoginArmor::get_client_ip();
+		if ( ! LoginArmor::is_reliable_client_ip( $own ) || self::is_whitelisted( $own ) ) {
 			return false;
 		}
-		return in_array( $subnet, self::get_blocked_subnets(), true );
+
+		return LoginArmor::ip_matches_proxy_entry( $own, $entry );
+	}
+
+	/**
+	 * Lift everything that keeps one address out (2.8.0).
+	 *
+	 * Lockout rows, and the blocked network that contains the address. The
+	 * ways back that promise to unblock an address (`wp login-armor unblock`,
+	 * `rescue --ip`, the safe-mode button) only removed the rows, answered
+	 * "was not blocked" to an administrator shut out by a network block, and
+	 * left the block in place. The Incidents screen's "Unblock IP" already
+	 * removed both; every door now does the same thing.
+	 *
+	 * Audit of 2026-11-16: every entry that contains the address is removed,
+	 * whatever its prefix, so an administrator shut out by an imported /16
+	 * stays releasable by the same doors.
+	 *
+	 * @param string $ip Address to release.
+	 * @return array{rows:int,subnet:string} Rows deleted, and the networks removed, comma-separated ('' when none was blocked).
+	 */
+	public static function release_ip( string $ip ): array {
+		$rows    = self::unblock_ip( $ip );
+		$removed = self::remove_blocked_entries_containing( $ip );
+
+		return array(
+			'rows'   => $rows,
+			'subnet' => implode( ', ', $removed ),
+		);
 	}
 
 	/**
@@ -944,22 +1186,19 @@ class LimitLogin {
 	 * @return array{locked:bool, lockout_expires_sec:int, blocked_subnet:?string}
 	 *         - locked: true if a lockout row is active right now.
 	 *         - lockout_expires_sec: seconds until the lockout ends (0 if not locked).
-	 *         - blocked_subnet: the /24 CIDR string (e.g. "205.147.17.0/24") if
-	 *           the IP falls inside a manually-blocked subnet, else null.
+	 *         - blocked_subnet: the blocked entry that holds the IP, as stored
+	 *           (e.g. "205.147.17.0/24", or an imported "205.147.0.0/16"), else null.
 	 */
 	public static function get_block_status( string $ip ): array {
 		$locked         = self::is_ip_locked( $ip );
 		$expires_sec    = $locked ? self::get_remaining_lockout_seconds( $ip ) : 0;
 		$blocked_subnet = null;
 
-		if ( self::is_ip_in_blocked_subnet( $ip ) ) {
-			// is_ip_in_blocked_subnet matches via subnet_of(); derive the
-			// canonical /24 CIDR string here so the UI can display it.
-			// subnet_of() is O(1) and free of DB calls.
-			$candidate = self::subnet_of( $ip );
-			if ( '' !== $candidate ) {
-				$blocked_subnet = $candidate;
-			}
+		// Audit of 2026-11-16: the entry that really holds the address, not
+		// the /24 derived from it, which an imported network never equals.
+		$entries = self::blocked_entries_containing( $ip );
+		if ( array() !== $entries ) {
+			$blocked_subnet = implode( ', ', $entries );
 		}
 
 		return array(
@@ -1188,6 +1427,13 @@ class LimitLogin {
 	 * (gutenberg, block-editor, webhooks-inbound from plugins) keeps
 	 * working for legitimate clients.
 	 *
+	 * 2.10.0: no longer registered. It read the route from the URL, and core
+	 * also takes `rest_route` from the POST body, honours a method override and
+	 * serves `_embed` and `batch/v1` sub-requests without running
+	 * rest_authentication_errors again (Codex audit of 2.9.0, C01). The gate now
+	 * runs on rest_pre_dispatch, see gate_rest_dispatch(). Kept public, with
+	 * its URL reading, for a third party that calls it.
+	 *
 	 * @param \WP_Error|null|true $result Result so far (null = pass).
 	 * @return \WP_Error|null|true
 	 */
@@ -1197,38 +1443,191 @@ class LimitLogin {
 			return $result;
 		}
 
-		$ip = LoginArmor::get_client_ip();
-		if ( ! self::is_locked_or_blacklisted( $ip ) ) {
+		return $this->rest_gate( self::requested_rest_routes(), $result, false );
+	}
+
+	/**
+	 * Refuse user-leaking routes to a locked or blocked address, per dispatch.
+	 *
+	 * rest_pre_dispatch runs for the main request and for every sub-request
+	 * the REST server dispatches itself (`_embed`, `batch/v1`), with the route
+	 * core really resolved: from the path, `?rest_route=` or the POST body,
+	 * whatever the method override. By then core has already dropped the user
+	 * of a cookie that came without a valid nonce.
+	 *
+	 * Untyped with defaults, like every callback on a core hook.
+	 *
+	 * @since 2.10.0
+	 *
+	 * @param mixed $result  Response so far; anything but null is passed on.
+	 * @param mixed $server  REST server (unused).
+	 * @param mixed $request The request about to be dispatched.
+	 * @return mixed
+	 */
+	public function gate_rest_dispatch( $result = null, $server = null, $request = null ) {
+		unset( $server );
+		// Core dispatches unless the result is non-empty (dispatch() and the
+		// batch loop both test empty()): a false or '' from an earlier filter
+		// must not walk past the gate.
+		if ( ! empty( $result ) || ! $request instanceof \WP_REST_Request ) {
+			return $result;
+		}
+		// rest_do_request() outside a REST request (block-editor preloads,
+		// server-side rendering) is the site talking to itself, as before.
+		if ( function_exists( 'wp_is_serving_rest_request' ) && ! wp_is_serving_rest_request() ) {
 			return $result;
 		}
 
-		$route = isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
-			: '';
+		$gated = $this->rest_gate( array( self::normalise_rest_route( (string) $request->get_route() ) ), $result, true );
 
-		// Closed list of REST prefixes that leak user identity. Allowlists
-		// for `oembed/1.0` cover both `/embed` and `/proxy` sub-routes.
+		// A response, never a WP_Error: dispatch() converts an error returned
+		// here, but the batch/v1 loop hands it to rest_post_dispatch and to
+		// envelope_response(), which call response methods on it (fatal).
+		return is_wp_error( $gated ) ? rest_convert_error_to_response( $gated ) : $gated;
+	}
+
+	/**
+	 * Whether the address was already reported blocked by the REST gate in this request.
+	 *
+	 * One request can dispatch several protected routes (embedded authors):
+	 * one `locked` row in the log, not one per author.
+	 *
+	 * @var bool
+	 */
+	private static bool $rest_block_reported = false;
+
+	/**
+	 * The gate itself, for a list of normalised routes.
+	 *
+	 * @param array<int,string> $routes Normalised routes this request reaches.
+	 * @param mixed             $result Value to pass on when the gate stays open.
+	 * @param bool              $once   Report the block once per request.
+	 * @return mixed
+	 */
+	private function rest_gate( array $routes, $result, bool $once ) {
+		// Closed list of REST route prefixes (without the URL prefix) that leak
+		// user identity. `oembed/1.0` covers both `/embed` and `/proxy`.
+		// 2.10.0: matched first. The gate now runs on every dispatch (each
+		// embed, each batch item), and the lock check below is a query.
 		$leaky_prefixes = [
-			'/wp-json/wp/v2/users',
-			'/wp-json/oembed/',
+			'/wp/v2/users',
+			'/oembed/',
 		];
 		$matched = false;
-		foreach ( $leaky_prefixes as $prefix ) {
-			if ( false !== strpos( $route, $prefix ) ) {
-				$matched = true;
-				break;
+		foreach ( $routes as $route ) {
+			foreach ( $leaky_prefixes as $prefix ) {
+				if ( 0 === strpos( $route, $prefix ) ) {
+					$matched = true;
+					break 2;
+				}
 			}
 		}
 		if ( ! $matched ) {
 			return $result;
 		}
 
-		do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'rest' ] );
+		$ip = LoginArmor::get_client_ip();
+		if ( ! self::is_locked_or_blacklisted( $ip ) ) {
+			return $result;
+		}
+
+		// 2.9.0: an authenticated request is not the one this gate exists for.
+		// A valid application password works from an address locked by the
+		// automatic lockout (spec, decision 2), and so does a signed-in
+		// administrator: refusing them users/me broke the block editor whenever
+		// a script failed from the same address. A network the administrator
+		// blocked by hand stays blocked, authenticated or not.
+		if ( ! self::is_ip_in_blocked_subnet( $ip ) && self::rest_request_is_authenticated() ) {
+			return $result;
+		}
+
+		if ( ! $once || ! self::$rest_block_reported ) {
+			self::$rest_block_reported = $once;
+			do_action( 'login_armor_ip_blocked', $ip, '', [ 'source' => 'rest' ] );
+		}
 
 		return new \WP_Error(
 			'login_armor_rest_blocked',
 			__( 'Access to this endpoint is temporarily restricted due to suspicious activity from your IP.', 'login-armor' ),
 			[ 'status' => 403 ]
 		);
+	}
+
+	/**
+	 * REST routes this request may reach, normalised the way core matches them.
+	 *
+	 * Core serves a route from `?rest_route=` (plain permalinks) or from the
+	 * path after the REST prefix, URL-decoded, and matches it case-insensitively.
+	 * Both sources are returned, because a request can carry both and the gate
+	 * must refuse if either one names a protected route. Each route starts with
+	 * a single `/`, is lower-case and has no doubled slashes. Never
+	 * sanitize_text_field() here: it strips every %XX sequence.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @return array<int,string>
+	 */
+	public static function requested_rest_routes(): array {
+		$routes = [];
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing inspection, not form processing.
+		if ( isset( $_GET['rest_route'] ) && is_string( $_GET['rest_route'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compared to a closed prefix list; control characters stripped below.
+			$routes[] = self::normalise_rest_route( wp_unslash( $_GET['rest_route'] ) );
+		}
+
+		$uri = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] )
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compared to a closed prefix list; control characters stripped below.
+			? wp_unslash( $_SERVER['REQUEST_URI'] )
+			: '';
+		$qpos = strpos( $uri, '?' );
+		$path = self::normalise_rest_route( false === $qpos ? $uri : substr( $uri, 0, $qpos ) );
+		$pfx  = '/' . strtolower( trim( (string) rest_get_url_prefix(), '/' ) ) . '/';
+		$pos  = strpos( $path . '/', $pfx );
+		if ( false !== $pos ) {
+			$routes[] = self::normalise_rest_route( substr( $path . '/', $pos + strlen( $pfx ) - 1 ) );
+		}
+
+		return $routes;
+	}
+
+	/**
+	 * Decode, lower-case and tidy a REST route: leading single slash, no doubled slashes.
+	 *
+	 * @param string $route Raw route or path.
+	 */
+	private static function normalise_rest_route( string $route ): string {
+		$route = strtolower( rawurldecode( $route ) );
+		$route = (string) preg_replace( '/[\x00-\x1F\x7F]+/', '', $route );
+		$route = (string) preg_replace( '#/+#', '/', $route );
+		return '/' . ltrim( $route, '/' );
+	}
+
+	/**
+	 * Whether this REST request carries an authentication core honours.
+	 *
+	 * The current user is already determined (WP::init() runs before the REST
+	 * server). A logged-in cookie alone is not enough: without a valid
+	 * wp_rest nonce, core's rest_cookie_check_errors (priority 100) treats the
+	 * request as anonymous, and so does this gate.
+	 *
+	 * @since 2.9.0
+	 */
+	private static function rest_request_is_authenticated(): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		if ( function_exists( 'rest_get_authenticated_app_password' ) && null !== rest_get_authenticated_app_password() ) {
+			return true;
+		}
+		$nonce = '';
+		// Same order as core's rest_cookie_check_errors(): the query or body
+		// parameter first, then the header.
+		if ( isset( $_REQUEST['_wpnonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This IS the nonce check.
+			$nonce = sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) );
+		} elseif ( isset( $_SERVER['HTTP_X_WP_NONCE'] ) ) {
+			$nonce = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_WP_NONCE'] ) );
+		}
+		return '' !== $nonce && false !== wp_verify_nonce( $nonce, 'wp_rest' );
 	}
 }

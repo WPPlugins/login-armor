@@ -104,7 +104,7 @@ final class Firewall {
 
 		// Earliest hook where current_user_can() is reliable (auth cookie is
 		// resolved) yet WordPress is loaded enough that wp_die()/status_header()
-		// work. Mirrors Hardening::block_author_query() (init, priority 1).
+		// work. Mirrors Hardening::block_xmlrpc_request() (init, priority 1).
 		add_action( 'init', array( $this, 'inspect_request' ), 0 );
 	}
 
@@ -190,7 +190,9 @@ final class Firewall {
 			$out['enabled_at'] = 0;
 		}
 
-		update_option( self::OPTION_KEY, $out, false );
+		// 2.8.0: autoloaded. This option is read on every front-end request, so
+		// leaving it out of the autoload set cost one query on each of them.
+		update_option( self::OPTION_KEY, $out, true );
 	}
 
 	/**
@@ -260,7 +262,9 @@ final class Firewall {
 		$out['allow_ips']   = self::sanitize_lines( isset( $input['allow_ips'] ) ? (string) $input['allow_ips'] : '' );
 		$out['allow_paths'] = self::sanitize_lines( isset( $input['allow_paths'] ) ? (string) $input['allow_paths'] : '' );
 
-		update_option( self::OPTION_KEY, $out, false );
+		// 2.8.0: autoloaded. This option is read on every front-end request, so
+		// leaving it out of the autoload set cost one query on each of them.
+		update_option( self::OPTION_KEY, $out, true );
 	}
 
 	/**
@@ -508,9 +512,11 @@ final class Firewall {
 	 * gain, and the prime directive is never to break a legitimate site.
 	 *
 	 * Both sides of the comparison come from the web server, never from a
-	 * client-controlled header: LoginArmor::get_client_ip() must NOT be used
-	 * here, since a site configured to trust X-Forwarded-For would then let an
-	 * attacker skip the whole firewall by forging the server's own address.
+	 * client-controlled header: LoginArmor::get_client_ip() must NOT decide
+	 * the exemption, since a site configured to trust X-Forwarded-For would
+	 * then let an attacker skip the whole firewall by forging the server's own
+	 * address. Since 2.8.2 it is consulted after the comparison, and only to
+	 * withdraw the exemption (see declared_proxy_named_a_visitor()).
 	 *
 	 * Known trade-off: on shared hosting the public address is common to every
 	 * site on the machine, so neighbours on that address are exempt too. That is
@@ -552,7 +558,87 @@ final class Firewall {
 			return false;
 		}
 
-		return hash_equals( $server_packed, $remote_packed );
+		if ( ! hash_equals( $server_packed, $remote_packed ) ) {
+			return false;
+		}
+
+		// 2.8.2: the peer is the server, but it may be a proxy running on it
+		// (nginx in front of Apache on 127.0.0.1, Varnish, a hosting panel).
+		// Every visitor then arrives from the server's own address, and the
+		// firewall showed "Enforcing" while it inspected nothing. When the
+		// administrator has declared that proxy and it named a visitor, the
+		// request is that visitor's. This can only withdraw the exemption,
+		// never grant it: the exemption itself is still decided above, on
+		// values the web server supplies.
+		return ! self::declared_proxy_named_a_visitor( $server_packed, $normalize );
+	}
+
+	/**
+	 * Whether a declared proxy at the server's own address named a visitor
+	 * other than the site itself (2.8.2).
+	 *
+	 * LoginArmor::get_client_ip() reads the forwarding header only when the
+	 * TCP peer is in the administrator's trusted-proxy list; otherwise it
+	 * returns the peer, which is the server, and the answer is no. A header
+	 * that is missing, malformed or names a loopback address gives an
+	 * unreliable identity, and the answer is no as well: the request stays
+	 * exempt, as before.
+	 *
+	 * The site calling itself through its own proxy is still the site: the
+	 * proxy then names the server's public address, which is one of the
+	 * addresses the site's host name resolves to.
+	 *
+	 * @param string   $server_packed The server address, packed.
+	 * @param callable $normalize     The packing used by is_self_request().
+	 */
+	private static function declared_proxy_named_a_visitor( string $server_packed, callable $normalize ): bool {
+		$client = LoginArmor::get_client_ip();
+		if ( ! LoginArmor::is_reliable_client_ip( $client ) ) {
+			return false;
+		}
+		$client_packed = $normalize( $client );
+		if ( '' === $client_packed || hash_equals( $server_packed, $client_packed ) ) {
+			return false;
+		}
+		foreach ( self::site_host_addresses() as $own ) {
+			$own_packed = $normalize( $own );
+			if ( '' !== $own_packed && hash_equals( $own_packed, $client_packed ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The addresses the site's own host name resolves to, cached for an hour
+	 * (five minutes when the lookup fails). Only reached on a site whose
+	 * declared proxy runs on the server itself.
+	 *
+	 * @return string[]
+	 */
+	private static function site_host_addresses(): array {
+		$cached = get_transient( 'login_armor_fw_site_addrs' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$addrs = array();
+		if ( '' !== $host ) {
+			$v4 = gethostbynamel( $host );
+			if ( is_array( $v4 ) ) {
+				$addrs = $v4;
+			}
+			if ( function_exists( 'dns_get_record' ) ) {
+				$v6 = @dns_get_record( $host, DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A failed lookup must yield nothing, not a warning on every page.
+				foreach ( is_array( $v6 ) ? $v6 : array() as $record ) {
+					if ( ! empty( $record['ipv6'] ) ) {
+						$addrs[] = (string) $record['ipv6'];
+					}
+				}
+			}
+		}
+		set_transient( 'login_armor_fw_site_addrs', $addrs, empty( $addrs ) ? 5 * MINUTE_IN_SECONDS : HOUR_IN_SECONDS );
+		return $addrs;
 	}
 
 	/**
@@ -574,11 +660,21 @@ final class Firewall {
 		$path  = rawurldecode( $split[0] );
 		$query = isset( $split[1] ) ? (string) $split[1] : '';
 
-		// Pretty permalinks: the REST prefix appears as a path segment (also works
-		// in subdirectory installs): but only in the PATH, never the query.
+		// Pretty permalinks: the path has to START with the site's REST base,
+		// as core routes it (home path, then the prefix, or index.php/ then the
+		// prefix for PATHINFO permalinks), repeated slashes collapsed as core
+		// ignores them. Only in the PATH, never the query. Testing "/wp-json/"
+		// anywhere in the path exempted /any/wp-json/x/?q=<payload>, an
+		// ordinary front-end request, from every rule.
 		$prefix = function_exists( 'rest_get_url_prefix' ) ? trim( (string) rest_get_url_prefix(), '/' ) : 'wp-json';
-		if ( '' !== $prefix && false !== strpos( $path, '/' . $prefix . '/' ) ) {
-			return true;
+		if ( '' !== $prefix ) {
+			$route = (string) preg_replace( '#/+#', '/', $path );
+			$home  = rtrim( (string) preg_replace( '#/+#', '/', (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ), '/' );
+			foreach ( array( $home . '/' . $prefix, $home . '/index.php/' . $prefix ) as $base ) {
+				if ( $route === $base || str_starts_with( $route, $base . '/' ) ) {
+					return true;
+				}
+			}
 		}
 
 		// Plain permalinks: rest_route must be a REAL query parameter, not an
@@ -623,47 +719,11 @@ final class Firewall {
 	}
 
 	/**
-	 * Match an IP against a single allowlist entry (exact IP or CIDR). Handles
-	 * both IPv4 and IPv6 by masking the packed byte representation.
+	 * Match an IP against a single allowlist entry (exact IP or CIDR).
+	 * 2.11.0: shared with the login safelist, Support\IpRange::matches().
 	 */
 	private static function ip_matches( string $ip, string $entry ): bool {
-		if ( '' === $entry ) {
-			return false;
-		}
-		if ( false === strpos( $entry, '/' ) ) {
-			return $ip === $entry;
-		}
-
-		list( $subnet, $bits ) = array_pad( explode( '/', $entry, 2 ), 2, '' );
-		$bits = (int) $bits;
-
-		$ip_packed     = @inet_pton( $ip );     // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- invalid input is already handled by the false check below.
-		$subnet_packed = @inet_pton( $subnet ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- same rationale.
-		if ( false === $ip_packed || false === $subnet_packed ) {
-			return false;
-		}
-		$len = strlen( $ip_packed );
-		if ( $len !== strlen( $subnet_packed ) ) {
-			return false; // Different address family.
-		}
-		$max_bits = $len * 8;
-		if ( $bits < 0 || $bits > $max_bits ) {
-			return false;
-		}
-
-		$whole_bytes = intdiv( $bits, 8 );
-		$rem_bits    = $bits % 8;
-
-		// Binary-safe comparison: packed IPs contain null bytes, so strncmp()
-		// (which stops at the first \0) would give false matches: use substr.
-		if ( $whole_bytes > 0 && substr( $ip_packed, 0, $whole_bytes ) !== substr( $subnet_packed, 0, $whole_bytes ) ) {
-			return false;
-		}
-		if ( 0 === $rem_bits ) {
-			return true;
-		}
-		$mask = 0xff << ( 8 - $rem_bits ) & 0xff;
-		return ( ord( $ip_packed[ $whole_bytes ] ) & $mask ) === ( ord( $subnet_packed[ $whole_bytes ] ) & $mask );
+		return \LoginArmor\Support\IpRange::matches( $ip, $entry );
 	}
 
 	/**
@@ -680,7 +740,13 @@ final class Firewall {
 		}
 		// Match the path only (strip the query string) so an allowlisted path
 		// cannot be smuggled into a query parameter to bypass the firewall.
-		$path    = rawurldecode( explode( '?', $raw_uri, 2 )[0] );
+		$path = rawurldecode( explode( '?', $raw_uri, 2 )[0] );
+		// A dot segment is never exempt: the server resolves "/api/../x.php"
+		// to /x.php, which the prefix does not name (a backslash separates
+		// segments on Windows servers).
+		if ( preg_match( '#(^|[/\\\\])\.{1,2}([/\\\\]|$)#', $path ) ) {
+			return false;
+		}
 		$entries = preg_split( '/[\r\n]+/', $allow_paths );
 		if ( ! is_array( $entries ) ) {
 			return false;
@@ -727,21 +793,8 @@ final class Firewall {
 	 * @return string apache|nginx|litespeed|iis|unknown
 	 */
 	public static function detect_server(): string {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- read-only feature-detection of the server banner.
-		$sw = isset( $_SERVER['SERVER_SOFTWARE'] ) ? strtolower( (string) $_SERVER['SERVER_SOFTWARE'] ) : '';
-		if ( false !== strpos( $sw, 'litespeed' ) ) {
-			return 'litespeed';
-		}
-		if ( false !== strpos( $sw, 'nginx' ) ) {
-			return 'nginx';
-		}
-		if ( false !== strpos( $sw, 'apache' ) ) {
-			return 'apache';
-		}
-		if ( false !== strpos( $sw, 'microsoft-iis' ) || false !== strpos( $sw, 'iis' ) ) {
-			return 'iis';
-		}
-		return 'unknown';
+		// 2.11.0: one detection, shared with the hardening score.
+		return \LoginArmor\Support\ServerSoftware::detect();
 	}
 
 	/**

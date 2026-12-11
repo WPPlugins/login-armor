@@ -58,6 +58,12 @@ class LoginArmor {
 		'login_armor_cleanup_rate_key',
 		'login_armor_geoip_prefetch',
 		'login_armor_notif_digest',
+		// 2.11.0: one refusal notice per blocked account, queued at login.
+		'login_armor_2fa_blocked_mail',
+		// 2.9.0: single event, scheduled by a new usage row (AppPasswords\Usage).
+		// Listed here only so deactivation and uninstall clear it: it is never
+		// scheduled by schedule_site_crons() as a recurring event.
+		'login_armor_app_password_review',
 	];
 
 	/**
@@ -78,8 +84,28 @@ class LoginArmor {
 	 */
 	public const PROVISION_LOCK_OPTION = 'login_armor_provision_lock';
 
+	/**
+	 * One-shot flag: regenerate Elementor CSS written while the 2.11.0 REST gate was wrong.
+	 *
+	 * Autoloaded on purpose. The callback looks for it in the options WordPress
+	 * has already loaded, and must not call get_option() on a row that is not
+	 * there: that query would run on every front-end request without a
+	 * persistent object cache.
+	 *
+	 * @since 2.11.3
+	 */
+	public const OPTION_HEAL_ELEMENTOR_CSS = 'login_armor_heal_elementor_css';
+
 	/** Transient gating the once-a-day admin-side cron self-check. */
 	public const CRONS_CHECKED_TRANSIENT = 'login_armor_crons_checked';
+
+	/**
+	 * Transient that spaces schema repairs to one an hour (2.8.0).
+	 *
+	 * The same name Incident::TRANSIENT_SCHEMA_REPAIR has used since 2.7.2,
+	 * so a site upgraded with a repair pending keeps its gate.
+	 */
+	public const TRANSIENT_SCHEMA_REPAIR = 'login_armor_schema_repair';
 
 	/** Seconds after which a provisioning lock is considered abandoned. */
 	private const PROVISION_LOCK_TTL = 60;
@@ -121,6 +147,11 @@ class LoginArmor {
 		// hook would be too late (priority 10 > 1, and the dispatch is in
 		// progress). Calling directly here guarantees the migration completes
 		// before any module's hooks see stale state.
+		//
+		// 2.10.0: the boolean options are normalised on write and on read
+		// before anything reads or writes them, the upgrade included.
+		require_once LOGIN_ARMOR_DIR . 'includes/Support/Booleans.php';
+		Support\Booleans::register();
 		self::maybe_run_db_upgrade();
 
 		$this->load_modules();
@@ -133,6 +164,9 @@ class LoginArmor {
 	private function load_modules(): void {
 		require_once LOGIN_ARMOR_DIR . 'includes/Support/Csv.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Support/SafeUrl.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Support/Syslog.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Support/IpRange.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Support/ServerSoftware.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-icons.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-security-score.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-hide-login.php';
@@ -151,6 +185,18 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/Hardening/UsernameBlacklist.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Hardening/Honeypot.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
+		// 2.9.0: headless mode. Must precede the construction of Hardening,
+		// which reads the settings and hooks its filters; its write filter is
+		// registered on every request.
+		require_once LOGIN_ARMOR_DIR . 'includes/class-headless.php';
+		Headless::register();
+		// 2.9.0: the registry, the settings section and the monitoring AJAX
+		// reference Usage; its per-request hook is registered just below.
+		require_once LOGIN_ARMOR_DIR . 'includes/AppPasswords/Network.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/AppPasswords/Usage.php';
+		AppPasswords\Usage::register();
+		require_once LOGIN_ARMOR_DIR . 'includes/AppPasswords/Review.php';
+		AppPasswords\Review::register();
 		require_once LOGIN_ARMOR_DIR . 'includes/class-login-headers.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Firewall/RuleSet.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/Firewall/Firewall.php';
@@ -252,7 +298,9 @@ class LoginArmor {
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/TrustedDevices.php';
 		require_once LOGIN_ARMOR_DIR . 'includes/TwoFactor/Recovery.php';
 
-		if ( get_option( 'login_armor_2fa_enabled', false ) ) {
+		// In multisite every site challenges the enrolled accounts, whatever
+		// its own switch (TwoFactor::guards_login()).
+		if ( \LoginArmor\TwoFactor\TwoFactor::guards_login() ) {
 			new \LoginArmor\TwoFactor\TwoFactor();
 			\LoginArmor\TwoFactor\TrustedDevices::register();
 		}
@@ -281,6 +329,20 @@ class LoginArmor {
 		// Registered unconditionally and on purpose: the callback decides for
 		// itself, and a fleet changes that address from the command line.
 		add_action( 'update_option_admin_email', [ self::class, 'forget_notification_test_on_admin_email' ], 10, 3 );
+
+		// 2.8.0: the Activity Log events follow their options, whatever writes
+		// them (settings screen, import, WP-CLI, a restored backup that runs
+		// through update_option()). See sync_activity_crons().
+		foreach ( array( 'login_armor_activity_enabled', 'login_armor_webhook_enabled', 'login_armor_webhook_url' ) as $login_armor_option ) {
+			add_action( 'add_option_' . $login_armor_option, [ self::class, 'sync_activity_crons' ] );
+			add_action( 'update_option_' . $login_armor_option, [ self::class, 'sync_activity_crons' ] );
+			add_action( 'delete_option_' . $login_armor_option, [ self::class, 'sync_activity_crons' ] );
+		}
+		// The table too: switched on outside the settings screen (WP-CLI, a
+		// restored backup), the module had no table, and every request then
+		// failed on it, starting with the chain initialisation.
+		add_action( 'add_option_login_armor_activity_enabled', [ self::class, 'ensure_activity_table' ] );
+		add_action( 'update_option_login_armor_activity_enabled', [ self::class, 'ensure_activity_table' ] );
 
 		// 2.6.1 - GeoIP background resolver. Registered unconditionally: the
 		// callback checks the enable option itself and takes its own event out
@@ -317,6 +379,72 @@ class LoginArmor {
 		// after the loggers register at 10, so the row lands in a signed chain
 		// rather than ahead of it.
 		add_action( 'init', [ $this, 'observe_safe_mode' ], 20 );
+
+		// 2.11.3: Elementor stylesheets written while Restrict REST API refused
+		// the plugin's own internal REST calls. The upgrade step plants the
+		// flag; this callback consumes it once. Registered on every request,
+		// including after the toggle has been switched off.
+		add_action( 'wp_loaded', [ $this, 'heal_elementor_css' ] );
+	}
+
+	/**
+	 * Regenerate Elementor CSS once, if the 2.11.3 upgrade asked for it.
+	 *
+	 * Reads the autoloaded options WordPress already fetched. An absent flag
+	 * costs no further query. When the flag is present it is deleted first,
+	 * so a failure inside Elementor or WP Rocket cannot schedule another try
+	 * on the next request, and only the request whose delete succeeds goes
+	 * on. `clear_cache()` is what Elementor's "Regenerate CSS & Data" does;
+	 * `rocket_clean_domain()` then drops the copy WP Rocket may have stored
+	 * of the truncated file. A Throwable from either is caught.
+	 *
+	 * Untyped and with no required argument: a third party can re-fire
+	 * `wp_loaded` with a value this callback does not expect.
+	 *
+	 * @since 2.11.3
+	 *
+	 * @param mixed $passed Unused. Core fires the hook with no argument.
+	 */
+	public function heal_elementor_css( $passed = null ) {
+		unset( $passed );
+		if ( ! function_exists( 'wp_load_alloptions' ) ) {
+			return;
+		}
+		$alloptions = wp_load_alloptions();
+		if ( ! is_array( $alloptions ) || ! array_key_exists( self::OPTION_HEAL_ELEMENTOR_CSS, $alloptions ) ) {
+			return;
+		}
+
+		// Only the request whose delete succeeds repairs. Two first requests can
+		// both find the flag in alloptions before either deletes it.
+		if ( ! delete_option( self::OPTION_HEAL_ELEMENTOR_CSS ) ) {
+			return;
+		}
+
+		// The class name stays a string: Elementor is optional, and naming the
+		// class here would make it a hard dependency of the analysis.
+		$elementor = 'Elementor\Plugin';
+		if ( ! did_action( 'elementor/loaded' ) || ! class_exists( $elementor ) ) {
+			return;
+		}
+		$plugin = $elementor::$instance ?? null;
+		$files  = is_object( $plugin ) ? ( $plugin->files_manager ?? null ) : null;
+		if ( ! is_object( $files ) || ! is_callable( array( $files, 'clear_cache' ) ) ) {
+			return;
+		}
+
+		// A third party's failure must not break the page that consumed the
+		// flag. WP Rocket is purged only once Elementor really cleared its files:
+		// purging a site whose CSS were not rebuilt would only cost a full
+		// cache rebuild.
+		try {
+			$files->clear_cache();
+			if ( function_exists( 'rocket_clean_domain' ) ) {
+				rocket_clean_domain();
+			}
+		} catch ( \Throwable ) {
+			return;
+		}
 	}
 
 	/**
@@ -570,7 +698,209 @@ class LoginArmor {
 			);
 		}
 
+		// 2.8.0: two changes reach existing sites here rather than on the
+		// next settings save. The Activity Log events become conditional, so a
+		// site with the module off loses the chain repair (every 5 minutes)
+		// and the SIEM dispatcher (every minute) it never used; and the
+		// "Protect system files" toggle becomes an .htaccess rule, which a
+		// site that already had it on gets now.
+		if ( version_compare( $stored, '2.8.0', '<' ) ) {
+			self::ensure_site_crons();
+			self::restore_htaccess_blocks();
+			self::preload_hot_options();
+		}
+
+		// 2.8.3: the root .htaccess is in the directory the site is served
+		// from, which is not ABSPATH under Bedrock or with WordPress in its own
+		// directory. The root blocks are written there now, and those 2.8.0 to
+		// 2.8.2 left in an ABSPATH .htaccess move with them.
+		if ( version_compare( $stored, '2.8.3', '<' ) ) {
+			if ( ! class_exists( Hardening::class, false ) ) {
+				require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
+			}
+			Hardening::relocate_legacy_root_blocks();
+		}
+
+		// 2.9.0: the application-password usage journal. The table is created
+		// here, and monitoring, on by default, dates its start now: a password
+		// already in service learns its networks for its first days instead of
+		// alerting on its first request. Literal option names: this runs before
+		// load_modules() has required Headless and AppPasswords\Usage.
+		if ( version_compare( $stored, '2.9.0', '<' ) ) {
+			self::create_tables();
+			// Both options are read on every request: stored, so that a later
+			// update_option( X, false ) is not lost (the real core writes
+			// nothing for an absent option whose new value is false).
+			if ( false === get_option( 'login_armor_headless' ) ) {
+				add_option( 'login_armor_headless', false );
+			}
+			if ( false === get_option( 'login_armor_app_password_watch' ) ) {
+				add_option( 'login_armor_app_password_watch', 1 );
+			}
+			if ( self::to_bool( get_option( 'login_armor_app_password_watch', 1 ) ) && (int) get_option( 'login_armor_app_password_watch_since', 0 ) <= 0 ) {
+				update_option( 'login_armor_app_password_watch_since', time(), false );
+			}
+		}
+
+		// 2.10.0: boolean options stored as strings ("false" read as ON by
+		// every reader) are rewritten as what the site does today, so nothing
+		// changes state on update; from now on "false" really switches off.
+		// The activity log is not loaded yet: the rewrites are announced at init.
+		// The two new settings get their defaults.
+		if ( version_compare( $stored, '2.10.0', '<' ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/Support/Booleans.php';
+			$login_armor_bool_changes = Support\Booleans::migrate_existing();
+			if ( array() !== $login_armor_bool_changes ) {
+				add_action(
+					'init',
+					static function () use ( $login_armor_bool_changes ): void {
+						do_action( 'login_armor_boolean_options_migrated', $login_armor_bool_changes );
+					},
+					20
+				);
+			}
+			if ( false === get_option( 'login_armor_notif_digest_to' ) ) {
+				add_option( 'login_armor_notif_digest_to', '', '', false );
+			}
+			if ( false === get_option( 'login_armor_syslog' ) ) {
+				add_option( 'login_armor_syslog', 0 );
+			}
+		}
+
+		if ( version_compare( $stored, '2.11.0', '<' ) && version_compare( $target, '2.11.0', '>=' ) ) {
+			// A refused ALTER stays pending, but is retried at most once an
+			// hour: this ladder runs on every request until it completes.
+			$pending = false !== get_transient( 'login_armor_index_retry' );
+			if ( $pending || ! self::upgrade_distributed_index() ) {
+				if ( ! $pending ) {
+					set_transient( 'login_armor_index_retry', 1, HOUR_IN_SECONDS );
+				}
+				// Earlier ladder steps can stamp the current version via dbDelta.
+				// They finished, but a refused ALTER must remain eligible for retry.
+				update_option( 'login_armor_db_version', version_compare( $stored, '2.10.0', '<' ) ? '2.10.0' : $stored, false );
+				return;
+			}
+		}
+
+		// 2.11.3: Elementor wrote truncated CSS on sites that served pages under
+		// 2.11.0, 2.11.1 or 2.11.2 with Restrict REST API on. The flag is per
+		// site, like every other step of this ladder, and it is planted only.
+		// wp_loaded consumes it. The recorded version cannot tell every such
+		// site apart: one may still record 2.10.x after a refused index while it
+		// ran 2.11.x code, another may have turned the restriction off since.
+		// So the flag is planted from any 2.11.x record, and from an older one
+		// when the restriction is on. The repair is what Elementor itself does
+		// on every plugin update since 3.33, so a site with nothing to repair
+		// only rebuilds its CSS once. A refused index above returns before this
+		// line, so the retry of the 2.11.0 step is unchanged. The read is
+		// to_bool(): the string "false" stored by WP-CLI is off.
+		if ( version_compare( $stored, '2.11.3', '<' ) && version_compare( $target, '2.11.3', '>=' ) ) {
+			$hardening = get_option( 'login_armor_hardening', array() );
+			$restrict  = is_array( $hardening ) && array_key_exists( 'restrict_rest_api', $hardening ) && self::to_bool( $hardening['restrict_rest_api'] );
+			if ( $restrict || version_compare( $stored, '2.11.0', '>=' ) ) {
+				update_option( self::OPTION_HEAL_ELEMENTOR_CSS, '1', true );
+			}
+		}
+
 		update_option( 'login_armor_db_version', $target, false );
+	}
+
+	/**
+	 * Upgrade the local logs and cover provisioned sites on a network upgrade.
+	 * Only the main site walks the network. A subsite can upgrade on its own
+	 * first request while the network pass is still pending.
+	 *
+	 * @since 2.11.0
+	 */
+	private static function upgrade_distributed_index(): bool {
+		if ( ! self::ensure_distributed_index() ) {
+			return false;
+		}
+		if ( ! is_multisite() || ! is_main_site() || ! is_plugin_active_for_network( LOGIN_ARMOR_BASENAME ) ) {
+			return true;
+		}
+
+		$current = get_current_blog_id();
+		$ok      = true;
+		self::each_site(
+			static function ( int $site_id ) use ( $current, &$ok ): void {
+				if ( $site_id === $current ) {
+					return;
+				}
+				switch_to_blog( $site_id );
+				try {
+					// Sites not provisioned yet receive the index in their CREATE TABLE.
+					if ( '' !== get_option( 'login_armor_db_version', '' ) || false !== get_option( 'login_armor_limit_enabled' ) ) {
+						if ( ! self::ensure_distributed_index() ) {
+							$ok = false;
+						}
+					}
+				} finally {
+					restore_current_blog();
+				}
+			},
+			get_current_network_id()
+		);
+		return $ok;
+	}
+
+	/**
+	 * Add the account/time index once to the current site's login events.
+	 *
+	 * @since 2.11.0
+	 */
+	private static function ensure_distributed_index(): bool {
+		global $wpdb;
+		$table = $wpdb->prefix . 'login_armor_logs';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the actual index on this site's table.
+		$indexes = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ) );
+		if ( ! is_array( $indexes ) || '' !== $wpdb->last_error ) {
+			return false;
+		}
+		// An operator may already have added the same index under another name.
+		// The account may be a 191-character prefix (utf8mb4 under the 767-byte
+		// limit of older InnoDB row formats), as WordPress indexes its own columns.
+		$keys = array();
+		foreach ( $indexes as $part ) {
+			$full = null === $part->Sub_part || ( 'username' === $part->Column_name && (int) $part->Sub_part >= 191 );
+			if ( $full && 'BTREE' === $part->Index_type ) {
+				$keys[ $part->Key_name ][ (int) $part->Seq_in_index ] = $part->Column_name;
+			}
+		}
+		foreach ( $keys as $columns ) {
+			if ( 'username' === ( $columns[1] ?? '' ) && 'log_time' === ( $columns[2] ?? '' ) ) {
+				return true;
+			}
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- One-time schema upgrade.
+		return false !== $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD INDEX username_log_time (username(191), log_time)', $table ) );
+	}
+
+	/**
+	 * Put the options every request reads into the autoload set (2.8.0).
+	 *
+	 * Measured on a default site: six options were read on every public page
+	 * outside the autoload set, four stored with autoload off and two not
+	 * stored at all, so each page paid six extra queries without a persistent
+	 * object cache. The writers now store them autoloaded; this converts the
+	 * rows an existing site already has, and creates the two missing ones
+	 * with their defaults.
+	 */
+	private static function preload_hot_options(): void {
+		foreach ( array( 'login_armor_headers_sitewide', 'login_armor_webhook_enabled' ) as $login_armor_option ) {
+			if ( false === get_option( $login_armor_option ) ) {
+				add_option( $login_armor_option, false );
+			}
+		}
+
+		wp_set_option_autoload_values(
+			array(
+				'login_armor_hardening'              => true,
+				'login_armor_firewall'               => true,
+				'login_armor_pow'                    => true,
+				'login_armor_v211_chain_initialized' => true,
+			)
+		);
 	}
 
 	/**
@@ -634,11 +964,15 @@ class LoginArmor {
 		if ( ! class_exists( '\LoginArmor\ActivityLog\ActivityLog' ) ) {
 			return;
 		}
-		if ( get_option( 'login_armor_v211_chain_initialized', 0 ) ) {
-			return;
-		}
+		// 2.8.0: the module switch first. It is autoloaded, while the sentinel
+		// below does not even exist on a site that never used the Activity
+		// Log, so asking it first cost a query on every request of every such
+		// site.
 		if ( ! \LoginArmor\ActivityLog\ActivityLog::is_enabled() ) {
 			return;  // Module not on: initialize on first enable instead.
+		}
+		if ( get_option( 'login_armor_v211_chain_initialized', 0 ) ) {
+			return;
 		}
 		if ( ! \LoginArmor\ActivityLog\ActivityLog::acquire_chain_lock( 2 ) ) {
 			return;
@@ -700,8 +1034,10 @@ class LoginArmor {
 			// Record the current security-key fingerprint as the trusted baseline.
 			\LoginArmor\ActivityLog\ActivityLog::store_salt_fingerprint();
 
-			// These one-shot sentinels do not need to be autoloaded.
-			update_option( 'login_armor_v211_chain_initialized', 1, false );
+			// 2.8.0: the sentinel is autoloaded after all, because it is read
+			// on every request while the Activity Log is on. The notice flag
+			// is read on admin screens only and stays out.
+			update_option( 'login_armor_v211_chain_initialized', 1, true );
 			update_option( 'login_armor_v211_show_chain_init_notice', 1, false );
 		} finally {
 			\LoginArmor\ActivityLog\ActivityLog::release_chain_lock();
@@ -791,6 +1127,35 @@ class LoginArmor {
 		self::create_tables();
 		self::set_default_options();
 		self::schedule_site_crons();
+		// 2.8.0: deactivation now takes the .htaccess blocks out, so the next
+		// activation puts back those whose toggle is still on. Never removes:
+		// see Hardening::restore_htaccess_blocks().
+		self::restore_htaccess_blocks();
+	}
+
+	/**
+	 * Load the hardening class if needed and restore its .htaccess blocks (2.8.0).
+	 *
+	 * register_activation_hook runs before load_modules(), so the class may
+	 * not be loaded yet.
+	 */
+	private static function restore_htaccess_blocks(): void {
+		if ( ! class_exists( Hardening::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
+		}
+		Hardening::restore_htaccess_blocks();
+	}
+
+	/**
+	 * Load the hardening class if needed and remove its .htaccess blocks (2.8.0).
+	 *
+	 * @param bool $root Also the shared root .htaccess blocks.
+	 */
+	private static function remove_htaccess_blocks( bool $root ): void {
+		if ( ! class_exists( Hardening::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/class-hardening.php';
+		}
+		Hardening::remove_htaccess_blocks( $root );
 	}
 
 	/**
@@ -818,18 +1183,10 @@ class LoginArmor {
 		if ( ! wp_next_scheduled( 'login_armor_security_counters_purge' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'login_armor_security_counters_purge' );
 		}
-		// V2.1.1 : chain repair (every 5 min) + auto-verify (daily).
-		if ( ! wp_next_scheduled( 'login_armor_chain_repair' ) ) {
-			wp_schedule_event( time() + 300, 'login_armor_5min', 'login_armor_chain_repair' );
-		}
-		if ( ! wp_next_scheduled( 'login_armor_chain_auto_verify' ) ) {
-			wp_schedule_event( time() + 3600, 'daily', 'login_armor_chain_auto_verify' );
-		}
-		// V2.1.1 B8 : webhook dispatcher, default 1-minute interval. Adapts to
-		// 1-hour after 3 consecutive failures via WebhookDispatcher::reschedule_to().
-		if ( ! wp_next_scheduled( 'login_armor_webhook_dispatch' ) ) {
-			wp_schedule_event( time() + 60, 'login_armor_1min', 'login_armor_webhook_dispatch' );
-		}
+		// V2.1.1 : chain repair (every 5 min), auto-verify (daily) and the SIEM
+		// webhook dispatcher (every minute). 2.8.0: conditional, see
+		// sync_activity_crons().
+		self::sync_activity_crons();
 
 		// 2.7.0 : the scheduled digest. A daily tick, permanent whatever the
 		// digest setting says: Digest::maybe_send() returns on its first line
@@ -873,6 +1230,102 @@ class LoginArmor {
 			require_once LOGIN_ARMOR_DIR . 'includes/class-geoip.php';
 		}
 		GeoIP::sync_prefetch_schedule();
+
+		// 2.9.0: the usage review is a single event booked by a new row, so a
+		// lost event is never re-booked by anything else. Only when rows wait.
+		if ( ! class_exists( AppPasswords\Usage::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/AppPasswords/Usage.php';
+		}
+		AppPasswords\Usage::ensure_review_scheduled();
+	}
+
+	/**
+	 * Schedule the Activity Log events only while they have work, and remove them otherwise (2.8.0).
+	 *
+	 * Until 2.7.10 the chain repair (every 5 minutes), the chain check (daily)
+	 * and the SIEM dispatcher (every minute) were scheduled on every site,
+	 * while their handlers are only registered when the Activity Log is on,
+	 * and forwarding is configured for the dispatcher. On a default site, where
+	 * forwarding is off, WP-Cron therefore woke up about once a minute, sent a
+	 * loopback request to wp-cron.php and rewrote the `cron` option, to run
+	 * nothing. Same rule as the GeoIP prefetch: an event exists while its
+	 * module does.
+	 *
+	 * Called by schedule_site_crons() (activation, upgrades, the daily
+	 * self-heal) and, so that switching a module on takes effect at once
+	 * whatever the path (settings screen, import, WP-CLI), by the option
+	 * hooks registered in register_hooks(). An existing dispatcher event is
+	 * left alone: WebhookDispatcher slows it to hourly after repeated
+	 * failures, and re-scheduling it here would undo that.
+	 *
+	 * Untyped with a default: it is also a callback of core option hooks,
+	 * which pass their own arguments.
+	 *
+	 * @param mixed $unused Whatever the option hook passes; ignored.
+	 */
+	public static function sync_activity_crons( $unused = null ): void {
+		unset( $unused );
+		add_filter( 'cron_schedules', [ self::class, 'register_cron_intervals' ] );
+
+		if ( ! class_exists( ActivityLog\ActivityLog::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+		}
+		if ( ! class_exists( ActivityLog\WebhookDispatcher::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/WebhookDispatcher.php';
+		}
+		// The same readers the handlers are registered on, so an event exists
+		// exactly when something will answer it.
+		$log_on  = ActivityLog\ActivityLog::is_enabled();
+		$siem_on = $log_on && ActivityLog\WebhookDispatcher::is_enabled();
+
+		if ( $log_on ) {
+			if ( ! wp_next_scheduled( 'login_armor_chain_repair' ) ) {
+				wp_schedule_event( time() + 300, 'login_armor_5min', 'login_armor_chain_repair' );
+			}
+			if ( ! wp_next_scheduled( 'login_armor_chain_auto_verify' ) ) {
+				wp_schedule_event( time() + 3600, 'daily', 'login_armor_chain_auto_verify' );
+			}
+			// The log's own daily purge follows the same switch: switched on
+			// through WP-CLI or an import, the module kept no purge until the
+			// next daily self-heal.
+			if ( ! wp_next_scheduled( ActivityLog\ActivityLog::CRON_HOOK ) ) {
+				wp_schedule_event( time(), 'daily', ActivityLog\ActivityLog::CRON_HOOK );
+			}
+		} else {
+			wp_unschedule_hook( 'login_armor_chain_repair' );
+			wp_unschedule_hook( 'login_armor_chain_auto_verify' );
+			wp_unschedule_hook( ActivityLog\ActivityLog::CRON_HOOK );
+		}
+
+		if ( $siem_on ) {
+			if ( ! wp_next_scheduled( 'login_armor_webhook_dispatch' ) ) {
+				wp_schedule_event( time() + 60, 'login_armor_1min', 'login_armor_webhook_dispatch' );
+			}
+		} else {
+			wp_unschedule_hook( 'login_armor_webhook_dispatch' );
+		}
+	}
+
+	/**
+	 * Create the activity table when the Activity Log is switched on (2.8.0).
+	 *
+	 * ActivityLog::enable() creates it, and only the settings screen calls
+	 * enable(). An option written by WP-CLI or a restored backup switched the
+	 * module on with no table behind it. dbDelta is idempotent, so a table
+	 * already there costs one DESCRIBE, on an option change only.
+	 *
+	 * Untyped with a default: a callback of core option hooks.
+	 *
+	 * @param mixed $unused Whatever the option hook passes; ignored.
+	 */
+	public static function ensure_activity_table( $unused = null ): void {
+		unset( $unused );
+		if ( ! class_exists( ActivityLog\ActivityLog::class, false ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/ActivityLog/ActivityLog.php';
+		}
+		if ( ActivityLog\ActivityLog::is_enabled() ) {
+			ActivityLog\ActivityLog::create_table();
+		}
 	}
 
 	/**
@@ -939,6 +1392,7 @@ class LoginArmor {
 	 */
 	public static function on_daily_self_heal(): void {
 		self::self_heal_site_crons();
+		self::self_heal_schema();
 	}
 
 	/**
@@ -973,6 +1427,7 @@ class LoginArmor {
 
 		set_transient( self::CRONS_CHECKED_TRANSIENT, 1, DAY_IN_SECONDS );
 		self::self_heal_site_crons();
+		self::self_heal_schema();
 	}
 
 	/**
@@ -1109,8 +1564,14 @@ class LoginArmor {
 	 * @since 2.6.1
 	 */
 	public static function clear_site_crons(): void {
+		// 2.8.0: wp_unschedule_hook(), not wp_clear_scheduled_hook(). The
+		// latter only removes the events scheduled with the arguments it is
+		// given, none here, and login_armor_cleanup_rate_key is scheduled with
+		// one (the rate key it cleans): those events survived deactivation and
+		// uninstall. wp_unschedule_hook() removes every event of the hook,
+		// whatever its arguments.
 		foreach ( self::CRON_HOOKS as $login_armor_cron_hook ) {
-			wp_clear_scheduled_hook( $login_armor_cron_hook );
+			wp_unschedule_hook( $login_armor_cron_hook );
 		}
 	}
 
@@ -1132,9 +1593,10 @@ class LoginArmor {
 	 *
 	 * @since 2.6.1
 	 *
-	 * @param callable $callback fn( int $site_id ): bool|mixed
+	 * @param callable $callback   fn( int $site_id ): bool|mixed
+	 * @param int      $network_id Limit the walk to this network when supplied.
 	 */
-	public static function each_site( callable $callback ): void {
+	public static function each_site( callable $callback, int $network_id = 0 ): void {
 		$offset = 0;
 
 		do {
@@ -1142,6 +1604,7 @@ class LoginArmor {
 				[
 					'fields'                 => 'ids',
 					'number'                 => self::SITE_PAGE_SIZE,
+					'network_id'             => $network_id,
 					'offset'                 => $offset,
 					'orderby'                => 'id',
 					'order'                  => 'ASC',
@@ -1414,27 +1877,66 @@ class LoginArmor {
 	 * @param bool $network_deactivating Whether the plugin is being deactivated network-wide.
 	 */
 	public static function deactivate( $network_deactivating = false ): void {
+		// 2.8.0: the .htaccess blocks go too, so that a deactivated plugin
+		// leaves no server rule behind (each site's uploads block, and the
+		// shared root blocks once). On a single site of a network the root
+		// file is shared with sites where the plugin stays active, so only
+		// that site's uploads block is removed.
 		if ( $network_deactivating && is_multisite() ) {
 			self::each_site(
 				static function ( $site_id ): bool {
 					switch_to_blog( $site_id );
 					self::clear_site_crons();
+					self::remove_htaccess_blocks( false );
 					restore_current_blog();
 
 					return true;
 				}
 			);
+			self::remove_htaccess_blocks( true );
 
 			return;
 		}
 
 		self::clear_site_crons();
+		self::remove_htaccess_blocks( ! is_multisite() );
 	}
 
 	/**
 	 * Create database tables.
+	 *
+	 * 2.8.0: the statements moved to table_statements(), so that the schema
+	 * check (missing_schema_columns()) reads the very columns this creates
+	 * instead of a second list that could drift from it.
 	 */
-	public static function create_tables(): void {
+	public static function create_tables( bool $stamp = true ): void {
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		foreach ( self::table_statements() as $login_armor_sql ) {
+			dbDelta( $login_armor_sql );
+		}
+
+		// 2.8.0: a repair does not stamp. The stamp is what the upgrade
+		// routine compares to decide which version steps a site still owes;
+		// a schema repair run on a request that lost the provisioning lock
+		// (a failed login-log write, the daily self-heal) stamped the new
+		// version before the 2.8.0 step had run, and that step was then
+		// skipped for good.
+		if ( $stamp ) {
+			update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION );
+		}
+	}
+
+	/**
+	 * The CREATE TABLE statement of every table create_tables() owns.
+	 *
+	 * In the order create_tables() runs them, keyed by table name without the
+	 * site prefix.
+	 *
+	 * @since 2.8.0
+	 *
+	 * @return array<string,string>
+	 */
+	public static function table_statements(): array {
 		global $wpdb;
 
 		$charset_collate = $wpdb->get_charset_collate();
@@ -1462,6 +1964,7 @@ class LoginArmor {
 			PRIMARY KEY (id),
 			KEY ip (ip),
 			KEY log_time (log_time),
+			KEY username_log_time (username(191), log_time),
 			KEY status (status)
 		) $charset_collate;";
 
@@ -1510,11 +2013,6 @@ class LoginArmor {
 			KEY status (status)
 		) $charset_collate;";
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-		dbDelta( $sql_attempts );
-		dbDelta( $sql_logs );
-		dbDelta( $sql_incidents );
-
 		// V2.1.1: Webhook queue for async signed forwarding (S-4 ActivityLog
 		// integrity stack). State machine populated by WebhookDispatcher
 		// (Task B7) and drained by cron (Task B8). Idempotent via dbDelta.
@@ -1533,9 +2031,182 @@ class LoginArmor {
 			KEY idx_state_pickup (state, last_attempt_at),
 			KEY idx_activity (activity_id)
 		) $charset_collate;";
-		dbDelta( $sql_webhook_queue );
 
-		update_option( 'login_armor_db_version', LOGIN_ARMOR_VERSION );
+		// 2.9.0: which networks each application password is used from, one row
+		// per (password, address). See includes/AppPasswords/Usage.php. Inline
+		// here like the other tables: create_tables() runs at activation, before
+		// load_modules() has required the class.
+		$sql_app_password_usage = "CREATE TABLE {$wpdb->prefix}login_armor_app_password_usage (
+			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			user_id bigint(20) UNSIGNED NOT NULL DEFAULT 0,
+			uuid char(36) NOT NULL,
+			password_name varchar(200) NOT NULL DEFAULT '',
+			ip varchar(45) NOT NULL,
+			network varchar(80) NULL,
+			network_label varchar(100) NOT NULL DEFAULT '',
+			country char(2) NOT NULL DEFAULT '',
+			first_seen datetime NOT NULL,
+			last_seen datetime NOT NULL,
+			hits int(10) UNSIGNED NOT NULL DEFAULT 0,
+			last_route varchar(190) NOT NULL DEFAULT '',
+			state varchar(10) NOT NULL DEFAULT 'pending',
+			PRIMARY KEY  (id),
+			UNIQUE KEY uuid_ip (uuid, ip),
+			KEY uuid_network (uuid, network),
+			KEY user_id (user_id),
+			KEY last_seen (last_seen),
+			KEY state (state)
+		) $charset_collate;";
+
+		return array(
+			'login_armor_attempts'      => $sql_attempts,
+			'login_armor_logs'          => $sql_logs,
+			'login_armor_incidents'     => $sql_incidents,
+			'login_armor_webhook_queue' => $sql_webhook_queue,
+			'login_armor_app_password_usage' => $sql_app_password_usage,
+		);
+	}
+
+	/**
+	 * The columns each table must carry, read from the statements that create it.
+	 *
+	 * The activity table is included only while the Activity Log is on: it is
+	 * created when the module is switched on, not at activation, so a site
+	 * that never used it has no such table and nothing is missing.
+	 *
+	 * @since 2.8.0
+	 *
+	 * @return array<string,string[]> Full table name => column names, in declaration order.
+	 */
+	public static function declared_columns(): array {
+		global $wpdb;
+
+		$statements = self::table_statements();
+		if ( class_exists( ActivityLog\ActivityLog::class, false ) && ActivityLog\ActivityLog::is_enabled() ) {
+			$statements['login_armor_activity'] = ActivityLog\ActivityLog::table_statement();
+		}
+
+		$declared = array();
+		foreach ( $statements as $suffix => $sql ) {
+			$declared[ $wpdb->prefix . $suffix ] = self::columns_of_statement( $sql );
+		}
+
+		return $declared;
+	}
+
+	/**
+	 * Column names of one CREATE TABLE statement, keys and indexes left out.
+	 *
+	 * @param string $sql One statement from table_statements().
+	 * @return string[]
+	 */
+	private static function columns_of_statement( string $sql ): array {
+		$open  = strpos( $sql, '(' );
+		$close = strrpos( $sql, ')' );
+		if ( false === $open || false === $close || $close <= $open ) {
+			return array();
+		}
+
+		$columns = array();
+		foreach ( explode( "\n", substr( $sql, $open + 1, $close - $open - 1 ) ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line || 1 === preg_match( '/^(PRIMARY|KEY|UNIQUE|INDEX|FULLTEXT|CONSTRAINT)\b/i', $line ) ) {
+				continue;
+			}
+			if ( 1 === preg_match( '/^`?([a-z_][a-z0-9_]*)`?\s/i', $line, $match ) ) {
+				$columns[] = $match[1];
+			}
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * What each table is missing, compared with what this version declares.
+	 *
+	 * 2.8.0. The version stamp is written by create_tables() whatever its
+	 * ALTER statements achieved, a choice argued in Incident::store_analysis(),
+	 * so the stamp proves nothing about the columns. On a database that
+	 * refused the ALTER of the 2.4.5 step, the login log lost its `reason`
+	 * column and every login event stopped being recorded, while Site Health,
+	 * which looked at the three AI columns only, kept saying "good". This
+	 * reads the live tables instead.
+	 *
+	 * A table that is absent misses every column, and is reported so: the
+	 * repair (dbDelta) creates it. Asked of information_schema first, because
+	 * SHOW COLUMNS on a missing table is an SQL error, printed on a site that
+	 * displays them. A table that exists but cannot be described is left out
+	 * rather than reported as missing every column, for the reason
+	 * Incident::missing_analysis_columns() gives: that is a different failure,
+	 * with a louder symptom of its own.
+	 *
+	 * @return array<string,string[]> Full table name => missing column names; only tables that miss something.
+	 */
+	public static function missing_schema_columns(): array {
+		global $wpdb;
+
+		$missing = array();
+		foreach ( self::declared_columns() as $table => $columns ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema probe: no user input, and nothing about it is cacheable.
+			$exists = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+			if ( '0' === (string) $exists ) {
+				$missing[ $table ] = $columns;
+				continue;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema probe: no user input, and nothing about it is cacheable.
+			$present = $wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ) );
+			if ( ! is_array( $present ) || empty( $present ) ) {
+				continue;
+			}
+			$absent = array_values( array_diff( $columns, $present ) );
+			if ( ! empty( $absent ) ) {
+				$missing[ $table ] = $absent;
+			}
+		}
+
+		return $missing;
+	}
+
+	/**
+	 * Re-run the schema, at most once an hour (2.8.0, shared since then).
+	 *
+	 * dbDelta is idempotent, so on a healthy site this is a schema read and
+	 * nothing else. The hour is what keeps a database that refuses ALTER from
+	 * re-running every CREATE TABLE the plugin owns on every failed write.
+	 * The incidents table (AI analysis, since 2.7.2) and the login log (since
+	 * 2.8.0) repair through this one gate, so a broken database pays it once
+	 * an hour in total, not once per caller.
+	 *
+	 * @return bool True when the schema was actually re-run.
+	 */
+	public static function repair_schema_once(): bool {
+		if ( get_transient( self::TRANSIENT_SCHEMA_REPAIR ) ) {
+			return false;
+		}
+		set_transient( self::TRANSIENT_SCHEMA_REPAIR, 1, HOUR_IN_SECONDS );
+
+		self::create_tables( false );
+		if ( class_exists( ActivityLog\ActivityLog::class, false ) && ActivityLog\ActivityLog::is_enabled() ) {
+			ActivityLog\ActivityLog::create_table();
+		}
+
+		return true;
+	}
+
+	/**
+	 * Repair a schema that is short of a column, when nothing else will (2.8.0).
+	 *
+	 * The two point-of-use repairs only run when a write fails. A site whose
+	 * host restored the ALTER privilege, or whose half-restored backup lost a
+	 * column on a table that is rarely written, would otherwise stay short of
+	 * it. Run from the daily self-heal and from the admin's daily check: one
+	 * SHOW COLUMNS per table, and the DDL only when something is missing.
+	 */
+	public static function self_heal_schema(): void {
+		if ( empty( self::missing_schema_columns() ) ) {
+			return;
+		}
+		self::repair_schema_once();
 	}
 
 	/**
@@ -1608,6 +2279,15 @@ class LoginArmor {
 			'login_armor_breach_check_passwords'   => true,
 			'login_armor_breach_check_emails'      => false,
 			'login_armor_breach_check_force_reset' => false,
+			// 2.8.0: two options read on every request that a fresh site did
+			// not have, so each request queried the database for an absent
+			// row. Stored with their defaults, they join the autoload set.
+			'login_armor_headers_sitewide'         => false,
+			'login_armor_webhook_enabled'          => false,
+			// 2.9.0: read on every request by Hardening::get_settings(); stored so it joins the autoload set.
+			'login_armor_headless'                 => false,
+			// Read on every request authenticated by an application password.
+			'login_armor_app_password_watch'       => true,
 		];
 
 		foreach ( $defaults as $key => $value ) {
@@ -1764,6 +2444,12 @@ class LoginArmor {
 		}
 
 		$deleted += self::purge_security_counters();
+
+		// 2.9.0: application-password usage rows past the retention, and the
+		// rows of passwords that no longer exist.
+		if ( class_exists( AppPasswords\Usage::class ) ) {
+			$deleted += AppPasswords\Usage::purge( $cutoff );
+		}
 
 		return $deleted;
 	}
@@ -1998,15 +2684,96 @@ class LoginArmor {
 			return false;
 		}
 		$packed = inet_pton( $ip );
-		if ( false === $packed || $packed === inet_pton( '::' ) || $packed === inet_pton( '::1' ) ) {
+		if ( false === $packed || $packed === inet_pton( '::' ) ) {
+			return false;
+		}
+		return ! self::is_loopback_ip( $ip );
+	}
+
+	/**
+	 * Whether an address is this machine's own: 127.0.0.0/8, ::1, or
+	 * ::ffff:127.x.x.x (IPv4-mapped IPv6 loopback).
+	 *
+	 * @since 2.11.0
+	 */
+	public static function is_loopback_ip( string $ip ): bool {
+		$packed = false === filter_var( $ip, FILTER_VALIDATE_IP ) ? false : inet_pton( $ip );
+		if ( false === $packed ) {
 			return false;
 		}
 		if ( 4 === strlen( $packed ) ) {
-			return 127 !== ord( $packed[0] );
+			return 127 === ord( $packed[0] );
 		}
-		// IPv4-mapped IPv6 loopback, for example ::ffff:127.0.0.1.
+		if ( inet_pton( '::1' ) === $packed ) {
+			return true;
+		}
 		$mapped_prefix = str_repeat( "\0", 10 ) . "\xff\xff";
-		return ! ( str_starts_with( $packed, $mapped_prefix ) && 127 === ord( $packed[12] ) );
+		return str_starts_with( $packed, $mapped_prefix ) && 127 === ord( $packed[12] );
+	}
+
+	/** Forwarding headers a reverse proxy adds to the request it relays. */
+	private const FORWARDING_HEADERS = array( 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'HTTP_FORWARDED', 'HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP' );
+
+	/**
+	 * What a loopback client address means for this request.
+	 *
+	 * get_client_ip() never believes a forwarded loopback address, so a
+	 * loopback result is always the TCP peer itself. Without a forwarding
+	 * header that peer is the server talking to itself (curl, a test, a
+	 * task): 'self'. With one, a reverse proxy runs on this server and is not
+	 * declared, so every visitor arrives as this address: 'local_proxy'.
+	 * Any other address: ''.
+	 *
+	 * @since 2.11.0
+	 */
+	public static function local_peer_reason( string $ip ): string {
+		if ( ! self::is_loopback_ip( $ip ) ) {
+			return '';
+		}
+		foreach ( self::FORWARDING_HEADERS as $header ) {
+			if ( ! empty( $_SERVER[ $header ] ) ) {
+				return 'local_proxy';
+			}
+		}
+		return 'self';
+	}
+
+	/**
+	 * Record why visitors cannot be told apart, for the administrator notice
+	 * and Site Health: 'local_proxy', 'local_peer' or 'declared_proxy'.
+	 *
+	 * Written only when the pending warning says something else, so a
+	 * request does not write while the same warning is already waiting.
+	 *
+	 * @since 2.11.0
+	 */
+	public static function flag_ip_identity( string $reason ): void {
+		if ( self::ip_identity_reason() === $reason ) {
+			return;
+		}
+		set_transient(
+			'login_armor_ip_method_misconfigured',
+			array(
+				'reason' => $reason,
+				'time'   => time(),
+			),
+			DAY_IN_SECONDS
+		);
+	}
+
+	/**
+	 * The pending identity warning: '' when none. A bare timestamp, as 2.10.0
+	 * and earlier wrote it, is the declared-proxy case.
+	 *
+	 * @since 2.11.0
+	 */
+	public static function ip_identity_reason(): string {
+		$flag = get_transient( 'login_armor_ip_method_misconfigured' );
+		if ( false === $flag ) {
+			return '';
+		}
+		$reason = is_array( $flag ) ? (string) ( $flag['reason'] ?? '' ) : '';
+		return in_array( $reason, array( 'local_proxy', 'local_peer' ), true ) ? $reason : 'declared_proxy';
 	}
 
 	/**
@@ -2026,9 +2793,7 @@ class LoginArmor {
 	 */
 	private static function cache_unreliable_proxy_identity(): string {
 		self::$client_ip_cache = self::UNKNOWN_CLIENT_IP;
-		if ( false === get_transient( 'login_armor_ip_method_misconfigured' ) ) {
-			set_transient( 'login_armor_ip_method_misconfigured', time(), DAY_IN_SECONDS );
-		}
+		self::flag_ip_identity( 'declared_proxy' );
 		return self::$client_ip_cache;
 	}
 
@@ -2327,7 +3092,15 @@ class LoginArmor {
 		if ( empty( $_SERVER[ $method ] ) ) {
 			return self::cache_unreliable_proxy_identity();
 		}
-		$raw_header = sanitize_text_field( wp_unslash( (string) $_SERVER[ $method ] ) );
+		// Not sanitize_text_field() on the whole header: it returns '' for the
+		// entire value when ONE byte is not valid UTF-8, so a client putting
+		// such a byte in the part of X-Forwarded-For it controls erased the
+		// address the trusted proxy appended, and every visitor behind that
+		// proxy fell back to the unreliable identity, which lockouts ignore.
+		// Each element is checked on its own below, and normalize_forwarded_ip()
+		// keeps nothing but what inet_pton() accepts.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every element is reduced to an inet_pton()/inet_ntop() round trip or rejected.
+		$raw_header = (string) wp_unslash( (string) $_SERVER[ $method ] );
 
 		if ( 'HTTP_X_FORWARDED_FOR' !== $method ) {
 			$candidate             = self::normalize_forwarded_ip( $raw_header );

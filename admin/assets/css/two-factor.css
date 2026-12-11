@@ -142,7 +142,8 @@
 	font-size: 14px;
 	font-weight: 600;
 	color: #fff;
-	background: #E84A2E;
+	/* 2.8.0: white read 3.9:1 on #E84A2E, 5.1:1 on #C73D24 (its old hover). */
+	background: #C73D24;
 	border: none;
 	border-radius: 8px;
 	cursor: pointer;
@@ -150,7 +151,7 @@
 }
 
 .la-2fa-btn:hover {
-	background: #C73D24;
+	background: #A8331F;
 }
 
 .la-2fa-btn:disabled {
@@ -173,7 +174,7 @@
 }
 
 .la-2fa-link--dim {
-	color: #8C8F94;
+	color: #646970; /* 2.8.0: #8C8F94 read 3.3:1 */
 }
 
 .la-2fa-resend {
@@ -226,7 +227,7 @@
 }
 
 .la-2fa-back a {
-	color: #8C8F94;
+	color: #646970; /* 2.8.0: #8C8F94 read 3.3:1 */
 	text-decoration: none;
 }
 
@@ -285,7 +286,7 @@
 
 .la-2fa-profile__status--inactive {
 	background: #F1F5F9;
-	color: #64748B;
+	color: #475569; /* 2.8.0: #64748B read 4.3:1 on this grey */
 }
 
 .la-2fa-profile__sep {
@@ -328,14 +329,15 @@
 }
 
 .la-2fa-profile__btn--primary {
-	background: #E84A2E;
-	border-color: #E84A2E;
+	/* 2.8.0: white read 3.9:1 on #E84A2E, 5.1:1 on #C73D24 (its old hover). */
+	background: #C73D24;
+	border-color: #C73D24;
 	color: #fff;
 }
 
 .la-2fa-profile__btn--primary:hover {
-	background: #C73D24;
-	border-color: #C73D24;
+	background: #A8331F;
+	border-color: #A8331F;
 }
 
 .la-2fa-profile__btn--danger {
@@ -381,7 +383,7 @@
 	border-radius: 6px;
 	font-family: ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
 	font-size: 13px;
-	word-break: break-all;
+	overflow-wrap: anywhere;
 	margin-bottom: 16px;
 }
 
@@ -397,7 +399,7 @@
 
 .la-2fa-wizard__help {
 	font-size: 12px;
-	color: #8C8F94;
+	color: #646970; /* 2.8.0: #8C8F94 read 3.3:1 */
 	margin: 8px 0 0;
 	line-height: 1.5;
 }

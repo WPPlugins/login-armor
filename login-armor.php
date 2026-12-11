@@ -11,7 +11,7 @@
  * Plugin Name: Login Armor
  * Plugin URI:  https://wpformation.com/login-armor
  * Description: Hide your login URL, block brute force attacks, harden WordPress, and monitor all admin activity.
- * Version:     2.7.7
+ * Version:     2.11.4
  * Author:      Fabrice Ducarme
  * Author URI:  https://wpformation.com
  * License:     GPLv2 or later
@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'LOGIN_ARMOR_VERSION', '2.7.7' );
+define( 'LOGIN_ARMOR_VERSION', '2.11.4' );
 define( 'LOGIN_ARMOR_FILE', __FILE__ );
 define( 'LOGIN_ARMOR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LOGIN_ARMOR_URL', plugin_dir_url( __FILE__ ) );
@@ -47,6 +47,17 @@ require_once LOGIN_ARMOR_DIR . 'includes/class-login-armor.php';
 // only wp-config.php, a must-use plugin or an earlier-loading plugin can arm
 // it, and all three need write access to the filesystem.
 \LoginArmor\LoginArmor::snapshot_safe_mode();
+
+// WordPress's recovery-mode link, when Hide Login has put it on the hidden
+// URL: taken here, before any hook runs, because the link is mailed when
+// something fatals and the fatal may sit in a plugins_loaded callback. See
+// HideLogin::begin_recovery_mode_early(). Nothing is loaded without the
+// link's own parameters.
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence test only; core validates the recovery key and token.
+if ( isset( $_GET['rm_token'], $_GET['rm_key'] ) ) {
+	require_once LOGIN_ARMOR_DIR . 'includes/class-hide-login.php';
+	\LoginArmor\HideLogin::begin_recovery_mode_early();
+}
 
 // Activation and deactivation hooks.
 register_activation_hook( __FILE__, [ \LoginArmor\LoginArmor::class, 'activate' ] );

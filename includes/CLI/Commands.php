@@ -11,7 +11,9 @@
 
 namespace LoginArmor\CLI;
 
+use LoginArmor\AppPasswords\Usage;
 use LoginArmor\Detection\Incident;
+use LoginArmor\Headless;
 use LoginArmor\HideLogin;
 use LoginArmor\LimitLogin;
 use LoginArmor\LoginArmor;
@@ -30,14 +32,119 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Commands extends \WP_CLI_Command {
 
 	/**
+	 * Whether `status` keeps the hidden login address out of its output (2.10.0).
+	 *
+	 * @param bool                $constant   LOGIN_ARMOR_CLI_HIDE_SLUG is defined true.
+	 * @param array<string,mixed> $assoc_args Named arguments of the command.
+	 */
+	public static function hide_slug_in_status( bool $constant, array $assoc_args ): bool {
+		return $constant && empty( $assoc_args['show-slug'] );
+	}
+
+	/**
+	 * --format=count on an empty list: print 0, as WP_CLI\Formatter does for
+	 * an empty set, rather than a sentence a script cannot read (2.11.0).
+	 *
+	 * @param array<string,mixed> $assoc_args Named arguments.
+	 * @return bool Whether the count was printed.
+	 */
+	private static function count_of_nothing( array $assoc_args ): bool {
+		if ( 'count' !== ( $assoc_args['format'] ?? '' ) ) {
+			return false;
+		}
+		\WP_CLI::line( '0' );
+		return true;
+	}
+
+	/**
+	 * The Hardening lines of `status`, counted like the screen and the score.
+	 *
+	 * 2.11.0: the command counted all sixteen toggles while the screen left
+	 * out the two headless mode keeps off ("12/16" against "of 14"). Toggles
+	 * that do nothing on this server (.htaccess on nginx or IIS) leave the
+	 * count too, and a second line says why.
+	 *
+	 * @return string[]
+	 */
+	public static function hardening_status_lines(): array {
+		$settings = Hardening::scored_settings();
+		$keys     = array_column( Hardening::get_toggles(), 'key' );
+		$excluded = \LoginArmor\SecurityScore::hardening_excluded_keys();
+		$on       = 0;
+		$total    = 0;
+		foreach ( $keys as $key ) {
+			if ( in_array( $key, $excluded, true ) ) {
+				continue;
+			}
+			++$total;
+			if ( ! empty( $settings[ $key ] ) ) {
+				++$on;
+			}
+		}
+		$pct   = $total > 0 ? (int) round( $on / $total * 100 ) : 0;
+		$lines = array( sprintf( 'Hardening:      %d/%d (score: %d%%)', $on, $total, $pct ) );
+
+		$headless = Headless::is_enabled() ? count( array_intersect( $keys, Headless::GUARDED_TOGGLES ) ) : 0;
+		$inert    = count( array_intersect( $keys, \LoginArmor\Support\ServerSoftware::inert_toggles() ) );
+		$reasons  = array();
+		if ( $headless > 0 ) {
+			$reasons[] = sprintf( '%d kept off by headless mode', $headless );
+		}
+		if ( $inert > 0 ) {
+			$reasons[] = sprintf( '%d with no effect on %s', $inert, \LoginArmor\Support\ServerSoftware::family() );
+		}
+		if ( array() !== $reasons ) {
+			$lines[] = sprintf( '                %d not counted: %s', $headless + $inert, implode( ', ', $reasons ) );
+		}
+		return $lines;
+	}
+
+	/**
+	 * The Digest line of `status`, with WP-CLI colour tokens.
+	 *
+	 * 2.11.0: "Notifications: OFF" read as "nothing is sent" on a site whose
+	 * monthly digest left for its own recipient. The address itself is never
+	 * printed: this output is kept by scripts and agents.
+	 */
+	public static function digest_status_line(): string {
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/ChannelInterface.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Dispatcher.php';
+		require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Digest.php';
+		$digest = '\LoginArmor\Notifications\Digest';
+		$mode   = $digest::get_mode();
+		if ( 'off' === $mode ) {
+			return 'Digest:         %ROFF%n';
+		}
+		if ( '' !== $digest::own_recipient() ) {
+			return sprintf( 'Digest:         %%GON%%n (%s, e-mail to its own recipient)', $mode );
+		}
+		$channel = $digest::channel();
+		if ( 'disabled' === $channel ) {
+			return sprintf( 'Digest:         %%YON%%n (%s, no channel: nothing is sent)', $mode );
+		}
+		return sprintf( 'Digest:         %%GON%%n (%s, %s, with the incidents)', $mode, $channel );
+	}
+
+	/**
 	 * Display overall plugin status.
+	 *
+	 * Prints the hidden login address, the recovery method for a lost one,
+	 * unless LOGIN_ARMOR_CLI_HIDE_SLUG is defined true in wp-config.php (a
+	 * site run by scripts or agents whose output is kept): then the address
+	 * is printed only with --show-slug.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--show-slug]
+	 * : Print the hidden login address even when LOGIN_ARMOR_CLI_HIDE_SLUG is set.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp login-armor status
+	 *     wp login-armor status --show-slug
 	 *
 	 * @param array<int,string>    $args       Positional arguments (unused).
-	 * @param array<string,string> $assoc_args Named arguments (unused).
+	 * @param array<string,string> $assoc_args Named arguments.
 	 */
 	public function status( array $args, array $assoc_args ): void {
 		// 2.7.0 - safe mode first, because nothing printed after it means what
@@ -52,8 +159,19 @@ class Commands extends \WP_CLI_Command {
 		// Hide Login.
 		$hide_enabled = HideLogin::is_enabled();
 		$hide_slug    = (string) get_option( HideLogin::OPTION_SLUG, '' );
-		if ( $hide_enabled && $hide_slug !== '' ) {
+		$exclusive    = HideLogin::get_exclusive_conflict();
+		if ( $hide_enabled && false !== $exclusive ) {
+			// 2.10.0: standing down beside a plugin that hides the login page.
+			\WP_CLI::line( \WP_CLI::colorize( 'Hide Login:     %YSUSPENDED%n (' . $exclusive . ' is active and hides the login page)' ) );
+		} elseif ( $hide_enabled && $hide_slug !== '' && self::hide_slug_in_status( defined( 'LOGIN_ARMOR_CLI_HIDE_SLUG' ) && LOGIN_ARMOR_CLI_HIDE_SLUG, $assoc_args ) ) {
+			\WP_CLI::line( \WP_CLI::colorize( 'Hide Login:     %GON%n (address hidden by LOGIN_ARMOR_CLI_HIDE_SLUG; add --show-slug to print it)' ) );
+		} elseif ( $hide_enabled && $hide_slug !== '' ) {
 			\WP_CLI::line( \WP_CLI::colorize( 'Hide Login:     %GON%n (slug: ' . $hide_slug . ')' ) );
+			// 2.8.0: this command is the recovery method the Hide Login
+			// section and the recovery e-mail recommend for a lost login URL,
+			// so it prints the URL itself, in the form the site really serves
+			// (plain permalinks take ?slug, not /slug/).
+			\WP_CLI::line( '                Login URL: ' . HideLogin::get_login_url() );
 		} else {
 			\WP_CLI::line( \WP_CLI::colorize( 'Hide Login:     %ROFF%n' ) );
 		}
@@ -91,12 +209,10 @@ class Commands extends \WP_CLI_Command {
 			\WP_CLI::line( \WP_CLI::colorize( 'Detection:      %ROFF%n' ) );
 		}
 
-		// Hardening.
-		$settings = Hardening::get_settings();
-		$total    = count( $settings );
-		$on       = count( array_filter( $settings ) );
-		$pct      = $total > 0 ? (int) round( $on / $total * 100 ) : 0;
-		\WP_CLI::line( sprintf( 'Hardening:      %d/%d (score: %d%%)', $on, $total, $pct ) );
+		// Hardening. 2.11.0: counted the way the screen counts.
+		foreach ( self::hardening_status_lines() as $line ) {
+			\WP_CLI::line( $line );
+		}
 
 		// Notifications.
 		$notif_channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
@@ -110,6 +226,8 @@ class Commands extends \WP_CLI_Command {
 		} else {
 			\WP_CLI::line( \WP_CLI::colorize( 'Notifications:  %ROFF%n' ) );
 		}
+		// 2.11.0: the digest can leave while the incident channel is off.
+		\WP_CLI::line( \WP_CLI::colorize( self::digest_status_line() ) );
 
 		// Activity Log.
 		$activity_on = (bool) get_option( 'login_armor_activity_enabled', false );
@@ -215,18 +333,19 @@ class Commands extends \WP_CLI_Command {
 	public function rescue( array $args, array $assoc_args ): void {
 		unset( $args );
 
-		$user_login = isset( $assoc_args['user'] ) ? (string) $assoc_args['user'] : '';
+		$user_login = self::user_option( $assoc_args );
 		$ip         = isset( $assoc_args['ip'] ) ? (string) $assoc_args['ip'] : '';
 		$apply      = ! empty( $assoc_args['yes'] );
 
 		if ( ! $apply ) {
 			\WP_CLI::line( 'Ways back in, in the order you should try them. Nothing below has been done.' );
 			\WP_CLI::line( '' );
-			\WP_CLI::line( '1. Forgotten login URL:' );
+			\WP_CLI::line( '1. Forgotten login URL: print it (changes nothing), or replace it with a new one:' );
+			\WP_CLI::line( '     wp login-armor status' );
 			\WP_CLI::line( '     wp login-armor reset-slug' );
 			\WP_CLI::line( '2. Lost two-factor device, or verification codes that never arrive:' );
 			\WP_CLI::line( '     wp login-armor 2fa reset <user> --yes' );
-			\WP_CLI::line( '3. Your own address locked out by the brute-force counter:' );
+			\WP_CLI::line( '3. Your own address locked out by the brute-force counter or by a blocked network:' );
 			\WP_CLI::line( '     wp login-armor unblock <ip>' );
 			\WP_CLI::line( '4. HTTPS enforcement on a site that is not reachable over HTTPS yet:' );
 			\WP_CLI::line( '     wp option patch update login_armor_hardening force_https false' );
@@ -276,9 +395,14 @@ class Commands extends \WP_CLI_Command {
 	 * <ip>
 	 * : The IP address to unblock.
 	 *
+	 * [--resolve-incidents]
+	 * : Also resolve the open incidents of this address (brute_force,
+	 * enumeration...), for example after testing the lockout yourself.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp login-armor unblock 192.168.1.100
+	 *     wp login-armor unblock 192.168.1.100 --resolve-incidents
 	 *
 	 * @param array<int,string>    $args       Positional arguments.
 	 * @param array<string,string> $assoc_args Named arguments (unused).
@@ -289,12 +413,33 @@ class Commands extends \WP_CLI_Command {
 			\WP_CLI::error( 'Invalid IP address.' );
 		}
 
-		$deleted = LimitLogin::unblock_ip( $ip );
+		// 2.8.0: release_ip() also removes the blocked network that contains
+		// the address. Until then this answered "was not blocked" to an
+		// administrator shut out by "Block subnet", and left the block on.
+		$released = LimitLogin::release_ip( $ip );
+		$deleted  = $released['rows'];
+
+		if ( '' !== $released['subnet'] ) {
+			\WP_CLI::success( sprintf( 'Blocked network %s removed from the blocklist.', $released['subnet'] ) );
+		}
 
 		if ( $deleted > 0 ) {
 			\WP_CLI::success( sprintf( 'IP %s has been unblocked (%d record%s removed).', $ip, $deleted, $deleted > 1 ? 's' : '' ) );
-		} else {
+		} elseif ( '' === $released['subnet'] ) {
 			\WP_CLI::warning( sprintf( 'IP %s was not blocked.', $ip ) );
+		}
+
+		// 2.11.0: a lockout test opens real incidents; unblocking left them open.
+		if ( ! empty( $assoc_args['resolve-incidents'] ) ) {
+			require_once LOGIN_ARMOR_DIR . 'includes/Detection/Incident.php';
+			$resolved = Incident::bulk_set_status_filtered(
+				array(
+					'status' => Incident::STATUS_ACTIVE,
+					'ip'     => $ip,
+				),
+				Incident::STATUS_RESOLVED
+			);
+			\WP_CLI::success( sprintf( '%d open incident%s for %s resolved.', $resolved, 1 === $resolved ? '' : 's', $ip ) );
 		}
 	}
 
@@ -318,6 +463,7 @@ class Commands extends \WP_CLI_Command {
 	 *   - json
 	 *   - csv
 	 *   - yaml
+	 *   - count
 	 * ---
 	 *
 	 * ## EXAMPLES
@@ -384,6 +530,7 @@ class Commands extends \WP_CLI_Command {
 	 *   - json
 	 *   - csv
 	 *   - yaml
+	 *   - count
 	 * ---
 	 *
 	 * [--fields=<fields>]
@@ -495,6 +642,7 @@ class Commands extends \WP_CLI_Command {
 	 *   - json
 	 *   - csv
 	 *   - yaml
+	 *   - count
 	 * ---
 	 *
 	 * [--fields=<fields>]
@@ -559,10 +707,11 @@ class Commands extends \WP_CLI_Command {
 			$filters['object_type'] = $assoc_args['type'];
 		}
 
-		if ( isset( $assoc_args['user'] ) ) {
-			$user = get_user_by( 'login', $assoc_args['user'] );
+		$user_login = self::user_option( $assoc_args );
+		if ( '' !== $user_login ) {
+			$user = get_user_by( 'login', $user_login );
 			if ( ! $user ) {
-				\WP_CLI::error( sprintf( 'User "%s" not found.', $assoc_args['user'] ) );
+				\WP_CLI::error( sprintf( 'User "%s" not found.', $user_login ) );
 			}
 			$filters['user_id'] = (string) $user->ID;
 		}
@@ -570,6 +719,9 @@ class Commands extends \WP_CLI_Command {
 		$rows = \LoginArmor\ActivityLog\ActivityLog::get_logs( $filters, $limit, 0 );
 
 		if ( empty( $rows ) ) {
+			if ( self::count_of_nothing( $assoc_args ) ) {
+				return;
+			}
 			\WP_CLI::log( 'No activity entries found.' );
 			return;
 		}
@@ -631,6 +783,15 @@ class Commands extends \WP_CLI_Command {
 			\WP_CLI::log( 'Verifying chain...' );
 		}
 		$result = \LoginArmor\ActivityLog\ActivityLog::verify_chain( $from, $to );
+
+		// 2.8.1: the Integrity panel shows the last verification of the whole
+		// chain, which the daily check and the panel's own button keep. This
+		// command did not, so verifying from the shell left the panel on
+		// "UNVERIFIED" (seen on cours-ndrc.fr, whose object cache had been
+		// flushed). A range is not the whole chain and leaves the panel alone.
+		if ( null === $from && null === $to ) {
+			set_transient( 'login_armor_chain_verify_last', $result, 7 * DAY_IN_SECONDS );
+		}
 
 		$salt_changed = ! empty( $result['salt_changed'] );
 
@@ -722,10 +883,19 @@ class Commands extends \WP_CLI_Command {
 	 * ## OPTIONS
 	 *
 	 * <action>
-	 * : Action to perform: status or reset.
+	 * : Action to perform: status, reset, or devices.
+	 *
+	 * [<target>]
+	 * : For reset: the user login. For devices: list or revoke.
 	 *
 	 * [<user_login>]
-	 * : User login (required for reset).
+	 * : For devices list and devices revoke: the user login.
+	 *
+	 * [--id=<id>]
+	 * : For devices revoke: the device to revoke, as shown by devices list.
+	 *
+	 * [--all]
+	 * : For devices revoke: revoke every trusted device of the user.
 	 *
 	 * [--yes]
 	 * : Skip confirmation prompt (for reset).
@@ -739,19 +909,22 @@ class Commands extends \WP_CLI_Command {
 	 *   - json
 	 *   - csv
 	 *   - yaml
+	 *   - count
 	 * ---
 	 *
 	 * [--fields=<fields>]
 	 * : Limit output to specific fields (comma-separated).
 	 *
 	 * [--user=<user>]
-	 * : Limit status output to a single user (login or email). Useful for diagnosing 2FA enrollment state.
+	 * : Limit status output to a single user (login or email). Useful for diagnosing 2FA enrollment state. For devices, an alternative to the positional user login.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp login-armor 2fa status
 	 *     wp login-armor 2fa status --user=alice
 	 *     wp login-armor 2fa reset admin --yes
+	 *     wp login-armor 2fa devices list alice
+	 *     wp login-armor 2fa devices revoke alice --all
 	 *
 	 * @subcommand 2fa
 	 * @param array<int,string>    $args       Positional arguments.
@@ -779,7 +952,7 @@ class Commands extends \WP_CLI_Command {
 			\WP_CLI::warning( '2FA module is disabled globally. Per-user enrollment data is still shown below for diagnostic purposes.' );
 		}
 
-		$user_filter = isset( $assoc_args['user'] ) ? (string) $assoc_args['user'] : '';
+		$user_filter = self::user_option( $assoc_args );
 		if ( '' !== $user_filter ) {
 			$single = get_user_by( 'login', $user_filter );
 			if ( ! $single ) {
@@ -797,6 +970,9 @@ class Commands extends \WP_CLI_Command {
 		}
 
 		if ( empty( $users ) ) {
+			if ( self::count_of_nothing( $assoc_args ) ) {
+				return;
+			}
 			\WP_CLI::log( 'No users found.' );
 			return;
 		}
@@ -864,8 +1040,13 @@ class Commands extends \WP_CLI_Command {
 	 * @param array<string,string> $assoc_args CLI flags.
 	 */
 	private function do_2fa_devices( array $args, array $assoc_args ): void {
+		// 2.8.0: the synopsis used to declare a single optional positional
+		// after the action, so WP-CLI refused `devices list <user>` with "Too
+		// many positional arguments" before this code ever ran. --user is
+		// accepted too, through user_option() like every --user of this class.
 		$sub        = $args[1] ?? '';
-		$user_login = $args[2] ?? '';
+		$user_login = $args[2] ?? self::user_option( $assoc_args );
+		unset( $assoc_args['user'] );
 		if ( '' === $user_login ) {
 			\WP_CLI::error( 'Please provide a user login.' );
 		}
@@ -925,6 +1106,42 @@ class Commands extends \WP_CLI_Command {
 	// ── Private helpers ──────────────────────────────────────────────
 
 	/**
+	 * The account named by --user=<login>, as a login (2.8.0).
+	 *
+	 * --user is one of WP-CLI's global parameters: it picks the account a
+	 * command runs as, and WP-CLI files it in its runtime configuration, not
+	 * in $assoc_args (only WP_CLI_STRICT_ARGS_MODE leaves a --user written
+	 * after the command name to the command). Every --user= this class
+	 * documents therefore arrived empty: `rescue --user=<login> --yes`
+	 * answered "--yes needs something to do", `2fa status --user=` listed
+	 * every account, `activity list --user=` every row. Both places are read.
+	 * WP-CLI accepts an ID, a login or an e-mail there and refuses an unknown
+	 * one before the command runs, so the value is read back as a login, the
+	 * form these commands look accounts up by.
+	 *
+	 * @param array<string,string> $assoc_args Named arguments of the command.
+	 */
+	private static function user_option( array $assoc_args ): string {
+		$value = $assoc_args['user'] ?? null;
+		if ( null === $value ) {
+			$config = \WP_CLI::get_runner()->config;
+			$value  = is_array( $config ) ? ( $config['user'] ?? null ) : null;
+		}
+		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+		if ( '' === $value ) {
+			return '';
+		}
+		$user = get_user_by( 'login', $value );
+		if ( ! $user && is_email( $value ) ) {
+			$user = get_user_by( 'email', $value );
+		}
+		if ( ! $user && ctype_digit( $value ) ) {
+			$user = get_user_by( 'id', (int) $value );
+		}
+		return $user instanceof \WP_User ? $user->user_login : $value;
+	}
+
+	/**
 	 * Generate a random slug using the HideLogin alphabet.
 	 */
 	private function generate_random_slug(): string {
@@ -968,9 +1185,16 @@ class Commands extends \WP_CLI_Command {
 	 * @param string $ip IP address to add.
 	 */
 	private function do_whitelist_add( string $ip ): void {
-		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-			\WP_CLI::error( 'Invalid IP address.' );
+		// 2.11.0: an address or a range, validated like the settings screen.
+		$entry = \LoginArmor\Support\IpRange::parse( $ip, LimitLogin::SAFELIST_MIN_V4, LimitLogin::SAFELIST_MIN_V6 );
+		if ( is_wp_error( $entry ) ) {
+			\WP_CLI::error(
+				'too_wide' === $entry->get_error_code()
+					? sprintf( '%s is too wide for the safelist: use /16 or narrower for IPv4, /48 or narrower for IPv6.', $ip )
+					: 'Invalid IP address or range.'
+			);
 		}
+		$ip = $entry;
 
 		$list = $this->get_whitelist();
 		if ( in_array( $ip, $list, true ) ) {
@@ -988,9 +1212,11 @@ class Commands extends \WP_CLI_Command {
 	 * @param string $ip IP address to remove.
 	 */
 	private function do_whitelist_remove( string $ip ): void {
-		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-			\WP_CLI::error( 'Invalid IP address.' );
+		$entry = \LoginArmor\Support\IpRange::parse( $ip, 0, 0 );
+		if ( is_wp_error( $entry ) ) {
+			\WP_CLI::error( 'Invalid IP address or range.' );
 		}
+		$ip = $entry;
 
 		$list = $this->get_whitelist();
 		$key  = array_search( $ip, $list, true );
@@ -1014,6 +1240,9 @@ class Commands extends \WP_CLI_Command {
 		$list = $this->get_whitelist();
 
 		if ( empty( $list ) ) {
+			if ( self::count_of_nothing( $assoc_args ) ) {
+				return;
+			}
 			\WP_CLI::log( 'Safelist is empty.' );
 			return;
 		}
@@ -1063,6 +1292,9 @@ class Commands extends \WP_CLI_Command {
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 
 		if ( empty( $rows ) ) {
+			if ( self::count_of_nothing( $assoc_args ) ) {
+				return;
+			}
 			\WP_CLI::log( 'No incidents found.' );
 			return;
 		}
@@ -1266,6 +1498,80 @@ class Commands extends \WP_CLI_Command {
 	}
 
 	/**
+	 * Show or change the headless mode (2.9.0).
+	 *
+	 * Headless mode keeps "Restrict REST API" and "Disable application
+	 * passwords" off. Turning it on turns them off and says so; turning it
+	 * off turns nothing back on.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : on, off or status.
+	 * ---
+	 * options:
+	 *   - on
+	 *   - off
+	 *   - status
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp login-armor headless status
+	 *     wp login-armor headless on
+	 *
+	 * @param array<int,string>    $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Unused.
+	 */
+	public function headless( array $args, array $assoc_args ): void {
+		unset( $assoc_args );
+		$action  = $args[0] ?? 'status';
+		$user_id = (int) get_current_user_id();
+
+		if ( 'on' === $action ) {
+			$was_on     = Headless::is_enabled();
+			$turned_off = Headless::enable( $user_id );
+			if ( array() !== $turned_off ) {
+				\WP_CLI::success( 'Headless mode is on. Turned off: ' . implode( ', ', Headless::labels( $turned_off ) ) . '.' );
+			} elseif ( $was_on ) {
+				\WP_CLI::success( 'Headless mode is already on.' );
+			} else {
+				\WP_CLI::success( 'Headless mode is on.' );
+			}
+			return;
+		}
+
+		if ( 'off' === $action ) {
+			if ( ! Headless::is_enabled() ) {
+				\WP_CLI::success( 'Headless mode is already off.' );
+				return;
+			}
+			Headless::disable( $user_id );
+			\WP_CLI::success( 'Headless mode is off. Nothing was turned back on.' );
+			return;
+		}
+
+		if ( 'status' !== $action ) {
+			\WP_CLI::error( "Unknown headless action '{$action}'. Use 'on', 'off' or 'status'." );
+		}
+
+		$on     = Headless::is_enabled();
+		$stored = get_option( Hardening::OPTION_KEY, array() );
+		\WP_CLI::log( 'Headless mode: ' . ( $on ? 'on' : 'off' ) );
+		foreach ( Headless::GUARDED_TOGGLES as $key ) {
+			$is_stored_on = is_array( $stored ) && isset( $stored[ $key ] ) && LoginArmor::to_bool( $stored[ $key ] );
+			if ( $on && $is_stored_on ) {
+				\WP_CLI::log( "  {$key}: stored on, kept off by headless mode" );
+			} else {
+				\WP_CLI::log( "  {$key}: " . ( $is_stored_on ? 'on' : 'off' ) );
+			}
+		}
+		\WP_CLI::log( 'Application-password monitoring: ' . ( Usage::is_watching() ? 'on' : 'off' ) );
+		\WP_CLI::log( 'Usage rows waiting for review: ' . Usage::count_by_state( 'pending' ) );
+		\WP_CLI::log( 'Networks flagged and not approved: ' . Usage::count_networks_by_state( 'alerted' ) );
+	}
+
+	/**
 	 * Dispatch blacklist sub-actions.
 	 *
 	 * @param string $subaction list|add|remove.
@@ -1448,7 +1754,12 @@ class Commands extends \WP_CLI_Command {
 		$class   = '\LoginArmor\Notifications\Digest';
 		$mode    = $class::get_mode();
 		$last    = (int) get_option( $class::OPTION_LAST, 0 );
-		$channel = (string) get_option( 'login_armor_notif_channel', 'disabled' );
+		// 2.10.0: the digest's own channel. Its own recipient makes it e-mail
+		// even with alerts disabled; the alert channel decides otherwise.
+		$channel = $class::channel();
+		if ( '' !== $class::own_recipient() ) {
+			$channel = 'email (' . $class::own_recipient() . ')';
+		}
 
 		if ( ! empty( $assoc_args['preview'] ) ) {
 			$data     = $class::collect();

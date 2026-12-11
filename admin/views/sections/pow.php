@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="pow" data-la-section="pow">
+<section class="la-card la-card--section" id="la-section-pow" data-la-section="pow">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">

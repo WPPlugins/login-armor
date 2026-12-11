@@ -23,8 +23,8 @@ login_header( esc_html__( '2FA recovery', 'login-armor' ) );
 .la-2fa-recov-form { max-width: 420px; margin: 48px auto; padding: 32px; background: #fff; border: 1px solid #DCDCDE; border-radius: 8px; font-family: -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; }
 .la-2fa-recov-form h1 { font-size: 20px; margin: 0 0 8px; }
 .la-2fa-recov-form p { font-size: 14px; color: #50575E; margin: 0 0 16px; }
-.la-2fa-recov-form button { margin-top: 16px; width: 100%; padding: 10px; background: #E84A2E; color: #fff; border: 0; border-radius: 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.la-2fa-recov-form button:hover { background: #C73D24; }
+.la-2fa-recov-form button { margin-top: 16px; width: 100%; padding: 10px; background: #C73D24; color: #fff; border: 0; border-radius: 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.la-2fa-recov-form button:hover { background: #A8331F; } /* 2.8.0: white on #E84A2E read 3.9:1 */
 .la-2fa-recov-back { display: block; text-align: center; margin-top: 12px; font-size: 13px; color: #50575E; text-decoration: none; }
 </style>
 <form method="post" action="<?php echo esc_url( $login_armor_recov_url ); ?>" class="la-2fa-recov-form">

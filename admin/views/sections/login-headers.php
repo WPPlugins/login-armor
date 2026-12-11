@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // what will hit the wire. Calls the module statically to stay DRY.
 $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 ?>
-<section class="la-card la-card--section" id="login-headers" data-la-section="login-headers">
+<section class="la-card la-card--section" id="la-section-login-headers" data-la-section="login-headers">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -172,7 +172,8 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 
 				<!-- Field 2: Report URI -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'CSP Report Endpoint (optional)', 'login-armor' ); ?></h4>
+					<?php // 2.8.0: named by its heading (aria-labelledby): it had no accessible name. ?>
+					<h4 class="la-field__label" id="la-lbl-report-uri"><?php esc_html_e( 'CSP Report Endpoint (optional)', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'HTTPS endpoint to receive CSP violation reports. Useful for monitoring attempted injections. Leave blank to skip.', 'login-armor' ); ?>
 					</p>
@@ -180,6 +181,7 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 						type="url"
 						class="la-input"
 						name="login_headers_report_uri"
+						aria-labelledby="la-lbl-report-uri"
 						value="<?php echo esc_attr( $la_login_headers_report_uri ); ?>"
 						placeholder="https://your-report-collector.example/csp"
 						pattern="https://.+"
@@ -194,12 +196,16 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Also emit the non-CSP security headers (X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options: SAMEORIGIN, and HSTS if configured) on every front-end page, not just the login. The Content-Security-Policy is intentionally NOT applied site-wide, because a strict CSP commonly breaks themes and page builders.', 'login-armor' ); ?>
 					</p>
+					<p class="la-field__desc">
+						<?php esc_html_e( 'A header another plugin has already sent is kept, never replaced. A header added by your server configuration (nginx add_header, Apache Header) is invisible to WordPress: if your server already sends these headers, leave this off.', 'login-armor' ); ?>
+					</p>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="login_headers_sitewide" value="1" <?php checked( ! empty( $la_login_headers_sitewide ) ); ?> />
+							<input type="checkbox" name="login_headers_sitewide" value="1" <?php checked( ! empty( $la_login_headers_sitewide ) ); ?> aria-labelledby="la-lbl-headers-sitewide" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Send baseline security headers on the whole front-end', 'login-armor' ); ?></span>
+						<?php // 2.8.0: the switch is named by the sentence beside it: its <label> holds no text. ?>
+						<span class="la-toggle-row__label" id="la-lbl-headers-sitewide"><?php esc_html_e( 'Send baseline security headers on the whole front-end', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -207,11 +213,12 @@ $la_headers_preview = \LoginArmor\LoginHeaders::build_headers();
 
 				<!-- Field 3: Preview -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Headers Sent on Login', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-headers-preview"><?php esc_html_e( 'Headers Sent on Login', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Live preview of what LoginArmor will emit. Update settings to see the output change.', 'login-armor' ); ?>
 					</p>
-					<div class="la-code-preview" data-la-headers-preview>
+					<?php // 2.8.0: the box scrolls (max-height 320px), so it takes the focus to be scrolled from the keyboard (axe: scrollable-region-focusable). ?>
+					<div class="la-code-preview" data-la-headers-preview tabindex="0" role="region" aria-labelledby="la-lbl-headers-preview">
 <?php foreach ( $la_headers_preview as $la_name => $la_value ) : ?>
 <span class="la-code-preview__header"><?php echo esc_html( $la_name ); ?>:</span> <span class="la-code-preview__value"><?php echo esc_html( $la_value ); ?></span>
 <?php endforeach; ?>

@@ -337,21 +337,32 @@
 		});
 	});
 
-	// Disable 2FA.
+	// 2.8.0: a refusal says why (wrong password, too many attempts), where it
+	// used to re-enable the button without a word.
+	function la2faFail(json) {
+		var msg = (json && json.data && json.data.message) || la2faStrings.actionFailed;
+		if (window.LA && window.LA.toast) { window.LA.toast(msg, 'error'); } else { window.alert(msg); }
+	}
+
+	// Disable 2FA. 2.8.0: confirmed with the account password, which a stolen
+	// session cookie does not carry.
 	document.querySelectorAll('[data-la-2fa-action="disable"]').forEach(function (btn) {
 		btn.addEventListener('click', function () {
 			LA.confirm({
-				title: 'Disable 2FA for your account?',
-				body: la2faStrings.confirmDisable,
+				title: la2faStrings.disableTitle,
+				body: la2faStrings.disableBody,
 				variant: 'danger',
-				confirmLabel: 'Disable 2FA',
-				cancelLabel: 'Cancel'
-			}).then(function (ok) {
-				if (!ok) { return; }
+				confirmLabel: la2faStrings.disableConfirm,
+				cancelLabel: la2faStrings.cancel,
+				password: true,
+				passwordLabel: la2faStrings.passwordLabel
+			}).then(function (password) {
+				if (!password) { return; }
 				btn.disabled = true;
 				var body = new URLSearchParams();
 				body.append('action', 'login_armor_disable_user_2fa');
 				body.append('nonce', la2faData.nonce);
+				body.append('current_password', password);
 
 				fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
 					.then(function (r) { return r.json(); })
@@ -360,7 +371,12 @@
 							window.location.reload();
 						} else {
 							btn.disabled = false;
+							la2faFail(json);
 						}
+					})
+					.catch(function () {
+						btn.disabled = false;
+						la2faFail(null);
 					});
 			});
 		});
@@ -408,22 +424,29 @@
 	document.querySelectorAll('[data-la-2fa-action="regenerate-codes"]').forEach(function (btn) {
 		btn.addEventListener('click', function () {
 			LA.confirm({
-				title: 'Generate new backup codes?',
-				body: 'Your previous 8 backup codes will be invalidated immediately. Only the new ones will work.',
+				title: la2faStrings.regenTitle,
+				body: la2faStrings.regenBody,
 				variant: 'danger',
-				confirmLabel: 'Regenerate',
-				cancelLabel: 'Cancel'
-			}).then(function (ok) {
-				if (!ok) { return; }
+				confirmLabel: la2faStrings.regenConfirm,
+				cancelLabel: la2faStrings.cancel,
+				password: true,
+				passwordLabel: la2faStrings.passwordLabel
+			}).then(function (password) {
+				if (!password) { return; }
 				btn.disabled = true;
 				var body = new URLSearchParams();
 				body.append('action', 'login_armor_regenerate_backup_codes');
 				body.append('nonce', la2faData.nonce);
+				body.append('current_password', password);
 
 				fetch(la2faData.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
 					.then(function (r) { return r.json(); })
 					.then(function (json) {
 						btn.disabled = false;
+						if (!json || !json.success) {
+							la2faFail(json);
+							return;
+						}
 						if (json && json.success && json.data.backup_codes) {
 							var codesContainer = wizardEl.querySelector('.la-2fa-wizard__codes');
 							if (codesContainer) {

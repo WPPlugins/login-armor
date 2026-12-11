@@ -30,6 +30,7 @@ class Incident {
 	public const PATTERN_2FA_RECOVERY_REQUESTED    = '2fa_recovery_requested';
 	public const PATTERN_FIREWALL_BLOCK            = 'firewall_block';
 	public const PATTERN_POW_FAILED                = 'pow_failed';
+	public const PATTERN_APP_PASSWORD_REFUSED      = 'app_password_refused';
 
 	public const SEVERITY_LOW      = 1;
 	public const SEVERITY_MEDIUM   = 2;
@@ -483,16 +484,13 @@ class Incident {
 	 * @return bool True when the schema was actually re-run.
 	 */
 	private static function converge_schema_once(): bool {
-		if ( get_transient( self::TRANSIENT_SCHEMA_REPAIR ) ) {
-			return false;
-		}
-		set_transient( self::TRANSIENT_SCHEMA_REPAIR, 1, HOUR_IN_SECONDS );
-
+		// 2.8.0: the gate and the repair are shared with the login log, which
+		// repairs the same way when its own write fails. Same transient name,
+		// so the hour is counted once for the whole plugin.
 		if ( ! class_exists( '\LoginArmor\LoginArmor', false ) ) {
 			return false;
 		}
-		\LoginArmor\LoginArmor::create_tables();
-		return true;
+		return \LoginArmor\LoginArmor::repair_schema_once();
 	}
 
 	/**
@@ -658,6 +656,23 @@ class Incident {
 	}
 
 	/**
+	 * The status the incident list shows, from its `status` query value
+	 * (2.7.10).
+	 *
+	 * The list opens on the open incidents: what is left to do. It used to
+	 * open on every state, and a site whose incidents had all been dealt with
+	 * still showed them, ignored and resolved, as the first thing on the tab.
+	 * "All" therefore needs a value of its own, `all`, since no value now
+	 * means open. Anything else unknown is the default, as no value is.
+	 *
+	 * @param string $raw Sanitised `status` query value, '' when absent.
+	 * @return string 'all', or one of the STATUS_* constants.
+	 */
+	public static function list_status_choice( string $raw ): string {
+		return in_array( $raw, array( 'all', self::STATUS_ACTIVE, self::STATUS_RESOLVED, self::STATUS_IGNORED ), true ) ? $raw : self::STATUS_ACTIVE;
+	}
+
+	/**
 	 * Normalise a raw filter set (query string, POST body, CLI options) into
 	 * the canonical array every incident query takes.
 	 *
@@ -715,6 +730,7 @@ class Incident {
 			self::PATTERN_2FA_RECOVERY_REQUESTED,
 			self::PATTERN_FIREWALL_BLOCK,
 			self::PATTERN_POW_FAILED,
+			self::PATTERN_APP_PASSWORD_REFUSED,
 		);
 	}
 
@@ -858,6 +874,12 @@ class Incident {
 			$clauses[] = 'severity >= %d';
 			$params[]  = (int) $filters['min_severity'];
 		}
+		// 2.11.0: one address, for unblock --resolve-incidents. Never set by the
+		// screen's filters, which sanitize_filters() builds without it.
+		if ( isset( $filters['ip'] ) && is_string( $filters['ip'] ) && false !== filter_var( $filters['ip'], FILTER_VALIDATE_IP ) ) {
+			$clauses[] = 'ip = %s';
+			$params[]  = $filters['ip'];
+		}
 		if ( ! empty( $filters['period'] ) ) {
 			$hours = 0;
 			if ( '24h' === $filters['period'] ) {
@@ -904,7 +926,7 @@ class Incident {
 		 *
 		 * The window is per-pattern, because the Classifier does not use one:
 		 * post_compromise counts failures over WINDOW_MINUTES_COMPROMISE and
-		 * distributed counts IPs over WINDOW_MINUTES_LONG. Pinning every
+		 * distributed counts IPs over 30 minutes or a full day. Pinning every
 		 * timeline to WINDOW_MINUTES_SHORT reintroduced the exact bug this
 		 * comment describes on those two patterns: a user-reported incident
 		 * announced "success after numerous failures" while showing a single
@@ -917,7 +939,11 @@ class Incident {
 					$lookback = (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_COMPROMISE;
 					break;
 				case self::PATTERN_DISTRIBUTED:
-					$lookback = (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_LONG;
+					// The stored IP count is a high-water mark across both windows.
+					// Below the daily threshold only the 30-minute rule could match.
+					$lookback = $inc->unique_ips >= Classifier::THRESHOLD_DISTRIBUTED_DAY
+						? Classifier::WINDOW_MINUTES_DAY
+						: Classifier::WINDOW_MINUTES_LONG;
 					break;
 				default:
 					$lookback = (int) \LoginArmor\Detection\Classifier::WINDOW_MINUTES_SHORT;

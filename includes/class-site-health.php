@@ -88,12 +88,12 @@ final class SiteHealth {
 	}
 
 	/**
-	 * The nine tests, keyed by the identifier core rows them under.
+	 * The nine tests, eleven in headless mode, keyed by the identifier core rows them under.
 	 *
 	 * @return array<string,array{label:string,test:callable}>
 	 */
 	public static function tests(): array {
-		return [
+		$tests = [
 			'login_armor_cache_exclusion'       => [
 				'label' => __( 'Your hidden login URL is not cached', 'login-armor' ),
 				'test'  => [ __CLASS__, 'test_cache_exclusion' ],
@@ -131,6 +131,20 @@ final class SiteHealth {
 				'test'  => [ __CLASS__, 'test_schema' ],
 			],
 		];
+
+		// 2.9.0: two checks that only mean something on a headless back end.
+		if ( class_exists( '\LoginArmor\Headless' ) && Headless::is_enabled() ) {
+			$tests['login_armor_headless_indexing'] = [
+				'label' => __( 'Your headless back end is not indexed', 'login-armor' ),
+				'test'  => [ __CLASS__, 'test_headless_indexing' ],
+			];
+			$tests['login_armor_headless_users']    = [
+				'label' => __( 'Your headless back end does not list its accounts', 'login-armor' ),
+				'test'  => [ __CLASS__, 'test_headless_users' ],
+			];
+		}
+
+		return $tests;
 	}
 
 	// ------------------------------------------------------------------
@@ -274,6 +288,30 @@ final class SiteHealth {
 			);
 		}
 
+		// 2.11.0: an administrator's own request from this server's address.
+		if ( $refused && 'local_peer' === LoginArmor::ip_identity_reason() ) {
+			return self::result(
+				$id,
+				__( 'Login Armor may not identify your visitors', 'login-armor' ),
+				'recommended',
+				__( 'Your own visit to the administration reached WordPress from the server\'s own address, with no forwarding header. If a proxy on this server relays your visitors, they all share that address: make the proxy send X-Forwarded-For, add its address to Trusted proxy IPs and choose that header. On a development site served from this machine, you can ignore this.', 'login-armor' ),
+				'limit-login',
+				__( 'Open the brute-force settings', 'login-armor' )
+			);
+		}
+
+		// 2.11.0: a loopback peer carrying a forwarding header, whatever the method.
+		if ( $refused && 'local_proxy' === LoginArmor::ip_identity_reason() ) {
+			return self::result(
+				$id,
+				__( 'Login Armor cannot identify your visitors', 'login-armor' ),
+				'recommended',
+				__( 'A login attempt reached this site from the server\'s own address with a forwarding header: a reverse proxy runs on this server and is not declared, so every visitor shares that local address. Add 127.0.0.1 and ::1 to Trusted proxy IPs and choose the header your proxy sends.', 'login-armor' ),
+				'limit-login',
+				__( 'Open the brute-force settings', 'login-armor' )
+			);
+		}
+
 		if ( $refused ) {
 			return self::result(
 				$id,
@@ -403,6 +441,7 @@ final class SiteHealth {
 			__( 'The request firewall is blocking, not only watching', 'login-armor' ),
 			__( 'The request firewall has been watching for a long time', 'login-armor' ),
 			__( 'request firewall', 'login-armor' ),
+			Firewall\Firewall::is_enabled() ? Firewall\Firewall::get_mode() : 'off',
 			Firewall\Firewall::monitoring_days(),
 			'firewall',
 			__( 'Open the firewall settings', 'login-armor' )
@@ -420,6 +459,7 @@ final class SiteHealth {
 			__( 'The bot challenge is blocking, not only watching', 'login-armor' ),
 			__( 'The bot challenge has been watching for a long time', 'login-armor' ),
 			__( 'bot challenge', 'login-armor' ),
+			PowChallenge::is_enabled() ? PowChallenge::get_mode() : 'off',
 			PowChallenge::monitoring_days(),
 			'pow',
 			__( 'Open the bot challenge settings', 'login-armor' )
@@ -538,9 +578,43 @@ final class SiteHealth {
 			require_once LOGIN_ARMOR_DIR . 'includes/Detection/Incident.php';
 		}
 
-		$missing = Detection\Incident::missing_analysis_columns();
-		if ( empty( $missing ) ) {
-			return self::result( $id, $label, 'good', __( 'The incidents table carries every column this version writes to, so an AI analysis you generate is kept with the incident it describes.', 'login-armor' ) );
+		// 2.8.0: every table, every column. This test used to look at the
+		// three AI columns only, so a login log without its `reason` column,
+		// which rejects every login event, was reported "good".
+		$all = LoginArmor::missing_schema_columns();
+		if ( empty( $all ) ) {
+			return self::result( $id, $label, 'good', __( 'Every Login Armor table carries every column this version writes to: login events are recorded, and an AI analysis you generate is kept with the incident it describes.', 'login-armor' ) );
+		}
+
+		global $wpdb;
+		$incidents_table = $wpdb->prefix . 'login_armor_incidents';
+		$missing         = $all[ $incidents_table ] ?? array();
+		$only_analysis   = 1 === count( $all ) && array() !== $missing && array() === array_diff( $missing, Detection\Incident::missing_analysis_columns() );
+
+		if ( ! $only_analysis ) {
+			$declared = LoginArmor::declared_columns();
+			$parts    = array();
+			foreach ( $all as $table => $columns ) {
+				// A table missing entirely misses every column: said in three
+				// words rather than a list of fifteen.
+				if ( $columns === ( $declared[ $table ] ?? null ) ) {
+					/* translators: %s: name of a database table. */
+					$parts[] = sprintf( __( '%s (the whole table)', 'login-armor' ), $table );
+					continue;
+				}
+				$parts[] = $table . ' (' . implode( ', ', $columns ) . ')';
+			}
+
+			return self::result(
+				$id,
+				__( 'Login Armor tables are missing columns', 'login-armor' ),
+				'critical',
+				sprintf(
+					/* translators: %s: list of database tables, each followed by its missing columns in parentheses. */
+					__( 'Missing: %s, so the database refuses every row Login Armor writes into these tables, and on the login log that means no sign-in is recorded and detection has nothing to work from. Login Armor retries the repair by itself, at most once an hour; if this is still reported later, your database user lacks the ALTER or CREATE privilege: ask your host to grant it or to add what is missing, then deactivate and reactivate Login Armor.', 'login-armor' ),
+					implode( '; ', $parts )
+				)
+			);
 		}
 
 		return self::result(
@@ -583,6 +657,105 @@ final class SiteHealth {
 	}
 
 	/**
+	 * A headless back end that search engines may index (2.9.0).
+	 *
+	 * Only blog_public is read: a back end that sends noindex another way (an
+	 * X-Robots-Tag header from a mu-plugin) is reported as indexable, and the
+	 * text says how to settle it.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function test_headless_indexing(): array {
+		$id    = 'login_armor_headless_indexing';
+		$label = __( 'Your headless back end is not indexed', 'login-armor' );
+
+		if ( '0' === (string) get_option( 'blog_public', '1' ) ) {
+			return self::result( $id, $label, 'good', __( 'Search engines are asked not to index this back end, so its pages do not compete with your front end.', 'login-armor' ) );
+		}
+
+		$result            = self::result(
+			$id,
+			__( 'Your headless back end can be indexed', 'login-armor' ),
+			'recommended',
+			__( 'Settings > Reading allows search engines to index this back end. Its pages can then appear in search results next to your front end, with the back-end address. Tick "Discourage search engines from indexing this site", or ignore this if the back end already sends noindex in another way.', 'login-armor' )
+		);
+		// The setting lives in Settings > Reading, not in a Login Armor section.
+		$result['actions'] = sprintf(
+			'<p><a href="%1$s">%2$s</a></p>',
+			esc_url( admin_url( 'options-reading.php' ) ),
+			esc_html__( 'Open the Reading settings', 'login-armor' )
+		);
+		return $result;
+	}
+
+	/**
+	 * A headless back end that lists its accounts to anyone (2.9.0).
+	 *
+	 * An internal anonymous request, no network: the current user is set to 0
+	 * for the call and restored, whatever happens.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function test_headless_users(): array {
+		$id    = 'login_armor_headless_users';
+		$label = __( 'Your headless back end does not list its accounts', 'login-armor' );
+
+		if ( ! function_exists( 'rest_do_request' ) || ! class_exists( '\WP_REST_Request' ) ) {
+			return self::result( $id, $label, 'good', __( 'The REST API is not loaded here, so there is nothing to check.', 'login-armor' ) );
+		}
+
+		$previous = get_current_user_id();
+		wp_set_current_user( 0 );
+		try {
+			// rest_do_request() skips rest_authentication_errors: a site that
+			// closes the API to anonymous visitors through it is already good.
+			if ( is_wp_error( apply_filters( 'rest_authentication_errors', null ) ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- This evaluates the WordPress core REST authentication filter, as the REST server does.
+				$response = null;
+			} else {
+				$response = rest_do_request( new \WP_REST_Request( 'GET', '/wp/v2/users' ) );
+			}
+		} finally {
+			wp_set_current_user( $previous );
+		}
+
+		$verdict = null === $response ? 'good' : self::users_route_verdict( (int) $response->get_status(), $response->get_data() );
+		if ( 'good' === $verdict ) {
+			return self::result( $id, $label, 'good', __( 'An anonymous visitor gets no list of accounts from /wp/v2/users.', 'login-armor' ) );
+		}
+
+		return self::result(
+			$id,
+			__( 'Your headless back end lists its accounts', 'login-armor' ),
+			'recommended',
+			__( 'An anonymous visitor can read the list of accounts from /wp/v2/users, which gives an attacker the logins to try. Turn on "Prevent author enumeration" in Hardening. Your front end then no longer receives author names through _embed: check that it does not display them from there.', 'login-armor' ),
+			'hardening',
+			__( 'Open the Hardening settings', 'login-armor' )
+		);
+	}
+
+	/**
+	 * Verdict on an anonymous answer of /wp/v2/users.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param int   $status HTTP status of the internal request.
+	 * @param mixed $data   Its body.
+	 * @return string 'good' or 'recommended'.
+	 */
+	public static function users_route_verdict( int $status, $data ): string {
+		return ( 200 === $status && is_array( $data ) && array() !== $data ) ? 'recommended' : 'good';
+	}
+
+	/**
+	 * The panel fields, for tests/release-2-9-0.php.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function panel_fields_for_tests(): array {
+		return self::panel_fields();
+	}
+
+	/**
 	 * Every field of the panel.
 	 *
 	 * @return array<string,array<string,mixed>>
@@ -611,6 +784,16 @@ final class SiteHealth {
 				'label' => __( 'Safe mode', 'login-armor' ),
 				'value' => LoginArmor::is_safe_mode() ? __( 'Enabled', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
 				'debug' => LoginArmor::is_safe_mode() ? 'on' : 'off',
+			],
+			'headless'            => [
+				'label' => __( 'Headless mode', 'login-armor' ),
+				'value' => ( class_exists( '\LoginArmor\Headless' ) && Headless::is_enabled() ) ? __( 'Enabled', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+				'debug' => ( class_exists( '\LoginArmor\Headless' ) && Headless::is_enabled() ) ? 'on' : 'off',
+			],
+			'app_password_watch'  => [
+				'label' => __( 'Application-password monitoring', 'login-armor' ),
+				'value' => ( class_exists( '\LoginArmor\AppPasswords\Usage' ) && AppPasswords\Usage::is_watching() ) ? __( 'Enabled', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+				'debug' => ( class_exists( '\LoginArmor\AppPasswords\Usage' ) && AppPasswords\Usage::is_watching() ) ? 'on' : 'off',
 			],
 			'modules'             => [
 				'label' => __( 'Active modules', 'login-armor' ),
@@ -717,27 +900,61 @@ final class SiteHealth {
 	 * The shared verdict of the two monitor-mode modules.
 	 *
 	 * `monitoring_days()` already answers 0 unless the module is enabled AND
-	 * in log_only AND carries the date it was switched on, so this only has
-	 * to compare it with the threshold.
+	 * in log_only AND carries the date it was switched on, so the advice only
+	 * has to compare it with the threshold.
+	 *
+	 * 2.8.1: the heading said "is blocking, not only watching" whenever the
+	 * advice did not fire, that is also for a module watching for fewer than
+	 * thirty days and for a module switched off. On a live site in monitor
+	 * mode for nine days, Site Health told its owner the firewall was
+	 * blocking. The heading now names the state the module is in.
 	 *
 	 * @param string $id           Test identifier.
-	 * @param string $good_label   Row heading when there is nothing to say.
+	 * @param string $good_label   Row heading for a module that enforces.
 	 * @param string $bad_label    Row heading when the advice fires.
 	 * @param string $module       Module name, already translated.
+	 * @param string $state        'enforce', 'log_only' or 'off'.
 	 * @param int    $days         Days spent in monitor mode.
 	 * @param string $anchor       Settings section to link to.
 	 * @param string $action_label Link text.
 	 * @return array<string,mixed>
 	 */
-	private static function monitor_result( string $id, string $good_label, string $bad_label, string $module, int $days, string $anchor, string $action_label ): array {
-		if ( $days <= self::MONITOR_DAYS_MAX ) {
+	private static function monitor_result( string $id, string $good_label, string $bad_label, string $module, string $state, int $days, string $anchor, string $action_label ): array {
+		if ( 'off' === $state ) {
+			return self::result(
+				$id,
+				/* translators: %s: module name, e.g. request firewall. */
+				sprintf( __( 'The %s is off', 'login-armor' ), $module ),
+				'good',
+				/* translators: %s: module name, e.g. request firewall. */
+				sprintf( __( 'The %s is switched off, so it is not left watching without blocking.', 'login-armor' ), $module )
+			);
+		}
+
+		if ( 'enforce' !== $state && $days <= self::MONITOR_DAYS_MAX ) {
+			return self::result(
+				$id,
+				/* translators: %s: module name, e.g. request firewall. */
+				sprintf( __( 'The %s is in monitor mode', 'login-armor' ), $module ),
+				'good',
+				sprintf(
+					/* translators: 1: module name, e.g. request firewall, 2: number of days, 3: number of days. */
+					__( 'The %1$s logs what it would have stopped and stops nothing yet (%2$d days so far). Read what it caught, then switch it to Enforce; after %3$d days in this mode, this becomes a recommendation.', 'login-armor' ),
+					$module,
+					$days,
+					self::MONITOR_DAYS_MAX
+				)
+			);
+		}
+
+		if ( 'enforce' === $state ) {
 			return self::result(
 				$id,
 				$good_label,
 				'good',
 				sprintf(
 					/* translators: %s: module name, e.g. request firewall. */
-					__( 'The %s is not sitting in monitor mode with nothing to show for it.', 'login-armor' ),
+					__( 'The %s blocks what it catches, instead of only logging it.', 'login-armor' ),
 					$module
 				)
 			);

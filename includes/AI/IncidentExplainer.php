@@ -380,6 +380,7 @@ class IncidentExplainer {
 			Incident::PATTERN_BOT_HONEYPOT_CAUGHT     => 'Robot piégé par le pot de miel',
 			Incident::PATTERN_2FA_RECOVERY_REQUESTED  => 'Demande de récupération 2FA',
 			Incident::PATTERN_FIREWALL_BLOCK          => 'Pare-feu de requêtes (8G)',
+			Incident::PATTERN_APP_PASSWORD_REFUSED    => 'Mot de passe d’application refusé (un service au mot de passe révoqué ou changé, rarement une attaque)',
 			default                                   => $pattern,
 		};
 	}

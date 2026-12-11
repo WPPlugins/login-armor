@@ -106,7 +106,11 @@ class PostureAdvisor {
 		// Fold the pending-update counts into the cache key so the panel refreshes
 		// the INSTANT an admin updates a plugin/theme/core: otherwise this 5-min
 		// HTML cache would keep showing "1 plugin to update" after it's done.
-		$cache_key = 'login_armor_ai_facts_' . substr( md5( (string) get_user_locale() . '|' . self::pending_updates_fp() ), 0, 12 );
+		// 2.8.2: the activity fingerprint goes in too. Without it, the panel
+		// computed before an attack was served unchanged for five minutes
+		// under the banner announcing that attack: "Failures: 0" and
+		// "Incidents: None" beneath "Active attack in progress".
+		$cache_key = 'login_armor_ai_facts_' . substr( md5( (string) get_user_locale() . '|' . self::pending_updates_fp() . '|' . self::activity_fp() ), 0, 12 );
 		$cached    = get_transient( $cache_key );
 		if ( is_string( $cached ) && '' !== $cached ) {
 			return $cached;
@@ -318,6 +322,36 @@ class PostureAdvisor {
 				&& ! in_array( $cu[0]->response, array( 'development', 'latest' ), true ) ) ? 1 : 0;
 		}
 		return $c . ':' . $p . ':' . $t;
+	}
+
+	/**
+	 * Fingerprint of everything the facts panel counts (2.8.2), used in its
+	 * cache key so a new attempt, incident, admin change or setting shows on
+	 * the next load instead of up to five minutes later.
+	 *
+	 * Cheap by construction: a maximum over a primary key, one aggregate over
+	 * the small incidents table, and option reads. The newest log id covers
+	 * failures and sign-ins; the incidents aggregate covers a new incident, one
+	 * that grows (last_seen_at) or escalates (severity), and a purge (count).
+	 *
+	 * @return string
+	 */
+	private static function activity_fp(): string {
+		global $wpdb;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin tables, cache-key read; table names from $wpdb->prefix.
+		$logs      = (string) $wpdb->get_var( "SELECT MAX(id) FROM {$wpdb->prefix}login_armor_logs" );
+		$incidents = class_exists( '\LoginArmor\Detection\Incident' )
+			? (string) $wpdb->get_var( "SELECT CONCAT_WS(':', COUNT(*), MAX(id), MAX(last_seen_at), SUM(severity)) FROM {$wpdb->prefix}login_armor_incidents" )
+			: '';
+		$changes   = ( class_exists( '\LoginArmor\ActivityLog\ActivityLog' ) && \LoginArmor\ActivityLog\ActivityLog::is_enabled() )
+			? (string) $wpdb->get_var( "SELECT MAX(id) FROM {$wpdb->prefix}login_armor_activity" )
+			: 'off';
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+		$score = class_exists( '\LoginArmor\SecurityScore' ) ? (string) \LoginArmor\SecurityScore::compute() : '';
+
+		return $logs . '|' . $incidents . '|' . $changes . '|' . $score . '|' . ( self::admin_ip_whitelisted() ? '1' : '0' );
 	}
 
 	private static function env_chip( string $text, bool $ok, string $href = '' ): string {
@@ -655,14 +689,19 @@ class PostureAdvisor {
 	 * @return array{locked_now:int, admin_whitelisted:bool}
 	 */
 	private static function collect_ip_summary(): array {
-		$limit_class = class_exists( '\LoginArmor\LimitLogin' );
-		$admin_ip    = class_exists( '\LoginArmor\LoginArmor' ) ? \LoginArmor\LoginArmor::get_client_ip() : '';
-		$admin_wl    = ( $limit_class && '' !== $admin_ip ) ? \LoginArmor\LimitLogin::is_whitelisted( $admin_ip ) : false;
-
 		return array(
-			'locked_now'        => $limit_class ? (int) \LoginArmor\LimitLogin::get_locked_ips_count() : 0,
-			'admin_whitelisted' => (bool) $admin_wl,
+			'locked_now'        => class_exists( '\LoginArmor\LimitLogin' ) ? (int) \LoginArmor\LimitLogin::get_locked_ips_count() : 0,
+			'admin_whitelisted' => self::admin_ip_whitelisted(),
 		);
+	}
+
+	/**
+	 * Is the address of the administrator looking at the panel on the
+	 * safelist? Shared by the panel and its cache key.
+	 */
+	private static function admin_ip_whitelisted(): bool {
+		$admin_ip = class_exists( '\LoginArmor\LoginArmor' ) ? \LoginArmor\LoginArmor::get_client_ip() : '';
+		return class_exists( '\LoginArmor\LimitLogin' ) && '' !== $admin_ip && \LoginArmor\LimitLogin::is_whitelisted( $admin_ip );
 	}
 
 	/* ---------------------------------------------------------------------
@@ -1019,6 +1058,7 @@ class PostureAdvisor {
 			Incident::PATTERN_BOT_HONEYPOT_CAUGHT     => 'Robot piégé (pot de miel)',
 			Incident::PATTERN_2FA_RECOVERY_REQUESTED  => 'Demande de récupération 2FA',
 			Incident::PATTERN_FIREWALL_BLOCK          => 'Pare-feu de requêtes',
+			Incident::PATTERN_APP_PASSWORD_REFUSED    => 'Mot de passe d’application refusé',
 			default                                   => $pattern,
 		};
 	}

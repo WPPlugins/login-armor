@@ -21,6 +21,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class LoginLogs {
 
+	/** 2.9.0: rows of application-password failures kept per address and rolling hour. */
+	public const APP_PASSWORD_HOURLY_CAP = 20;
+
+	/** 2.9.0: reason of the one row written when the cap is reached. */
+	public const APP_PASSWORD_THROTTLED = 'app_password_throttled';
+
+	/** 2.9.0: refusals that say the feature is off, not that someone tried. */
+	private const APP_PASSWORD_IGNORED = array( 'application_passwords_disabled', 'application_passwords_disabled_for_user' );
+
 	/**
 	 * Request-scoped flag raised by log_blocked(). Used to suppress the
 	 * subsequent log_failure() that WordPress fires right after a
@@ -46,6 +55,9 @@ class LoginLogs {
 		// carries the only authoritative statement of WHY the login failed.
 		add_action( 'wp_login_failed', [ $this, 'log_failure' ], 10, 2 );
 		add_action( 'login_armor_ip_blocked', [ $this, 'log_blocked' ], 10, 2 );
+		// 2.9.0: application-password refusals, logged by their own path (core
+		// fires no wp_login_failed for them outside the authenticate filter).
+		add_action( 'application_password_failed_authentication', [ $this, 'log_app_password_failure' ], 10, 1 );
 	}
 
 	/**
@@ -122,6 +134,172 @@ class LoginLogs {
 	}
 
 	/**
+	 * Log an application-password refusal, under an hourly cap per address.
+	 *
+	 * Untyped with a default, like every callback on a core hook.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param mixed $error The authentication error (expected WP_Error).
+	 */
+	public function log_app_password_failure( $error = null ): void {
+		if ( ! $error instanceof \WP_Error ) {
+			return;
+		}
+		// Core also hooks wp_authenticate_application_password on `authenticate`
+		// (XML-RPC, anything calling wp_authenticate()): there the same failure
+		// reaches wp_login_failed and is logged by log_failure().
+		if ( doing_filter( 'authenticate' ) ) {
+			return;
+		}
+		$code = $error->get_error_code();
+		if ( ! is_string( $code ) || '' === $code || in_array( $code, self::APP_PASSWORD_IGNORED, true ) ) {
+			return;
+		}
+
+		$ip       = LoginArmor::get_client_ip();
+		$username = LimitLogin::app_password_username();
+
+		// 2.10.0 (Codex C02): count, decide and write as one step per address.
+		// Concurrent refusals used to read the same count and all insert,
+		// past the cap. Without the lock, nothing is inserted: the refusal is
+		// added to the summary when there is one, and still counted toward the
+		// lockout by LimitLogin, a separate path.
+		if ( ! self::acquire_appfail_lock( $ip ) ) {
+			self::bump_throttle( $ip );
+			return;
+		}
+		try {
+			switch ( self::app_password_log_decision( self::count_recent_app_password_rows( $ip ), self::has_active_summary( $ip ) ) ) {
+				case 'count':
+					self::bump_throttle( $ip );
+					return;
+				case 'summary':
+					self::remember_summary_row( $ip, $this->insert_log( $username, 'failed', $ip, self::APP_PASSWORD_THROTTLED ) );
+					return;
+			}
+
+			$status = ( LimitLogin::is_ip_locked( $ip ) && ! LimitLogin::was_lockout_just_triggered() ) ? 'locked' : 'failed';
+			$this->insert_log( $username, $status, $ip, substr( 'app_password_' . $code, 0, 50 ) );
+		} finally {
+			self::release_appfail_lock( $ip );
+		}
+	}
+
+	/**
+	 * MySQL advisory lock of one address's application-password log rows.
+	 *
+	 * Shared by every PHP process on the database, unlike a transient. One
+	 * second at most: a refusal is not worth holding a request longer.
+	 *
+	 * @since 2.10.0
+	 */
+	private static function acquire_appfail_lock( string $ip ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock, not data.
+		return 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', self::appfail_lock_name( $ip ), 1 ) );
+	}
+
+	/** Release the lock taken by acquire_appfail_lock(). */
+	private static function release_appfail_lock( string $ip ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Advisory lock, not data.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::appfail_lock_name( $ip ) ) );
+	}
+
+	/**
+	 * Lock name of an address on this site: 43 characters, under MySQL's 64.
+	 *
+	 * Advisory locks are shared by the whole MySQL server: the database and
+	 * the table prefix keep one site's lock from holding up another's.
+	 */
+	private static function appfail_lock_name( string $ip ): string {
+		global $wpdb;
+		$database = defined( 'DB_NAME' ) ? (string) DB_NAME : '';
+		return 'la_appfail_' . substr( hash( 'sha256', $database . '|' . $wpdb->prefix . '|' . $ip ), 0, 32 );
+	}
+
+	/**
+	 * What to do with one more application-password failure.
+	 *
+	 * @since 2.9.0
+	 *
+	 * Real rows are capped; the summary is written once per hour, whatever
+	 * the real count (concurrent requests can overshoot the cap).
+	 *
+	 * @param int  $already     Real rows (summary rows excluded) logged for this address in the last hour.
+	 * @param bool $has_summary Whether a summary row of this address is active.
+	 * @return string 'log', 'summary' or 'count'.
+	 */
+	public static function app_password_log_decision( int $already, bool $has_summary = false ): string {
+		if ( $already < self::APP_PASSWORD_HOURLY_CAP ) {
+			return 'log';
+		}
+		return $has_summary ? 'count' : 'summary';
+	}
+
+	/** Whether the address has a summary row from the last hour. */
+	private static function has_active_summary( string $ip ): bool {
+		return (int) get_transient( self::throttle_key( $ip ) ) > 0;
+	}
+
+	/**
+	 * Real application-password rows logged for an address in the last hour,
+	 * summary rows excluded. Served by the `ip` index.
+	 */
+	private static function count_recent_app_password_rows( string $ip ): int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time cap.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND reason LIKE %s AND reason <> %s AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR)",
+				$ip,
+				$wpdb->esc_like( 'app_password_' ) . '%',
+				self::APP_PASSWORD_THROTTLED
+			)
+		);
+	}
+
+	/** Transient naming the summary row of an address, for one hour. */
+	private static function throttle_key( string $ip ): string {
+		return 'login_armor_appfail_last_' . substr( hash( 'sha256', $ip ), 0, 32 );
+	}
+
+	/**
+	 * Remember which row summarises an address that reached the cap.
+	 *
+	 * @since 2.9.0
+	 */
+	public static function remember_summary_row( string $ip, int $log_id ): void {
+		if ( $log_id > 0 ) {
+			set_transient( self::throttle_key( $ip ), $log_id, HOUR_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Count one failure that was not logged, on the summary row of its address.
+	 *
+	 * @since 2.9.0
+	 */
+	public static function bump_throttle( string $ip ): void {
+		$log_id = (int) get_transient( self::throttle_key( $ip ) );
+		if ( $log_id <= 0 ) {
+			return;
+		}
+		$key = 'login_armor_appfail_n_' . $log_id;
+		set_transient( $key, (int) get_transient( $key ) + 1, 2 * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Failures counted on a summary row and not logged.
+	 *
+	 * @since 2.9.0
+	 */
+	public static function throttled_count( int $log_id ): int {
+		return (int) get_transient( 'login_armor_appfail_n_' . $log_id );
+	}
+
+	/**
 	 * Human label for the error code stored on a failed login row.
 	 *
 	 * Before 2.4.5 every failure was rendered "Wrong password" whatever the
@@ -161,6 +339,21 @@ class LoginLogs {
 				return __( 'Blocked: reserved username', 'login-armor' );
 			case 'login_armor_pow_failed':
 				return __( 'Blocked: bot challenge not solved', 'login-armor' );
+			case 'app_password_incorrect_password':
+				return __( 'Wrong application password', 'login-armor' );
+			case 'app_password_invalid_username':
+			case 'app_password_invalid_email':
+				return __( 'Unknown account (application password)', 'login-armor' );
+			case 'app_password_throttled':
+				return __( 'Application password: hourly log limit reached', 'login-armor' );
+		}
+
+		if ( str_starts_with( $reason, 'app_password_' ) ) {
+			return sprintf(
+				/* translators: %s: error code returned by a third-party plugin. */
+				__( 'Application password refused by another plugin (%s)', 'login-armor' ),
+				substr( $reason, strlen( 'app_password_' ) )
+			);
 		}
 
 		return sprintf(
@@ -210,8 +403,9 @@ class LoginLogs {
 	 * @param string      $status   Log status: success, failed, or locked.
 	 * @param string|null $ip       IP address override. Defaults to auto-detection.
 	 * @param string      $reason   Error code behind the failure ('' for successes).
+	 * @return int Id of the new row, read before the hook below can insert another.
 	 */
-	private function insert_log( string $username, string $status, ?string $ip = null, string $reason = '' ): void {
+	private function insert_log( string $username, string $status, ?string $ip = null, string $reason = '' ): int {
 		global $wpdb;
 
 		$ip = $ip ?? LoginArmor::get_client_ip();
@@ -230,13 +424,25 @@ class LoginLogs {
 		];
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, real-time audit log write.
-		$wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s', '%s' ] );
+		$inserted = $wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s', '%s' ] );
+
+		// 2.8.0: a refused write gets the same point-of-use repair as the AI
+		// analysis (Incident::store_analysis()). Every row carries `reason`, so
+		// a table that never received the 2.4.5 column, from a refused ALTER or
+		// a half-restored backup, rejected EVERY login event, successes
+		// included, and nothing said so. The repair runs at most once an hour
+		// for the whole plugin, and the write is retried once after it.
+		if ( false === $inserted && LoginArmor::repair_schema_once() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Same write, retried after the schema repair.
+			$wpdb->insert( $wpdb->prefix . 'login_armor_logs', $data, [ '%s', '%s', '%s', '%s', '%s', '%s' ] );
+		}
 
 		// Attach the request vector AFTER the insert: the login_armor_logs table
 		// has no `vector` column (we don't widen the high-volume log table), but
 		// downstream consumers (chiefly the Detection Classifier) read it off
 		// the hook payload to stamp the incident with where the attack came from.
 		$data['vector'] = self::detect_request_vector();
+		$log_id         = (int) $wpdb->insert_id;
 
 		/**
 		 * Fires after a login event has been recorded in the activity log.
@@ -246,7 +452,9 @@ class LoginLogs {
 		 *                                     ('login_form'|'xmlrpc'|'rest') not stored in the table.
 		 * @param int                 $log_id  Auto-increment ID of the new log row.
 		 */
-		do_action( 'login_armor_log_recorded', $status, $data, (int) $wpdb->insert_id );
+		do_action( 'login_armor_log_recorded', $status, $data, $log_id );
+
+		return $log_id;
 	}
 
 	/**
@@ -474,7 +682,7 @@ class LoginLogs {
 	/**
 	 * Filtered paginated log query for the Events tab.
 	 *
-	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period.
+	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period, source.
 	 * @param int                 $limit   Max rows.
 	 * @param int                 $offset  Offset.
 	 * @return array<int,object>
@@ -493,7 +701,7 @@ class LoginLogs {
 	/**
 	 * Count matching rows for the same filter set as `get_filtered_logs()`.
 	 *
-	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period.
+	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period, source.
 	 */
 	public static function count_filtered_logs( array $filters ): int {
 		global $wpdb;
@@ -546,6 +754,18 @@ class LoginLogs {
 				$params[]  = $hours;
 			}
 		}
+		// 2.9.0: where the attempt came from. Application-password rows carry
+		// the app_password_ prefix in their reason; everything else is the
+		// login form (XML-RPC and REST logins go through it too).
+		if ( ! empty( $filters['source'] ) ) {
+			if ( 'app_password' === $filters['source'] ) {
+				$clauses[] = 'reason LIKE %s';
+				$params[]  = $wpdb->esc_like( 'app_password_' ) . '%';
+			} elseif ( 'login_form' === $filters['source'] ) {
+				$clauses[] = 'reason NOT LIKE %s';
+				$params[]  = $wpdb->esc_like( 'app_password_' ) . '%';
+			}
+		}
 
 		return array( implode( ' AND ', $clauses ), $params );
 	}
@@ -554,7 +774,7 @@ class LoginLogs {
 	 * Stream all matching log rows as CSV to php://output.
 	 * Caller is responsible for sending headers and terminating the request.
 	 *
-	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period.
+	 * @param array<string,mixed> $filters Accepted keys: status, ip, username, period, source.
 	 */
 	public static function export_csv_stream( array $filters ): void {
 		global $wpdb;

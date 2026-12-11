@@ -22,6 +22,12 @@
 	// back to it. Centralized here so it covers every module, not just the firewall.
 	function laRememberSection(el) {
 		var w = (el && el.closest) ? el.closest('.la-setting-wrapper') : null;
+		// 2.8.0: a module's Disable button follows its <details> instead of
+		// sitting in its <summary>, so it is a sibling of the wrapper.
+		if (!w && el && el.closest) {
+			var item = el.closest('.la-setting-item');
+			w = item ? item.querySelector(':scope > .la-setting-wrapper') : null;
+		}
 		if (w && w.id) {
 			try { sessionStorage.setItem('la_reopen', w.id); } catch (e) {}
 		}
@@ -137,8 +143,11 @@
 				const isFail    = info.cls === 'fail';
 				const smallCls  = isFail ? ' class="is-bad"' : '';
 				const userCls   = 'la-live-events__user' + (isFail ? ' is-fail' : '');
+				// 2.7.8: a space on each side of the dot, as the server renders
+				// it. Without them "réussie·Chrome" was one word, and a narrow
+				// cell broke it anywhere: "Ch" on one line, "rome" on the next.
 				const uaBlock   = uaShort
-					? '<span class="la-live-events__sep">·</span>' + escapeHtml(uaShort)
+					? ' <span class="la-live-events__sep">·</span> ' + escapeHtml(uaShort)
 					: '';
 				return '<div class="la-live-events__row" data-la-event-id="' + (parseInt(ev.id, 10) || 0) + '">' +
 					'<span class="la-live-events__time">' + escapeHtml(ev.time_short) + '</span>' +
@@ -278,6 +287,17 @@
 		return zone;
 	}
 
+	// 2.8.0: the login URL may break after a slash, and nowhere else, as the
+	// server renders it (sections/hide-login.php). textContent would drop the
+	// <wbr> break points and the URL would spill out of its box on a phone.
+	function laSetHideUrl(el, url) {
+		el.textContent = '';
+		String(url).replace(/\/(?!\/)/g, '/\u0000').split('\u0000').forEach(function (part, i, all) {
+			el.appendChild(document.createTextNode(part));
+			if (i < all.length - 1) { el.appendChild(document.createElement('wbr')); }
+		});
+	}
+
 	function toast(message, kind) {
 		// Translate known (English) toast messages via the PHP-localized map so
 		// they honour the site locale. Unknown/dynamic messages pass through.
@@ -299,6 +319,13 @@
 	window.LA = window.LA || {};
 	window.LA.toast = toast;
 
+	// True when a login_armor_save_hardening answer stored the settings but
+	// could not write them to .htaccess (admin/class-admin.php,
+	// ajax_save_hardening(): success, applied === false, message).
+	function hardeningNotApplied(json) {
+		return !!(json && json.success && json.data && json.data.applied === false);
+	}
+
 	function postAction(actionName, payload) {
 		if (!adminNonce) {
 			toast('Missing nonce, reload the page.', 'error');
@@ -318,6 +345,27 @@
 		}).then(function (r) { return r.json(); });
 	}
 
+	// 2.9.0: application-password monitoring, saved on change.
+	document.addEventListener('change', function (ev) {
+		var box = ev.target;
+		if (!box || !box.matches || !box.matches('[data-la-app-watch]')) { return; }
+		box.disabled = true;
+		postAction('login_armor_set_app_password_watch', { enabled: box.checked ? '1' : '0' }).then(function (json) {
+			box.disabled = false;
+			box.focus();
+			if (json && json.success) {
+				toast(box.checked ? (s('headless').watchOn || 'Monitoring enabled.') : (s('headless').watchOff || 'Monitoring disabled.'), 'success');
+			} else {
+				box.checked = !box.checked;
+				toast(s('headless').watchFailed || 'Save failed.', 'error');
+			}
+		}).catch(function () {
+			box.disabled = false;
+			box.focus();
+			box.checked = !box.checked;
+			toast('Network error.', 'error');
+		});
+	});
 
 	// Same as postAction() but lets the browser set the multipart boundary,
 	// for the settings-file upload.
@@ -474,7 +522,9 @@
 				setTimeout(function () { window.location.reload(); }, 600);
 			} else {
 				btn.disabled = false;
-				toast('Action failed.', 'error');
+				// 2.8.0: the server explains a refusal it can name, such as
+				// the administrator's own network, in a translated `notice`.
+				toast((json && json.data && json.data.notice) || 'Action failed.', 'error');
 			}
 		}).catch(function () {
 			btn.disabled = false;
@@ -715,6 +765,7 @@
 			addField('ip',       btn.getAttribute('data-la-ip') || '');
 			addField('username', btn.getAttribute('data-la-username') || '');
 			addField('period',   btn.getAttribute('data-la-period') || '');
+			addField('source',   btn.getAttribute('data-la-source') || '');
 			document.body.appendChild(form);
 			form.submit();
 			document.body.removeChild(form);
@@ -785,8 +836,8 @@
 						const slugInput = document.getElementById('la-hide-slug');
 						if (slugInput) { slugInput.value = json.data.slug; }
 						const urlEl = document.querySelector('[data-la-hide-url]');
-						if (urlEl) { urlEl.textContent = json.data.url; }
-						toast('Regenerated. New URL emailed to admin.', 'success');
+						if (urlEl) { laSetHideUrl(urlEl, json.data.url); }
+						toast('Regenerated. This new URL was not emailed: bookmark it now, or use “Email me this URL”.', 'success');
 					} else {
 						toast('Regenerate failed.', 'error');
 					}
@@ -814,7 +865,7 @@
 				btn.disabled = false;
 				if (json && json.success) {
 					const urlEl = document.querySelector('[data-la-hide-url]');
-					if (urlEl) { urlEl.textContent = json.data.url; }
+					if (urlEl) { laSetHideUrl(urlEl, json.data.url); }
 					toast('Hide Login settings saved.', 'success');
 					if (window._laStickyHide) { window._laStickyHide(); }
 				} else {
@@ -855,7 +906,7 @@
 							const slugInput = document.getElementById('la-hide-slug');
 							if (slugInput) { slugInput.value = regen.data.slug; }
 							const urlEl = document.querySelector('[data-la-hide-url]');
-							if (urlEl) { urlEl.textContent = regen.data.url; }
+							if (urlEl) { laSetHideUrl(urlEl, regen.data.url); }
 							const radio = document.querySelector('[name="redirect_type"][value="notfound"]');
 							if (radio) { radio.checked = true; }
 							const urlInput = document.querySelector('[name="redirect_url"]');
@@ -973,7 +1024,14 @@
 			}).then(function (r) { return r.json(); }).then(function (json) {
 				btn.disabled = false;
 				if (json && json.success) {
-					toast('Hardening settings saved.', 'success');
+					// Issue #20: a rule saved in the database but refused by
+					// the .htaccess file answers success with applied === false
+					// and the reason. The toast used to say "saved" anyway.
+					if (hardeningNotApplied(json)) {
+						toast(json.data.message || 'Hardening settings saved, but not applied.', 'error');
+					} else {
+						toast('Hardening settings saved.', 'success');
+					}
 					if (updateHardeningScoreGlobal) { updateHardeningScoreGlobal(); }
 					if (window._laStickyHide) { window._laStickyHide(); }
 				} else {
@@ -1741,6 +1799,56 @@
 			return;
 		}
 
+		/* ---------- Headless mode (2.9.0) ---------- */
+
+		if (action === 'headless-enable') {
+			btn.disabled = true;
+			postAction('login_armor_enable_headless', {}).then(function (json) {
+				if (json && json.success) {
+					var off = (json.data && json.data.labels) || [];
+					var msg = off.length
+						? (s('headless').turnedOff || 'Headless mode enabled. Turned off: %s.').replace('%s', off.join(', '))
+						: (s('headless').enabled || 'Headless mode enabled.');
+					toast(msg, 'success');
+					setTimeout(function () { window.location.reload(); }, 1600);
+				} else {
+					btn.disabled = false;
+					toast(s('headless').enableFailed || 'Enable failed.', 'error');
+				}
+			}).catch(function () {
+				btn.disabled = false;
+				toast('Network error.', 'error');
+			});
+			return;
+		}
+
+		if (action === 'headless-disable') {
+			var hlOff = s('headlessOff');
+			LA.confirm({
+				title: hlOff.title,
+				body: hlOff.body,
+				variant: 'danger',
+				confirmLabel: hlOff.confirmLabel,
+				cancelLabel: hlOff.cancelLabel
+			}).then(function (ok) {
+				if (!ok) { return; }
+				btn.disabled = true;
+				postAction('login_armor_disable_headless', {}).then(function (json) {
+					if (json && json.success) {
+						toast(s('headless').disabled || 'Headless mode disabled.', 'success');
+						setTimeout(function () { window.location.reload(); }, 900);
+					} else {
+						btn.disabled = false;
+						toast(s('headless').disableFailed || 'Disable failed.', 'error');
+					}
+				}).catch(function () {
+					btn.disabled = false;
+					toast('Network error.', 'error');
+				});
+			});
+			return;
+		}
+
 		/* ---------- Request Firewall actions ---------- */
 
 		if (action === 'firewall-enable') {
@@ -2032,6 +2140,8 @@
 				});
 				var emailEl = limitForm.querySelector('[name="notify_email"]');
 				if (emailEl) { limitPayload.notify_email = emailEl.value; }
+				var syslogEl = limitForm.querySelector('[name="syslog"]');
+				if (syslogEl) { limitPayload.syslog = syslogEl.checked ? '1' : '0'; }
 				var whitelistEl = limitForm.querySelector('[name="whitelist_ips"]');
 				if (whitelistEl) { limitPayload.whitelist_ips = whitelistEl.value; }
 				var ipMethodEl = limitForm.querySelector('[name="ip_method"]');
@@ -2228,6 +2338,7 @@
 				var sevEl = notifForm.querySelector('[name="notif_min_severity"]');
 				var rateEl = notifForm.querySelector('[name="notif_rate_limit"]');
 				var digestEl = notifForm.querySelector('[name="notif_digest"]');
+				var digestToEl = notifForm.querySelector('[name="notif_digest_to"]');
 				if (channelEl) { notifPayload.notif_channel = channelEl.value; }
 				// Send email address OR webhook URL in the same backend field.
 				if (channelEl && channelEl.value === 'email') {
@@ -2241,6 +2352,7 @@
 				// the page, so an older cached view cannot post an empty value
 				// and silently switch the digest off.
 				if (digestEl) { notifPayload.notif_digest = digestEl.value; }
+				if (digestToEl) { notifPayload.notif_digest_to = digestToEl.value.trim(); }
 				promises.push(postAction('login_armor_save_notifications', notifPayload));
 			}
 
@@ -2261,7 +2373,18 @@
 							break;
 						}
 					}
-					toast('All changes saved.', 'success');
+					// Issue #20: the Hardening answer may say the rule is saved
+					// but not applied. "All changes saved." would then be the
+					// one sentence on screen that is not true.
+					var notApplied = null;
+					for (var na = 0; na < results.length; na++) {
+						if (hardeningNotApplied(results[na])) { notApplied = results[na]; break; }
+					}
+					if (notApplied) {
+						toast(notApplied.data.message || 'Hardening settings saved, but not applied.', 'error');
+					} else {
+						toast('All changes saved.', 'success');
+					}
 					if (updateHardeningScoreGlobal) { updateHardeningScoreGlobal(); }
 					if (window._laStickyHide) { window._laStickyHide(); }
 					// Update the URL preview after saving hide settings
@@ -2269,7 +2392,7 @@
 						if (results[i] && results[i].data && results[i].data.url) {
 							var urlEl = document.querySelector('[data-la-hide-url]');
 							if (urlEl) {
-								urlEl.textContent = results[i].data.url;
+								laSetHideUrl(urlEl, results[i].data.url);
 								urlEl.href = results[i].data.url;
 							}
 							break;
@@ -2281,6 +2404,18 @@
 					for (var i = 0; i < results.length; i++) {
 						if (results[i] && !results[i].success && results[i].data && results[i].data.message) {
 							errMsg = results[i].data.message;
+							// 2.9.0: headless mode refused a save that switched a guarded
+							// toggle on. Nothing was saved: put the boxes back.
+							if ('headless_conflict' === results[i].data.code && Array.isArray(results[i].data.keys)) {
+								var hlForm = document.querySelector('[data-la-hardening-form]');
+								results[i].data.keys.forEach(function (key) {
+									var hlBox = hlForm ? hlForm.querySelector('input[name="' + key + '"]') : null;
+									if (hlBox) {
+										hlBox.checked = false;
+										hlBox.dispatchEvent(new Event('change', { bubbles: true }));
+									}
+								});
+							}
 							break;
 						}
 					}
@@ -2301,8 +2436,9 @@
 		function updateHardeningScore() {
 			// Per-group "N / M" pills (sub-sections inside the Hardening form).
 			document.querySelectorAll('[data-la-harden-group]').forEach(function (grp) {
-				var rows = grp.querySelectorAll('[data-la-toggle]');
-				var rowsOn = grp.querySelectorAll('[data-la-toggle] input[type="checkbox"]:checked');
+				// 2.11.0: a toggle that does nothing on this server ([data-la-inert]) leaves the count too.
+				var rows = grp.querySelectorAll('[data-la-toggle]:not([data-la-headless-locked]):not([data-la-inert])');
+				var rowsOn = grp.querySelectorAll('[data-la-toggle]:not([data-la-headless-locked]):not([data-la-inert]) input[type="checkbox"]:checked');
 				var countEl = grp.querySelector('[data-la-harden-group-count]');
 				if (countEl) { countEl.textContent = rowsOn.length + ' / ' + rows.length; }
 			});
@@ -2312,8 +2448,12 @@
 			// the new count without a full page reload after toggling / saving.
 			var wrapper = document.getElementById('hardening');
 			if (!wrapper) { return; }
-			var allBoxes    = form.querySelectorAll('input[type="checkbox"]');
-			var activeBoxes = form.querySelectorAll('input[type="checkbox"]:checked');
+			// 2.9.0: boxes headless mode keeps off are disabled, and the server
+			// leaves them out of its own count.
+			// 2.11.0: and so does a toggle that does nothing on this server.
+			var notInert    = function (b) { return !b.closest('[data-la-inert]'); };
+			var allBoxes    = Array.prototype.filter.call(form.querySelectorAll('input[type="checkbox"]:not(:disabled)'), notInert);
+			var activeBoxes = Array.prototype.filter.call(form.querySelectorAll('input[type="checkbox"]:not(:disabled):checked'), notInert);
 			var total       = allBoxes.length;
 			var active      = activeBoxes.length;
 
@@ -2809,8 +2949,9 @@
 				.trim();
 		}
 
-		// The wrapper id "hardening" is also carried by a <section> inside its
-		// own body, so every lookup here is scoped to .la-settings-col.
+		// Every lookup here is scoped to .la-settings-col. Until 2.8.2 the
+		// <section> inside each module carried the module's own id; it is now
+		// la-section-<id>, and the scope stays as the cheaper search anyway.
 		var modules = [];
 		Array.prototype.forEach.call(col.querySelectorAll('.la-setting-wrapper'), function (el) {
 			var summary = el.querySelector('summary');
@@ -3051,52 +3192,13 @@
 		requestAnimationFrame(step);
 	})();
 
-	/* ---------- Lot 18 chart draw ---------- */
-	(function () {
-		const line = document.querySelector('.la-chart__line');
-		if (!line) { return; }
-		// 2.7.4: the area under the curve used to arrive before the curve. It
-		// was painted whole on the first frame while the line took 1400ms to
-		// walk in, so for that second and a half the card showed a filled hump
-		// carrying no line. Read as data that is a hole in the series; it is
-		// nothing of the sort, and it is what the author photographed. The
-		// dashboard widget's spark had this right from the start: its area
-		// fades in after its line.
-		//
-		// 2.7.5 removed the third shape, a dashed tail for the final segment,
-		// along with the mistaken premise behind it. See overview.php.
-		const area = document.querySelector('.la-chart__area');
-		// 2.7.1: draw the finished line FIRST, animate second. The path is
-		// served with stroke-dashoffset="1", which paints nothing at all until
-		// something walks it back to 0, so every early return here used to end
-		// on a chart whose only line was invisible: an engine without
-		// Element.animate did, and so does the reduced-motion branch added
-		// below, which the marker's pulse now honours like the widget's does.
-		line.style.strokeDashoffset = '0';
-		if (typeof line.animate !== 'function') { return; }
-		// matchMedia is guarded: a stubbed or absent implementation must cost
-		// the chart its animation, never its line.
-		try {
-			if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
-		} catch (e) { return; }
-		const DRAW = 1400;
-		line.animate(
-			[{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-			{ duration: DRAW, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }
-		);
-		// fill:'backwards' and never 'forwards' or 'both'. Backwards only
-		// reaches behind the animation's own start; once it has run, the area
-		// is left at the value the stylesheet gives it, which is visible. It
-		// is hidden nowhere in the markup or the CSS, so no failure of this
-		// block can cost the chart its fill: the worst it can do is show
-		// everything at once, which is what 2.7.3 did.
-		if (area && typeof area.animate === 'function') {
-			area.animate(
-				[{ opacity: 0 }, { opacity: 1 }],
-				{ duration: 420, delay: DRAW - 420, easing: 'ease-out', fill: 'backwards' }
-			);
-		}
-	})();
+	/* ---------- Lot 18 chart draw ----------
+	 * 2.7.8: in the stylesheet now, next to .la-chart__line in admin.css. This
+	 * block walked a dash along the line, and a dash is laid out on the screen
+	 * once the stroke width is taken out of the viewBox transform: on a chart
+	 * drawn larger than 300 x 200 pixels the line stopped short. The order it
+	 * kept is kept there: the area lands with the line, never before it, and
+	 * nothing is hidden once the animations have run. */
 
 	/* ---------- V2.1.1: Integrity panel actions (Activity tab) ---------- */
 	var INTEGRITY_L10N = (window.loginArmor && window.loginArmor.integrity) || {};

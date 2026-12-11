@@ -41,9 +41,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   empty. An empty badge is the failure mode we chose over a frozen
  *   dashboard.
  *
- * - **Country only**: we keep and surface the ISO country code and name.
- *   We do not store city, coordinates, or ISP data even though the API
- *   may return them.
+ * - **Country on screen, network in the cache**: the screens surface the ISO
+ *   country code and name only. Since 2.9.0 the cache also keeps the AS
+ *   number and the organisation (for the application-password usage
+ *   journal). We never store city or coordinates, even though the API may
+ *   return them.
  *
  * - **Fail-soft, and two different kinds of "no"**. An answer from the API
  *   that carries no country is a fact about the address: it is cached for
@@ -205,7 +207,7 @@ class GeoIP {
 	 * the next prefetch pass reaches it.
 	 *
 	 * @param string $ip IPv4/IPv6 address.
-	 * @return array{code:string, name:string}|null Country info, or null when unknown / disabled / private IP / not resolved yet.
+	 * @return array{code:string, name:string, asn?:int, org?:string}|null Country info, or null when unknown / disabled / private IP / not resolved yet.
 	 */
 	public static function lookup( string $ip ): ?array {
 		$ip = trim( $ip );
@@ -244,6 +246,28 @@ class GeoIP {
 	}
 
 	/**
+	 * Network facts of an address, FROM THE CACHE ONLY (2.9.0).
+	 *
+	 * Null when the address has not been resolved, or was resolved before
+	 * 2.9.0 (no "asn" key): the usage review then resolves it again on its
+	 * own budget, never the rendering path.
+	 *
+	 * @param string $ip IPv4/IPv6 address.
+	 * @return array{asn:int, org:string, code:string}|null
+	 */
+	public static function cached_network( string $ip ): ?array {
+		$cached = get_transient( self::cache_key( trim( $ip ) ) );
+		if ( ! is_array( $cached ) || ! array_key_exists( 'asn', $cached ) ) {
+			return null;
+		}
+		return [
+			'asn'  => (int) $cached['asn'],
+			'org'  => (string) ( $cached['org'] ?? '' ),
+			'code' => (string) ( $cached['code'] ?? '' ),
+		];
+	}
+
+	/**
 	 * Resolve an IP over the network and cache the answer.
 	 *
 	 * Called by the prefetch pass, and public so a site operator can warm a
@@ -256,7 +280,7 @@ class GeoIP {
 	 * the circuit is open and nothing would then close it but the clock.
 	 *
 	 * @param string $ip IPv4/IPv6 address.
-	 * @return array{code:string, name:string}|null Country info, or null on any failure.
+	 * @return array{code:string, name:string, asn?:int, org?:string}|null Country info, or null on any failure.
 	 */
 	public static function resolve( string $ip ): ?array {
 		$ip = trim( $ip );
@@ -267,7 +291,13 @@ class GeoIP {
 		/** This filter is documented in includes/class-geoip.php */
 		$pre = apply_filters( 'login_armor_geoip_lookup', null, $ip );
 		if ( is_array( $pre ) && isset( $pre['code'] ) ) {
-			$offline = [ 'code' => (string) $pre['code'], 'name' => (string) ( $pre['name'] ?? $pre['code'] ) ];
+			$offline = [
+				'code' => (string) $pre['code'],
+				'name' => (string) ( $pre['name'] ?? $pre['code'] ),
+				// 2.9.0: an offline database may know the network too.
+				'asn'  => (int) ( $pre['asn'] ?? 0 ),
+				'org'  => (string) ( $pre['org'] ?? '' ),
+			];
 			// Cached, but NOT to spare the rendering path: lookup() consults
 			// the filter before the cache, so a site with an offline database
 			// never reads this entry while building a page. What it spares is
@@ -321,6 +351,22 @@ class GeoIP {
 		// link works: close the circuit and forget the retry marker.
 		self::close_circuit( $ip );
 
+		// 2.9.0: the network of the address, read from the same answer, for
+		// the application-password usage journal. ipwho.is puts it under
+		// "connection"; the organisation falls back to the ISP name.
+		$asn = 0;
+		$org = '';
+		if ( isset( $data['connection'] ) && is_array( $data['connection'] ) ) {
+			$asn     = isset( $data['connection']['asn'] ) ? absint( $data['connection']['asn'] ) : 0;
+			foreach ( array( 'org', 'isp' ) as $org_key ) {
+				$org_raw = $data['connection'][ $org_key ] ?? '';
+				$org     = is_string( $org_raw ) ? mb_substr( sanitize_text_field( $org_raw ), 0, 100 ) : '';
+				if ( '' !== $org ) {
+					break;
+				}
+			}
+		}
+
 		// Defensive parsing: accept either ipwho.is (`country_code`,
 		// `country`) or a country.is-style (`country`) payload. An error
 		// envelope (`success: false`) carries neither and falls through to the
@@ -341,11 +387,11 @@ class GeoIP {
 		if ( '' === $code || ! preg_match( '/^[A-Z]{2}$/', $code ) ) {
 			// Definitive negative: the API answered and has no country for this
 			// address. Cached as long as a positive answer.
-			set_transient( self::cache_key( $ip ), [ 'code' => '', 'name' => '' ], self::CACHE_TTL );
+			set_transient( self::cache_key( $ip ), [ 'code' => '', 'name' => '', 'asn' => $asn, 'org' => $org ], self::CACHE_TTL );
 			return null;
 		}
 
-		$result = [ 'code' => $code, 'name' => ( '' !== $name ? $name : $code ) ];
+		$result = [ 'code' => $code, 'name' => ( '' !== $name ? $name : $code ), 'asn' => $asn, 'org' => $org ];
 		set_transient( self::cache_key( $ip ), $result, self::CACHE_TTL );
 		return $result;
 	}
@@ -801,10 +847,13 @@ class GeoIP {
 		if ( ! preg_match( '/^[A-Z]{2}$/', $code ) ) {
 			return '';
 		}
-		$base  = 0x1F1E6; // Regional Indicator Symbol Letter A.
-		$flag  = '';
-		$flag .= mb_chr( $base + ( ord( $code[0] ) - ord( 'A' ) ), 'UTF-8' );
-		$flag .= mb_chr( $base + ( ord( $code[1] ) - ord( 'A' ) ), 'UTF-8' );
+		// Regional Indicator Symbol Letters A..Z are U+1F1E6..U+1F1FF, whose
+		// UTF-8 form is F0 9F 87 A6..BF: only the last byte varies. Written as
+		// bytes, not with mb_chr(): mbstring is optional in PHP and WordPress
+		// polyfills mb_chr() only from 7.1, below the plugin's 6.8 minimum.
+		$prefix = "\xF0\x9F\x87";
+		$flag   = $prefix . chr( 0xA6 + ( ord( $code[0] ) - ord( 'A' ) ) );
+		$flag  .= $prefix . chr( 0xA6 + ( ord( $code[1] ) - ord( 'A' ) ) );
 		return $flag;
 	}
 

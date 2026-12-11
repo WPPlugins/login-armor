@@ -218,6 +218,9 @@ $la_geoip_on        = class_exists( '\LoginArmor\GeoIP' ) && \LoginArmor\GeoIP::
 $la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
 $la_hard_toggles  = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_toggles() : array();
 $la_hard_active   = 0;
+// 2.9.0: in headless mode the guarded toggles are not a choice: not counted.
+$la_hard_excl     = class_exists( '\LoginArmor\SecurityScore' ) ? \LoginArmor\SecurityScore::hardening_excluded_keys() : array();
+$la_hard_toggles  = array_values( array_filter( $la_hard_toggles, static fn( $la_t ) => ! in_array( $la_t['key'], $la_hard_excl, true ) ) );
 foreach ( $la_hard_toggles as $la_t ) {
 	if ( ! empty( $la_hard_settings[ $la_t['key'] ] ) ) { ++$la_hard_active; }
 }
@@ -480,7 +483,18 @@ $la_total_h   = (int) array_sum( $la_spark );
 					<line class="la-chart__rule" x1="0" y1="<?php echo esc_attr( (string) $la_peak_y ); ?>" x2="300" y2="<?php echo esc_attr( (string) $la_peak_y ); ?>"/>
 				<?php endif; ?>
 				<path class="la-chart__area" d="<?php echo esc_attr( $la_area_path ); ?>" fill="url(#la-chart-gradient)"/>
-				<path class="la-chart__line" d="<?php echo esc_attr( $la_line_path ); ?>" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+				<?php
+				/*
+				 * 2.7.8 - no pathLength, no dash, no offset. The line shipped
+				 * hidden behind a dash as long as the path and was walked in by
+				 * the script; the CSS that keeps its width constant lays dashes
+				 * out on the screen, so on any chart drawn larger than its
+				 * viewBox the dash ran out before the line did. It is whole in
+				 * the markup now, and the stylesheet uncovers it (see
+				 * .la-chart__line in admin.css).
+				 */
+				?>
+				<path class="la-chart__line" d="<?php echo esc_attr( $la_line_path ); ?>" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 			</svg>
 			<?php if ( $la_peak_val > 0 ) : ?>
 				<span class="la-chart__peak" style="--la-peak-y:<?php echo esc_attr( (string) round( ( $la_peak_y / 200 ) * 100, 2 ) ); ?>%">
@@ -661,7 +675,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 							<small<?php echo 'fail' === $la_meta['cls'] ? ' class="is-bad"' : ''; ?>>
 								<?php echo esc_html( $la_action_label ); ?>
 								<?php if ( '' !== $la_ua_short ) : ?>
-									<span class="la-live-events__sep">·</span><?php echo esc_html( $la_ua_short ); ?>
+									<span class="la-live-events__sep">·</span> <?php echo esc_html( $la_ua_short ); ?>
 								<?php endif; ?>
 							</small>
 						</span>
@@ -672,22 +686,13 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 	</div>
 
 	<?php
-	// Always surface the 2FA CTA when 2FA is off, overriding get_next_advice() skip state.
-	$la_2fa_on_ob = (bool) get_option( 'login_armor_2fa_enabled', false );
-	$la_banner    = null;
-	if ( ! $la_2fa_on_ob ) {
-		$la_banner = array(
-			'icon'      => 'lock',
-			'title'     => __( 'One quick win: enable Two-Factor Auth.', 'login-armor' ),
-			'body'      => __( 'Biggest single lift to your security score. Takes about 2 minutes per user.', 'login-armor' ),
-			'cta_url'   => add_query_arg( array( 'page' => 'login-armor', 'tab' => 'settings' ), admin_url( 'admin.php' ) ) . '#two-factor',
-			'cta_label' => __( 'Set up 2FA →', 'login-armor' ),
-			'key'       => '2fa_cta',
-			'skippable' => false,
-		);
-	} elseif ( $la_advice ) {
-		$la_banner = array_merge( (array) $la_advice, array( 'skippable' => true ) );
-	}
+	// 2.11.0: the 2FA call to action comes first while 2FA is off, and can be
+	// dismissed like any advice; dismissed, the next advice takes its place.
+	$la_banner = \LoginArmor\Overview::banner_for(
+		(bool) get_option( 'login_armor_2fa_enabled', false ),
+		(array) get_user_meta( get_current_user_id(), 'login_armor_skipped_advice', true ),
+		$la_advice ? (array) $la_advice : null
+	);
 	if ( $la_banner ) :
 	?>
 		<div class="la-action-banner"<?php echo ! empty( $la_banner['skippable'] ) ? ' data-la-advice data-la-advice-key="' . esc_attr( (string) $la_banner['key'] ) . '"' : ''; ?>>

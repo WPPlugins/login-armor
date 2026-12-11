@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="password-policy" data-la-section="password-policy">
+<section class="la-card la-card--section" id="la-section-password-policy" data-la-section="password-policy">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -96,7 +96,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Minimum length -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Minimum length', 'login-armor' ); ?></h4>
+					<?php // 2.8.0: the number fields are named by their heading and unit (aria-labelledby): none had an accessible name. ?>
+					<h4 class="la-field__label" id="la-lbl-min-length"><?php esc_html_e( 'Minimum length', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Reject any password shorter than this many characters. NIST recommends at least 12.', 'login-armor' ); ?>
 					</p>
@@ -105,6 +106,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							type="number"
 							class="la-bf-field__input"
 							name="min_length"
+							aria-labelledby="la-lbl-min-length"
 							min="6"
 							max="64"
 							value="<?php echo esc_attr( (string) (int) $la_pwpolicy['min_length'] ); ?>"
@@ -117,6 +119,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Character requirements -->
 				<div class="la-field">
+					<?php // 2.8.0: each switch is named by the sentence beside it: its <label> holds no text. ?>
 					<h4 class="la-field__label"><?php esc_html_e( 'Character requirements', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Require a mix of character classes. Each enabled rule must be satisfied by the password.', 'login-armor' ); ?>
@@ -124,38 +127,38 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="require_lower" value="1" <?php checked( ! empty( $la_pwpolicy['require_lower'] ) ); ?> />
+							<input type="checkbox" name="require_lower" value="1" <?php checked( ! empty( $la_pwpolicy['require_lower'] ) ); ?> aria-labelledby="la-lbl-pw-lower" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'At least one lowercase letter', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-pw-lower"><?php esc_html_e( 'At least one lowercase letter', 'login-armor' ); ?></span>
 					</div>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="require_upper" value="1" <?php checked( ! empty( $la_pwpolicy['require_upper'] ) ); ?> />
+							<input type="checkbox" name="require_upper" value="1" <?php checked( ! empty( $la_pwpolicy['require_upper'] ) ); ?> aria-labelledby="la-lbl-pw-upper" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'At least one uppercase letter', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-pw-upper"><?php esc_html_e( 'At least one uppercase letter', 'login-armor' ); ?></span>
 					</div>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="require_number" value="1" <?php checked( ! empty( $la_pwpolicy['require_number'] ) ); ?> />
+							<input type="checkbox" name="require_number" value="1" <?php checked( ! empty( $la_pwpolicy['require_number'] ) ); ?> aria-labelledby="la-lbl-pw-number" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'At least one number', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-pw-number"><?php esc_html_e( 'At least one number', 'login-armor' ); ?></span>
 					</div>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="require_symbol" value="1" <?php checked( ! empty( $la_pwpolicy['require_symbol'] ) ); ?> />
+							<input type="checkbox" name="require_symbol" value="1" <?php checked( ! empty( $la_pwpolicy['require_symbol'] ) ); ?> aria-labelledby="la-lbl-pw-symbol" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'At least one symbol', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-pw-symbol"><?php esc_html_e( 'At least one symbol', 'login-armor' ); ?></span>
 					</div>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="forbid_username" value="1" <?php checked( ! empty( $la_pwpolicy['forbid_username'] ) ); ?> />
+							<input type="checkbox" name="forbid_username" value="1" <?php checked( ! empty( $la_pwpolicy['forbid_username'] ) ); ?> aria-labelledby="la-lbl-pw-username" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Must not contain the username', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-pw-username"><?php esc_html_e( 'Must not contain the username', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -169,10 +172,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</p>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="block_compromised" value="1" <?php checked( ! empty( $la_pwpolicy['block_compromised'] ) ); ?> />
+							<input type="checkbox" name="block_compromised" value="1" <?php checked( ! empty( $la_pwpolicy['block_compromised'] ) ); ?> aria-labelledby="la-lbl-pw-compromised" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Reject passwords found in public data breaches', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-pw-compromised"><?php esc_html_e( 'Reject passwords found in public data breaches', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -180,7 +183,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Expiration -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Password expiration', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-expiration-days"><?php esc_html_e( 'Password expiration', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Nag users to change their password after this many days. Set to 0 to never expire. Users are redirected to their profile until they change it: they are never locked out. Existing accounts are measured from their next login, never retro-expired.', 'login-armor' ); ?>
 					</p>
@@ -189,6 +192,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							type="number"
 							class="la-bf-field__input"
 							name="expiration_days"
+							aria-labelledby="la-lbl-expiration-days"
 							min="0"
 							max="3650"
 							value="<?php echo esc_attr( (string) (int) $la_pwpolicy['expiration_days'] ); ?>"

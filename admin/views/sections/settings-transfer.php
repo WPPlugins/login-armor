@@ -35,10 +35,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="la-transfer__card">
 		<div class="la-transfer__head">
 			<?php \LoginArmor\Icons::render( 'file', '', 18 ); ?>
-			<span><?php esc_html_e( 'Import settings', 'login-armor' ); ?></span>
+			<span id="la-lbl-transfer-file"><?php esc_html_e( 'Import settings', 'login-armor' ); ?></span>
 		</div>
 		<p class="la-transfer__desc"><?php esc_html_e( 'Upload a file exported from another site. You see every change first; nothing is written until you confirm. One invalid value refuses the whole file, so a site is never half-configured.', 'login-armor' ); ?></p>
-		<input type="file" id="la-transfer-file" class="la-transfer__file" accept=".json,application/json">
+		<?php // 2.8.0: named by the heading of its card: it had no accessible name. ?>
+		<input type="file" id="la-transfer-file" class="la-transfer__file" accept=".json,application/json" aria-labelledby="la-lbl-transfer-file">
 		<div class="la-transfer__result" data-la-transfer-result hidden></div>
 		<div class="la-transfer__actions">
 			<button type="button" class="la-btn la-btn--secondary" data-la-action="settings-preview">

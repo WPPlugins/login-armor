@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="detection-logs" data-la-section="detection-logs">
+<section class="la-card la-card--section" id="la-section-detection-logs" data-la-section="detection-logs">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -101,16 +101,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<p class="la-field__desc"><?php esc_html_e( 'How long to keep login attempt logs and incident records.', 'login-armor' ); ?></p>
 
 					<div class="la-bf-field">
-						<span class="la-bf-field__label"><?php esc_html_e( 'Keep logs for', 'login-armor' ); ?></span>
+						<?php // 2.8.0: named by the words on both sides of the number, as read on screen. ?>
+						<span class="la-bf-field__label" id="la-lbl-retention-days"><?php esc_html_e( 'Keep logs for', 'login-armor' ); ?></span>
 						<input
 							type="number"
 							class="la-bf-field__input"
 							name="retention_days"
+							aria-labelledby="la-lbl-retention-days la-lbl-retention-days-unit"
 							value="<?php echo esc_attr( (string) $la_retention_days ); ?>"
 							min="1"
 							max="3650"
 						/>
-						<span class="la-bf-field__suffix"><?php esc_html_e( 'days', 'login-armor' ); ?></span>
+						<span class="la-bf-field__suffix" id="la-lbl-retention-days-unit"><?php esc_html_e( 'days', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -118,11 +120,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Field 2: Auto-Purge -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Auto-Purge', 'login-armor' ); ?></h4>
+					<?php // 2.8.0: the switch is named by this heading: its <label> holds no text. ?>
+					<h4 class="la-field__label" id="la-lbl-auto-purge"><?php esc_html_e( 'Auto-Purge', 'login-armor' ); ?></h4>
 					<p class="la-field__desc"><?php esc_html_e( 'Automatically delete old logs via WP-Cron. Runs daily.', 'login-armor' ); ?></p>
 
 					<label class="la-toggle">
-						<input type="checkbox" name="auto_purge" value="1" <?php checked( $la_auto_purge ); ?>>
+						<input type="checkbox" name="auto_purge" value="1" <?php checked( $la_auto_purge ); ?> aria-labelledby="la-lbl-auto-purge">
 						<span class="la-toggle__track"></span>
 					</label>
 

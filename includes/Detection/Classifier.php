@@ -29,6 +29,13 @@ class Classifier {
 	/** @var int Long window for distributed patterns. */
 	public const WINDOW_MINUTES_LONG = 30;
 
+	/**
+	 * Rolling window for slow distributed failures, in minutes.
+	 *
+	 * @since 2.11.0
+	 */
+	public const WINDOW_MINUTES_DAY = 1440;
+
 	/** @var int Window for post-compromise detection. */
 	public const WINDOW_MINUTES_COMPROMISE = 60;
 
@@ -47,8 +54,36 @@ class Classifier {
 	/** @var int Distributed threshold: ≥ this many unique IPs targeting one username. */
 	public const THRESHOLD_DISTRIBUTED = 5;
 
+	/**
+	 * Distinct addresses targeting one username in the daily window.
+	 *
+	 * @since 2.11.0
+	 */
+	public const THRESHOLD_DISTRIBUTED_DAY = 10;
+
 	/** @var int Post-compromise threshold: ≥ this many failures before a success. */
 	public const THRESHOLD_POST_COMPROMISE = 3;
+
+	/**
+	 * 2.9.0: the failures every existing rule counts.
+	 *
+	 * A wrong application password says that a SERVICE holds a revoked or
+	 * changed password, not that someone guesses: it matched brute_force and,
+	 * once the owner signed in from the same address, post_compromise at
+	 * critical severity. Those rows, the summary row of the hourly cap and
+	 * third-party refusals leave the metrics; unknown accounts stay, they are
+	 * a probe. `%%` because the fragment is part of a prepare() template; the
+	 * unescaped `_` of LIKE matches itself here, no other reason shares the
+	 * prefix.
+	 */
+	public const COUNTED_REASONS_SQL = "( reason NOT LIKE 'app_password_%%' OR reason IN ('" . self::REASON_APP_PASSWORD_INVALID_USERNAME . "','" . self::REASON_APP_PASSWORD_INVALID_EMAIL . "') )";
+
+	/** 2.9.0: unknown-account reasons of an application-password failure, the only ones the rules still count. Single source of COUNTED_REASONS_SQL and of is_counted_reason(). */
+	public const REASON_APP_PASSWORD_INVALID_USERNAME = 'app_password_invalid_username';
+	public const REASON_APP_PASSWORD_INVALID_EMAIL    = 'app_password_invalid_email';
+
+	/** 2.9.0: wrong application passwords on one login, from one address, in the short window. */
+	public const THRESHOLD_APP_PASSWORD_REFUSED = 5;
 
 	/**
 	 * Entry point of the event currently being classified: request-scoped so
@@ -95,7 +130,7 @@ class Classifier {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, single windowed lookup.
 		$username = (string) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT username FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND username <> '' ORDER BY log_time DESC LIMIT 1",
+				"SELECT username FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND username <> '' ORDER BY log_time DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- COUNTED_REASONS_SQL is a class constant, no input reaches it.
 				$ip
 			)
 		);
@@ -137,7 +172,31 @@ class Classifier {
 		if ( '' === $ip ) {
 			return;
 		}
+		// 2.9.0: an application-password refusal never reaches the attack
+		// rules: classify() would add its events to an open brute_force or
+		// distributed incident, stamp it with the REST vector, or open a new
+		// one after the administrator resolved it. Only its own rule runs.
+		$reason = isset( $data['reason'] ) ? (string) $data['reason'] : '';
+		if ( ! self::is_counted_reason( $reason ) ) {
+			if ( 'app_password_incorrect_password' === $reason ) {
+				$this->check_app_password_refused( $ip, $username );
+			}
+			return;
+		}
 		$this->classify( $ip, $username, $status );
+	}
+
+	/**
+	 * PHP twin of COUNTED_REASONS_SQL: whether a log row feeds the attack rules.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param string $reason The `reason` of the log row.
+	 */
+	public static function is_counted_reason( string $reason ): bool {
+		return ! str_starts_with( $reason, 'app_password_' )
+			|| self::REASON_APP_PASSWORD_INVALID_USERNAME === $reason
+			|| self::REASON_APP_PASSWORD_INVALID_EMAIL === $reason;
 	}
 
 	/**
@@ -184,7 +243,7 @@ class Classifier {
 
 		$ip_total = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)",
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- COUNTED_REASONS_SQL is a class constant, no input reaches it.
 				$ip,
 				self::WINDOW_MINUTES_SHORT
 			)
@@ -192,7 +251,7 @@ class Classifier {
 
 		$ip_unique_usernames = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(DISTINCT username) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)",
+				"SELECT COUNT(DISTINCT username) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- COUNTED_REASONS_SQL is a class constant, no input reaches it.
 				$ip,
 				self::WINDOW_MINUTES_SHORT
 			)
@@ -200,7 +259,7 @@ class Classifier {
 
 		$ip_same_username = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND username = %s AND status IN ('failed','locked') AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)",
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND username = %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- COUNTED_REASONS_SQL is a class constant, no input reaches it.
 				$ip,
 				$username,
 				self::WINDOW_MINUTES_SHORT
@@ -209,7 +268,7 @@ class Classifier {
 
 		$distinct_ips_on_username = '' === $username ? 0 : (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(DISTINCT ip) FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND status IN ('failed','locked') AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)",
+				"SELECT COUNT(DISTINCT ip) FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- COUNTED_REASONS_SQL is a class constant, no input reaches it.
 				$username,
 				self::WINDOW_MINUTES_LONG
 			)
@@ -320,7 +379,7 @@ class Classifier {
 	}
 
 	/**
-	 * Rule: distributed = ≥5 distinct IPs attacking same username in long window.
+	 * Rule: distributed = five distinct IPs in 30 minutes or ten in 24 hours.
 	 *
 	 * @param string                                                                                                                  $username Attempted username.
 	 * @param array{ip_total:int, ip_unique_usernames:int, ip_same_username:int, distinct_ips_on_username:int, invalid_user_from_ip:int} $metrics  Snapshot.
@@ -330,7 +389,24 @@ class Classifier {
 			return;
 		}
 		if ( $metrics['distinct_ips_on_username'] < self::THRESHOLD_DISTRIBUTED ) {
-			return;
+			global $wpdb;
+			$now   = time();
+			$since = gmdate( 'Y-m-d H:i:s', $now - self::WINDOW_MINUTES_DAY * MINUTE_IN_SECONDS );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Live counts on the indexed account and UTC time range.
+			$day = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT COUNT(DISTINCT ip) AS unique_ips, COUNT(*) AS events_count FROM {$wpdb->prefix}login_armor_logs WHERE username = %s AND log_time >= %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND log_time <= %s", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed reason predicate shared by both windows.
+					$username,
+					$since,
+					gmdate( 'Y-m-d H:i:s', $now )
+				)
+			);
+			if ( ! $day || (int) $day->unique_ips < self::THRESHOLD_DISTRIBUTED_DAY ) {
+				return;
+			}
+			$metrics['distinct_ips_on_username'] = (int) $day->unique_ips;
+			$metrics['ip_total']                 = (int) $day->events_count;
+			$metrics['ip_unique_usernames']      = 1;
 		}
 		$severity = $this->is_targeted( $username ) ? Incident::SEVERITY_CRITICAL : Incident::SEVERITY_HIGH;
 		$this->upsert_incident( Incident::PATTERN_DISTRIBUTED, 'target_username', $username, '', $username, $metrics, $severity );
@@ -348,7 +424,7 @@ class Classifier {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, windowed count.
 		$prior_failures = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)",
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND status IN ('failed','locked') AND " . self::COUNTED_REASONS_SQL . " AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- COUNTED_REASONS_SQL is a class constant, no input reaches it.
 				$ip,
 				self::WINDOW_MINUTES_COMPROMISE
 			)
@@ -365,7 +441,57 @@ class Classifier {
 			'distinct_ips_on_username' => 0,
 			'invalid_user_from_ip'     => 0,
 		);
-		$this->upsert_incident( Incident::PATTERN_POST_COMPROMISE, 'ip', $ip, $ip, $username, $metrics, Incident::SEVERITY_CRITICAL );
+		// 2.8.0: an address on the IP safelist is one an administrator vouched
+		// for by name, typically their own. Failures then a success from it is
+		// someone mistyping a password, and raising it as a CRITICAL
+		// "post-compromise" incident put "Attack in progress" on the dashboard
+		// of the very person who typed it. It is still recorded, as an
+		// observation (shown with "Include observations"). A loopback address
+		// is not affected: it is trusted automatically, not chosen, and on a
+		// real server it usually means a proxy nobody declared.
+		$severity = \LoginArmor\LimitLogin::is_on_safelist( $ip ) ? Incident::SEVERITY_LOW : Incident::SEVERITY_CRITICAL;
+		$this->upsert_incident( Incident::PATTERN_POST_COMPROMISE, 'ip', $ip, $ip, $username, $metrics, $severity );
+	}
+
+	/**
+	 * Rule: app_password_refused = one address, one login, at least five
+	 * wrong application passwords in the short window.
+	 *
+	 * Medium severity, low (an observation) from an address on the safelist,
+	 * like post_compromise since 2.8.0. The usual cause is a service whose
+	 * password was revoked or changed, and the incident text says so first.
+	 * The summary row of the hourly cap has another reason and is not counted.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param string $ip       Client IP.
+	 * @param string $username Login core read from Basic Auth.
+	 */
+	private function check_app_password_refused( string $ip, string $username ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table, windowed count.
+		$count = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}login_armor_logs WHERE ip = %s AND username = %s AND reason = 'app_password_incorrect_password' AND log_time > DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d MINUTE)",
+				$ip,
+				$username,
+				self::WINDOW_MINUTES_SHORT
+			)
+		);
+		if ( $count < self::THRESHOLD_APP_PASSWORD_REFUSED ) {
+			return;
+		}
+
+		$metrics  = array(
+			'ip_total'                 => $count,
+			'ip_unique_usernames'      => 1,
+			'ip_same_username'         => $count,
+			'distinct_ips_on_username' => 0,
+			'invalid_user_from_ip'     => 0,
+		);
+		$severity = \LoginArmor\LimitLogin::is_on_safelist( $ip ) ? Incident::SEVERITY_LOW : Incident::SEVERITY_MEDIUM;
+		$this->upsert_incident( Incident::PATTERN_APP_PASSWORD_REFUSED, 'ip', $ip, $ip, $username, $metrics, $severity );
 	}
 
 	/**
@@ -398,43 +524,65 @@ class Classifier {
 	 * @param string|null                                                                                                             $inherited_started_at When creating a new incident, use this timestamp for started_at instead of "now": lets a promoted pattern (brute_force after enumeration) report the real attack window.
 	 */
 	private function upsert_incident( string $pattern, string $key_col, string $key_value, string $ip, string $target, array $metrics, int $severity, ?string $inherited_started_at = null ): void {
-		$existing = Incident::find_active( $pattern, $key_value, $key_col );
-		$now      = current_time( 'mysql', true );
+		global $wpdb;
+		$distributed = Incident::PATTERN_DISTRIBUTED === $pattern;
+		$cooldown    = $distributed ? self::WINDOW_MINUTES_DAY : 60;
+		$existing    = Incident::find_active( $pattern, $key_value, $key_col, $cooldown );
 
-		if ( $existing instanceof Incident ) {
-			$existing->increment_occurrence(
-				$severity,
-				$metrics['ip_total'],
-				max( $metrics['distinct_ips_on_username'], 1 ),
-				max( $metrics['ip_unique_usernames'], 1 ),
-				$this->current_vector
-			);
-			/**
-			 * Fires after an incident has been created or updated.
-			 *
-			 * @param Incident $incident The incident.
-			 * @param bool     $is_new   True for new incidents, false for updates.
-			 */
-			do_action( 'login_armor_incident_created', $existing, false );
-			return;
+		// Increments are atomic. Serialize only competing distributed inserts.
+		// A site-wide creation lock respects the logs table's username collation.
+		$lock = '';
+		if ( $distributed && null === $existing ) {
+			$lock = 'la_dist_' . md5( ( defined( 'DB_NAME' ) ? DB_NAME : '' ) . '|' . Incident::table() );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Short creation lock, released before notifying listeners.
+			if ( 1 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 2)', $lock ) ) ) {
+				return;
+			}
 		}
 
-		$incident                   = new Incident();
-		$incident->pattern          = $pattern;
-		$incident->severity         = $severity;
-		$incident->started_at       = $inherited_started_at ?? $now;
-		$incident->last_seen_at     = $now;
-		$incident->ip               = $ip;
-		$incident->subnet           = $this->compute_subnet( $ip );
-		$incident->target_username  = $target;
-		$incident->events_count     = max( $metrics['ip_total'], 1 );
-		$incident->unique_ips       = max( $metrics['distinct_ips_on_username'], 1 );
-		$incident->unique_usernames = max( $metrics['ip_unique_usernames'], 1 );
-		$incident->status           = Incident::STATUS_ACTIVE;
-		$incident->vector           = $this->current_vector;
-		$incident->insert();
-
-		do_action( 'login_armor_incident_created', $incident, true );
+		try {
+			if ( '' !== $lock ) {
+				$existing = Incident::find_active( $pattern, $key_value, $key_col, $cooldown );
+			}
+			if ( $existing instanceof Incident ) {
+				$incident = $existing;
+				$incident->increment_occurrence(
+					$severity,
+					$metrics['ip_total'],
+					max( $metrics['distinct_ips_on_username'], 1 ),
+					max( $metrics['ip_unique_usernames'], 1 ),
+					$this->current_vector
+				);
+			} else {
+				$now                        = current_time( 'mysql', true );
+				$incident                   = new Incident();
+				$incident->pattern          = $pattern;
+				$incident->severity         = $severity;
+				$incident->started_at       = $inherited_started_at ?? $now;
+				$incident->last_seen_at     = $now;
+				$incident->ip               = $ip;
+				$incident->subnet           = $this->compute_subnet( $ip );
+				$incident->target_username  = $target;
+				$incident->events_count     = max( $metrics['ip_total'], 1 );
+				$incident->unique_ips       = max( $metrics['distinct_ips_on_username'], 1 );
+				$incident->unique_usernames = max( $metrics['ip_unique_usernames'], 1 );
+				$incident->status           = Incident::STATUS_ACTIVE;
+				$incident->vector           = $this->current_vector;
+				$incident->insert();
+			}
+		} finally {
+			if ( '' !== $lock ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Release the creation lock on this connection.
+				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			}
+		}
+		/**
+		 * Fires after an incident has been created or updated.
+		 *
+		 * @param Incident $incident The incident.
+		 * @param bool     $is_new   True for new incidents, false for updates.
+		 */
+		do_action( 'login_armor_incident_created', $incident, null === $existing );
 	}
 
 	/**

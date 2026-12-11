@@ -13,11 +13,15 @@ namespace LoginArmor;
 
 use LoginArmor\Hardening\Honeypot;
 use LoginArmor\Hardening\UsernameBlacklist;
+use LoginArmor\Support\ServerSoftware;
 
 // Exit if accessed directly.
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// Activation and database upgrades can restore rules before the normal module loader runs.
+require_once __DIR__ . '/Support/ServerSoftware.php';
 
 /**
  * Handles security hardening toggles.
@@ -69,6 +73,18 @@ class Hardening {
 
 	/** @var string END marker of the root directory-listing block. */
 	public const MARKER_INDEXES_END = "# END LoginArmor \u{2014} Disable directory listing";
+
+	/** @var string BEGIN marker of the root system-files block (2.8.0). */
+	public const MARKER_SYSFILES_BEGIN = '# BEGIN LoginArmor system files';
+
+	/** @var string END marker of the root system-files block (2.8.0). */
+	public const MARKER_SYSFILES_END = '# END LoginArmor system files';
+
+	/** @var string BEGIN marker of the root rule refusing PHP under uploads (2.8.1). */
+	public const MARKER_UPLOADS_ROOT_BEGIN = '# BEGIN LoginArmor uploads PHP';
+
+	/** @var string END marker of the root rule refusing PHP under uploads (2.8.1). */
+	public const MARKER_UPLOADS_ROOT_END = '# END LoginArmor uploads PHP';
 
 	/** @var string find_marked_block(): no marker at all, the block can be appended. */
 	public const BLOCK_ABSENT = 'absent';
@@ -143,8 +159,18 @@ class Hardening {
 		'rename',
 		'unlink',
 		'ambiguous',
+		'no_rewrite',
+		'missing_file',
+		'server_refused',
 		'write',
 	);
+
+	/**
+	 * Server families on which Login Armor can create a root .htaccess.
+	 *
+	 * @since 2.11.0
+	 */
+	private const ROOT_HTACCESS_SERVERS = array( 'apache', 'litespeed' );
 
 	/**
 	 * @var int Failures recorded in THIS request.
@@ -306,6 +332,37 @@ class Hardening {
 			$settings[ $key ] = LoginArmor::to_bool( $value );
 		}
 
+		// 2.9.0: headless mode keeps the two toggles that break a headless back
+		// end off. Masked here because this is what every reader goes through,
+		// the export included. class_exists() without autoload: uninstall.php
+		// loads this file alone, and there the mode has nothing to guard.
+		if ( class_exists( Headless::class, false ) && Headless::is_enabled() ) {
+			foreach ( Headless::GUARDED_TOGGLES as $key ) {
+				$settings[ $key ] = false;
+			}
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Settings credited by the security score. A missing root cannot enforce its rule.
+	 *
+	 * @since 2.11.0
+	 * @return array<string,bool>
+	 */
+	public static function scored_settings(): array {
+		$settings = self::get_settings();
+		if ( $settings['protect_system_files'] ) {
+			$settings['protect_system_files'] = is_file( self::system_files_htaccess_path() );
+		}
+		if ( $settings['disable_directory_listing'] ) {
+			$settings['disable_directory_listing'] = is_file( self::root_htaccess_path() );
+		}
+		if ( $settings['block_php_uploads'] && ! is_file( self::uploads_root_htaccess_path() ) ) {
+			// Uploads outside the document root have only the separate uploads rule.
+			$settings['block_php_uploads'] = '' === self::uploads_rewrite_prefix();
+		}
 		return $settings;
 	}
 
@@ -323,7 +380,9 @@ class Hardening {
 			$clean[ $key ] = ! empty( $input[ $key ] );
 		}
 
-		update_option( self::OPTION_KEY, $clean, false );
+		// 2.8.0: autoloaded. This option is read on every front-end request, so
+		// leaving it out of the autoload set cost one query on each of them.
+		update_option( self::OPTION_KEY, $clean, true );
 	}
 
 	/**
@@ -351,7 +410,7 @@ class Hardening {
 			[
 				'key'         => 'hide_wp_version',
 				'label'       => __( 'Hide WordPress version', 'login-armor' ),
-				'description' => __( 'Strip version from page source and feeds.', 'login-armor' ),
+				'description' => __( 'Strip the version from page source and feeds. Script and style URLs get a fingerprint instead, so browsers still fetch new files after an update.', 'login-armor' ),
 			],
 			[
 				'key'         => 'mask_login_errors',
@@ -396,7 +455,7 @@ class Hardening {
 			[
 				'key'         => 'protect_system_files',
 				'label'       => __( 'Protect system files', 'login-armor' ),
-				'description' => __( 'Block access to readme.html, license.txt, wp-config-sample.php.', 'login-armor' ),
+				'description' => __( 'Block access to readme.html, license.txt, wp-config-sample.php. Apache/LiteSpeed only, with pretty permalinks.', 'login-armor' ),
 			],
 			[
 				'key'         => 'disable_directory_listing',
@@ -443,13 +502,21 @@ class Hardening {
 	 * have not been sent yet (normal front-end request).
 	 */
 	public function block_xmlrpc_request(): void {
-		if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
-			return;
+		$xmlrpc_request = defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST;
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Classification only, never stored or printed: the path is decoded and compared to xmlrpc.php. sanitize_text_field() on a REQUEST_URI would destroy every %XX sequence this check must decode.
+		$uri            = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$path           = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		for ( $pass = 0; $pass < 3; $pass++ ) {
+			$decoded = rawurldecode( $path );
+			if ( $decoded === $path ) {
+				break;
+			}
+			$path = $decoded;
 		}
 
-		$uri = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) );
-
-		if ( false === stripos( $uri, 'xmlrpc.php' ) ) {
+		// XMLRPC_REQUEST is core's authority. The decoded path is a fallback
+		// for direct requests before core has defined its request constant.
+		if ( ! $xmlrpc_request && ! str_ends_with( strtolower( $path ), '/xmlrpc.php' ) && 'xmlrpc.php' !== strtolower( ltrim( $path, '/' ) ) ) {
 			return;
 		}
 
@@ -513,13 +580,19 @@ class Hardening {
 	 * Register hooks to hide the WordPress version from public output.
 	 *
 	 * Removes the meta generator tag from wp_head, filters the generator
-	 * output in RSS/Atom feeds, and strips the `?ver=X.Y.Z` query argument
-	 * from `<script src="…">` and `<link rel="stylesheet" href="…">` URLs
-	 * so the WP version cannot be inferred from asset URLs either.
+	 * output in RSS/Atom feeds, and replaces a `?ver=` query argument that
+	 * holds the WordPress version, in `<script src="…">` and
+	 * `<link rel="stylesheet" href="…">` URLs, with a fingerprint, so the WP
+	 * version cannot be inferred from asset URLs either.
+	 *
+	 * 2.11.0 (#54): none of it applies to a logged-in user, admin and page
+	 * builders included (Divi 5's Visual Builder text editor crashed). The
+	 * module is built on plugins_loaded, before WordPress knows the user, so
+	 * every callback takes that decision per request instead of here.
 	 */
 	private function register_hide_wp_version(): void {
-		remove_action( 'wp_head', 'wp_generator' );
-		add_filter( 'the_generator', '__return_empty_string' );
+		add_action( 'wp_head', [ $this, 'maybe_remove_generator' ], 0 );
+		add_filter( 'the_generator', [ $this, 'filter_generator' ] );
 		add_filter( 'script_loader_src', [ $this, 'strip_version_query_arg' ], 9999 );
 		add_filter( 'style_loader_src', [ $this, 'strip_version_query_arg' ], 9999 );
 		// WP 6.5+ ES module imports go through their own filter rather than
@@ -528,7 +601,51 @@ class Hardening {
 	}
 
 	/**
-	 * Drop the `ver` query arg from an enqueued asset URL.
+	 * Whether this request is one the version is hidden from: visitors only.
+	 *
+	 * @since 2.11.0
+	 */
+	private static function hides_version_from_this_request(): bool {
+		return ! ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() );
+	}
+
+	/**
+	 * On wp_head (priority 0): drop the generator tag for a visitor.
+	 *
+	 * @since 2.11.0
+	 */
+	public function maybe_remove_generator(): void {
+		if ( self::hides_version_from_this_request() ) {
+			remove_action( 'wp_head', 'wp_generator' );
+		}
+	}
+
+	/**
+	 * On the_generator: empty for a visitor, untouched for a logged-in user.
+	 *
+	 * @since 2.11.0
+	 *
+	 * @param string $generator Generator markup built by the core.
+	 * @return string|mixed
+	 */
+	public function filter_generator( $generator = '' ) {
+		return self::hides_version_from_this_request() ? '' : $generator;
+	}
+
+	/**
+	 * Replace a `ver` query arg holding the WordPress version with a fingerprint.
+	 *
+	 * 2.11.0: it used to be removed. Without it a browser or a server cache
+	 * (nginx `expires 7d`, measured on a headless back end) kept serving the
+	 * previous file after every update, the block editor included. The
+	 * fingerprint is keyed with the site's salts, so it does not reveal the
+	 * version, and it changes whenever the version does. The method keeps its
+	 * name: it is the callback third parties may have unhooked.
+	 *
+	 * 2.11.0 (#54): only a `ver` equal to the WordPress version is rewritten,
+	 * the one value that discloses it; a theme or plugin keeps its own. A
+	 * logged-in user gets every URL untouched, and a `ver=` in the fragment
+	 * is not a query argument.
 	 *
 	 * @param string $src Asset URL as composed by WP_Scripts / WP_Styles.
 	 * @return string
@@ -538,7 +655,7 @@ class Hardening {
 			return $src; // Pass through non-scalar values from third-party filters untouched.
 		}
 		$src = (string) $src;
-		if ( '' === $src || false === strpos( $src, 'ver=' ) ) {
+		if ( '' === $src || false === strpos( $src, 'ver=' ) || ! self::hides_version_from_this_request() ) {
 			return $src;
 		}
 
@@ -555,7 +672,39 @@ class Hardening {
 			return $src;
 		}
 
-		return remove_query_arg( 'ver', $src );
+		$wp_version = (string) get_bloginfo( 'version' );
+		if ( '' === $wp_version ) {
+			return $src;
+		}
+
+		$hash     = strpos( $src, '#' );
+		$head     = false === $hash ? $src : substr( $src, 0, $hash );
+		$fragment = false === $hash ? '' : substr( $src, $hash );
+
+		$out = preg_replace_callback(
+			'/([?&])ver=([^&#]*)/',
+			static fn( array $m ): string => rawurldecode( $m[2] ) === $wp_version
+				? $m[1] . 'ver=' . self::version_fingerprint( $wp_version )
+				: $m[0],
+			$head
+		);
+
+		return is_string( $out ) ? $out . $fragment : $src;
+	}
+
+	/**
+	 * Ten hex characters standing for an asset version, stable per site.
+	 *
+	 * @since 2.11.0
+	 *
+	 * @param string $version The version an asset was enqueued with.
+	 */
+	public static function version_fingerprint( string $version ): string {
+		static $memo = array();
+		if ( ! isset( $memo[ $version ] ) ) {
+			$memo[ $version ] = substr( wp_hash( 'login_armor_asset_ver|' . $version ), 0, 10 );
+		}
+		return $memo[ $version ];
 	}
 
 	// ------------------------------------------------------------------
@@ -875,6 +1024,34 @@ class Hardening {
 					__( 'The Login Armor markers in %s do not form exactly one complete block, so nothing says where your own rules resume and Login Armor refuses to touch it. Repair the marker lines by hand, then save the Hardening tab again.', 'login-armor' ),
 					$file
 				);
+
+			case 'missing_file':
+				if ( in_array( ServerSoftware::family(), self::ROOT_HTACCESS_SERVERS, true ) ) {
+					return sprintf(
+						/* translators: %s: full path of the missing .htaccess file. */
+						__( '%s is missing, so the rule is not applied yet. Save the Hardening settings: Login Armor will create the file with its rules only, then check that the site still answers.', 'login-armor' ),
+						$file
+					);
+				}
+				return sprintf(
+					/* translators: %s: full path of the missing .htaccess file. */
+					__( '%s is missing. Login Armor could not identify the web server, so it left the rule unapplied. Check with your hosting provider whether the site uses .htaccess, then save the Hardening settings again.', 'login-armor' ),
+					$file
+				);
+
+			case 'server_refused':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( 'Login Armor created %s, but the site then answered with a server error, so it removed the file at once. This server does not accept these .htaccess rules: ask your hosting provider, or leave the setting off.', 'login-armor' ),
+					$file
+				);
+
+			case 'no_rewrite':
+				return sprintf(
+					/* translators: %s: full path of the .htaccess file. */
+					__( '%s runs no rewrite rules, so Login Armor did not add the one that refuses readme.html, license.txt and wp-config-sample.php: whether this server accepts it there is unknown, and a refused rule would stop the whole site. Turn on pretty permalinks (Settings, Permalinks), then save the Hardening tab again.', 'login-armor' ),
+					$file
+				);
 		}
 
 		return sprintf(
@@ -986,8 +1163,9 @@ class Hardening {
 	 * Renders to a temp file in the same directory, then renames onto the
 	 * final path, so a failed flush can never leave a truncated .htaccess.
 	 * The path is always a parameter: nothing here computes it from ABSPATH,
-	 * which keeps Plugin Check's ABSPATH sniff scoped to the two root
-	 * helpers that legitimately need it.
+	 * which keeps Plugin Check's ABSPATH sniff scoped to the root helpers
+	 * that legitimately need it (wordpress_root_dir() and
+	 * legacy_root_htaccess_path() since 2.8.3).
 	 *
 	 * A short write is treated exactly like a failed one. On a full volume
 	 * `file_put_contents()` returns the number of bytes it managed to write
@@ -1025,77 +1203,223 @@ class Hardening {
 			return false;
 		}
 
+		// The caller still holds the lock. Confirm the installed bytes before reporting success.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( @file_get_contents( $path ) !== $contents ) {
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'write' );
+			return false;
+		}
+
 		return true;
 	}
 
 	/**
-	 * Insert or refresh a marked block, preserving everything around it.
+	 * Drop a missing_file record that names this path.
 	 *
-	 * The contract, in order:
-	 *   1. take the exclusive lock, or refuse at once (failure transient);
-	 *   2. read the file, or refuse when it exists and cannot be read;
-	 *   3. an ambiguous block is never touched (ambiguity transient);
-	 *   4. a complete block is replaced precisely, byte for byte outside it,
-	 *      and rendered with the line ending the file already uses;
-	 *   5. no block at all means append, on a line of its own;
-	 *   6. a missing file is created with the block alone;
-	 *   7. contents already correct means no write at all, and no backup;
-	 *   8. otherwise back the file up once, then write atomically.
+	 * nginx and IIS never read the file, so the record cannot be true.
+	 * Anything else (another path, another reason, or no record) is left
+	 * untouched: no write on the common request.
+	 *
+	 * @param string $path Full path to the .htaccess file.
+	 */
+	private static function forget_obsolete_missing_file( string $path ): void {
+		$last = get_option( self::OPTION_HTACCESS_LAST_FAILURE, array() );
+		if ( ! is_array( $last ) ) {
+			return;
+		}
+		if ( 'missing_file' !== ( $last['kind'] ?? '' ) || ( $last['path'] ?? '' ) !== $path ) {
+			return;
+		}
+		delete_option( self::OPTION_HTACCESS_LAST_FAILURE );
+	}
+
+	/**
+	 * Read one snapshot. Return the proposed contents, true for a no-op, or false for a refusal.
+	 *
+	 * @since 2.11.0
 	 *
 	 * @param string $path  Full path to the .htaccess file.
 	 * @param string $block Canonical block, newline-terminated.
 	 * @param string $begin BEGIN marker line.
 	 * @param string $end   END marker line.
+	 * @param bool   $report Report a missing file, read failure or unsupported rewrite on save.
+	 */
+	private static function marked_block_update( string $path, string $block, string $begin, string $end, bool $report ): string|bool {
+		if ( ! file_exists( $path ) && ! is_link( $path ) ) {
+			if ( self::MARKER_UPLOADS_BEGIN === $begin ) {
+				return $block;
+			}
+			$family     = ServerSoftware::family();
+			$can_create = in_array( $family, self::ROOT_HTACCESS_SERVERS, true );
+			// Only an explicit write creates the file (a save, an import, the
+			// guided setup, activation): an administrator is then at hand, and
+			// the new file is checked by a request to the home page. The check
+			// that runs on every request never creates one, so an update alone
+			// cannot put a file the server refuses in front of the whole site.
+			if ( $can_create && $report ) {
+				return $block;
+			}
+			if ( ! $can_create && 'unknown' !== $family ) {
+				// nginx and IIS. A missing_file record for this path is
+				// obsolete, including one written by WP-CLI before the family
+				// was remembered. Only the admin screens, Site Health and
+				// WP-CLI read that record, so only an admin request or a CLI
+				// process clears it: a public page view skips the lookup of
+				// an option that is not autoloaded.
+				if ( is_admin() || ! ServerSoftware::has_banner() ) {
+					self::forget_obsolete_missing_file( $path );
+				}
+				return true;
+			}
+			if ( 'unknown' === $family && ! ServerSoftware::has_banner() ) {
+				// No banner and no remembered family: WP-CLI or PHP CLI.
+				// Do not create the file and do not record missing_file.
+				// true is a no-op, not a refusal: the first web request,
+				// which carries a banner, records or creates as that server
+				// requires. A save, an import, the guided setup or an
+				// activation run from WP-CLI reach this branch too, with
+				// $report true, and get the same no-op: sync_htaccess() counts
+				// recorded failures, not this return value (D-20261210-14).
+				return true;
+			}
+			// A site upgraded with the toggle already on may get no new save.
+			// Report once on discovery, without renewing the notice on every
+			// request. A server that refused the file keeps that diagnosis: a
+			// missing_file notice would invite the save that fails again.
+			$last = $report ? array() : (array) get_option( self::OPTION_HTACCESS_LAST_FAILURE, array() );
+			if ( ! in_array( $last['kind'] ?? '', array( 'missing_file', 'server_refused' ), true ) || $path !== ( $last['path'] ?? '' ) ) {
+				set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+				self::record_htaccess_failure( $path, 'missing_file' );
+			}
+			return false;
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$contents = @file_get_contents( $path );
+		if ( false === $contents ) {
+			if ( $report || self::MARKER_INDEXES_BEGIN === $begin ) {
+				set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+				self::record_htaccess_failure( $path, 'read' );
+			}
+			return false;
+		}
+		$found    = self::find_marked_block( $contents, $begin, $end );
+		$eol      = self::dominant_eol( $contents );
+		$rendered = self::render_block( $block, $eol );
+		$wanted   = self::BLOCK_COMPLETE === $found['status']
+			? self::replace_marked_block( $contents, $found['start'], $found['end'], $rendered )
+			: self::append_marked_block( $contents, $rendered, $eol );
+		if ( $wanted === $contents ) {
+			return true;
+		}
+
+		if ( self::MARKER_INDEXES_BEGIN === $begin && self::BLOCK_ABSENT === $found['status'] ) {
+			if ( str_contains( $contents, 'Options -Indexes' ) ) {
+				return true;
+			}
+			if ( '' === $contents && ! in_array( ServerSoftware::family(), self::ROOT_HTACCESS_SERVERS, true ) ) {
+				return true;
+			}
+		}
+		if ( in_array( $begin, array( self::MARKER_SYSFILES_BEGIN, self::MARKER_UPLOADS_ROOT_BEGIN ), true ) && ! self::runs_rewrite_rules( $contents, true ) ) {
+			if ( $report && self::MARKER_SYSFILES_BEGIN === $begin ) {
+				set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+				self::record_htaccess_failure( $path, 'no_rewrite' );
+			}
+			return false;
+		}
+		if ( self::BLOCK_AMBIGUOUS === $found['status'] ) {
+			set_transient( self::TRANSIENT_HTACCESS_AMBIGUOUS, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'ambiguous' );
+			return false;
+		}
+		return $wanted;
+	}
+
+	/**
+	 * Insert or refresh a marked block, preserving everything around it.
+	 *
+	 * Only a change takes the lock. Read again under that lock so a concurrent
+	 * creation or edit is included before the backup, rename and readback.
+	 *
+	 * @param string $path  Full path to the .htaccess file.
+	 * @param string $block Canonical block, newline-terminated.
+	 * @param string $begin BEGIN marker line.
+	 * @param string $end   END marker line.
+	 * @param bool   $report Record a refusal on save instead of on every page view.
 	 * @return bool True when the file holds the wanted block afterwards.
 	 */
-	private static function sync_marked_block( string $path, string $block, string $begin, string $end ): bool {
+	private static function sync_marked_block( string $path, string $block, string $begin, string $end, bool $report = true ): bool {
+		// 2.8.0: a file that already holds the block is the common case, and
+		// the directory-listing and system-files blocks are checked on every
+		// request. Taking the lock first made every page view create the lock
+		// file and contend for it, and two simultaneous views recorded a
+		// `lock_busy` failure about a file nobody needed to write. A read
+		// without the lock decides that nothing is to be done; any change
+		// still happens under the lock, on a second read.
+		$wanted = self::marked_block_update( $path, $block, $begin, $end, $report );
+		if ( is_bool( $wanted ) ) {
+			return $wanted;
+		}
+
 		$lock = self::lock_htaccess( $path );
 		if ( false === $lock ) {
 			return false;
 		}
 
+		$created = false;
 		try {
-			$exists   = file_exists( $path );
-			$contents = '';
-			if ( $exists ) {
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-				$read = @file_get_contents( $path );
-				if ( false === $read ) {
-					set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
-					self::record_htaccess_failure( $path, 'read' );
-					return false;
-				}
-				$contents = (string) $read;
-			}
-
-			if ( ! $exists ) {
-				$wanted = $block;
-			} else {
-				$found = self::find_marked_block( $contents, $begin, $end );
-				if ( self::BLOCK_AMBIGUOUS === $found['status'] ) {
-					set_transient( self::TRANSIENT_HTACCESS_AMBIGUOUS, $path, MINUTE_IN_SECONDS * 5 );
-					self::record_htaccess_failure( $path, 'ambiguous' );
-					return false;
-				}
-				$eol      = self::dominant_eol( $contents );
-				$rendered = self::render_block( $block, $eol );
-				$wanted   = self::BLOCK_COMPLETE === $found['status']
-					? self::replace_marked_block( $contents, $found['start'], $found['end'], $rendered )
-					: self::append_marked_block( $contents, $rendered, $eol );
-			}
-
-			if ( $exists && $wanted === $contents ) {
-				return true;
+			clearstatcache( true, $path );
+			$wanted = self::marked_block_update( $path, $block, $begin, $end, $report );
+			if ( is_bool( $wanted ) ) {
+				return $wanted;
 			}
 
 			if ( ! self::backup_htaccess_once( $path ) ) {
 				return false;
 			}
 
-			return self::write_htaccess_atomic( $path, $wanted );
+			$created = self::MARKER_UPLOADS_BEGIN !== $begin && ! file_exists( $path );
+			$written = self::write_htaccess_atomic( $path, $wanted );
 		} finally {
 			self::release_htaccess_lock( $lock );
 		}
+
+		// 2.11.0: after the lock, since the check request runs this plugin too.
+		if ( $written && $created && ! self::site_answers_after_new_htaccess() ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- The file did not exist before this request created it.
+			@unlink( $path );
+			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
+			self::record_htaccess_failure( $path, 'server_refused' );
+			return false;
+		}
+		return $written;
+	}
+
+	/**
+	 * Does the home page still answer once a new root .htaccess exists?
+	 *
+	 * An Apache that does not allow these directives in an .htaccess (a
+	 * restrictive AllowOverride) answers 500 on every request, admin
+	 * included. A request that fails for any other reason proves nothing
+	 * and keeps the file.
+	 *
+	 * @since 2.11.0
+	 */
+	private static function site_answers_after_new_htaccess(): bool {
+		$response = wp_remote_get(
+			home_url( '/' ),
+			array(
+				'timeout'     => 10,
+				'redirection' => 0,
+				/** This filter is documented in wp-includes/class-wp-http-streams.php */
+				'sslverify'   => apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter for loopback requests.
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return true;
+		}
+		return (int) wp_remote_retrieve_response_code( $response ) < 500;
 	}
 
 	/**
@@ -1115,6 +1439,20 @@ class Hardening {
 	 */
 	private static function strip_marked_block( string $path, string $begin, string $end, string $legacy, bool $delete_when_empty ): bool {
 		if ( ! file_exists( $path ) ) {
+			return true;
+		}
+
+		// 2.8.0: nothing of ours in the file means nothing to do, decided
+		// without the lock. Deactivation and uninstall now strip every block,
+		// and taking the lock first created the lock file next to a root
+		// .htaccess this plugin had never written to, and recorded a
+		// `lock_open` failure where that directory is read-only.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$peek = @file_get_contents( $path );
+		if ( false !== $peek
+			&& self::BLOCK_ABSENT === self::find_marked_block( (string) $peek, $begin, $end )['status']
+			&& ( '' === $legacy || ! str_contains( (string) $peek, $legacy ) )
+		) {
 			return true;
 		}
 
@@ -1190,6 +1528,10 @@ class Hardening {
 		// The .htaccess is written/removed by the save hook: nothing to do at runtime.
 		// On first activation, ensure the file exists.
 		$this->maybe_write_uploads_htaccess();
+		// 2.8.1: and the root rule, put back by any request that finds it
+		// missing, as the system-files one is. Nothing to write is decided
+		// without the lock.
+		self::write_uploads_root_block( self::uploads_root_htaccess_path(), false );
 	}
 
 	/**
@@ -1272,6 +1614,81 @@ class Hardening {
 		);
 	}
 
+	/**
+	 * The root .htaccess rule that refuses PHP below the uploads directory (2.8.1).
+	 *
+	 * The uploads block above is an access-control directive. Apache applies
+	 * it; OpenLiteSpeed reads nothing but rewrite rules from an .htaccess, so
+	 * on such a server a PHP file dropped into uploads ran while the toggle
+	 * counted in the security score. Measured on cours-ndrc.fr on 2026-10-02:
+	 * a probe placed in uploads answered 200 and printed its output. A rewrite
+	 * rule in the root file, next to WordPress's own, is the form that server
+	 * applies; on Apache it comes on top of the uploads block. Empty when the
+	 * uploads directory is not below the site's root directory, where a root
+	 * rule cannot reach.
+	 */
+	public static function uploads_root_block(): string {
+		$prefix = self::uploads_rewrite_prefix();
+		if ( '' === $prefix ) {
+			return '';
+		}
+
+		return self::MARKER_UPLOADS_ROOT_BEGIN . "\n"
+			. "<IfModule mod_rewrite.c>\n"
+			. "RewriteEngine On\n"
+			. 'RewriteRule ^' . str_replace( '\-', '-', preg_quote( $prefix, '#' ) ) . '/.*\.(php[0-9]*|pht|phtml|phar)$ - [F,NC]' . "\n"
+			. "</IfModule>\n"
+			. self::MARKER_UPLOADS_ROOT_END . "\n";
+	}
+
+	/**
+	 * The uploads directory, relative to the site's root directory, or '' (2.8.1).
+	 *
+	 * The network's base directory, not one site's: on a multisite every
+	 * site's files live below it, in sites/<id>. 2.8.3: measured from the
+	 * same root as the file that carries the rule, app/uploads under Bedrock.
+	 */
+	private static function uploads_rewrite_prefix(): string {
+		$dir  = self::uploads_base_dir();
+		$root = trailingslashit( wp_normalize_path( dirname( self::uploads_root_htaccess_path() ) ) );
+		if ( '' === $dir || ! str_starts_with( trailingslashit( $dir ), $root ) ) {
+			return '';
+		}
+
+		return trim( substr( $dir, strlen( $root ) ), '/' );
+	}
+
+	/**
+	 * Write, or refresh, the uploads rule in the root .htaccess (2.8.1).
+	 *
+	 * A third-party file without rewrite rules is left alone. In that case the
+	 * uploads directory still has its own access-control block on Apache.
+	 *
+	 * @param string $path   Full path to the root .htaccess file.
+	 * @param bool   $report Report a missing or unreadable file on save.
+	 * @return bool True on success or when the root rule does not apply.
+	 */
+	public static function write_uploads_root_block( string $path, bool $report = true ): bool {
+		$block = self::uploads_root_block();
+		if ( '' === $block ) {
+			return true;
+		}
+
+		return self::sync_marked_block( $path, $block, self::MARKER_UPLOADS_ROOT_BEGIN, self::MARKER_UPLOADS_ROOT_END, $report );
+	}
+
+	/**
+	 * Remove the uploads rule from the root .htaccess (2.8.1). The file itself stays.
+	 *
+	 * @param string|null $path One file, or null for every root .htaccess
+	 *                          this plugin may have written to (2.8.3).
+	 */
+	public static function remove_uploads_root_block( ?string $path = null ): void {
+		foreach ( null === $path ? self::root_htaccess_paths() : array( $path ) as $file ) {
+			self::strip_marked_block( $file, self::MARKER_UPLOADS_ROOT_BEGIN, self::MARKER_UPLOADS_ROOT_END, '', false );
+		}
+	}
+
 	// ------------------------------------------------------------------
 	// Toggle: prevent_author_enum
 	// ------------------------------------------------------------------
@@ -1287,7 +1704,7 @@ class Hardening {
 	 * when an admin enables this toggle.
 	 */
 	private function register_prevent_author_enum(): void {
-		add_action( 'init', [ $this, 'block_author_query' ], 1 );
+		add_action( 'parse_request', [ $this, 'block_author_query' ], 10, 1 );
 		add_filter( 'rest_endpoints', [ $this, 'restrict_users_endpoint' ] );
 
 		// oEmbed: drop author_name and author_url from JSON responses for unauthenticated callers.
@@ -1301,21 +1718,78 @@ class Hardening {
 	}
 
 	/**
+	 * Author id this request's `request` filter just resolved from a masked slug.
+	 *
+	 * Since 2.11.0 this guard reads `author` from the query vars, which is also
+	 * where the slug obfuscation writes the id it resolved. With both toggles
+	 * on, `/author/u-…/` became a 301 home. Reset at the start of every filter
+	 * pass, so an id remembered from an earlier request never exempts `?author=`.
+	 *
+	 * @var int
+	 */
+	private static int $resolved_author_id = 0;
+
+	/**
 	 * Redirect numeric ?author= queries to the home page.
 	 *
 	 * Skipped in wp-admin for logged-in users with `edit_posts` so that the
 	 * core author filter on edit.php (Posts/Pages list "All / Mine / <author>")
 	 * keeps working. The frontend enumeration vector remains blocked.
+	 *
+	 * The id `filter_author_request()` has just written is the archive the
+	 * visitor asked for by its masked slug, not an enumeration probe.
 	 */
-	public function block_author_query(): void {
+	public function block_author_query( $wp = null ): void {
 		if ( is_admin() && current_user_can( 'edit_posts' ) ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public GET parameter.
-		if ( isset( $_GET['author'] ) && absint( wp_unslash( $_GET['author'] ) ) > 0 ) {
+		$author = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? ( $wp->query_vars['author'] ?? '' ) : '';
+		if ( self::author_query_names_an_author( $author ) && ! self::author_query_is_resolved_id( $author ) ) {
 			wp_safe_redirect( home_url(), 301 );
 			exit;
 		}
+	}
+
+	/**
+	 * Whether `author` is exactly the id the slug filter resolved on this pass.
+	 *
+	 * Integer 7 and the string "7" are that id. "07", "0,7" and "7a" are not,
+	 * even though each of them selects author 7 the way WP_Query does.
+	 *
+	 * @param mixed $author Raw query var.
+	 */
+	private static function author_query_is_resolved_id( $author ): bool {
+		$id = self::$resolved_author_id;
+		if ( $id <= 0 ) {
+			return false;
+		}
+		if ( is_int( $author ) ) {
+			return $author === $id;
+		}
+		return is_string( $author ) && $author === (string) $id;
+	}
+
+	/**
+	 * Whether an author query var would select at least one author.
+	 *
+	 * Read the way WP_Query reads it: urldecode(), split on commas and any
+	 * whitespace, intval() of each token, and a positive value selects that
+	 * author. So "01", "1a", "+1" and "0,1" all name author 1, and a guard
+	 * that only took absint() of the whole value would let them through.
+	 *
+	 * @param mixed $author Raw query var.
+	 */
+	public static function author_query_names_an_author( $author = '' ): bool {
+		if ( ! is_scalar( $author ) ) {
+			return false;
+		}
+		$tokens = preg_split( '/[,\s]+/', urldecode( (string) $author ) );
+		foreach ( is_array( $tokens ) ? $tokens : array() as $token ) {
+			if ( (int) $token > 0 ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1526,13 +2000,18 @@ class Hardening {
 	 * Resolve an incoming obfuscated author_name back to a real user_id.
 	 *
 	 * Swaps the `author_name` query var for `author` (numeric) so the query
-	 * hits the correct user. Requests with a non-matching slug fall through
+	 * hits the correct user. The resolved id is remembered for
+	 * `block_author_query()`, which would otherwise treat that variable as an
+	 * enumeration probe. Requests with a non-matching slug fall through
 	 * unchanged, producing a 404: never a disclosure of valid user_logins.
 	 *
 	 * @param array<string, mixed> $query_vars Parsed query vars.
 	 * @return array<string, mixed>
 	 */
 	public function filter_author_request( $query_vars = array() ) {
+		// Every pass starts clean. The id from a previous request, or from an
+		// earlier pass in this one, must not exempt a later ?author= probe.
+		self::$resolved_author_id = 0;
 		if ( ! is_array( $query_vars ) ) {
 			return $query_vars; // Untyped defensively: pass through unexpected values.
 		}
@@ -1549,6 +2028,7 @@ class Hardening {
 		if ( $user_id > 0 ) {
 			unset( $query_vars['author_name'] );
 			$query_vars['author'] = $user_id;
+			self::$resolved_author_id = $user_id;
 		}
 
 		return $query_vars;
@@ -1589,7 +2069,72 @@ class Hardening {
 	 * Public endpoints (oEmbed, Contact Form 7, Site Health) are preserved.
 	 */
 	private function register_restrict_rest_api(): void {
-		add_filter( 'rest_authentication_errors', [ $this, 'require_rest_authentication' ] );
+		// The REST server resolves rest_route from POST and dispatches embedded
+		// and batch requests separately. Only the request object is authoritative.
+		add_filter( 'rest_pre_dispatch', [ $this, 'gate_rest_dispatch' ], -1000, 3 );
+	}
+
+	/**
+	 * Enforce the REST allowlist for every dispatch of a REST request served over HTTP.
+	 *
+	 * `rest_pre_dispatch` also runs for `rest_do_request()` during an ordinary
+	 * page render. Elementor 4.4.3 asks `/elementor/v1/globals/colors/*` and
+	 * `/elementor/v1/globals/typography/*` that way while it writes
+	 * `uploads/elementor/css/post-<id>.css`. Refusing those calls to an
+	 * anonymous visitor (the 2.11.0 move onto this hook) stored a stylesheet
+	 * without the global colors and fonts, and that file was then served to
+	 * everyone. A route that arrived over HTTP, including `?rest_route=`, a
+	 * POST body, an `_embed` sub-request or a `batch/v1` item, is still judged:
+	 * those are served REST requests, which is why the gate moved here.
+	 *
+	 * Untyped with defaults, like every callback on a core hook.
+	 *
+	 * @since 2.11.0
+	 *
+	 * @param mixed $result  Response supplied by an earlier filter.
+	 * @param mixed $server  REST server (unused).
+	 * @param mixed $request Resolved REST request.
+	 * @return mixed
+	 */
+	public function gate_rest_dispatch( $result = null, $server = null, $request = null ) {
+		unset( $server );
+		if ( ! empty( $result ) || is_user_logged_in() || ! $request instanceof \WP_REST_Request ) {
+			return $result;
+		}
+		// rest_do_request() outside a REST request served over HTTP is the site
+		// talking to itself (Elementor global colors and fonts, editor preloads).
+		// Same rule as LimitLogin::gate_rest_dispatch().
+		if ( function_exists( 'wp_is_serving_rest_request' ) && ! wp_is_serving_rest_request() ) {
+			return $result;
+		}
+		$route = ltrim( (string) $request->get_route(), '/' );
+		if ( $this->is_public_rest_route( $route ) ) {
+			return $result;
+		}
+		$error = new \WP_Error( 'rest_forbidden', __( 'REST API access restricted to authenticated users.', 'login-armor' ), array( 'status' => 403 ) );
+		// A response, never a WP_Error: dispatch() converts an error returned
+		// here, but the batch/v1 loop hands it to rest_post_dispatch and to
+		// envelope_response(), which call response methods on it (fatal).
+		return rest_convert_error_to_response( $error );
+	}
+
+	/**
+	 * Whether a resolved REST route belongs to a public namespace.
+	 */
+	private function is_public_rest_route( string $route ): bool {
+		$public_namespaces = apply_filters(
+			'login_armor_rest_public_namespaces',
+			array_values( array_unique( array_merge( self::DEFAULT_REST_NAMESPACES, self::get_rest_namespaces() ) ) )
+		);
+		if ( ! is_array( $public_namespaces ) ) {
+			return false;
+		}
+		foreach ( $public_namespaces as $namespace ) {
+			if ( is_string( $namespace ) && '' !== $namespace && 0 === strpos( $route, $namespace ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1801,35 +2346,336 @@ class Hardening {
 	// ------------------------------------------------------------------
 
 	/**
-	 * Register hooks to block direct access to system files.
+	 * Nothing to do per request: the protection is a server rule (2.8.0).
 	 *
-	 * Checks on every front-end request whether the URL targets a protected file
-	 * and returns 403 if so.
+	 * Until 2.7.10 this toggle hooked `init` and answered 403 when the URL
+	 * named one of the three files. It never protected anything: readme.html
+	 * and license.txt are static files, which Apache, LiteSpeed and nginx
+	 * serve without starting PHP, and wp-config-sample.php dies on its
+	 * database connection before any plugin loads. The only requests that
+	 * ever reached the check were WordPress URLs that happened to contain
+	 * "/license.txt", answered with a false 403, while the toggle counted in
+	 * the security score. The rule now lives in the root .htaccess, written
+	 * by sync_htaccess() like the directory-listing one, and is put back on
+	 * any request that finds it missing, as that one is.
 	 */
 	private function register_protect_system_files(): void {
-		add_action( 'init', [ $this, 'block_system_files' ], 1 );
+		self::write_system_files_block( self::system_files_htaccess_path(), false );
 	}
 
 	/**
-	 * Block access to readme.html, license.txt, wp-config-sample.php.
+	 * The root .htaccess block that refuses the three system files (2.8.0).
+	 *
+	 * A rewrite rule, not an access-control directive. Apache accepts
+	 * `Require` in an .htaccess only under AllowOverride AuthConfig, and
+	 * `Order`/`Deny` only under Limit: written where they are not allowed,
+	 * either one answers 500 for the whole site, administration included.
+	 * A rewrite rule needs FileInfo, which is what WordPress's own permalink
+	 * rules need, and it is the one kind of .htaccess rule OpenLiteSpeed
+	 * reads. The pattern matches in every directory below the root, which
+	 * also covers the copies plugins and themes ship.
 	 */
-	public function block_system_files(): void {
-		if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
+	public static function system_files_block(): string {
+		return self::MARKER_SYSFILES_BEGIN . "\n"
+			. "<IfModule mod_rewrite.c>\n"
+			. "RewriteEngine On\n"
+			. 'RewriteRule (^|/)(readme\.html|license\.txt|wp-config-sample\.php)$ - [F]' . "\n"
+			. "</IfModule>\n"
+			. self::MARKER_SYSFILES_END . "\n";
+	}
+
+	/**
+	 * Write, or refresh, the system-files block in the root .htaccess (2.8.0).
+	 *
+	 * A third-party file must already run rewrite rules (as with pretty permalinks).
+	 * An absent file can be created on Apache or LiteSpeed.
+	 *
+	 * @param string $path   Full path to the root .htaccess file.
+	 * @param bool   $report Record a refusal. False for the per-request check,
+	 *                       which would otherwise rewrite the record on every
+	 *                       page view of a site without pretty permalinks.
+	 * @return bool True on success or when the server ignores .htaccess.
+	 */
+	public static function write_system_files_block( string $path, bool $report = true ): bool {
+		return self::sync_marked_block( $path, self::system_files_block(), self::MARKER_SYSFILES_BEGIN, self::MARKER_SYSFILES_END, $report );
+	}
+
+	/**
+	 * Does this .htaccess run rewrite rules of its own, outside our blocks? (2.8.0)
+	 *
+	 * @param string $contents         The file's contents.
+	 * @param bool   $allow_empty_root Also allow a root containing only our blocks on Apache or LiteSpeed.
+	 */
+	public static function runs_rewrite_rules( string $contents, bool $allow_empty_root = false ): bool {
+		$blocks = array(
+			array( self::MARKER_SYSFILES_BEGIN, self::MARKER_SYSFILES_END ),
+			array( self::MARKER_UPLOADS_ROOT_BEGIN, self::MARKER_UPLOADS_ROOT_END ),
+		);
+		if ( $allow_empty_root ) {
+			$blocks[] = array( self::MARKER_INDEXES_BEGIN, self::MARKER_INDEXES_END );
+		}
+		foreach ( $blocks as $markers ) {
+			$found = self::find_marked_block( $contents, $markers[0], $markers[1] );
+			if ( self::BLOCK_COMPLETE === $found['status'] ) {
+				$contents = substr( $contents, 0, $found['start'] ) . substr( $contents, $found['end'] );
+			}
+		}
+		if ( $allow_empty_root && '' === trim( $contents ) ) {
+			return in_array( ServerSoftware::family(), self::ROOT_HTACCESS_SERVERS, true );
+		}
+		foreach ( preg_split( '/\r\n|\r|\n/', $contents ) ?: array() as $line ) {
+			if ( preg_match( '/^\s*RewriteEngine\s+on\b/i', $line ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The root .htaccess, computed in one place (2.8.0: three blocks live there now).
+	 *
+	 * 2.8.3: in the directory the site is served from, which is not always
+	 * ABSPATH. See wordpress_root_dir().
+	 */
+	private static function root_htaccess_path(): string {
+		return self::wordpress_root_dir() . '.htaccess';
+	}
+
+	/**
+	 * Where 2.8.0 to 2.8.2 looked for the root .htaccess: ABSPATH (2.8.3).
+	 *
+	 * The same file as root_htaccess_path() on a standard install. Elsewhere
+	 * it may still carry blocks those versions wrote, so the removers clean it
+	 * too and the 2.8.3 upgrade step moves them to the root.
+	 */
+	private static function legacy_root_htaccess_path(): string {
+		return wp_normalize_path( ABSPATH . '.htaccess' );
+	}
+
+	/**
+	 * Every root .htaccess this plugin may have written to (2.8.3).
+	 *
+	 * @return string[] The root file, then the ABSPATH one when it differs.
+	 */
+	private static function root_htaccess_paths(): array {
+		return array_values( array_unique( array( self::root_htaccess_path(), self::legacy_root_htaccess_path() ) ) );
+	}
+
+	/**
+	 * The .htaccess whose rewrite rules govern a directory (2.8.3).
+	 *
+	 * Apache does not pass a parent's rewrite rules down to a directory whose
+	 * own .htaccess runs rewrite rules (no `RewriteOptions Inherit` by
+	 * default). So when WordPress's directory is not the root and carries an
+	 * .htaccess with rewrite rules of its own, a rule for the files below it
+	 * has to sit there: the root's is never read for them. Measured on the
+	 * Bedrock bench: with a web/wp/.htaccess running rewrite rules, the
+	 * system-files rule moved to web/.htaccess left readme.html at 200, where
+	 * 2.8.2 had it at 403. Everything else goes to the root.
+	 *
+	 * @param string $dir The directory the rule is about.
+	 */
+	private static function rewrite_htaccess_path_for( string $dir ): string {
+		$root   = self::root_htaccess_path();
+		$legacy = self::legacy_root_htaccess_path();
+		if ( $legacy === $root || ! is_file( $legacy ) || ! str_starts_with( trailingslashit( wp_normalize_path( $dir ) ), trailingslashit( wp_normalize_path( ABSPATH ) ) ) ) {
+			return $root;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		return self::runs_rewrite_rules( (string) @file_get_contents( $legacy ) ) ? $legacy : $root;
+	}
+
+	/**
+	 * The .htaccess that carries the system-files rule (2.8.3): readme.html,
+	 * license.txt and wp-config-sample.php live in WordPress's directory.
+	 */
+	private static function system_files_htaccess_path(): string {
+		return self::rewrite_htaccess_path_for( ABSPATH );
+	}
+
+	/**
+	 * The .htaccess that carries the uploads rule (2.8.3).
+	 */
+	private static function uploads_root_htaccess_path(): string {
+		return self::rewrite_htaccess_path_for( self::uploads_base_dir() );
+	}
+
+	/**
+	 * The network's uploads base directory, normalized, without a trailing slash (2.8.3).
+	 *
+	 * Not one site's: on a multisite every site's files live below it, in
+	 * sites/<id>.
+	 */
+	private static function uploads_base_dir(): string {
+		$upload_dir = wp_get_upload_dir();
+		$dir        = untrailingslashit( wp_normalize_path( (string) ( $upload_dir['basedir'] ?? '' ) ) );
+
+		return (string) preg_replace( '#/sites/[0-9]+$#', '', $dir );
+	}
+
+	/**
+	 * The directory the site is served from, where WordPress keeps its own .htaccess (2.8.3).
+	 *
+	 * ABSPATH on a standard install. Under Roots Bedrock ABSPATH is web/wp/
+	 * while the site is served from web/, and the same holds for any
+	 * WordPress "in its own directory": up to 2.8.2 the root blocks were aimed
+	 * at a file that does not exist there, and the toggles showed on with no
+	 * rule behind them. Core's get_home_path() is not used: it reads
+	 * $_SERVER['SCRIPT_FILENAME'], which names WordPress's directory on an
+	 * admin request only, and these writers also run on front-end requests,
+	 * from cron and under WP-CLI.
+	 *
+	 * @return string Normalized path with a trailing slash.
+	 */
+	public static function wordpress_root_dir(): string {
+		$dir = self::root_dir_for( ABSPATH, (string) get_option( 'home', '' ), (string) get_option( 'siteurl', '' ) );
+
+		/**
+		 * Filters the directory that holds the site's root .htaccess.
+		 *
+		 * For a layout the derivation cannot guess. A value that is not an
+		 * existing directory is ignored.
+		 *
+		 * @since 2.8.3
+		 *
+		 * @param string $dir Normalized path with a trailing slash.
+		 */
+		$filtered = apply_filters( 'login_armor_htaccess_root_dir', $dir );
+		if ( is_string( $filtered ) && '' !== $filtered && is_dir( $filtered ) ) {
+			return trailingslashit( wp_normalize_path( $filtered ) );
+		}
+
+		return $dir;
+	}
+
+	/**
+	 * The site's root directory, from ABSPATH and the two stored addresses (2.8.3).
+	 *
+	 * When the WordPress address (`siteurl`) is the site address (`home`) plus
+	 * a path, /wp under Bedrock, and ABSPATH ends with that same path, the root
+	 * is ABSPATH without it, provided it holds the index.php that serves the
+	 * site. Anything else keeps ABSPATH: the same address, another host with
+	 * the same path (a headless network), WordPress beside the site rather
+	 * than below it.
+	 *
+	 * @param string $abspath ABSPATH.
+	 * @param string $home    The site address.
+	 * @param string $siteurl The WordPress address.
+	 * @return string Normalized path with a trailing slash.
+	 */
+	public static function root_dir_for( string $abspath, string $home, string $siteurl ): string {
+		$abspath   = trailingslashit( wp_normalize_path( $abspath ) );
+		$home_path = untrailingslashit( rawurldecode( (string) wp_parse_url( $home, PHP_URL_PATH ) ) );
+		$site_path = untrailingslashit( rawurldecode( (string) wp_parse_url( $siteurl, PHP_URL_PATH ) ) );
+
+		if ( '' === $site_path || ! str_starts_with( $site_path, $home_path . '/' ) ) {
+			return $abspath;
+		}
+
+		$suffix = substr( $site_path, strlen( $home_path ) ) . '/';
+		if ( ! str_ends_with( $abspath, $suffix ) ) {
+			return $abspath;
+		}
+
+		$candidate = substr( $abspath, 0, strlen( $abspath ) - strlen( $suffix ) + 1 );
+
+		return is_file( $candidate . 'index.php' ) ? $candidate : $abspath;
+	}
+
+	/**
+	 * Move the root blocks 2.8.0 to 2.8.2 wrote into an ABSPATH .htaccess (2.8.3).
+	 *
+	 * Called by the 2.8.3 upgrade step. Nothing to do on a standard install,
+	 * where both are the same file. Otherwise the blocks of the toggles that
+	 * are on are written where they now belong, and a block leaves the old
+	 * file only once the root carries it and the old file is no longer the
+	 * one that governs its files: with no root .htaccess to receive them, the
+	 * old blocks are the only rules in force and they stay; and a WordPress
+	 * directory whose .htaccess runs rewrite rules keeps the system-files
+	 * rule, which the root's could not replace there.
+	 */
+	public static function relocate_legacy_root_blocks(): void {
+		$legacy = self::legacy_root_htaccess_path();
+		$root   = self::root_htaccess_path();
+		if ( $legacy === $root ) {
 			return;
 		}
 
-		$uri   = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) );
-		$files = [ 'readme.html', 'license.txt', 'wp-config-sample.php' ];
+		self::restore_htaccess_blocks();
 
-		foreach ( $files as $file ) {
-			if ( false !== stripos( $uri, '/' . $file ) ) {
-				if ( headers_sent() ) {
-					return;
-				}
-				status_header( 403 );
-				header( 'Content-Type: text/plain; charset=UTF-8' );
-				\LoginArmor\LoginArmor::flush_response_and_exit( 'Access denied.' );
-			}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$in_root = file_exists( $root ) ? (string) @file_get_contents( $root ) : '';
+		if ( str_contains( $in_root, self::MARKER_INDEXES_BEGIN ) ) {
+			self::remove_directory_listing_htaccess( $legacy );
+		}
+		if ( $legacy !== self::system_files_htaccess_path() && str_contains( $in_root, self::MARKER_SYSFILES_BEGIN ) ) {
+			self::remove_system_files_htaccess( $legacy );
+		}
+		if ( $legacy !== self::uploads_root_htaccess_path() && str_contains( $in_root, self::MARKER_UPLOADS_ROOT_BEGIN ) ) {
+			self::remove_uploads_root_block( $legacy );
+		}
+	}
+
+	/**
+	 * Remove the system-files block from the root .htaccess (2.8.0).
+	 *
+	 * The root file itself is never deleted, as for the directory-listing block.
+	 *
+	 * @param string|null $path One file, or null for every root .htaccess
+	 *                          this plugin may have written to (2.8.3).
+	 */
+	public static function remove_system_files_htaccess( ?string $path = null ): void {
+		foreach ( null === $path ? self::root_htaccess_paths() : array( $path ) as $file ) {
+			self::strip_marked_block( $file, self::MARKER_SYSFILES_BEGIN, self::MARKER_SYSFILES_END, '', false );
+		}
+	}
+
+	/**
+	 * Write the blocks of the toggles that are on, and never remove one (2.8.0).
+	 *
+	 * The counterpart of remove_htaccess_blocks(), for activation and for the
+	 * 2.8.0 upgrade step. Unlike sync_htaccess() it never strips a block: on a
+	 * network the root .htaccess is shared, and a site whose toggles are off
+	 * must not take away the rules another site switched on.
+	 */
+	public static function restore_htaccess_blocks(): void {
+		$settings = self::get_settings();
+
+		if ( ! empty( $settings['block_php_uploads'] ) ) {
+			$upload_dir = wp_get_upload_dir();
+			self::write_uploads_htaccess( trailingslashit( $upload_dir['basedir'] ) . '.htaccess' );
+			self::write_uploads_root_block( self::uploads_root_htaccess_path() );
+		}
+		if ( ! empty( $settings['disable_directory_listing'] ) ) {
+			self::write_directory_listing_block( self::root_htaccess_path() );
+		}
+		if ( ! empty( $settings['protect_system_files'] ) ) {
+			self::write_system_files_block( self::system_files_htaccess_path() );
+		}
+	}
+
+	/**
+	 * Take this plugin's server rules out, on deactivation and on uninstall (2.8.0).
+	 *
+	 * Until 2.7.10 the blocks stayed in place once the plugin was off, and
+	 * even once it was deleted: a server rule nobody could see the source of
+	 * any more, for whoever needs PHP in uploads or is diagnosing a 403. Only
+	 * the marked blocks go; the administrator's own rules, the .bak restore
+	 * point and the .lock file stay, exactly as when a toggle is switched off.
+	 * restore_htaccess_blocks() puts them back on the next activation.
+	 *
+	 * @param bool $root Also the root .htaccess blocks. False on a single
+	 *                   site of a network: the root file is shared with the
+	 *                   sites where the plugin stays active.
+	 */
+	public static function remove_htaccess_blocks( bool $root = true ): void {
+		self::remove_uploads_htaccess();
+		if ( $root ) {
+			self::remove_directory_listing_htaccess();
+			self::remove_system_files_htaccess();
+			self::remove_uploads_root_block();
 		}
 	}
 
@@ -1845,62 +2691,20 @@ class Hardening {
 	 * via the htaccess sync hook.
 	 */
 	private function register_disable_directory_listing(): void {
-		$this->maybe_write_directory_listing_htaccess();
-	}
-
-	/**
-	 * Ensure Options -Indexes is present in root .htaccess.
-	 *
-	 * Atomic write via temp + rename so a failed flush does not leave the
-	 * site .htaccess truncated.
-	 */
-	private function maybe_write_directory_listing_htaccess(): void {
-		$htaccess = ABSPATH . '.htaccess';
-
-		// A site without a root .htaccess is not running Apache-style config;
-		// creating one here would be a surprise, so this path stays read-only.
-		if ( ! file_exists( $htaccess ) ) {
-			return;
-		}
-
-		self::write_directory_listing_block( $htaccess );
+		self::write_directory_listing_block( self::root_htaccess_path(), false );
 	}
 
 	/**
 	 * Write, or refresh, the directory-listing block in an .htaccess file.
 	 *
-	 * Split out of `maybe_write_directory_listing_htaccess()` so the path is
-	 * a parameter rather than an ABSPATH computation: the shared writers must
-	 * stay reusable and testable off a real WordPress root.
-	 *
-	 * @param string $path Full path to the root .htaccess file.
+	 * @param string $path   Full path to the root .htaccess file.
+	 * @param bool   $report Report a missing or unreadable file on save.
 	 * @return bool True when the file holds the wanted block afterwards.
 	 */
-	public static function write_directory_listing_block( string $path ): bool {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$read = @file_get_contents( $path );
-		if ( false === $read ) {
-			set_transient( self::TRANSIENT_HTACCESS_FAILED, $path, MINUTE_IN_SECONDS * 5 );
-			self::record_htaccess_failure( $path, 'read' );
-			return false;
-		}
-
-		$contents = (string) $read;
-		if ( '' === $contents ) {
-			return true;
-		}
-
-		// Someone else (the admin, another plugin) may already disable the
-		// listing outside our markers; a second directive would be noise.
-		// Our own block does not count, or the toggle could never refresh it.
-		$found = self::find_marked_block( $contents, self::MARKER_INDEXES_BEGIN, self::MARKER_INDEXES_END );
-		if ( self::BLOCK_ABSENT === $found['status'] && str_contains( $contents, 'Options -Indexes' ) ) {
-			return true;
-		}
-
+	public static function write_directory_listing_block( string $path, bool $report = true ): bool {
 		$block = self::MARKER_INDEXES_BEGIN . "\nOptions -Indexes\n" . self::MARKER_INDEXES_END . "\n";
 
-		return self::sync_marked_block( $path, $block, self::MARKER_INDEXES_BEGIN, self::MARKER_INDEXES_END );
+		return self::sync_marked_block( $path, $block, self::MARKER_INDEXES_BEGIN, self::MARKER_INDEXES_END, $report );
 	}
 
 	/**
@@ -1912,18 +2716,21 @@ class Hardening {
 	 * marker. An ambiguous block is reported and left alone. Unlike the
 	 * uploads file, the root .htaccess is never deleted, even when nothing
 	 * but whitespace is left: other software expects it to exist.
+	 *
+	 * @param string|null $path One file, or null for every root .htaccess
+	 *                          this plugin may have written to (2.8.3).
 	 */
-	public static function remove_directory_listing_htaccess(): void {
-		$htaccess = ABSPATH . '.htaccess';
-
-		self::strip_marked_block(
-			$htaccess,
-			self::MARKER_INDEXES_BEGIN,
-			self::MARKER_INDEXES_END,
-			// Legacy block written before BEGIN/END markers existed.
-			"\n# LoginArmor \u{2014} Disable directory listing\nOptions -Indexes\n",
-			false
-		);
+	public static function remove_directory_listing_htaccess( ?string $path = null ): void {
+		foreach ( null === $path ? self::root_htaccess_paths() : array( $path ) as $htaccess ) {
+			self::strip_marked_block(
+				$htaccess,
+				self::MARKER_INDEXES_BEGIN,
+				self::MARKER_INDEXES_END,
+				// Legacy block written before BEGIN/END markers existed.
+				"\n# LoginArmor \u{2014} Disable directory listing\nOptions -Indexes\n",
+				false
+			);
+		}
 	}
 
 	// ------------------------------------------------------------------
@@ -1952,15 +2759,24 @@ class Hardening {
 
 		if ( ! empty( $settings['block_php_uploads'] ) ) {
 			self::write_uploads_htaccess( $htaccess );
+			self::write_uploads_root_block( self::uploads_root_htaccess_path() );
 		} else {
 			self::remove_uploads_htaccess();
+			self::remove_uploads_root_block();
 		}
 
 		// Directory listing.
 		if ( ! empty( $settings['disable_directory_listing'] ) ) {
-			( new self() )->maybe_write_directory_listing_htaccess();
+			self::write_directory_listing_block( self::root_htaccess_path() );
 		} else {
 			self::remove_directory_listing_htaccess();
+		}
+
+		// System files (2.8.0).
+		if ( ! empty( $settings['protect_system_files'] ) ) {
+			self::write_system_files_block( self::system_files_htaccess_path() );
+		} else {
+			self::remove_system_files_htaccess();
 		}
 
 		// Nothing recorded a failure or an ambiguity: whatever went wrong last
@@ -2044,7 +2860,12 @@ class Hardening {
 	private function register_alert_admin_creation(): void {
 		add_action( 'user_register', [ $this, 'check_new_user_role' ], 20, 1 );
 		add_action( 'set_user_role', [ $this, 'check_role_change' ], 20, 3 );
+		add_action( 'add_user_role', [ $this, 'check_added_user_role' ], 20, 2 );
+		add_action( 'shutdown', [ $this, 'flush_pending_admin_promotions' ] );
 	}
+
+	/** @var array<int,int> User ID => site ID of role assignments waiting to be disambiguated from account creation. */
+	private array $pending_admin_promotions = array();
 
 	/**
 	 * Fire an alert when a freshly-created account has the administrator role.
@@ -2052,6 +2873,7 @@ class Hardening {
 	 * @param int $user_id The newly created user ID.
 	 */
 	public function check_new_user_role( $user_id = 0 ): void {
+		unset( $this->pending_admin_promotions[ (int) $user_id ] );
 		$user = get_userdata( (int) $user_id );
 		if ( $user instanceof \WP_User && in_array( 'administrator', (array) $user->roles, true ) ) {
 			$this->fire_admin_alert( (int) $user_id, 'created' );
@@ -2068,10 +2890,62 @@ class Hardening {
 	 * @param string[] $old_roles The previous roles.
 	 */
 	public function check_role_change( $user_id = 0, $role = '', $old_roles = array() ): void {
-		if ( 'administrator' === $role
-			&& ! empty( $old_roles )
-			&& ! in_array( 'administrator', (array) $old_roles, true ) ) {
-			$this->fire_admin_alert( (int) $user_id, 'promoted' );
+		if ( 'administrator' !== $role || in_array( 'administrator', (array) $old_roles, true ) ) {
+			return;
+		}
+		if ( empty( $old_roles ) ) {
+			// Core assigns the initial role before user_register. Waiting one
+			// request phase also catches an existing multisite membership.
+			// The site matters on a multisite: add_user_to_blog() assigns the
+			// role inside switch_to_blog(), and by shutdown the current site
+			// is the original one again.
+			$this->pending_admin_promotions[ (int) $user_id ] = (int) get_current_blog_id();
+			return;
+		}
+		// WP_User::set_role() fires add_user_role just before this hook, and
+		// that call parked the same promotion: it is sent here, once.
+		unset( $this->pending_admin_promotions[ (int) $user_id ] );
+		$this->fire_admin_alert( (int) $user_id, 'promoted' );
+	}
+
+	/**
+	 * Detect administrator roles added without replacing an existing role.
+	 *
+	 * The promotion is parked, never sent from here. WP_User::set_role()
+	 * fires add_user_role before set_user_role, and wp_insert_user() calls
+	 * set_role() before user_register (WordPress 7.2): sending now alerted
+	 * twice for one promotion, seen on a real site, and called an account
+	 * creation a promotion. WP_User::add_role() fires this hook alone, and the
+	 * shutdown flush sends it.
+	 *
+	 * @param mixed $user_id Updated user ID.
+	 * @param mixed $role    Added role.
+	 */
+	public function check_added_user_role( $user_id = 0, $role = '' ): void {
+		if ( 'administrator' === $role ) {
+			$this->pending_admin_promotions[ (int) $user_id ] = (int) get_current_blog_id();
+		}
+	}
+
+	/** Send promotions whose empty old-role assignment was not account creation. */
+	public function flush_pending_admin_promotions(): void {
+		$pending                        = $this->pending_admin_promotions;
+		$this->pending_admin_promotions = array();
+		foreach ( $pending as $user_id => $site_id ) {
+			$switched = is_multisite() && (int) $site_id > 0 && (int) get_current_blog_id() !== (int) $site_id;
+			if ( $switched ) {
+				switch_to_blog( (int) $site_id );
+			}
+			// Read after switch_to_blog(): WP_User loads the roles of the
+			// current site, so these are the roles of the site the assignment
+			// happened on, not of the site this request ends on.
+			$user = get_userdata( (int) $user_id );
+			if ( $user instanceof \WP_User && in_array( 'administrator', (array) $user->roles, true ) ) {
+				$this->fire_admin_alert( (int) $user_id, 'promoted' );
+			}
+			if ( $switched ) {
+				restore_current_blog();
+			}
 		}
 	}
 

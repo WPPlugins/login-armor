@@ -61,6 +61,9 @@ $la_valid_duration   = (int) get_option( 'login_armor_valid_duration', 24 );
 $la_whitelist_ips    = (string) get_option( 'login_armor_whitelist_ips', '' );
 $la_notify_threshold = (int) get_option( 'login_armor_notify_threshold', 5 );
 $la_notify_email     = (string) get_option( 'login_armor_notify_email', '' );
+// 2.10.0: syslog lines for fail2ban, and whether this PHP can write them.
+$la_syslog           = \LoginArmor\LoginArmor::to_bool( get_option( 'login_armor_syslog', 0 ) );
+$la_syslog_available = function_exists( 'openlog' ) && function_exists( 'syslog' );
 $la_ip_method        = (string) get_option( 'login_armor_ip_method', 'REMOTE_ADDR' );
 $la_trusted_proxies  = (string) get_option( 'login_armor_trusted_proxies', '' );
 
@@ -138,6 +141,8 @@ $la_notif_rate_limit   = (int) get_option( 'login_armor_notif_rate_limit', 10 );
 require_once LOGIN_ARMOR_DIR . 'includes/Notifications/Digest.php';
 $la_notif_digest      = \LoginArmor\Notifications\Digest::get_mode();
 $la_notif_digest_last = (int) get_option( \LoginArmor\Notifications\Digest::OPTION_LAST, 0 );
+// 2.10.0: the digest's own recipient.
+$la_notif_digest_to   = (string) get_option( \LoginArmor\Notifications\Digest::OPTION_TO, '' );
 
 /*
  * -----------------------------------------------------------------
@@ -213,12 +218,21 @@ $la_ring_dasharray     = number_format( $la_ring_circumference, 2, '.', '' );
 $la_hard_settings = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_settings() : array();
 $la_hard_toggles  = class_exists( '\LoginArmor\Hardening' ) ? \LoginArmor\Hardening::get_toggles() : array();
 $la_hard_active   = 0;
+$la_hard_counted  = 0;
+// 2.9.0: in headless mode the two guarded toggles are not choices the
+// administrator can make, so they leave the count, as they leave the score.
+// 2.11.0: and on nginx or IIS, the toggles that only write .htaccess.
+$la_hard_excluded = class_exists( '\LoginArmor\SecurityScore' ) ? \LoginArmor\SecurityScore::hardening_excluded_keys() : array();
 foreach ( $la_hard_toggles as $la_t ) {
+	if ( in_array( $la_t['key'], $la_hard_excluded, true ) ) {
+		continue;
+	}
+	++$la_hard_counted;
 	if ( ! empty( $la_hard_settings[ $la_t['key'] ] ) ) {
 		++$la_hard_active;
 	}
 }
-$la_hard_total = max( 1, count( $la_hard_toggles ) );
+$la_hard_total = max( 1, $la_hard_counted );
 
 $la_2fa_on       = (bool) get_option( 'login_armor_2fa_enabled', false );
 $la_hide_on      = class_exists( '\LoginArmor\HideLogin' ) && \LoginArmor\HideLogin::is_enabled();
@@ -245,6 +259,15 @@ $la_session_count   = ( $la_session_enabled && is_user_logged_in() ) ? \LoginArm
 
 // GeoIP section state.
 $la_geoip_enabled = class_exists( '\LoginArmor\GeoIP' ) && \LoginArmor\GeoIP::is_enabled();
+
+// Headless section state (2.9.0).
+$la_headless_on    = class_exists( '\LoginArmor\Headless' ) && \LoginArmor\Headless::is_enabled();
+$la_app_watch_on   = class_exists( '\LoginArmor\AppPasswords\Usage', false ) && \LoginArmor\AppPasswords\Usage::is_watching();
+// The note says the family blocks, so it only shows when the firewall really blocks (effective mode, safe mode included).
+$la_fw_ua_on       = class_exists( '\LoginArmor\Firewall\Firewall' ) && \LoginArmor\Firewall\Firewall::is_enabled() && 'enforce' === \LoginArmor\Firewall\Firewall::effective_mode() && ! empty( \LoginArmor\Firewall\Firewall::get_settings()['user_agent'] );
+$la_author_enum_on = ! empty( $la_hard_settings['prevent_author_enum'] );
+// 2.11.0: what obfuscated author slugs change in the REST answers a front end reads.
+$la_author_slugs_on = ! empty( $la_hard_settings['obfuscate_author_slugs'] );
 
 // Request Firewall section state.
 $la_fw_class    = class_exists( '\LoginArmor\Firewall\Firewall' );
@@ -315,6 +338,21 @@ $la_sections = array(
 		/* translators: 1: active count, 2: total count */
 		'pill'    => sprintf( __( '%1$d of %2$d', 'login-armor' ), $la_hard_active, $la_hard_total ),
 		'disable_action' => '', // per-toggle; no master disable.
+	),
+	array(
+		'id'      => 'headless',
+		'file'    => 'headless.php',
+		'icon'    => 'shield',
+		'label'   => __( 'Headless back end', 'login-armor' ),
+		'aliases' =>
+			/* translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language. */
+			__( 'headless decoupled rest api application passwords nextjs nuxt astro decouple mot de passe application', 'login-armor' ),
+		'desc'    => $la_headless_on
+			? __( 'Restrict REST API and Disable application passwords are kept off.', 'login-armor' )
+			: __( 'For a WordPress that serves its REST API to a separate front end.', 'login-armor' ),
+		'state'   => $la_headless_on ? 'on' : 'off',
+		'pill'    => $la_headless_on ? __( 'Active', 'login-armor' ) : __( 'Disabled', 'login-armor' ),
+		'disable_action' => 'headless-disable',
 	),
 	array(
 		'id'      => 'limit-login',
@@ -536,6 +574,7 @@ $la_cat_of = array(
 	'firewall'        => 'perimeter',
 	'login-headers'   => 'perimeter',
 	'hardening'       => 'perimeter',
+	'headless'        => 'perimeter',
 	'geoip'           => 'alerts',
 	'notifications'   => 'alerts',
 	'ai-assistant'    => 'alerts',
@@ -604,7 +643,16 @@ $la_categories = array(
 			}
 			$la_open_default = false;
 			$la_pill_variant = ( 'on' === $la_s['state'] ) ? 'ok' : ( ( 'warn' === $la_s['state'] ) ? 'warn' : 'neutral' );
+			$la_has_disable  = ( 'on' === $la_s['state'] || 'warn' === $la_s['state'] ) && ! empty( $la_s['disable_action'] );
+			// 2.8.0: the Disable button used to sit inside the <summary>. A
+			// summary is itself the control that opens the module, and a button
+			// inside it is not reachable as a control of its own by assistive
+			// technology (axe: nested-interactive). The button now follows the
+			// <details>, inside .la-setting-item, and the stylesheet draws it
+			// over a hidden copy of itself left in the row, so the row keeps the
+			// width and the line the button takes in every language.
 			?>
+			<div class="la-setting-item">
 			<details class="la-setting-wrapper la-setting-wrapper--<?php echo esc_attr( $la_s['state'] ); ?>" id="<?php echo esc_attr( $la_s['id'] ); ?>" data-la-search-alias="<?php echo esc_attr( isset( $la_s['aliases'] ) ? $la_s['aliases'] : '' ); ?>"<?php echo $la_open_default ? ' open' : ''; ?>>
 				<summary class="la-setting-row">
 					<span class="la-setting-row__icon la-setting-row__icon--<?php echo esc_attr( $la_s['state'] ); ?>">
@@ -632,15 +680,8 @@ $la_categories = array(
 						</b>
 						<small><?php echo esc_html( $la_s['desc'] ); ?></small>
 					</span>
-					<?php if ( ( 'on' === $la_s['state'] || 'warn' === $la_s['state'] ) && ! empty( $la_s['disable_action'] ) ) : ?>
-						<button
-							type="button"
-							class="la-setting-row__disable"
-							data-la-action="<?php echo esc_attr( $la_s['disable_action'] ); ?>"
-							onclick="event.preventDefault();"
-						>
-							<?php esc_html_e( 'Disable', 'login-armor' ); ?>
-						</button>
+					<?php if ( $la_has_disable ) : ?>
+						<span class="la-setting-row__disable la-setting-row__disable--slot" aria-hidden="true"><?php esc_html_e( 'Disable', 'login-armor' ); ?></span>
 					<?php endif; ?>
 					<span class="la-setting-row__chevron" aria-hidden="true"></span>
 				</summary>
@@ -648,6 +689,14 @@ $la_categories = array(
 					<?php include $la_path; ?>
 				</div>
 			</details>
+			<?php if ( $la_has_disable ) : ?>
+				<button
+					type="button"
+					class="la-setting-row__disable"
+					data-la-action="<?php echo esc_attr( $la_s['disable_action'] ); ?>"
+				><?php esc_html_e( 'Disable', 'login-armor' ); ?></button>
+			<?php endif; ?>
+			</div>
 			<?php
 			endforeach;
 				?>

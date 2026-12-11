@@ -39,6 +39,7 @@ if ( ! function_exists( 'login_armor_incident_pattern_label' ) ) {
 			case '2fa_recovery_requested':  return __( '2FA recovery requested', 'login-armor' );
 			case 'firewall_block':          return __( 'Request firewall', 'login-armor' );
 			case 'pow_failed':              return __( 'Bot challenge failed', 'login-armor' );
+			case 'app_password_refused':    return __( 'Application password refused', 'login-armor' );
 			default:                        return ucwords( str_replace( '_', ' ', $pattern ) );
 		}
 	}
@@ -61,6 +62,7 @@ if ( ! function_exists( 'login_armor_incident_pattern_desc' ) ) {
 			case '2fa_recovery_requested':  return __( 'A two-factor recovery or bypass was requested.', 'login-armor' );
 			case 'firewall_block':          return __( 'A request matched a firewall rule (bad query string, path, method, agent or referrer).', 'login-armor' );
 			case 'pow_failed':              return __( 'A login was submitted without solving the invisible proof-of-work challenge.', 'login-armor' );
+			case 'app_password_refused':    return __( 'Repeated wrong application passwords for one account, usually a service whose password was revoked or changed.', 'login-armor' );
 			default:                        return '';
 		}
 	}
@@ -68,7 +70,11 @@ if ( ! function_exists( 'login_armor_incident_pattern_desc' ) ) {
 
 // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filter routing on GET.
 $la_incident_id = isset( $_GET['incident'] ) ? (int) $_GET['incident'] : 0;
-$la_status      = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
+// 2.7.10: the list opens on the open incidents, and "All" is `status=all`.
+// $la_status_choice is what the select shows and the links carry; $la_status
+// is the status filter the list applies, '' for every state.
+$la_status_choice = \LoginArmor\Detection\Incident::list_status_choice( isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '' );
+$la_status        = 'all' === $la_status_choice ? '' : $la_status_choice;
 $la_pattern     = isset( $_GET['pattern'] ) ? sanitize_key( wp_unslash( $_GET['pattern'] ) ) : '';
 $la_severity    = isset( $_GET['severity'] ) ? (int) $_GET['severity'] : 0;
 $la_period      = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : '';
@@ -314,6 +320,11 @@ if ( $la_incident_id > 0 ) :
 			'desc'  => __( 'A login was submitted without a valid proof-of-work: the invisible computation every real browser solves automatically. Almost always an automated client (bot, script) posting credentials directly. Repeated hits from one IP are aggregated into this single incident.', 'login-armor' ),
 			'todo'  => __( 'Nothing to do for bots: the challenge is doing its job. If a real user reports being blocked, check that their browser runs JavaScript, or temporarily switch the bot challenge back to monitor mode.', 'login-armor' ),
 		),
+		'app_password_refused' => array(
+			'title' => __( 'Application password refused', 'login-armor' ),
+			'desc'  => __( 'One address sent at least five wrong application passwords for the same account in ten minutes. An application password is 24 random characters and WordPress never accepts the account password in its place, so this is rarely a guess: most often a script, a connector or a front end still uses a password that was revoked or changed. These failures do not lock the address.', 'login-armor' ),
+			'todo'  => __( 'Find the service that calls from this address and give it a valid application password, one per service. If no service of yours runs there, revoke the account\'s application passwords from its profile.', 'login-armor' ),
+		),
 	);
 
 	// Window between first-seen and last-seen. Formatted with unit (sec/min/hours/days)
@@ -374,7 +385,9 @@ if ( $la_incident_id > 0 ) :
 		);
 	}
 
-	if ( '' !== $la_drill->ip && filter_var( $la_drill->ip, FILTER_VALIDATE_IP ) ) {
+	// 2.8.0: not offered for the administrator's own network, which the
+	// server now refuses to block (see LimitLogin::would_lock_out_current_user()).
+	if ( '' !== $la_drill->ip && filter_var( $la_drill->ip, FILTER_VALIDATE_IP ) && ! \LoginArmor\LimitLogin::would_lock_out_current_user( $la_drill->ip ) ) {
 		$la_subnet_display = '' !== $la_drill->subnet ? $la_drill->subnet : $la_drill->ip . '/24';
 		$la_actions[] = array(
 			'icon'       => 'circle-slash',
@@ -486,7 +499,9 @@ if ( $la_incident_id > 0 ) :
 
 		<div class="la-inc-hero__actions">
 			<?php if ( '' !== $la_drill->ip && filter_var( $la_drill->ip, FILTER_VALIDATE_IP ) ) : ?>
-				<?php if ( null === $la_drill_blocked_sub ) : ?>
+				<?php if ( null === $la_drill_blocked_sub && \LoginArmor\LimitLogin::would_lock_out_current_user( $la_drill->ip ) ) : ?>
+					<span class="la-own-network"><?php esc_html_e( 'This network contains your own address: it cannot be blocked from here.', 'login-armor' ); ?></span>
+				<?php elseif ( null === $la_drill_blocked_sub ) : ?>
 					<button type="button" class="la-primary-btn"
 						data-la-action="subnet-block"
 						data-la-ip="<?php echo esc_attr( $la_drill->ip ); ?>">
@@ -791,6 +806,16 @@ $la_filters    = \LoginArmor\Detection\Incident::sanitize_filters(
 	)
 );
 
+// "Matching your filter" only when the administrator chose one (2.7.9). The
+// list hides the observations by default, and the header called that default
+// a filter of theirs: "4 matching your filter" on a page where nothing was
+// chosen. Since 2.7.10 it also opens on the open incidents, and that is the
+// default too, as is "All": neither narrows what the administrator asked for.
+// Read from what the list applies, not from the URL: a value the list ignores
+// filters nothing.
+$la_user_filtered = isset( $la_filters['pattern'] ) || isset( $la_filters['severity'] ) || isset( $la_filters['period'] )
+	|| in_array( $la_status_choice, array( \LoginArmor\Detection\Incident::STATUS_RESOLVED, \LoginArmor\Detection\Incident::STATUS_IGNORED ), true );
+
 $la_total  = \LoginArmor\Detection\Incident::count_filtered( $la_filters );
 $la_offset = ( $la_page_num - 1 ) * $la_per_page;
 $la_rows   = \LoginArmor\Detection\Incident::get_filtered( $la_filters, $la_per_page, $la_offset );
@@ -835,13 +860,28 @@ $la_obs_url = add_query_arg(
 			<?php esc_html_e( 'Detected patterns', 'login-armor' ); ?>
 			<span class="la-count">
 				<?php
-				echo wp_kses_post(
-					sprintf(
+				if ( $la_user_filtered ) {
+					$la_count_text =
 						/* translators: %s: number of incidents matching the current filter. */
-						esc_html__( '%s matching your filter', 'login-armor' ),
-						'<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>'
-					)
-				);
+						__( '%s matching your filter', 'login-armor' );
+				} elseif ( \LoginArmor\Detection\Incident::STATUS_ACTIVE === $la_status_choice && $la_obs_shown ) {
+					$la_count_text =
+						/* translators: %s: number of open incidents, observations included. */
+						_n( '%s open incident, observations included', '%s open incidents, observations included', $la_total, 'login-armor' );
+				} elseif ( \LoginArmor\Detection\Incident::STATUS_ACTIVE === $la_status_choice ) {
+					$la_count_text =
+						/* translators: %s: number of open incidents of severity Medium and above. */
+						_n( '%s open incident', '%s open incidents', $la_total, 'login-armor' );
+				} elseif ( $la_obs_shown ) {
+					$la_count_text =
+						/* translators: %s: number of incidents, observations included. */
+						_n( '%s incident', '%s incidents', $la_total, 'login-armor' );
+				} else {
+					$la_count_text =
+						/* translators: %s: number of incidents of severity Medium and above; the observations (severity Low) are hidden and not counted. */
+						_n( '%s incident, observations excluded', '%s incidents, observations excluded', $la_total, 'login-armor' );
+				}
+				echo wp_kses_post( sprintf( esc_html( $la_count_text ), '<b>' . esc_html( number_format_i18n( $la_total ) ) . '</b>' ) );
 				?>
 			</span>
 		</h2>
@@ -893,10 +933,10 @@ $la_obs_url = add_query_arg(
 			<div class="la-fb-field">
 				<label for="la-inc-status"><?php esc_html_e( 'Status', 'login-armor' ); ?></label>
 				<select id="la-inc-status" name="status">
-					<option value="" <?php selected( $la_status, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
-					<option value="active" <?php selected( $la_status, 'active' ); ?>><?php esc_html_e( 'Open', 'login-armor' ); ?></option>
-					<option value="resolved" <?php selected( $la_status, 'resolved' ); ?>><?php esc_html_e( 'Resolved', 'login-armor' ); ?></option>
-					<option value="ignored" <?php selected( $la_status, 'ignored' ); ?>><?php esc_html_e( 'Ignored', 'login-armor' ); ?></option>
+					<option value="active" <?php selected( $la_status_choice, 'active' ); ?>><?php esc_html_e( 'Open', 'login-armor' ); ?></option>
+					<option value="all" <?php selected( $la_status_choice, 'all' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
+					<option value="resolved" <?php selected( $la_status_choice, 'resolved' ); ?>><?php esc_html_e( 'Resolved', 'login-armor' ); ?></option>
+					<option value="ignored" <?php selected( $la_status_choice, 'ignored' ); ?>><?php esc_html_e( 'Ignored', 'login-armor' ); ?></option>
 				</select>
 			</div>
 
@@ -914,6 +954,7 @@ $la_obs_url = add_query_arg(
 					<option value="2fa_recovery_requested" <?php selected( $la_pattern, '2fa_recovery_requested' ); ?>><?php esc_html_e( '2FA recovery requested', 'login-armor' ); ?></option>
 					<option value="firewall_block" <?php selected( $la_pattern, 'firewall_block' ); ?>><?php esc_html_e( 'Request firewall', 'login-armor' ); ?></option>
 					<option value="pow_failed" <?php selected( $la_pattern, 'pow_failed' ); ?>><?php esc_html_e( 'Bot challenge failed', 'login-armor' ); ?></option>
+					<option value="app_password_refused" <?php selected( $la_pattern, 'app_password_refused' ); ?>><?php esc_html_e( 'Application password refused', 'login-armor' ); ?></option>
 				</select>
 			</div>
 
@@ -954,12 +995,23 @@ $la_obs_url = add_query_arg(
 				</label>
 			</div>
 
-			<div class="la-fb-spacer"></div>
-			<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
-			<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+			<div class="la-fb-actions">
+				<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
+				<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+			</div>
 		</form>
 
-		<?php if ( empty( $la_rows ) ) : ?>
+		<?php if ( empty( $la_rows ) && ! $la_user_filtered && \LoginArmor\Detection\Incident::STATUS_ACTIVE === $la_status_choice ) : ?>
+			<?php
+			// The default view, empty: everything has been dealt with. Said as
+			// such, with the way to the rest one click away (2.7.10).
+			$la_all_url = add_query_arg( array_filter( array( 'page' => 'login-armor', 'tab' => 'incidents', 'status' => 'all', 'obs' => $la_show_obs ? '1' : '' ) ), admin_url( 'admin.php' ) );
+			?>
+			<div class="la-empty-hint">
+				<?php esc_html_e( 'No open incident: nothing left to deal with.', 'login-armor' ); ?>
+				<a href="<?php echo esc_url( $la_all_url ); ?>"><?php esc_html_e( 'Show all incidents', 'login-armor' ); ?></a>
+			</div>
+		<?php elseif ( empty( $la_rows ) ) : ?>
 			<div class="la-empty-hint"><?php esc_html_e( 'No incidents match the current filters.', 'login-armor' ); ?></div>
 		<?php else : ?>
 			<?php
@@ -1108,7 +1160,8 @@ $la_obs_url = add_query_arg(
 						<?php endif; ?>
 
 						<div class="la-incident__meta">
-							<span><b><?php echo esc_html( number_format_i18n( $la_inc->events_count ) ); ?></b> <?php esc_html_e( 'attempts', 'login-armor' ); ?></span>
+							<span><b><?php echo esc_html( number_format_i18n( $la_inc->events_count ) ); ?></b>
+								<?php echo esc_html( _n( 'attempt', 'attempts', (int) $la_inc->events_count, 'login-armor' ) ); ?></span>
 							<?php if ( $la_inc->unique_usernames > 0 ) : ?>
 								<span><b><?php echo esc_html( number_format_i18n( $la_inc->unique_usernames ) ); ?></b>
 									<?php echo esc_html( _n( 'username', 'usernames', (int) $la_inc->unique_usernames, 'login-armor' ) ); ?></span>
@@ -1193,7 +1246,9 @@ $la_obs_url = add_query_arg(
 								<?php esc_html_e( 'Investigate', 'login-armor' ); ?>
 							</a>
 							<?php if ( '' !== $la_inc->ip && filter_var( $la_inc->ip, FILTER_VALIDATE_IP ) ) : ?>
-								<?php if ( null === $la_blocked_subnet ) : ?>
+								<?php if ( null === $la_blocked_subnet && \LoginArmor\LimitLogin::would_lock_out_current_user( $la_inc->ip ) ) : ?>
+									<span class="la-own-network"><?php esc_html_e( 'Your own network', 'login-armor' ); ?></span>
+								<?php elseif ( null === $la_blocked_subnet ) : ?>
 									<button type="button" class="la-ghost-btn"
 										data-la-action="subnet-block"
 										data-la-ip="<?php echo esc_attr( $la_inc->ip ); ?>">
@@ -1255,15 +1310,23 @@ $la_obs_url = add_query_arg(
 					<div class="la-pagination__links">
 						<?php
 						for ( $la_p = 1; $la_p <= $la_pages; $la_p++ ) {
+							// Every filter of the list, the observations toggle
+							// included: without it, page 2 fell back to the list
+							// without observations (2.7.10). The status as the
+							// select shows it, so that "All" stays all.
 							$la_url = add_query_arg(
-								array(
-									'page'     => 'login-armor',
-									'tab'      => 'incidents',
-									'status'   => $la_status,
-									'pattern'  => $la_pattern,
-									'severity' => $la_severity,
-									'period'   => $la_period,
-									'paged'    => $la_p,
+								array_filter(
+									array(
+										'page'     => 'login-armor',
+										'tab'      => 'incidents',
+										'status'   => $la_status_choice,
+										'pattern'  => $la_pattern,
+										'severity' => $la_severity,
+										'period'   => $la_period,
+										'obs'      => $la_show_obs ? '1' : '',
+										'paged'    => $la_p,
+									),
+									static fn( $v ) => '' !== $v && 0 !== $v
 								),
 								admin_url( 'admin.php' )
 							);

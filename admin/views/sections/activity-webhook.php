@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="activity-webhook" data-la-section="activity-webhook">
+<section class="la-card la-card--section" id="la-section-activity-webhook" data-la-section="activity-webhook">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -48,11 +48,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 			<div class="la-webhook-toprow">
 				<div class="la-toggle-row">
+					<?php // 2.8.0: the switch is named by the sentence beside it: its <label> holds no text. ?>
 					<label class="la-toggle">
-						<input type="checkbox" name="webhook_enabled" value="1" <?php checked( $la_webhook_enabled ); ?> />
+						<input type="checkbox" name="webhook_enabled" value="1" <?php checked( $la_webhook_enabled ); ?> aria-labelledby="la-lbl-webhook-enabled" />
 						<span class="la-toggle__track"></span>
 					</label>
-					<span class="la-toggle-row__label"><?php esc_html_e( 'Enable webhook forwarding', 'login-armor' ); ?></span>
+					<span class="la-toggle-row__label" id="la-lbl-webhook-enabled"><?php esc_html_e( 'Enable webhook forwarding', 'login-armor' ); ?></span>
 				</div>
 				<ul class="la-webhook-stats" title="<?php esc_attr_e( 'Queue stats over the last 7 days.', 'login-armor' ); ?>">
 					<li><strong><?php echo (int) ( $la_webhook_stats['queued'] ?? 0 ); ?></strong> <?php esc_html_e( 'queued', 'login-armor' ); ?></li>
@@ -64,12 +65,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="la-inner-sep"></div>
 
 			<div class="la-field la-field--bounded">
-				<h4 class="la-field__label"><?php esc_html_e( 'Webhook URL', 'login-armor' ); ?></h4>
+				<?php // 2.8.0: the two fields below are named by their heading (aria-labelledby). ?>
+				<h4 class="la-field__label" id="la-lbl-webhook-url"><?php esc_html_e( 'Webhook URL', 'login-armor' ); ?></h4>
 				<p class="la-field__desc"><?php esc_html_e( 'Must be HTTPS. The receiver verifies signatures via the secret below.', 'login-armor' ); ?></p>
 				<input
 					type="url"
 					class="la-input la-input--mono la-input--bounded"
 					name="webhook_url"
+					aria-labelledby="la-lbl-webhook-url"
 					value="<?php echo esc_attr( $la_webhook_url ); ?>"
 					placeholder="https://siem.example.com/loginarmor"
 					pattern="https://.*"
@@ -79,7 +82,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="la-inner-sep"></div>
 
 			<div class="la-field la-field--bounded">
-				<h4 class="la-field__label"><?php esc_html_e( 'Shared Secret', 'login-armor' ); ?></h4>
+				<h4 class="la-field__label" id="la-lbl-webhook-secret"><?php esc_html_e( 'Shared Secret', 'login-armor' ); ?></h4>
 				<p class="la-field__desc"><?php esc_html_e( 'Configure this secret on your receiver to verify HMAC-SHA256 signatures via the X-LoginArmor-Signature header.', 'login-armor' ); ?></p>
 				<div class="la-secret-row">
 					<input
@@ -87,6 +90,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						class="la-input la-input--mono la-input--bounded"
 						readonly
 						data-la-webhook-secret-display
+						aria-labelledby="la-lbl-webhook-secret"
 						value="<?php echo esc_attr( $la_webhook_secret ); ?>"
 					/>
 					<button type="button" class="la-btn la-btn--small" data-la-action="webhook-copy-secret"><?php esc_html_e( 'Copy', 'login-armor' ); ?></button>

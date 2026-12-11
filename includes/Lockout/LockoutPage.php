@@ -31,8 +31,19 @@ class LockoutPage {
 	 */
 	public function __construct() {
 		add_action( 'plugins_loaded', [ $this, 'maybe_intercept' ], 9998 );
-		add_action( 'login_armor_lockout_triggered', [ $this, 'render_on_trigger' ], 10, 1 );
+		// 2.10.0 (issue #23): last on both hooks. The page ends the request, so
+		// whatever subscribes after it never runs: the triggering attempt was
+		// missing from the log and the detection never saw the lockout.
+		add_action( 'login_armor_lockout_triggered', [ $this, 'render_on_trigger' ], PHP_INT_MAX, 1 );
+		add_action( 'wp_login_failed', [ $this, 'finish_on_login_failed' ], PHP_INT_MAX, 2 );
 	}
+
+	/**
+	 * The lockout page owed to this request, once wp_login_failed is over.
+	 *
+	 * @var array{ip:string,target:string,level:int}|null
+	 */
+	private static ?array $pending = null;
 
 	/**
 	 * Show the user the branded lockout page on the very request that
@@ -78,7 +89,27 @@ class LockoutPage {
 			return;
 		}
 
+		// 2.8.0: only the login FORM is taken over. `wp_login_failed` also
+		// fires for XML-RPC, for the REST API and for any third-party form that
+		// calls wp_signon(), and this method used to answer all of them with a
+		// 302 to the Hide Login slug: whoever was hammering xmlrpc.php got the
+		// hidden login URL in the Location header of the response that locked
+		// them out. Those channels keep their own failure response; the lockout
+		// itself is already committed, and enforced on their next attempt.
+		if ( ! self::is_login_form_request() ) {
+			return;
+		}
+
 		$slug = (string) get_option( 'login_armor_hide_slug', '' );
+
+		// The slug is only named when the request came through it. Hide Login
+		// switched off, or safe mode serving the real wp-login.php: the
+		// visitor is on wp-login.php, and redirecting them to the slug would
+		// publish it. They get the page inline instead, as a site without
+		// Hide Login always did.
+		if ( ! HideLogin::is_active() || self::is_wp_login_script() ) {
+			$slug = '';
+		}
 
 		if ( '' === $slug ) {
 			// Hide Login disabled: render inline. This path doesn't have
@@ -89,6 +120,9 @@ class LockoutPage {
 			$level = LimitLogin::get_lockout_level( $ip );
 			if ( 0 === $level ) {
 				$level = 1;
+			}
+			if ( $this->defer( $ip, '', $level ) ) {
+				return;
 			}
 			$this->render( $level, $ip );
 			exit;
@@ -114,9 +148,93 @@ class LockoutPage {
 			(string) time(),
 			HideLogin::build_login_url( '/' . trim( $slug, '/' ) . '/' )
 		);
+		if ( $this->defer( $ip, $target, 0 ) ) {
+			return;
+		}
 		nocache_headers();
 		wp_safe_redirect( $target, 302 );
 		exit;
+	}
+
+	/**
+	 * Keep the page for the end of wp_login_failed when the lockout fired inside it.
+	 *
+	 * The form path always does: LimitLogin::record_failed_attempt() runs on
+	 * wp_login_failed and triggers the lockout from there. Ending the request
+	 * at that point cut off every later wp_login_failed subscriber, including
+	 * LoginLogs::log_failure(), which records the very attempt that locked the
+	 * address (2.10.0, issue #23).
+	 *
+	 * @param string $ip     Locked address.
+	 * @param string $target Redirect target, or '' to render inline.
+	 * @param int    $level  Lockout level for the inline page.
+	 * @return bool True when the page was deferred.
+	 */
+	private function defer( string $ip, string $target, int $level ): bool {
+		if ( ! doing_action( 'wp_login_failed' ) ) {
+			return false;
+		}
+		self::$pending = array(
+			'ip'     => $ip,
+			'target' => $target,
+			'level'  => $level,
+		);
+		return true;
+	}
+
+	/**
+	 * Serve the lockout page once every other wp_login_failed subscriber has run.
+	 *
+	 * Untyped with defaults, like every callback on a core hook.
+	 *
+	 * @since 2.10.0
+	 *
+	 * @param mixed $username Login attempted (unused).
+	 * @param mixed $error    Failure (unused).
+	 */
+	public function finish_on_login_failed( $username = '', $error = null ): void {
+		unset( $username, $error );
+		if ( null === self::$pending ) {
+			return;
+		}
+		$pending       = self::$pending;
+		self::$pending = null;
+
+		if ( '' === $pending['target'] ) {
+			$this->render( $pending['level'], $pending['ip'] );
+			exit;
+		}
+		nocache_headers();
+		wp_safe_redirect( $pending['target'], 302 );
+		exit;
+	}
+
+	/**
+	 * Whether this request is a visit to the login form (2.8.0).
+	 *
+	 * `$pagenow` is 'wp-login.php' for the real script and for the Hide Login
+	 * slug, which sets it at plugins_loaded. XML-RPC, the REST API and
+	 * admin-ajax.php are excluded by their own markers, so is a third-party
+	 * form, whose `$pagenow` is whatever page carries it.
+	 */
+	public static function is_login_form_request(): bool {
+		if ( ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_ajax() ) {
+			return false;
+		}
+
+		return 'wp-login.php' === ( $GLOBALS['pagenow'] ?? '' );
+	}
+
+	/**
+	 * Whether the running script is wp-login.php itself, not the slug (2.8.0).
+	 *
+	 * A slug request is served through index.php and only relabelled by Hide
+	 * Login, so the script name is what tells the two apart.
+	 */
+	private static function is_wp_login_script(): bool {
+		$script = isset( $_SERVER['SCRIPT_NAME'] ) ? (string) wp_unslash( $_SERVER['SCRIPT_NAME'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared to a constant, never output.
+
+		return 'wp-login.php' === strtolower( basename( $script ) );
 	}
 
 	/**

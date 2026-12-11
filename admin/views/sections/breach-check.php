@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="breach-check" data-la-section="breach-check">
+<section class="la-card la-card--section" id="la-section-breach-check" data-la-section="breach-check">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -81,8 +81,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<?php esc_html_e( 'When a user logs in, Login Armor checks the password against the public Have I Been Pwned corpus using a privacy-preserving range lookup: only the first 5 characters of a one-way hash ever leave your server. If a match is found, the user gets a friendly warning on their profile page inviting them to change their password. Admins see the count of flagged users on the overview.', 'login-armor' ); ?>
 					</p>
 					<p class="la-hide-disabled__desc">
-						<strong><?php esc_html_e( 'Zero dependencies, zero keys, zero data leakage.', 'login-armor' ); ?></strong>
-						<?php esc_html_e( 'The API is free and keyless. Your users\' passwords and emails never leave the server in readable form.', 'login-armor' ); ?>
+						<strong><?php esc_html_e( 'Zero dependencies, zero keys.', 'login-armor' ); ?></strong>
+						<?php
+						// 2.8.0: the sentence said emails never leave the server in
+						// readable form. The optional email check sends the address
+						// itself to XposedOrNot (readme, External Services).
+						esc_html_e( 'The APIs are free and keyless. Passwords never leave the server in readable form. The optional email check, off by default, sends the email address itself to XposedOrNot.', 'login-armor' );
+						?>
 					</p>
 				</div>
 				<div class="la-hide-disabled__actions">
@@ -137,12 +142,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<input
 								type="checkbox"
 								name="breach_check_passwords"
+								aria-labelledby="la-lbl-breach-passwords"
 								value="1"
 								<?php checked( (bool) $la_breach_check_passwords ); ?>
 							/>
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Check passwords on login and profile update', 'login-armor' ); ?></span>
+						<?php // 2.8.0: each switch is named by the sentence beside it: its <label> holds no text. ?>
+						<span class="la-toggle-row__label" id="la-lbl-breach-passwords"><?php esc_html_e( 'Check passwords on login and profile update', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -153,18 +160,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<h4 class="la-field__label"><?php esc_html_e( 'Email check', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'When a new user is created or an email is changed, check the address against the XposedOrNot public breach list. The API returns the names of the breaches that contain the address, so users can know which passwords they may have reused.', 'login-armor' ); ?>
+						<?php esc_html_e( 'Unlike the password check, this sends the email address itself to XposedOrNot.', 'login-armor' ); ?>
 					</p>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
 							<input
 								type="checkbox"
 								name="breach_check_emails"
+								aria-labelledby="la-lbl-breach-emails"
 								value="1"
 								<?php checked( (bool) $la_breach_check_emails ); ?>
 							/>
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Check email addresses on user creation and email change', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-breach-emails"><?php esc_html_e( 'Check email addresses on user creation and email change', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -181,12 +190,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<input
 								type="checkbox"
 								name="breach_check_force_reset"
+								aria-labelledby="la-lbl-breach-force-reset"
 								value="1"
 								<?php checked( (bool) $la_breach_force_reset ); ?>
 							/>
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Redirect flagged users to their profile until they change their password', 'login-armor' ); ?></span>
+						<span class="la-toggle-row__label" id="la-lbl-breach-force-reset"><?php esc_html_e( 'Redirect flagged users to their profile until they change their password', 'login-armor' ); ?></span>
 					</div>
 				</div>
 

@@ -25,6 +25,10 @@ $la_status   = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['statu
 $la_ip       = isset( $_GET['ip'] ) ? sanitize_text_field( wp_unslash( $_GET['ip'] ) ) : '';
 $la_username = isset( $_GET['username'] ) ? sanitize_text_field( wp_unslash( $_GET['username'] ) ) : '';
 $la_period   = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : '';
+$la_source   = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '';
+if ( ! in_array( $la_source, array( 'app_password', 'login_form' ), true ) ) {
+	$la_source = '';
+}
 $la_page_num = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1;
 // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
@@ -34,6 +38,7 @@ $la_filters  = array(
 	'ip'       => $la_ip,
 	'username' => $la_username,
 	'period'   => $la_period,
+	'source'   => $la_source,
 );
 
 $la_total  = \LoginArmor\LoginLogs::count_filtered_logs( $la_filters );
@@ -143,14 +148,16 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 <div class="la-page-header">
 	<div>
 		<span class="la-kicker"><?php esc_html_e( 'Audit', 'login-armor' ); ?></span>
-		<h2>
+		<h2 id="la-events-title">
 			<?php esc_html_e( 'Events', 'login-armor' ); ?>
 			<span class="la-count">
 				<?php
 				echo wp_kses_post(
 					sprintf(
-						/* translators: %s: total events in last 7 days (strong-wrapped). */
-						esc_html__( '%s events in the last 7 days', 'login-armor' ),
+						esc_html(
+							/* translators: %s: total events in last 7 days (strong-wrapped). */
+							_n( '%s event in the last 7 days', '%s events in the last 7 days', $la_sum_total, 'login-armor' )
+						),
 						'<b>' . esc_html( number_format_i18n( $la_sum_total ) ) . '</b>'
 					)
 				);
@@ -166,7 +173,8 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 			data-la-status="<?php echo esc_attr( $la_status ); ?>"
 			data-la-ip="<?php echo esc_attr( $la_ip ); ?>"
 			data-la-username="<?php echo esc_attr( $la_username ); ?>"
-			data-la-period="<?php echo esc_attr( $la_period ); ?>">
+			data-la-period="<?php echo esc_attr( $la_period ); ?>"
+			data-la-source="<?php echo esc_attr( $la_source ); ?>">
 			<?php Icons::render( 'download', '', 12 );?>
 			<?php esc_html_e( 'Export CSV', 'login-armor' ); ?>
 		</button>
@@ -213,8 +221,17 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 			</div>
 
 			<div class="la-fb-field">
+				<label for="la-evt-source"><?php esc_html_e( 'Source', 'login-armor' ); ?></label>
+				<select id="la-evt-source" name="source">
+					<option value="" <?php selected( $la_source, '' ); ?>><?php esc_html_e( 'All', 'login-armor' ); ?></option>
+					<option value="login_form" <?php selected( $la_source, 'login_form' ); ?>><?php esc_html_e( 'Login form', 'login-armor' ); ?></option>
+					<option value="app_password" <?php selected( $la_source, 'app_password' ); ?>><?php esc_html_e( 'Application password', 'login-armor' ); ?></option>
+				</select>
+			</div>
+
+			<div class="la-fb-field">
 				<label for="la-evt-ip"><?php esc_html_e( 'IP', 'login-armor' ); ?></label>
-				<input type="text" id="la-evt-ip" name="ip" value="<?php echo esc_attr( $la_ip ); ?>" placeholder="e.g. 192.0.2.1">
+				<input type="text" id="la-evt-ip" name="ip" value="<?php echo esc_attr( $la_ip ); ?>" placeholder="<?php echo esc_attr( sprintf( /* translators: %s: an example IP address. */ __( 'e.g. %s', 'login-armor' ), '192.0.2.1' ) ); ?>">
 			</div>
 
 			<div class="la-fb-field">
@@ -232,19 +249,21 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 				</select>
 			</div>
 
-			<div class="la-fb-spacer"></div>
-			<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
-			<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+			<div class="la-fb-actions">
+				<button type="submit" class="la-ghost-btn"><?php esc_html_e( 'Filter', 'login-armor' ); ?></button>
+				<a class="la-ghost-btn" href="<?php echo esc_url( $la_base_url ); ?>"><?php esc_html_e( 'Reset', 'login-armor' ); ?></a>
+			</div>
 		</form>
 
 		<?php if ( empty( $la_rows ) ) : ?>
-			<?php if ( '' === $la_status && '' === $la_ip && '' === $la_username && '' === $la_period ) : ?>
+			<?php if ( '' === $la_status && '' === $la_ip && '' === $la_username && '' === $la_period && '' === $la_source ) : ?>
 				<div class="la-empty-hint"><?php esc_html_e( 'No events recorded yet. Login attempts (successes, failures, lockouts) will appear here as they happen.', 'login-armor' ); ?></div>
 			<?php else : ?>
 				<div class="la-empty-hint"><?php esc_html_e( 'No events match the current filters.', 'login-armor' ); ?></div>
 			<?php endif; ?>
 		<?php else : ?>
-			<div class="la-events-wrap">
+			<?php // 2.8.0: the table scrolls (max-height 720px), so it takes the focus to be scrolled from the keyboard, under the name of the page (axe: scrollable-region-focusable). ?>
+			<div class="la-events-wrap" tabindex="0" role="region" aria-labelledby="la-events-title">
 				<div class="la-evt-head">
 					<span><?php esc_html_e( 'Time', 'login-armor' ); ?></span>
 					<span><?php esc_html_e( 'Status', 'login-armor' ); ?></span>
@@ -255,6 +274,18 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 				</div>
 
 				<?php
+				// 2.9.0: one query for the counters of every summary row of the page
+				// (a transient is two options), instead of one read per row.
+				$la_prime = array();
+				foreach ( $la_rows as $la_row ) {
+					if ( \LoginArmor\LoginLogs::APP_PASSWORD_THROTTLED === ( isset( $la_row->reason ) ? (string) $la_row->reason : '' ) ) {
+						$la_prime[] = '_transient_login_armor_appfail_n_' . (int) $la_row->id;
+						$la_prime[] = '_transient_timeout_login_armor_appfail_n_' . (int) $la_row->id;
+					}
+				}
+				if ( array() !== $la_prime && function_exists( 'wp_prime_option_caches' ) ) {
+					wp_prime_option_caches( $la_prime );
+				}
 				foreach ( $la_rows as $la_row ) :
 					$la_reason     = isset( $la_row->reason ) ? (string) $la_row->reason : '';
 					$la_pill_class = 'la-badge la-badge--fail';
@@ -272,9 +303,24 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 					} elseif ( 'locked' === $la_row->status ) {
 						$la_pill_class = 'la-badge la-badge--lock';
 						$la_pill_txt   = __( 'BLOCKED', 'login-armor' );
-						$la_det_txt    = __( 'Rate-limited', 'login-armor' );
+						// 2.9.0: an application-password refusal keeps its own
+						// label from a locked address: "Rate-limited" would hide
+						// where it came from.
+						if ( ! str_starts_with( $la_reason, 'app_password_' ) ) {
+							$la_det_txt = __( 'Rate-limited', 'login-armor' );
+						}
 					} elseif ( '' === $la_reason && '' === (string) $la_row->username ) {
 						$la_det_txt = __( 'Unknown user', 'login-armor' );
+					}
+					if ( \LoginArmor\LoginLogs::APP_PASSWORD_THROTTLED === $la_reason ) {
+						$la_throttled = \LoginArmor\LoginLogs::throttled_count( (int) $la_row->id );
+						if ( $la_throttled > 0 ) {
+							$la_det_txt .= ' ' . sprintf(
+								/* translators: %d: number of failures that were counted but not logged. */
+								_n( '(%d more failure not logged)', '(%d more failures not logged)', $la_throttled, 'login-armor' ),
+								$la_throttled
+							);
+						}
 					}
 
 					$la_ts         = strtotime( $la_row->log_time . ' UTC' );
@@ -319,7 +365,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 								<?php Icons::render( 'monitor', '', 12 );?>
 								<?php echo esc_html( $la_ua_short ); ?>
 							<?php else : ?>
-								<span style="color:var(--la-slate-400);">·</span>
+								<span style="color:var(--la-slate-500);">·</span>
 							<?php endif; ?>
 						</span>
 						<span class="la-evt-when la-mono"><?php echo esc_html( $la_ago ); ?></span>
@@ -336,6 +382,7 @@ if ( ! function_exists( 'login_armor_short_ua' ) ) {
 						'ip'       => $la_ip,
 						'username' => $la_username,
 						'period'   => $la_period,
+						'source'   => $la_source,
 					);
 					$la_page_url = static function ( int $p ) use ( $la_link_args, $la_base_url ) {
 						return add_query_arg( array_merge( $la_link_args, array( 'paged' => $p ) ), $la_base_url );

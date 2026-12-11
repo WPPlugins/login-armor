@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="hide-login" data-la-section="hide-login">
+<section class="la-card la-card--section" id="la-section-hide-login" data-la-section="hide-login">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -140,7 +140,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 						<div class="la-slug-result">
 						<span class="la-slug-result__label"><?php esc_html_e( 'Your login is at:', 'login-armor' ); ?></span>
-						<a class="la-slug-result__url" href="<?php echo esc_url( $la_login_url ); ?>" target="_blank" data-la-hide-url><?php echo esc_html( $la_login_url ); ?></a>
+						<a class="la-slug-result__url" href="<?php echo esc_url( $la_login_url ); ?>" target="_blank" data-la-hide-url><?php
+						// 2.8.0: a line may break after a slash, never inside the
+						// host: on a phone the URL, one unbroken run of thirty
+						// characters or more, spilled out of its box.
+						echo wp_kses( (string) preg_replace( '#/(?!/)#', '/<wbr>', esc_html( $la_login_url ) ), array( 'wbr' => array() ) );
+						?></a>
 						<span class="la-slug-result__note" data-la-redirect-note
 							data-note-404="<?php echo esc_attr__( 'All other paths (/wp-login.php, /wp-admin) return a 404 to scanners and bots.', 'login-armor' ); ?>"
 							data-note-url="<?php echo esc_attr__( 'All other paths (/wp-login.php, /wp-admin) redirect to your custom URL.', 'login-armor' ); ?>"

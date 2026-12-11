@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<section class="la-card la-card--section" id="session" data-la-section="session">
+<section class="la-card la-card--section" id="la-section-session" data-la-section="session">
 	<header class="la-card-header">
 		<div class="la-card-header__left">
 			<div class="la-card-icon">
@@ -95,7 +95,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Idle timeout -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Idle timeout', 'login-armor' ); ?></h4>
+					<?php // 2.8.0: the number fields are named by their heading and unit (aria-labelledby): none had an accessible name. ?>
+					<h4 class="la-field__label" id="la-lbl-idle-timeout"><?php esc_html_e( 'Idle timeout', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Log an account out after this many minutes of inactivity. Inactivity is measured on real page loads: background heartbeat traffic does not keep a session alive. Set to 0 to disable.', 'login-armor' ); ?>
 					</p>
@@ -104,11 +105,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 							type="number"
 							class="la-bf-field__input"
 							name="idle_timeout_min"
+							aria-labelledby="la-lbl-idle-timeout la-lbl-idle-timeout-unit"
 							min="0"
 							max="1440"
 							value="<?php echo esc_attr( (string) (int) $la_session['idle_timeout_min'] ); ?>"
 						/>
-						<span class="la-bf-field__suffix"><?php esc_html_e( 'minutes (0 = off)', 'login-armor' ); ?></span>
+						<span class="la-bf-field__suffix" id="la-lbl-idle-timeout-unit"><?php esc_html_e( 'minutes (0 = off)', 'login-armor' ); ?></span>
 					</div>
 				</div>
 
@@ -116,7 +118,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 				<!-- Max lifetime -->
 				<div class="la-field">
-					<h4 class="la-field__label"><?php esc_html_e( 'Maximum session lifetime', 'login-armor' ); ?></h4>
+					<h4 class="la-field__label" id="la-lbl-max-lifetime"><?php esc_html_e( 'Maximum session lifetime', 'login-armor' ); ?></h4>
 					<p class="la-field__desc">
 						<?php esc_html_e( 'Cap how long any login cookie stays valid, regardless of "remember me". WordPress allows up to 14 days by default. Set to 0 to leave the WordPress default unchanged.', 'login-armor' ); ?>
 					</p>
@@ -125,6 +127,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							type="number"
 							class="la-bf-field__input"
 							name="max_lifetime_hours"
+							aria-labelledby="la-lbl-max-lifetime"
 							min="0"
 							max="8760"
 							value="<?php echo esc_attr( (string) (int) $la_session['max_lifetime_hours'] ); ?>"
@@ -143,10 +146,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</p>
 					<div class="la-toggle-row">
 						<label class="la-toggle">
-							<input type="checkbox" name="single_session" value="1" <?php checked( ! empty( $la_session['single_session'] ) ); ?> />
+							<input type="checkbox" name="single_session" value="1" <?php checked( ! empty( $la_session['single_session'] ) ); ?> aria-labelledby="la-lbl-single-session" />
 							<span class="la-toggle__track"></span>
 						</label>
-						<span class="la-toggle-row__label"><?php esc_html_e( 'Allow only one active session per account', 'login-armor' ); ?></span>
+						<?php // 2.8.0: the switch is named by the sentence beside it: its <label> holds no text. ?>
+						<span class="la-toggle-row__label" id="la-lbl-single-session"><?php esc_html_e( 'Allow only one active session per account', 'login-armor' ); ?></span>
 					</div>
 				</div>
 

@@ -932,19 +932,6 @@ msgstr ""
 "l’invitant à changer son mot de passe. Les administrateurs voient le nombre "
 "d’utilisateurs signalés sur la vue d’ensemble."
 
-#: admin/views/sections/breach-check.php:84
-msgid "Zero dependencies, zero keys, zero data leakage."
-msgstr "Aucune dépendance, aucune clé, aucune fuite de données."
-
-#: admin/views/sections/breach-check.php:85
-msgid ""
-"The API is free and keyless. Your users' passwords and emails never leave "
-"the server in readable form."
-msgstr ""
-"L’API est gratuite et sans clé. Les mots de passe et e-mails de vos "
-"utilisateurs et utilisatrices ne quittent jamais le serveur sous forme "
-"lisible."
-
 #: admin/views/sections/breach-check.php:94
 msgid "Enable Breach Check"
 msgstr "Activer la détection de fuites"
@@ -1356,12 +1343,6 @@ msgstr ""
 #: admin/views/sections/hide-login.php:212
 msgid "Heads up:"
 msgstr "À noter :"
-
-#: admin/views/sections/hide-login.php:212
-msgid "This disables Login Armor entirely. Use only if methods 1 & 2 fail."
-msgstr ""
-"Cela désactive entièrement Login Armor. À utiliser uniquement si les "
-"méthodes 1 et 2 échouent."
 
 #: admin/views/sections/hide-login.php:221
 msgid "Email me this URL"
@@ -2740,8 +2721,10 @@ msgstr "APPAREIL"
 
 #. translators: %s: actions in last 7 days (wrapped in <b>).
 #: admin/views/tabs/activity.php:250
-msgid "%s actions in the last 7 days"
-msgstr "%s actions au cours des 7 derniers jours"
+msgid "%s action in the last 7 days"
+msgid_plural "%s actions in the last 7 days"
+msgstr[0] "%s action au cours des 7 derniers jours"
+msgstr[1] "%s actions au cours des 7 derniers jours"
 
 #: admin/views/tabs/activity.php:257
 msgid ""
@@ -2850,8 +2833,10 @@ msgstr "Audit"
 
 #. translators: %s: total events in last 7 days (strong-wrapped).
 #: admin/views/tabs/events.php:153
-msgid "%s events in the last 7 days"
-msgstr "%s évènements au cours des 7 derniers jours"
+msgid "%s event in the last 7 days"
+msgid_plural "%s events in the last 7 days"
+msgstr[0] "%s évènement au cours des 7 derniers jours"
+msgstr[1] "%s évènements au cours des 7 derniers jours"
 
 #: admin/views/tabs/events.php:160
 msgid ""
@@ -3388,15 +3373,6 @@ msgstr "Actions suggérées"
 msgid "Done"
 msgstr "Terminé"
 
-#: admin/views/tabs/incidents.php:786
-msgid "Patterns worth your attention"
-msgstr "Motifs méritant votre attention"
-
-#. translators: %s: number of incidents in the last 30 days.
-#: admin/views/tabs/incidents.php:792
-msgid "%s in the last 30 days"
-msgstr "%s au cours des 30 derniers jours"
-
 #: admin/views/tabs/incidents.php:799
 msgid ""
 "Grouped signals: multiple failed attempts, suspicious IPs, repeated "
@@ -3408,10 +3384,6 @@ msgstr ""
 #: admin/views/tabs/incidents.php:819
 msgid "Resolved (30d)"
 msgstr "Résolus (30 j)"
-
-#: admin/views/tabs/incidents.php:827
-msgid "Escalated"
-msgstr "Escaladé"
 
 #: admin/views/tabs/incidents.php:32 admin/views/tabs/incidents.php:851
 msgid "Brute force"
@@ -3433,9 +3405,11 @@ msgstr "Post-compromission"
 msgid "No incidents match the current filters."
 msgstr "Aucun incident ne correspond aux filtres actuels."
 
-#: admin/views/tabs/incidents.php:979
-msgid "attempts"
-msgstr "tentatives"
+#: admin/views/tabs/incidents.php
+msgid "attempt"
+msgid_plural "attempts"
+msgstr[0] "tentative"
+msgstr[1] "tentatives"
 
 #: admin/views/tabs/incidents.php:982
 msgid "username"
@@ -3535,13 +3509,13 @@ msgstr ""
 #: admin/views/tabs/overview.php:97
 msgid "No login events recorded yet. All core defenses are operational."
 msgstr ""
-"Aucun événement de connexion enregistré pour l’instant. Toutes les défenses "
+"Aucun évènement de connexion enregistré pour l’instant. Toutes les défenses "
 "principales sont opérationnelles."
 
 #: admin/views/tabs/overview.php:99
 msgid "No login events recorded yet. Review active incidents below."
 msgstr ""
-"Aucun événement de connexion enregistré pour l’instant. Examinez les "
+"Aucun évènement de connexion enregistré pour l’instant. Examinez les "
 "incidents actifs ci-dessous."
 
 #: admin/views/tabs/overview.php:126
@@ -4185,32 +4159,6 @@ msgstr ""
 msgid "[%s] 2FA reset request"
 msgstr "[%s] Demande de réinitialisation A2F"
 
-#. translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5:
-#. confirmation URL
-#: includes/TwoFactor/Recovery.php:221
-msgid ""
-"A two-factor reset was requested for user %1$s (%2$s).\n"
-"\n"
-"IP: %3$s\n"
-"User-Agent: %4$s\n"
-"\n"
-"If you authorize this reset, click the link below. It expires in 1 hour and can only be used once.\n"
-"\n"
-"%5$s\n"
-"\n"
-"If you did not expect this request, ignore this email - no action will be taken."
-msgstr ""
-"Une réinitialisation à deux facteurs a été demandée pour le compte %1$s (%2$s).\n"
-"\n"
-"IP : %3$s\n"
-"Agent utilisateur : %4$s\n"
-"\n"
-"Si vous autorisez cette réinitialisation, cliquez sur le lien ci-dessous. Il expire dans 1 heure et ne peut être utilisé qu’une seule fois.\n"
-"\n"
-"%5$s\n"
-"\n"
-"Si vous n’attendiez pas cette demande, ignorez cet e-mail : aucune action ne sera effectuée."
-
 #: includes/TwoFactor/Recovery.php:286
 msgid "2FA recovery is disabled on this site."
 msgstr "La récupération A2F est désactivée sur ce site."
@@ -4443,10 +4391,6 @@ msgstr ""
 msgid "Protect system files"
 msgstr "Protéger les fichiers système"
 
-#: includes/class-hardening.php:231
-msgid "Block access to readme.html, license.txt, wp-config-sample.php."
-msgstr "Bloque l’accès à readme.html, license.txt, wp-config-sample.php."
-
 #: includes/class-hardening.php:235
 msgid "Disable directory listing"
 msgstr "Désactiver le listage des répertoires"
@@ -4489,24 +4433,9 @@ msgstr ""
 msgid "Method 1: WP-CLI (recommended)"
 msgstr "Méthode 1 : WP-CLI (recommandée)"
 
-#: includes/class-hide-login.php:892
-msgid ""
-"Run from your server shell. A fresh slug is generated on the next admin page"
-" load."
-msgstr ""
-"À exécuter depuis le shell de votre serveur. Un nouveau slug est généré au "
-"prochain chargement d’une page d’administration."
-
 #: includes/class-hide-login.php:896
 msgid "Method 2: Database (phpMyAdmin, Adminer)"
 msgstr "Méthode 2 : Base de données (phpMyAdmin, Adminer)"
-
-#. translators: %s: database table prefix.
-#: includes/class-hide-login.php:899
-msgid "Run this SQL query. Replace %s with your own prefix if different."
-msgstr ""
-"Exécutez cette requête SQL. Remplacez %s par votre propre préfixe s’il "
-"diffère."
 
 #: includes/class-hide-login.php:908
 msgid "Method 3: FTP last resort"
@@ -4621,8 +4550,7 @@ msgid ""
 " from your IP."
 msgstr ""
 "L’accès à ce point de terminaison est temporairement restreint en raison "
-"d’une activité suspecte depuis votre IP.L'accès à ce point d'entrée est "
-"temporairement restreint en raison d'activité suspecte depuis votre IP."
+"d’une activité suspecte depuis votre IP."
 
 #: includes/class-login-armor.php:706 includes/AI/PostureAdvisor.php:259
 #: admin/views/page.php:26 admin/views/tabs/protection.php:37
@@ -4873,15 +4801,6 @@ msgstr ""
 "affectés : ils ont leur propre bouton de réinitialisation dans Détection et "
 "journaux. Action irréversible."
 
-#. translators: %s: full path of the .htaccess file we tried to write.
-#: admin/class-admin.php:831
-msgid ""
-"Login Armor could not write to %s. Verify the file permissions, then re-"
-"toggle the affected hardening rule."
-msgstr ""
-"Login Armor n'a pas pu écrire dans %s. Vérifiez les permissions du fichier, "
-"puis re-cochez la règle de durcissement concernée."
-
 #: admin/class-admin.php:1805
 msgid ""
 "Unable to send the verification code email. Check your site email "
@@ -5011,7 +4930,7 @@ msgstr "Régénération échouée."
 
 #: admin/class-admin.php:434
 msgid "Test event delivered: %s"
-msgstr "Événement test livré : %s"
+msgstr "Évènement test livré : %s"
 
 #: admin/class-admin.php:435
 msgid "Test failed."
@@ -5031,7 +4950,7 @@ msgid ""
 "Forward each activity event as a signed POST to a SIEM, Slack, or any HTTPS "
 "endpoint."
 msgstr ""
-"Transférer chaque événement d'activité par requête POST signée vers un SIEM,"
+"Transférer chaque évènement d'activité par requête POST signée vers un SIEM,"
 " Slack ou tout endpoint HTTPS."
 
 #: admin/views/sections/activity-webhook.php:55
@@ -5058,7 +4977,7 @@ msgstr ""
 
 #: admin/views/sections/activity-webhook.php:101
 msgid "Send test event"
-msgstr "Envoyer un événement test"
+msgstr "Envoyer un évènement test"
 
 #: admin/views/sections/activity-webhook.php:58
 msgid "queued"
@@ -5101,7 +5020,7 @@ msgid ""
 "%d webhook event(s) marked dead after retries. Check the queue stats in "
 "Activity -> Webhook."
 msgstr ""
-"%d événement(s) webhook abandonné(s) après relance. Voir les statistiques de"
+"%d évènement(s) webhook abandonné(s) après relance. Voir les statistiques de"
 " file dans Journal d'activité, section Webhook."
 
 #: includes/class-login-armor.php:210
@@ -5424,6 +5343,10 @@ msgstr "Détection et journaux désactivés."
 msgid "Hardening settings saved."
 msgstr "Réglages de durcissement enregistrés."
 
+#: admin/class-admin.php:413
+msgid "Hardening settings saved, but not applied."
+msgstr "Réglages de durcissement enregistrés, mais non appliqués."
+
 #: admin/class-admin.php:350
 msgid "Hide Login enabled."
 msgstr "Hide Login activé."
@@ -5483,10 +5406,6 @@ msgstr "Échec de l’envoi de l’email."
 #: admin/class-admin.php:364
 msgid "Purge failed."
 msgstr "Échec de la purge."
-
-#: admin/class-admin.php:366
-msgid "Regenerated. New URL emailed to admin."
-msgstr "Régénéré. Nouvelle URL envoyée par email à l’administrateur."
 
 #: admin/class-admin.php:367
 msgid "Reset failed."
@@ -5948,17 +5867,7 @@ msgid ""
 "connector configured in your WordPress."
 msgstr ""
 "L’analyse approfondie est ACTIVE : de vraies adresses IP et des détails "
-"d’événements sont envoyés au connecteur IA configuré dans votre WordPress."
-
-#: admin/views/sections/ai-panel.php:102
-msgid "Force a fresh analysis (ignore the cache)"
-msgstr "Forcer une nouvelle analyse (ignorer le cache)"
-
-#: admin/views/sections/ai-panel.php:111
-msgid "This analysis is cached for about 3 hours: use Regenerate for a fresh run."
-msgstr ""
-"Cette analyse est mise en cache environ 3 heures : utilisez Régénérer pour "
-"une analyse fraîche."
+"d’évènements sont envoyés au connecteur IA configuré dans votre WordPress."
 
 #: admin/views/sections/ai.php:36 admin/views/sidebar/settings.php:126
 #: admin/views/tabs/settings.php:402
@@ -6033,7 +5942,7 @@ msgid ""
 "Send real IP addresses and events to your connector for named, IP-level "
 "recommendations. Off = anonymised signals only."
 msgstr ""
-"Envoie les adresses IP et événements réels à votre connecteur pour des "
+"Envoie les adresses IP et évènements réels à votre connecteur pour des "
 "recommandations nominatives par IP. Désactivé = signaux anonymisés "
 "uniquement."
 
@@ -6044,7 +5953,7 @@ msgid ""
 " are acceptable for that data."
 msgstr ""
 "Le mode approfondi est actif : des adresses IP concrètes et des détails "
-"d’événements quittent votre site vers votre propre connecteur IA. Ne "
+"d’évènements quittent votre site vers votre propre connecteur IA. Ne "
 "l’utilisez que si votre connecteur et votre contrat fournisseur sont "
 "acceptables pour ces données."
 
@@ -6874,14 +6783,6 @@ msgstr ""
 msgid "Simple setup"
 msgstr "Configuration simple"
 
-#: admin/views/onboarding.php:66
-msgid ""
-"Not touched: Hide Login, Two-Factor and the firewall stay off so you can "
-"enable them deliberately."
-msgstr ""
-"Non modifiés : Hide Login, l’authentification à deux facteurs et le pare-feu"
-" restent désactivés afin que vous les activiez délibérément."
-
 #: admin/views/sections/firewall.php:29
 msgid "Bad request methods"
 msgstr "Mauvaises méthodes de requête"
@@ -7393,15 +7294,6 @@ msgstr ""
 msgid "New here? Start with the safe essentials"
 msgstr "Nouveau ici ? Commencez par les protections essentielles et sûres"
 
-#: admin/views/tabs/settings.php:171
-msgid ""
-"One click turns on the protections that can’t lock you out or break your "
-"theme. Hide Login, Two-Factor and the firewall stay untouched."
-msgstr ""
-"Un clic active les protections qui ne peuvent ni bloquer votre accès ni "
-"casser votre thème. Hide Login, l’authentification à deux facteurs et le "
-"pare-feu restent inchangés."
-
 #: admin/views/tabs/overview.php:330
 msgid "Country of origin on IPs"
 msgstr "Pays d’origine sur les IP"
@@ -7461,7 +7353,7 @@ msgid "This plugin handles sign-in on your own pages, not wp-login.php. Login Ar
 msgstr "Cette extension gère la connexion sur vos propres pages, pas via wp-login.php. L’authentification à deux facteurs et le masquage de la connexion de Login Armor agissent sur le flux de connexion de WordPress et ne sont pas compatibles avec elle : un membre pourrait se retrouver bloqué à la connexion en front-end. Laissez l’authentification à deux facteurs et le masquage de la connexion désactivés tant que cette extension gère vos connexions. La protection contre la force brute, le durcissement, la détection et le pare-feu ne sont pas concernés."
 
 msgid "No events recorded yet. Login attempts (successes, failures, lockouts) will appear here as they happen."
-msgstr "Aucun événement enregistré pour l’instant. Les tentatives de connexion (réussites, échecs, verrouillages) apparaîtront ici au fur et à mesure."
+msgstr "Aucun évènement enregistré pour l’instant. Les tentatives de connexion (réussites, échecs, verrouillages) apparaîtront ici au fur et à mesure."
 
 msgid "No admin activity recorded yet. Actions like user edits, plugin changes and settings updates will appear here as they happen."
 msgstr "Aucune activité d’administration enregistrée pour l’instant. Les actions comme les modifications de comptes, les changements d’extensions et les mises à jour de réglages apparaîtront ici au fur et à mesure."
@@ -8779,16 +8671,6 @@ msgstr "Ouvrir les réglages de Hide Login"
 msgid "The last time Login Armor synchronised its .htaccess rules, every file it had to touch was written."
 msgstr "Lors de la dernière synchronisation de ses règles .htaccess, Login Armor a bien écrit chacun des fichiers qu’il devait modifier."
 
-#. translators: %s: full path to an .htaccess file.
-#: includes/class-site-health.php:212
-msgid "Login Armor left %s untouched because its Login Armor markers do not form exactly one complete block, so a hardening rule you switched on is saved but not applied. Repair the BEGIN and END marker lines by hand, then save the Hardening tab again."
-msgstr "Login Armor a laissé %s intact parce que ses marqueurs Login Armor ne délimitent pas exactement un bloc complet : une règle de renforcement que vous avez activée est donc enregistrée mais pas appliquée. Réparez les lignes de marqueurs BEGIN et END à la main, puis enregistrez de nouveau l’onglet Renforcement."
-
-#. translators: %s: full path to an .htaccess file.
-#: includes/class-site-health.php:217
-msgid "%s could not be written, so a hardening rule you switched on is saved but not applied. Check the file permissions and the free space on the volume, then save the Hardening tab again."
-msgstr "%s n’a pas pu être écrit : une règle de renforcement que vous avez activée est donc enregistrée mais pas appliquée. Vérifiez les permissions du fichier et l’espace libre du volume, puis enregistrez de nouveau l’onglet Renforcement."
-
 #: includes/class-site-health.php:223
 msgid "Login Armor could not write an .htaccess rule"
 msgstr "Login Armor n’a pas pu écrire une règle .htaccess"
@@ -8977,11 +8859,6 @@ msgstr "Défi anti-bot"
 msgid "Security"
 msgstr "Sécurité"
 
-#. translators: %s: module name, e.g. request firewall.
-#: includes/class-site-health.php:687
-msgid "The %s is not sitting in monitor mode with nothing to show for it."
-msgstr "Le %s ne reste pas en mode surveillance sans rien avoir à montrer."
-
 #. translators: 1: module name, e.g. request firewall, 2: number of days.
 #: includes/class-site-health.php:699
 msgid "The %1$s has been in monitor mode for %2$d days: it logs what it would have stopped and stops nothing. Read what it caught, then switch it to Enforce or turn it off."
@@ -9100,95 +8977,6 @@ msgid "Turn on the %d missing protection"
 msgid_plural "Turn on the %d missing protections"
 msgstr[0] "Activer %d protection manquante"
 msgstr[1] "Activer %d protections manquantes"
-
-#: admin/class-admin.php:664
-msgid ""
-"This turns on brute-force protection, attack detection, login-page headers, "
-"the activity log and the 7 safest hardening toggles. It never changes Hide "
-"Login, Two-Factor or the firewall, and never disables anything."
-msgstr ""
-"Ceci active la protection contre la force brute, la détection d’attaques, "
-"les en-têtes de la page de connexion, le journal d’activité et les 7 "
-"interrupteurs de renforcement les plus sûrs. Cela ne modifie jamais Hide "
-"Login, l’authentification à deux facteurs ni le pare-feu, et ne désactive "
-"jamais rien."
-
-#. translators: %s: comma-separated list of cache plugin names.
-#: admin/class-admin.php:2717
-msgid ""
-"We detected: %s. Exclude your hidden login URL from the page cache, or "
-"visitors may get a cached 404 instead of the login form."
-msgstr ""
-"Nous avons détecté : %s. Excluez votre URL de connexion masquée du cache de "
-"page, sinon vos visiteurs pourraient recevoir une erreur 404 mise en cache "
-"au lieu du formulaire de connexion."
-
-#: admin/views/onboarding.php:58
-msgid ""
-"Turn on the safe essentials that protect your site without any risk of "
-"locking you out or breaking your theme."
-msgstr ""
-"Activez les protections essentielles et sûres qui protègent votre site sans "
-"aucun risque de bloquer votre accès ni de casser votre thème."
-
-#: admin/views/onboarding.php:60
-msgid "Brute-force protection &amp; attack detection"
-msgstr "Protection contre la force brute &amp; détection d’attaques"
-
-#: admin/views/onboarding.php:61
-msgid "Login-page security headers"
-msgstr "En-têtes de sécurité de la page de connexion"
-
-#: admin/views/onboarding.php:62
-msgid "Activity log (audit trail)"
-msgstr "Journal d’activité (piste d’audit)"
-
-#: admin/views/onboarding.php:63
-msgid "The 7 safest hardening toggles"
-msgstr "Les 7 interrupteurs de renforcement les plus sûrs"
-
-#: admin/views/onboarding.php:69
-msgid "Use Simple setup"
-msgstr "Utiliser la configuration simple"
-
-#: admin/views/onboarding.php:74
-msgid "Advanced setup"
-msgstr "Configuration avancée"
-
-#: admin/views/onboarding.php:75
-msgid ""
-"Skip the presets and configure every module yourself, including the "
-"sensitive ones like Two-Factor and Hide Login."
-msgstr ""
-"Ignorez les préréglages et configurez chaque module vous-même, y compris les"
-" plus sensibles comme l’authentification à deux facteurs et Hide Login."
-
-#: admin/views/onboarding.php:77
-msgid "Nothing is changed automatically"
-msgstr "Rien n’est modifié automatiquement"
-
-#: admin/views/onboarding.php:79
-msgid "Full control from the Settings tab"
-msgstr "Contrôle total depuis l’onglet Réglages"
-
-#: admin/views/onboarding.php:82
-msgid "I'll configure it myself"
-msgstr "Je configure moi-même"
-
-#: admin/views/onboarding.php:88
-msgid "Skip for now"
-msgstr "Ignorer pour l’instant"
-
-msgid "Every module visible and unlocked"
-msgstr "Tous les modules visibles et débloqués"
-
-#: admin/views/onboarding.php:67
-msgid "Request firewall and bot challenge, in monitor mode: they watch and record, they block nothing"
-msgstr "Pare-feu de requêtes et défi anti-bot, en mode surveillance : ils observent et enregistrent, ils ne bloquent rien"
-
-#: admin/views/onboarding.php:70
-msgid "Not touched: Hide Login and Two-Factor stay off so you can enable them deliberately. After a week of monitoring, Login Armor tells you whether the firewall and the bot challenge can safely start blocking."
-msgstr "Non touchés : Hide Login et l’authentification à deux facteurs restent désactivés, pour que vous les activiez délibérément. Après une semaine de surveillance, Login Armor vous dit si le pare-feu et le défi anti-bot peuvent passer au blocage sans risque."
 
 #. translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language.
 #: admin/views/tabs/settings.php:297
@@ -9397,10 +9185,6 @@ msgid "Login Armor tables have every column they need"
 msgstr "Les tables de Login Armor ont toutes les colonnes dont elles ont besoin"
 
 #: includes/class-site-health.php
-msgid "The incidents table carries every column this version writes to, so an AI analysis you generate is kept with the incident it describes."
-msgstr "La table des incidents porte toutes les colonnes que cette version écrit : une analyse IA que vous générez est donc conservée avec l’incident qu’elle décrit."
-
-#: includes/class-site-health.php
 msgid "A Login Armor table is missing a column"
 msgstr "Il manque une colonne à une table de Login Armor"
 
@@ -9416,3 +9200,718 @@ msgstr "lignes anciennes purgées"
 msgid "Rows older than your retention period are deleted every night. The chain is verified from the oldest row that is still here."
 msgstr "Les lignes plus anciennes que votre durée de conservation sont supprimées chaque nuit. La chaîne est vérifiée à partir de la plus ancienne ligne encore présente."
 
+#. translators: %s: number of incidents, observations included.
+#: admin/views/tabs/incidents.php
+msgid "%s incident"
+msgid_plural "%s incidents"
+msgstr[0] "%s incident"
+msgstr[1] "%s incidents"
+
+#. translators: %s: number of incidents of severity Medium and above; the observations (severity Low) are hidden and not counted.
+#: admin/views/tabs/incidents.php
+msgid "%s incident, observations excluded"
+msgid_plural "%s incidents, observations excluded"
+msgstr[0] "%s incident, hors observations"
+msgstr[1] "%s incidents, hors observations"
+
+#. translators: %s: an example IP address.
+#: admin/views/tabs/events.php
+msgid "e.g. %s"
+msgstr "p. ex. %s"
+
+#. translators: %s: number of open incidents of severity Medium and above.
+#: admin/views/tabs/incidents.php
+msgid "%s open incident"
+msgid_plural "%s open incidents"
+msgstr[0] "%s incident ouvert"
+msgstr[1] "%s incidents ouverts"
+
+#. translators: %s: number of open incidents, observations included.
+#: admin/views/tabs/incidents.php
+msgid "%s open incident, observations included"
+msgid_plural "%s open incidents, observations included"
+msgstr[0] "%s incident ouvert, observations comprises"
+msgstr[1] "%s incidents ouverts, observations comprises"
+
+#: admin/views/tabs/incidents.php
+msgid "No open incident: nothing left to deal with."
+msgstr "Aucun incident ouvert : rien à traiter."
+
+#: admin/views/tabs/incidents.php
+msgid "Show all incidents"
+msgstr "Afficher tous les incidents"
+
+#: admin/class-admin.php:1176
+msgid "Login Armor: your IP address has been unblocked. The blocked network that contained it was removed from the blocklist."
+msgstr "Login Armor : votre adresse IP a été débloquée. Le réseau bloqué qui la contenait a été retiré de la liste de blocage."
+
+#: admin/class-admin.php:1673
+msgid "This network contains your own address: blocking it would lock you out. Add your address to the IP safelist first if you really want to block it."
+msgstr "Ce réseau contient votre propre adresse : le bloquer vous enfermerait dehors. Ajoutez d’abord votre adresse à la liste blanche IP si vous voulez vraiment le bloquer."
+
+#: admin/class-admin.php:2691
+msgid "Too many incorrect passwords. Try again in 15 minutes."
+msgstr "Trop de mots de passe incorrects. Réessayez dans 15 minutes."
+
+#: admin/class-admin.php:2698
+msgid "The password is not correct."
+msgstr "Le mot de passe est incorrect."
+
+#: admin/class-admin.php:2905
+msgid "Two-factor authentication is not enabled on your account, so it has no backup codes."
+msgstr "L’authentification à deux facteurs n’est pas activée sur votre compte : il n’a donc pas de codes de secours."
+
+#: admin/class-admin.php:3016
+#: admin/class-admin.php:3048
+msgid "Your password"
+msgstr "Votre mot de passe"
+
+#: admin/class-admin.php:3041
+msgid "Disable 2FA for your account?"
+msgstr "Désactiver l’A2F de votre compte ?"
+
+#: admin/class-admin.php:3042
+msgid "Enter your password to confirm. Two-factor authentication will be removed from your account and your other sessions will be closed."
+msgstr "Saisissez votre mot de passe pour confirmer. L’authentification à deux facteurs sera retirée de votre compte et vos autres sessions seront fermées."
+
+#: admin/class-admin.php:3044
+msgid "Generate new backup codes?"
+msgstr "Générer de nouveaux codes de secours ?"
+
+#: admin/class-admin.php:3045
+msgid "Enter your password to confirm. Your previous 8 backup codes will be invalidated immediately. Only the new ones will work."
+msgstr "Saisissez votre mot de passe pour confirmer. Vos 8 codes de secours précédents seront invalidés immédiatement. Seuls les nouveaux fonctionneront."
+
+#: admin/class-admin.php:3049
+msgid "The change could not be made."
+msgstr "La modification n’a pas pu être effectuée."
+
+#: admin/views/sections/breach-check.php:84
+msgid "Zero dependencies, zero keys."
+msgstr "Zéro dépendance, zéro clé."
+
+#: admin/views/sections/breach-check.php:89
+msgid "The APIs are free and keyless. Passwords never leave the server in readable form. The optional email check, off by default, sends the email address itself to XposedOrNot."
+msgstr "Les API sont gratuites et sans clé. Les mots de passe ne quittent jamais le serveur sous une forme lisible. Le contrôle facultatif des adresses e-mail, désactivé par défaut, envoie l’adresse elle-même à XposedOrNot."
+
+#: admin/views/sections/breach-check.php:163
+msgid "Unlike the password check, this sends the email address itself to XposedOrNot."
+msgstr "Contrairement au contrôle des mots de passe, celui-ci envoie l’adresse e-mail elle-même à XposedOrNot."
+
+#: admin/views/tabs/incidents.php:496
+msgid "This network contains your own address: it cannot be blocked from here."
+msgstr "Ce réseau contient votre propre adresse : il ne peut pas être bloqué d’ici."
+
+#: admin/views/tabs/incidents.php:1242
+msgid "Your own network"
+msgstr "Votre propre réseau"
+
+#. translators: 1: user login, 2: user email, 3: requester IP, 4: UA, 5: confirmation URL
+#: includes/TwoFactor/Recovery.php:371
+msgid ""
+"A two-factor reset was requested for user %1$s (%2$s).\n"
+"\n"
+"IP: %3$s\n"
+"User-Agent: %4$s\n"
+"\n"
+"If you authorize this reset, sign in to your site as an administrator, then open the link below. It shows the request again and asks you to confirm. It expires in 1 hour and can only be used once.\n"
+"\n"
+"%5$s\n"
+"\n"
+"If you did not expect this request, ignore this email: no action will be taken."
+msgstr "Une réinitialisation de l’A2F a été demandée pour l’utilisateur %1$s (%2$s).\n\nIP : %3$s\nUser-Agent : %4$s\n\nSi vous autorisez cette réinitialisation, connectez-vous à votre site en tant qu’administrateur, puis ouvrez le lien ci-dessous. Il rappelle la demande et vous demande de confirmer. Il expire dans 1 heure et ne peut servir qu’une seule fois.\n\n%5$s\n\nSi vous n’attendiez pas cette demande, ignorez cet e-mail : aucune action ne sera effectuée."
+
+#: includes/TwoFactor/Recovery.php:464
+msgid "Sign in to your site as an administrator first, then open the link from the e-mail again. It stays valid for one hour after the request."
+msgstr "Connectez-vous d’abord à votre site en tant qu’administrateur, puis ouvrez de nouveau le lien de l’e-mail. Il reste valable une heure après la demande."
+
+#: includes/class-hide-login.php:1234
+msgid "Run from your server shell. It prints your login URL and changes nothing."
+msgstr "À lancer depuis le terminal de votre serveur. La commande affiche votre URL de connexion et ne modifie rien."
+
+#: includes/class-site-health.php:546
+msgid "Every Login Armor table carries every column this version writes to: login events are recorded, and an AI analysis you generate is kept with the incident it describes."
+msgstr "Chaque table de Login Armor porte toutes les colonnes que cette version écrit : les évènements de connexion sont enregistrés, et une analyse IA que vous générez est conservée avec l’incident qu’elle décrit."
+
+#: includes/class-site-health.php:562
+msgid "Login Armor tables are missing columns"
+msgstr "Des colonnes manquent dans les tables de Login Armor"
+
+#: admin/class-admin.php:421
+msgid "Regenerated. This new URL was not emailed: bookmark it now, or use “Email me this URL”."
+msgstr "Régénérée. Cette nouvelle URL n’a pas été envoyée par e-mail : ajoutez-la à vos favoris maintenant, ou utilisez « M’envoyer cette URL par e-mail »."
+
+#: includes/class-hardening.php:408
+msgid "Block access to readme.html, license.txt, wp-config-sample.php. Apache/LiteSpeed only, with pretty permalinks."
+msgstr "Bloque l’accès à readme.html, license.txt, wp-config-sample.php. Apache/LiteSpeed uniquement, avec des permaliens personnalisés."
+
+#. translators: %s: full path of the .htaccess file.
+#: includes/class-hardening.php:891
+msgid "%s runs no rewrite rules, so Login Armor did not add the one that refuses readme.html, license.txt and wp-config-sample.php: whether this server accepts it there is unknown, and a refused rule would stop the whole site. Turn on pretty permalinks (Settings, Permalinks), then save the Hardening tab again."
+msgstr "%s n’exécute aucune règle de réécriture : Login Armor n’y a donc pas ajouté celle qui refuse readme.html, license.txt et wp-config-sample.php. Rien ne dit que ce serveur l’accepte à cet endroit, et une règle refusée arrêterait tout le site. Activez les permaliens personnalisés (Réglages, Permaliens), puis enregistrez de nouveau l’onglet Renforcement."
+
+#. translators: %s: database table prefix.
+#: includes/class-hide-login.php:1353
+msgid "Run this SQL query to read your slug. Your login URL is your site address followed by /slug/, or by /?slug when your permalinks are set to Plain. Replace %s with your own prefix if different."
+msgstr "Exécutez cette requête SQL pour lire votre identifiant d’URL. Votre URL de connexion est l’adresse de votre site suivie de /identifiant/, ou de /?identifiant si vos permaliens sont réglés sur « Simple ». Remplacez %s par votre propre préfixe s’il est différent."
+
+#: includes/class-site-health.php:562
+msgid "%s (the whole table)"
+msgstr "%s (la table entière)"
+
+#. translators: %s: list of database tables, each followed by its missing columns in parentheses.
+#: includes/class-site-health.php:574
+msgid "Missing: %s, so the database refuses every row Login Armor writes into these tables, and on the login log that means no sign-in is recorded and detection has nothing to work from. Login Armor retries the repair by itself, at most once an hour; if this is still reported later, your database user lacks the ALTER or CREATE privilege: ask your host to grant it or to add what is missing, then deactivate and reactivate Login Armor."
+msgstr "Manquant : %s ; la base de données refuse donc chaque ligne que Login Armor écrit dans ces tables, et pour le journal de connexion, cela veut dire qu’aucune connexion n’est enregistrée et que la détection n’a plus rien à analyser. Login Armor retente la réparation de lui-même, au plus une fois par heure ; si ce message persiste, votre utilisateur de base de données n’a pas le privilège ALTER ou CREATE : demandez à votre hébergeur de l’accorder ou d’ajouter ce qui manque, puis désactivez et réactivez Login Armor."
+
+#: includes/class-site-health.php:780
+msgid "The %s is off"
+msgstr "Le %s est désactivé"
+
+#: includes/class-site-health.php:783
+msgid "The %s is switched off, so it is not left watching without blocking."
+msgstr "Le %s est désactivé : il ne reste donc pas à observer sans bloquer."
+
+#: includes/class-site-health.php:791
+msgid "The %s is in monitor mode"
+msgstr "Le %s est en mode surveillance"
+
+#. translators: 1: module name, e.g. request firewall, 2: number of days, 3: number of days.
+#: includes/class-site-health.php:795
+msgid "The %1$s logs what it would have stopped and stops nothing yet (%2$d days so far). Read what it caught, then switch it to Enforce; after %3$d days in this mode, this becomes a recommendation."
+msgstr "Le %1$s journalise ce qu’il aurait arrêté et n’arrête encore rien (%2$d jours jusqu’ici). Lisez ce qu’il a relevé, puis passez-le en mode Blocage ; après %3$d jours dans ce mode, ce test devient une recommandation."
+
+#. translators: %s: module name, e.g. request firewall.
+#: includes/class-site-health.php:810
+msgid "The %s blocks what it catches, instead of only logging it."
+msgstr "Le %s bloque ce qu’il détecte, au lieu de seulement le journaliser."
+
+#: admin/class-admin.php:749
+msgid "Headless mode enabled."
+msgstr "Mode headless activé."
+
+#: admin/class-admin.php:751
+msgid "Headless mode enabled. Turned off: %s."
+msgstr "Mode headless activé. Éteints : %s."
+
+#: admin/class-admin.php:752
+msgid "Headless mode disabled. Nothing was turned back on."
+msgstr "Mode headless désactivé. Rien n’a été rallumé."
+
+#: admin/class-admin.php:753
+msgid "Could not enable headless mode."
+msgstr "Impossible d’activer le mode headless."
+
+#: admin/class-admin.php:754
+msgid "Could not disable headless mode."
+msgstr "Impossible de désactiver le mode headless."
+
+#: admin/class-admin.php:755
+msgid "Application-password monitoring enabled."
+msgstr "Surveillance des mots de passe d’application activée."
+
+#: admin/class-admin.php:756
+msgid "Application-password monitoring disabled."
+msgstr "Surveillance des mots de passe d’application désactivée."
+
+#: admin/class-admin.php:757
+msgid "Could not change application-password monitoring."
+msgstr "Impossible de modifier la surveillance des mots de passe d’application."
+
+#: admin/class-admin.php:760
+msgid "Disable headless mode?"
+msgstr "Désactiver le mode headless ?"
+
+#: admin/class-admin.php:761
+msgid "Restrict REST API and Disable application passwords can be switched on again. On a headless back end, either one breaks the front end."
+msgstr "« Restreindre l’API REST » et « Désactiver les mots de passe d’application » pourront être rallumés. Sur un backend headless, chacun des deux casse le front."
+
+#. translators: %s: comma-separated list of hardening toggle names.
+#: admin/class-admin.php:2036
+msgid "Headless mode keeps these settings off: %s. Turn headless mode off first. Nothing was saved."
+msgstr "Le mode headless garde ces réglages éteints : %s. Désactivez d’abord le mode headless. Rien n’a été enregistré."
+
+#: admin/class-admin.php:3198
+msgid "Login Armor: nothing to approve, the network was already approved or is no longer reported."
+msgstr "Login Armor : rien à approuver, le réseau était déjà approuvé ou n’est plus signalé."
+
+#: admin/class-admin.php:3198
+msgid "Login Armor: the network is approved for this application password."
+msgstr "Login Armor : le réseau est approuvé pour ce mot de passe d’application."
+
+#: admin/views/profile/app-password-networks.php:24
+msgid "Being checked"
+msgstr "En cours de vérification"
+
+#: admin/views/profile/app-password-networks.php:25
+msgid "Known"
+msgstr "Connu"
+
+#: admin/views/profile/app-password-networks.php:26
+msgid "Approved"
+msgstr "Approuvé"
+
+#: admin/views/profile/app-password-networks.php:27
+msgid "New network, reported"
+msgstr "Nouveau réseau, signalé"
+
+#: admin/views/profile/app-password-networks.php:30
+msgid "Networks seen per application password"
+msgstr "Réseaux vus par mot de passe d’application"
+
+#: admin/views/profile/app-password-networks.php:32
+msgid "Login Armor no longer records new uses: application-password monitoring is off."
+msgstr "Login Armor n’enregistre plus les nouveaux usages : la surveillance des mots de passe d’application est éteinte."
+
+#: admin/views/profile/app-password-networks.php:35
+msgid "No application password of this account has been used since monitoring started."
+msgstr "Aucun mot de passe d’application de ce compte n’a servi depuis le début de la surveillance."
+
+#. translators: %d: number of networks.
+#: admin/views/profile/app-password-networks.php:45
+msgid "This password is used from %d network."
+msgid_plural "This password is used from %d networks. One password per service lets you revoke one service without cutting off the others."
+msgstr[0] "Ce mot de passe sert depuis %d réseau."
+msgstr[1] "Ce mot de passe sert depuis %d réseaux. Un mot de passe par service permet de révoquer un service sans couper les autres."
+
+#: admin/views/profile/app-password-networks.php:55
+msgid "Network"
+msgstr "Réseau"
+
+#: admin/views/profile/app-password-networks.php:56
+msgid "Country"
+msgstr "Pays"
+
+#: admin/views/profile/app-password-networks.php:57
+msgid "Addresses"
+msgstr "Adresses"
+
+#: admin/views/profile/app-password-networks.php:58
+msgid "First / last request (UTC)"
+msgstr "Première / dernière requête (UTC)"
+
+#: admin/views/profile/app-password-networks.php:59
+msgid "Requests"
+msgstr "Requêtes"
+
+#: admin/views/profile/app-password-networks.php:60
+msgid "Last request"
+msgstr "Dernière requête"
+
+#: admin/views/profile/app-password-networks.php:61
+msgid "State"
+msgstr "État"
+
+#: admin/views/profile/app-password-networks.php:78
+msgid "Approve this network"
+msgstr "Approuver ce réseau"
+
+#: admin/views/sections/hardening.php:170
+msgid "Turned off by headless mode. Disable headless mode first to change it."
+msgstr "Éteint par le mode headless. Désactivez d’abord le mode headless pour le modifier."
+
+#: admin/views/sections/headless.php:44
+msgid "For a WordPress that serves its REST API to a separate front end (Next.js, Nuxt, Astro)."
+msgstr "Pour un WordPress qui sert son API REST à un front séparé (Next.js, Nuxt, Astro)."
+
+#: admin/views/sections/headless.php:62
+msgid "Headless mode keeps \"Restrict REST API\" and \"Disable application passwords\" off, from this screen, an import or WP-CLI: on a headless back end, the first closes the API your front end reads and the second refuses the passwords your scripts write with. Enabling it turns them off if they are on, and tells you so."
+msgstr "Le mode headless garde « Restreindre l’API REST » et « Désactiver les mots de passe d’application » éteints, depuis cet écran, un import ou WP-CLI : sur un backend headless, le premier ferme l’API que lit votre front, le second refuse les mots de passe avec lesquels vos scripts écrivent. L’activer les éteint s’ils sont allumés, et vous le dit."
+
+#: admin/views/sections/headless.php:67
+msgid "Enable headless mode"
+msgstr "Activer le mode headless"
+
+#: admin/views/sections/headless.php:73
+#: admin/views/tabs/settings.php:343
+msgid "Restrict REST API and Disable application passwords are kept off."
+msgstr "« Restreindre l’API REST » et « Désactiver les mots de passe d’application » restent éteints."
+
+#: admin/views/sections/headless.php:79
+msgid "The request firewall does not inspect the REST API."
+msgstr "Le pare-feu de requêtes n’inspecte pas l’API REST."
+
+#: admin/views/sections/headless.php:80
+msgid "On a headless back end the API is protected by brute-force protection, two-factor authentication of the accounts, and the monitoring of application passwords below."
+msgstr "Sur un backend headless, l’API est protégée par la protection force brute, la double authentification des comptes et la surveillance des mots de passe d’application ci-dessous."
+
+#: admin/views/sections/headless.php:84
+msgid "The firewall \"Bad user agents\" family is on: it blocks pages outside the REST API (feed, sitemap) requested by tools such as curl or python, uptime probes included."
+msgstr "La famille « Mauvais agents utilisateurs » du pare-feu est allumée : elle bloque les pages hors de l’API REST (flux, plan du site) demandées par des outils comme curl ou python, sondes de disponibilité comprises."
+
+#: admin/views/sections/headless.php:89
+msgid "\"Prevent author enumeration\" is on: an anonymous front end no longer receives author names through _embed, because /wp/v2/users is closed to it."
+msgstr "« Empêcher l’énumération des auteurs et autrices » est allumé : un front anonyme ne reçoit plus le nom des auteurs par _embed, puisque /wp/v2/users lui est fermé."
+
+#: admin/views/sections/headless.php:96
+msgid "Monitor application passwords"
+msgstr "Surveiller les mots de passe d’application"
+
+#: admin/views/sections/headless.php:97
+msgid "Records which networks each application password is used from, and alerts you the first time one is used from a hosting provider it has never been used from. Works with or without headless mode."
+msgstr "Note depuis quels réseaux chaque mot de passe d’application est utilisé, et vous alerte la première fois que l’un d’eux sert depuis un hébergeur jamais vu pour lui. Fonctionne avec ou sans le mode headless."
+
+#: admin/views/sidebar/settings.php:30
+msgid "For a WordPress that serves its REST API to a separate front end. Headless mode keeps two toggles off, Restrict REST API and Disable application passwords, because either one breaks the front end or the scripts that write to it."
+msgstr "Pour un WordPress qui sert son API REST à un front séparé. Le mode headless garde deux interrupteurs éteints, « Restreindre l’API REST » et « Désactiver les mots de passe d’application », car chacun des deux casse le front ou les scripts qui y écrivent."
+
+#: admin/views/sidebar/settings.php:31
+msgid "The request firewall does not inspect REST requests: brute-force protection, two-factor authentication and application-password monitoring cover the API instead."
+msgstr "Le pare-feu de requêtes n’inspecte pas les requêtes REST : la protection force brute, la double authentification et la surveillance des mots de passe d’application couvrent l’API à sa place."
+
+#: admin/views/tabs/activity.php:208
+msgid "DETECTED"
+msgstr "DÉTECTÉ"
+
+#: admin/views/tabs/activity.php:209
+msgid "APPROVED"
+msgstr "APPROUVÉ"
+
+#: admin/views/tabs/events.php:224
+msgid "Source"
+msgstr "Source"
+
+#: admin/views/tabs/events.php:227
+msgid "Login form"
+msgstr "Formulaire de connexion"
+
+#: admin/views/tabs/events.php:228
+msgid "Application password"
+msgstr "Mot de passe d’application"
+
+#. translators: %d: number of failures that were counted but not logged.
+#: admin/views/tabs/events.php:320
+msgid "(%d more failure not logged)"
+msgid_plural "(%d more failures not logged)"
+msgstr[0] "(%d échec de plus non journalisé)"
+msgstr[1] "(%d échecs de plus non journalisés)"
+
+#: admin/views/tabs/incidents.php:42
+#: admin/views/tabs/incidents.php:324
+#: admin/views/tabs/incidents.php:957
+msgid "Application password refused"
+msgstr "Mot de passe d’application refusé"
+
+#: admin/views/tabs/incidents.php:65
+msgid "Repeated wrong application passwords for one account, usually a service whose password was revoked or changed."
+msgstr "Mauvais mots de passe d’application répétés pour un compte, le plus souvent un service dont le mot de passe a été révoqué ou changé."
+
+#: admin/views/tabs/incidents.php:325
+msgid "One address sent at least five wrong application passwords for the same account in ten minutes. An application password is 24 random characters and WordPress never accepts the account password in its place, so this is rarely a guess: most often a script, a connector or a front end still uses a password that was revoked or changed. These failures do not lock the address."
+msgstr "Une adresse a envoyé au moins cinq mauvais mots de passe d’application pour le même compte en dix minutes. Un mot de passe d’application compte 24 caractères aléatoires et WordPress n’accepte jamais le mot de passe du compte à sa place : il s’agit rarement d’une tentative. Le plus souvent, un script, un connecteur ou un front utilise encore un mot de passe révoqué ou changé. Ces échecs ne verrouillent pas l’adresse."
+
+#: admin/views/tabs/incidents.php:326
+msgid "Find the service that calls from this address and give it a valid application password, one per service. If no service of yours runs there, revoke the account's application passwords from its profile."
+msgstr "Trouvez le service qui appelle depuis cette adresse et donnez-lui un mot de passe d’application valide, un par service. Si aucun de vos services ne tourne là, révoquez les mots de passe d’application du compte depuis son profil."
+
+#. translators: search keywords for the Settings search box, never displayed. Space-separated. Keep the English terms and add the ones an administrator types in your language.
+#: admin/views/tabs/settings.php:341
+msgid "headless decoupled rest api application passwords nextjs nuxt astro decouple mot de passe application"
+msgstr "headless decoupled rest api application passwords nextjs nuxt astro decouple decouplé front séparé mot de passe application"
+
+#: admin/views/tabs/settings.php:344
+msgid "For a WordPress that serves its REST API to a separate front end."
+msgstr "Pour un WordPress qui sert son API REST à un front séparé."
+
+#: includes/ActivityLog/Loggers/SettingsLogger.php:109
+#: admin/views/sections/headless.php:36
+#: admin/views/sidebar/settings.php:29
+#: admin/views/tabs/settings.php:338
+msgid "Headless back end"
+msgstr "Backend headless"
+
+#. translators: %s: site name.
+#: includes/AppPasswords/Review.php:234
+msgid "[%s] Login Armor: an application password was used from a new network"
+msgstr "[%s] Login Armor : un mot de passe d’application a servi depuis un nouveau réseau"
+
+#. translators: 1: application password name, 2: account login.
+#: includes/AppPasswords/Review.php:241
+msgid "The application password \"%1$s\" of the account %2$s was just used from a network it had never been used from."
+msgstr "Le mot de passe d’application « %1$s » du compte %2$s vient de servir depuis un réseau jamais vu pour lui."
+
+#: includes/AppPasswords/Review.php:247
+msgid "Address: %s"
+msgstr "Adresse : %s"
+
+#: includes/AppPasswords/Review.php:249
+msgid "Network: %s"
+msgstr "Réseau : %s"
+
+#: includes/AppPasswords/Review.php:253
+msgid "Country: %s"
+msgstr "Pays : %s"
+
+#: includes/AppPasswords/Review.php:256
+msgid "Request: %s"
+msgstr "Requête : %s"
+
+#: includes/AppPasswords/Review.php:258
+msgid "First request: %s UTC"
+msgstr "Première requête : %s UTC"
+
+#: includes/AppPasswords/Review.php:260
+msgid "If this is one of your services, approve the network so it is not reported again:"
+msgstr "Si c’est l’un de vos services, approuvez le réseau pour qu’il ne soit plus signalé :"
+
+#: includes/AppPasswords/Review.php:262
+msgid "If it is not, revoke the password:"
+msgstr "Sinon, révoquez le mot de passe :"
+
+#. translators: %s: comma-separated list of hardening toggle names.
+#: includes/Settings/Importer.php:422
+msgid "headless mode turned off: %s"
+msgstr "le mode headless a éteint : %s"
+
+#: includes/Settings/Importer.php:727
+msgid "cannot be on while headless mode is on: it breaks the front end of a headless site"
+msgstr "ne peut pas être allumé quand le mode headless l’est : il casse le front d’un site headless"
+
+#. translators: %s: comma-separated list of hardening toggle names.
+#: includes/Settings/Importer.php:754
+msgid "headless mode will turn off: %s"
+msgstr "le mode headless éteindra : %s"
+
+#: includes/class-login-logs.php:297
+msgid "Wrong application password"
+msgstr "Mot de passe d’application incorrect"
+
+#: includes/class-login-logs.php:300
+msgid "Unknown account (application password)"
+msgstr "Compte inconnu (mot de passe d’application)"
+
+#: includes/class-login-logs.php:302
+msgid "Application password: hourly log limit reached"
+msgstr "Mot de passe d’application : plafond horaire du journal atteint"
+
+#. translators: %s: error code returned by a third-party plugin.
+#: includes/class-login-logs.php:308
+msgid "Application password refused by another plugin (%s)"
+msgstr "Mot de passe d’application refusé par une autre extension (%s)"
+
+#: includes/class-site-health.php:138
+#: includes/class-site-health.php:646
+msgid "Your headless back end is not indexed"
+msgstr "Votre backend headless n’est pas indexé"
+
+#: includes/class-site-health.php:142
+#: includes/class-site-health.php:677
+msgid "Your headless back end does not list its accounts"
+msgstr "Votre backend headless ne liste pas ses comptes"
+
+#: includes/class-site-health.php:649
+msgid "Search engines are asked not to index this back end, so its pages do not compete with your front end."
+msgstr "Les moteurs de recherche sont priés de ne pas indexer ce backend : ses pages ne concurrencent pas votre front."
+
+#: includes/class-site-health.php:654
+msgid "Your headless back end can be indexed"
+msgstr "Votre backend headless peut être indexé"
+
+#: includes/class-site-health.php:656
+msgid "Settings > Reading allows search engines to index this back end. Its pages can then appear in search results next to your front end, with the back-end address. Tick \"Discourage search engines from indexing this site\", or ignore this if the back end already sends noindex in another way."
+msgstr "Réglages > Lecture autorise les moteurs de recherche à indexer ce backend. Ses pages peuvent alors apparaître dans les résultats à côté de votre front, avec l’adresse du backend. Cochez « Demander aux moteurs de recherche de ne pas indexer ce site », ou ignorez ceci si le backend envoie déjà noindex d’une autre façon."
+
+#: includes/class-site-health.php:662
+msgid "Open the Reading settings"
+msgstr "Ouvrir les réglages de lecture"
+
+#: includes/class-site-health.php:680
+msgid "The REST API is not loaded here, so there is nothing to check."
+msgstr "L’API REST n’est pas chargée ici : il n’y a rien à vérifier."
+
+#: includes/class-site-health.php:699
+msgid "An anonymous visitor gets no list of accounts from /wp/v2/users."
+msgstr "Un visiteur anonyme n’obtient aucune liste de comptes depuis /wp/v2/users."
+
+#: includes/class-site-health.php:704
+msgid "Your headless back end lists its accounts"
+msgstr "Votre backend headless liste ses comptes"
+
+#: includes/class-site-health.php:706
+msgid "An anonymous visitor can read the list of accounts from /wp/v2/users, which gives an attacker the logins to try. Turn on \"Prevent author enumeration\" in Hardening. Your front end then no longer receives author names through _embed: check that it does not display them from there."
+msgstr "Un visiteur anonyme peut lire la liste des comptes depuis /wp/v2/users, ce qui donne à un attaquant les identifiants à essayer. Allumez « Empêcher l’énumération des auteurs et autrices » dans Renforcement. Votre front ne reçoit alors plus le nom des auteurs par _embed : vérifiez qu’il ne les affiche pas depuis là."
+
+#: includes/class-site-health.php:765
+msgid "Headless mode"
+msgstr "Mode headless"
+
+#: includes/class-site-health.php:770
+msgid "Application-password monitoring"
+msgstr "Surveillance des mots de passe d’application"
+
+#. 2.10.0
+msgid "%s already hides the login page. Deactivate it first, then switch on Login Armor's hidden login address. Nothing was saved."
+msgstr "%s masque déjà la page de connexion. Désactivez-la d’abord, puis activez l’URL de connexion masquée de Login Armor. Rien n’a été enregistré."
+
+#. 2.10.0
+msgid "The digest recipient is not a valid e-mail address. Nothing was saved."
+msgstr "Le destinataire du résumé n’est pas une adresse e-mail valide. Rien n’a été enregistré."
+
+#. 2.10.0
+msgid "System log (fail2ban)"
+msgstr "Journal système (fail2ban)"
+
+#. 2.10.0
+msgid "Writes one line to the server's system log for each failed login that counts toward the lockout, and one per lockout, so fail2ban can ban the address at the network level. Never the login typed. Configuring fail2ban is done on the server: see the FAQ."
+msgstr "Écrit une ligne dans le journal système du serveur pour chaque échec de connexion qui compte pour le verrouillage, et une par verrouillage, pour que fail2ban bannisse l’adresse au niveau du réseau. Jamais l’identifiant saisi. fail2ban se configure sur le serveur : voir la FAQ."
+
+#. 2.10.0
+msgid "Write failures and lockouts to the system log"
+msgstr "Écrire les échecs et les verrouillages dans le journal système"
+
+#. 2.10.0
+msgid "This server's PHP cannot write to the system log (the syslog functions are disabled): nothing will be written."
+msgstr "Le PHP de ce serveur ne peut pas écrire dans le journal système (les fonctions syslog sont désactivées) : rien ne sera écrit."
+
+#. 2.10.0
+msgid "Send the digest to"
+msgstr "Envoyer le résumé à"
+
+#. 2.10.0
+msgid "Optional. An e-mail address that receives the digest whatever the alert channel above, even when alerts are off: the digest alone, no incident mail. Empty, the digest goes through the alert channel."
+msgstr "Facultatif. Une adresse e-mail qui reçoit le résumé quel que soit le canal d’alerte ci-dessus, même quand les alertes sont coupées : le résumé seul, aucun e-mail d’incident. Vide, le résumé passe par le canal d’alerte."
+
+#. 2.10.0
+msgid "%s already hides the login page on this site: deactivate it before importing a file that switches Hide Login on"
+msgstr "%s masque déjà la page de connexion sur ce site : désactivez-la avant d’importer un fichier qui active Hide Login"
+
+#. 2.10.0
+msgid "Login Armor's hidden login address is suspended while %1$s is active: %1$s hides the login page instead. Deactivate %2$s to give the hidden address back to Login Armor."
+msgstr "L’URL de connexion masquée de Login Armor est suspendue tant que %1$s est active : %1$s masque la page de connexion à sa place. Désactivez %2$s pour rendre l’URL masquée à Login Armor."
+
+#. 2.11.0
+msgid "Login Armor received a login attempt from this server's own address (127.0.0.1 or ::1) carrying a forwarding header: a reverse proxy runs on this server and is not declared. Until it is, every visitor shares that local address and per-client lockouts cannot tell them apart. Add 127.0.0.1 and ::1 to Trusted proxy IPs in Login Armor settings, and choose the header your proxy sends."
+msgstr "Login Armor a reçu une tentative de connexion venue de l’adresse du serveur lui-même (127.0.0.1 ou ::1) avec un en-tête de transfert : un proxy inverse tourne sur ce serveur sans être déclaré. Tant qu’il ne l’est pas, tous les visiteurs partagent cette adresse locale et les verrouillages par client ne peuvent pas les distinguer. Ajoutez 127.0.0.1 et ::1 aux IP des proxies de confiance dans les réglages de Login Armor, et choisissez l’en-tête que votre proxy envoie."
+
+#. 2.11.0
+msgid "No effect on this server."
+msgstr "Sans effet sur ce serveur."
+
+#. 2.11.0
+msgid "This protection is written to .htaccess, which %s does not read, so it is left out of the score. Add the rule below to your server configuration instead."
+msgstr "Cette protection s’écrit dans un fichier .htaccess, que %s ne lit pas : elle sort donc du score. Ajoutez plutôt la règle ci-dessous à la configuration de votre serveur."
+
+#. 2.11.0
+msgid "nginx lists no directory unless autoindex is on: there is usually nothing to add."
+msgstr "nginx ne liste aucun dossier tant que autoindex n’est pas activé : il n’y a en général rien à ajouter."
+
+#. 2.11.0
+msgid "Equivalent nginx rule"
+msgstr "Règle nginx équivalente"
+
+#. 2.11.0
+msgid "\"Obfuscate author slugs\" is on: author URLs change in anonymous REST responses (yoast_head_json, _embed=author), and so does the structured data of your front end at its next rebuild."
+msgstr "« Brouiller les slugs d’auteurs et autrices » est allumé : les adresses d’auteur changent dans les réponses REST anonymes (yoast_head_json, _embed=author), et donc les données structurées de votre front à sa prochaine régénération."
+
+#. 2.11.0
+msgid "These client IPs will never be locked out. One address or range per line (CIDR, for example 2001:db8:abcd::/48 for an IPv6 prefix whose addresses change every day). Ranges wider than /16 (IPv4) or /48 (IPv6) are refused. Localhost is automatically safe only in direct-connection mode."
+msgstr "Ces adresses IP ne seront jamais verrouillées. Une adresse ou une plage par ligne (CIDR, par exemple 2001:db8:abcd::/48 pour un préfixe IPv6 dont les adresses changent chaque jour). Les plages plus larges que /16 (IPv4) ou /48 (IPv6) sont refusées. L’adresse locale n’est automatiquement sûre qu’en connexion directe."
+
+#. 2.11.0
+msgid "A header another plugin has already sent is kept, never replaced. A header added by your server configuration (nginx add_header, Apache Header) is invisible to WordPress: if your server already sends these headers, leave this off."
+msgstr "Un en-tête déjà envoyé par une autre extension est conservé, jamais remplacé. Un en-tête ajouté par la configuration de votre serveur (add_header de nginx, Header d’Apache) est invisible pour WordPress : si votre serveur envoie déjà ces en-têtes, laissez ce réglage éteint."
+
+#. 2.11.0
+msgid "%s is too wide for the IP safelist"
+msgstr "%s est trop large pour la liste blanche IP"
+
+#. 2.11.0
+msgid "Strip the version from page source and feeds. Script and style URLs get a fingerprint instead, so browsers still fetch new files after an update."
+msgstr "Supprime la version du code source des pages et des flux. Les adresses des scripts et des styles reçoivent une empreinte à la place, pour que les navigateurs chargent bien les nouveaux fichiers après une mise à jour."
+
+#. 2.11.0
+msgid "Page not found."
+msgstr "Page introuvable."
+
+#. 2.11.0
+msgid "%s is too wide for the IP safelist: use a range of /16 or narrower for IPv4, /48 or narrower for IPv6."
+msgstr "%s est trop large pour la liste blanche IP : utilisez une plage de /16 ou plus étroite en IPv4, de /48 ou plus étroite en IPv6."
+
+#. 2.11.0
+msgid "%s is not an IP address or a range."
+msgstr "%s n’est ni une adresse IP ni une plage."
+
+#. 2.11.0
+msgid "A login attempt reached this site from the server's own address with a forwarding header: a reverse proxy runs on this server and is not declared, so every visitor shares that local address. Add 127.0.0.1 and ::1 to Trusted proxy IPs and choose the header your proxy sends."
+msgstr "Une tentative de connexion est arrivée depuis l’adresse du serveur lui-même avec un en-tête de transfert : un proxy inverse tourne sur ce serveur sans être déclaré, donc tous les visiteurs partagent cette adresse locale. Ajoutez 127.0.0.1 et ::1 aux IP des proxies de confiance et choisissez l’en-tête que votre proxy envoie."
+
+#. 2.11.0
+msgid "Your own visit to the administration reached WordPress from this server's own address (127.0.0.1 or ::1), with no forwarding header. If a proxy on this server relays your visitors, they all share that address and per-client lockouts cannot tell them apart: make the proxy send X-Forwarded-For, add its address to Trusted proxy IPs and choose that header. On a development site served from this machine, you can ignore this."
+msgstr "Votre propre visite de l’administration est arrivée à WordPress depuis l’adresse du serveur lui-même (127.0.0.1 ou ::1), sans en-tête de transfert. Si un proxy sur ce serveur relaie vos visiteurs, ils partagent tous cette adresse et les verrouillages par client ne peuvent pas les distinguer : faites envoyer X-Forwarded-For par le proxy, ajoutez son adresse aux IP des proxies de confiance et choisissez cet en-tête. Sur un site de développement servi depuis cette machine, vous pouvez l’ignorer."
+
+#. 2.11.0
+msgid "Login Armor may not identify your visitors"
+msgstr "Login Armor ne distingue peut-être pas vos visiteurs"
+
+#. 2.11.0
+msgid "Your own visit to the administration reached WordPress from the server's own address, with no forwarding header. If a proxy on this server relays your visitors, they all share that address: make the proxy send X-Forwarded-For, add its address to Trusted proxy IPs and choose that header. On a development site served from this machine, you can ignore this."
+msgstr "Votre propre visite de l’administration est arrivée à WordPress depuis l’adresse du serveur lui-même, sans en-tête de transfert. Si un proxy sur ce serveur relaie vos visiteurs, ils partagent tous cette adresse : faites envoyer X-Forwarded-For par le proxy, ajoutez son adresse aux IP des proxies de confiance et choisissez cet en-tête. Sur un site de développement servi depuis cette machine, vous pouvez l’ignorer."
+
+msgid "[%s] Your login was refused: the two-factor setup deadline has passed"
+msgstr "[%s] Votre connexion a été refusée : le délai de configuration de la double authentification est dépassé"
+
+msgid "A sign-in to your account on %1$s with the correct password was refused on %2$s. Two-factor authentication is required for your account, and the setup deadline was %3$s."
+msgstr "Une tentative de connexion à votre compte sur %1$s avec le bon mot de passe a été refusée le %2$s. La double authentification est obligatoire pour votre compte et le délai de configuration a expiré le %3$s."
+
+msgid "The sign-in screen may show a generic error to avoid telling someone whether a password is correct."
+msgstr "L’écran de connexion peut afficher une erreur générique pour éviter de révéler si le mot de passe est correct."
+
+msgid "Ask a site administrator to restart your setup period using “Restart 2FA grace” in the Users list or the command %s. Then sign in and set up two-factor authentication in your profile before the new deadline."
+msgstr "Demandez à un administrateur ou une administratrice du site de relancer votre délai de configuration depuis la liste des comptes avec l’action « Relancer le délai 2FA » ou avec la commande %s. Connectez-vous ensuite et configurez la double authentification dans votre profil avant la nouvelle échéance."
+
+msgid "If you did not try to sign in, someone knows your password. Ask the administrator to change it as well."
+msgstr "Si vous n’êtes pas à l’origine de cette tentative, quelqu’un connaît votre mot de passe. Demandez également à l’administrateur ou à l’administratrice de le changer."
+
+msgid "[%1$s] Set up two-factor authentication before %2$s"
+msgstr "[%1$s] Configurez la double authentification avant le %2$s"
+
+msgid "Two-factor authentication is required for your account on %1$s. Set it up before %2$s. After that deadline, sign-in will be refused until a site administrator restarts your setup period."
+msgstr "La double authentification est obligatoire pour votre compte sur %1$s. Configurez-la avant le %2$s. Après cette échéance, la connexion sera refusée jusqu’à ce qu’un administrateur ou une administratrice du site relance votre délai de configuration."
+
+msgid "Sign in, open your profile (Users > Profile), and follow the instructions in the two-factor authentication section. If you have already done this, you can ignore this message."
+msgstr "Connectez-vous, ouvrez votre profil (Comptes > Profil) et suivez les instructions de la section consacrée à la double authentification. Si vous l’avez déjà configurée, vous pouvez ignorer ce message."
+
+#: includes/class-session-manager.php:271
+msgid "Your session has expired after a period of inactivity. Reload the page and log in again."
+msgstr "Votre session a expiré après une période d’inactivité. Rechargez la page, puis reconnectez-vous."
+
+#: admin/class-admin.php:938
+msgid "No settings were saved. Enter one IP address or range per line in the IP safelist. Use /16 or narrower for IPv4 ranges and /48 or narrower for IPv6 ranges."
+msgstr "Aucun réglage n’a été enregistré. Saisissez une adresse IP ou une plage par ligne dans la liste blanche IP. Utilisez /16 ou plus étroit pour les plages IPv4, et /48 ou plus étroit pour les plages IPv6."
+
+#: admin/class-admin.php:2228
+msgid "Enter one IP address or range per line in the IP safelist."
+msgstr "Saisissez une adresse IP ou une plage par ligne dans la liste blanche IP."
+
+#: admin/views/sections/hardening.php:199
+msgid "Place this rule in the server block before the location that forwards PHP requests to PHP-FPM. After reloading nginx, request an empty .php file you placed in the uploads directory. It should return HTTP 403. Then remove the test file."
+msgstr "Placez cette règle dans le bloc server, avant la location qui transmet les requêtes PHP à PHP-FPM. Après le rechargement de nginx, demandez un fichier .php vide que vous avez déposé dans le dossier des téléversements. Il doit répondre HTTP 403. Supprimez ensuite ce fichier de test."
+
+#: includes/Notifications/Dispatcher.php:298
+#: includes/ActivityLog/Loggers/TwoFactorLogger.php:161
+msgid "The stored authenticator app secret could not be decrypted."
+msgstr "Le secret enregistré de l’application d’authentification n’a pas pu être déchiffré."
+
+#: includes/Notifications/Dispatcher.php:301
+msgid "User #%d"
+msgstr "Compte n°%d"
+
+#. translators: %s: WP-CLI command an administrator can use to reset two-factor authentication.
+#: includes/TwoFactor/TwoFactor.php:1566
+msgid "This site can no longer verify codes from your authenticator app because the site security keys have changed. Use a backup code, choose another method if one is available, or ask an administrator to reset two-factor authentication for your account using %s."
+msgstr "Ce site ne peut plus vérifier les codes de votre application d’authentification, car ses clés de sécurité ont changé. Utilisez un code de secours, choisissez une autre méthode si elle est disponible, ou demandez à un administrateur ou une administratrice de réinitialiser la double authentification de votre compte avec %s."
+
+#. translators: %s: full path of the missing .htaccess file.
+#: includes/class-hardening.php:1032
+msgid "%s is missing, so the rule is not applied yet. Save the Hardening settings: Login Armor will create the file with its rules only, then check that the site still answers."
+msgstr "%s est absent, la règle n’est donc pas encore appliquée. Enregistrez les réglages de durcissement : Login Armor créera le fichier avec ses seules règles, puis vérifiera que le site répond toujours."
+
+#. translators: %s: full path of the missing .htaccess file.
+#: includes/class-hardening.php:1038
+msgid "%s is missing. Login Armor could not identify the web server, so it left the rule unapplied. Check with your hosting provider whether the site uses .htaccess, then save the Hardening settings again."
+msgstr "%s est absent. Login Armor n’a pas pu identifier le serveur web et n’a donc pas appliqué la règle. Demandez à votre hébergeur si le site utilise les fichiers .htaccess, puis enregistrez à nouveau les réglages de durcissement."
+
+#. translators: %s: full path of the .htaccess file.
+#: includes/class-hardening.php:1045
+msgid "Login Armor created %s, but the site then answered with a server error, so it removed the file at once. This server does not accept these .htaccess rules: ask your hosting provider, or leave the setting off."
+msgstr "Login Armor a créé %s, mais le site a ensuite répondu par une erreur serveur : le fichier a donc été retiré aussitôt. Ce serveur n’accepte pas ces règles .htaccess. Demandez à votre hébergeur, ou laissez ce réglage désactivé."
